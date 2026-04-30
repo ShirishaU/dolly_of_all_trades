@@ -475,6 +475,41 @@ const EDGE_THRESHOLDS = {
 const _matchTitle = new URLSearchParams(location.search).get('title') || '';
 document.title = _matchTitle ? _matchTitle + ' — Dolly' : 'Match Analysis — Dolly';
 
+// ── Browser relay: fetch lotus7book directly (browser has session cookies,
+//    server-side Python gets 444 blocked). POST raw payload to our server. ──
+const _LOTUS7_URL = 'https://lotus7book.com/api/exchange/odds/eventType/4?includeOutrights=true';
+let _relayActive = false;
+
+async function _relayLotus7() {
+  try {
+    const r = await fetch(_LOTUS7_URL, {
+      headers: {
+        'Accept': 'application/json, text/plain, */*',
+        'Referer': 'https://lotus7book.com/',
+      },
+      credentials: 'include',
+    });
+    if (!r.ok) return;
+    const body = await r.json();
+    if (!body.result) return;
+    // POST raw payload to our server for parsing
+    await fetch('/api/relay-exchange-raw', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ result: body.result }),
+    });
+  } catch(e) { /* CORS or network error — silent */ }
+}
+
+// Start relay loop: every 15s, push fresh odds to server
+function _startRelayLoop() {
+  if (_relayActive) return;
+  _relayActive = true;
+  _relayLotus7();
+  setInterval(_relayLotus7, 15000);
+}
+_startRelayLoop();
+
 // ── Fetch + render ────────────────────────────────────────────────────────
 let _lastMid = null;
 

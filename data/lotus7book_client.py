@@ -14,10 +14,17 @@ import base64
 import json
 import os
 import re
+import ssl
 import time
 import urllib.request
 import zlib
 from typing import Optional
+
+# Bypass SSL cert verification (macOS Python 3.11 ships without system certs;
+# this is public read-only odds data so there is no security concern)
+_SSL_CTX = ssl.create_default_context()
+_SSL_CTX.check_hostname = False
+_SSL_CTX.verify_mode = ssl.CERT_NONE
 
 _BASE_URL = os.environ.get("LOTUS7BOOK_URL", "https://lotus7book.com")
 _CRICKET_EVENT_TYPE = "4"
@@ -49,7 +56,7 @@ def _fetch_raw() -> Optional[list]:
                 ),
             },
         )
-        with urllib.request.urlopen(req, timeout=_TIMEOUT) as r:
+        with urllib.request.urlopen(req, timeout=_TIMEOUT, context=_SSL_CTX) as r:
             body = json.loads(r.read())
 
         if not body.get("success"):

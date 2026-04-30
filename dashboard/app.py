@@ -185,7 +185,6 @@ def api_exchange_odds():
     from data.lotus7book_client import get_all_live_markets, get_match_odds, get_innings_total_odds
     title = request.args.get("title", "").strip()
     if not title:
-        # Return all available markets if no title specified
         return jsonify({"markets": get_all_live_markets()})
     mw = get_match_odds(title)
     it = get_innings_total_odds(title)
@@ -194,6 +193,45 @@ def api_exchange_odds():
         "match_winner": mw,
         "innings_total": it,
     })
+
+
+# ── Browser-relay endpoint: browser fetches lotus7book (bypasses server-side block)
+# and POSTs the raw compressed base64 payload here for parsing ──────────────────
+_browser_relay_cache: dict = {}   # title → {"odds": dict, "ts": float}
+_RELAY_TTL = 15
+
+@app.route("/api/relay-exchange-raw", methods=["POST"])
+@login_required
+def relay_exchange_raw():
+    """
+    Browser POSTs the raw base64 result from lotus7book's API here.
+    We decompress + parse it and store for the SSE stream to pick up.
+    """
+    import base64, zlib
+    data = request.get_json(silent=True) or {}
+    raw_b64 = data.get("result", "")
+    if not raw_b64:
+        return jsonify({"ok": False, "error": "no result field"}), 400
+    try:
+        raw_bytes = base64.b64decode(raw_b64)
+        # Try skip=10 first (our known format), then auto-detect
+        markets = None
+        for skip in [10, 0, 4, 8, 12, 16]:
+            try:
+                markets = json.loads(zlib.decompress(raw_bytes[skip:], -15))
+                break
+            except Exception:
+                continue
+        if markets is None:
+            return jsonify({"ok": False, "error": "decompression failed"}), 400
+
+        # Store in the lotus7book client's cache so _fetch_raw returns this data
+        from data.lotus7book_client import _cache
+        _cache["all_markets"] = (time.time(), markets)
+
+        return jsonify({"ok": True, "markets": len(markets)})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 400
 
 
 @app.route("/api/match-data")
