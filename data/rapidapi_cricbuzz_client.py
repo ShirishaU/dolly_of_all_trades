@@ -110,6 +110,13 @@ def _normalise(info: dict, score: dict, series_name: str) -> dict:
         except Exception:
             pass
 
+    # Detect completion from status text when state field lags behind
+    status_lo = status.lower()
+    match_ended = (
+        state in ("Complete", "Abandon")
+        or any(x in status_lo for x in ("won by", "match tied", "no result", "abandoned", "cancelled"))
+    )
+
     return {
         "id":           match_id,
         "matchId":      match_id,
@@ -124,8 +131,8 @@ def _normalise(info: dict, score: dict, series_name: str) -> dict:
         "venue":        venue.get("ground", ""),
         "city":         venue.get("city", ""),
         "dateTimeGMT":  date_str,
-        "matchStarted": state not in ("", "Preview"),
-        "matchEnded":   state in ("Complete", "Abandon"),
+        "matchStarted": state not in ("", "Preview") or match_ended,
+        "matchEnded":   match_ended,
         "status":       status,
         "overview":     state.lower(),
         "liveScore":    live_score,
