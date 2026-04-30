@@ -40,11 +40,44 @@
   .league-chip { background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; font-size: 10px; color: var(--accent); white-space: nowrap; }
 
   /* ── Page body ───────────────────────────────────────────────────────── */
-  .page { max-width: 900px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .page {
+    max-width: 1440px; margin: 0 auto; padding: 16px 20px;
+    display: grid;
+    grid-template-columns: 58% 42%;
+    grid-template-areas:
+      "pg-status  pg-status"
+      "pg-left    pg-right"
+      "pg-bottom  pg-bottom";
+    gap: 14px;
+    align-items: start;
+  }
+  #status-bar  { grid-area: pg-status; }
+  .col-left    { grid-area: pg-left;   display: flex; flex-direction: column; gap: 14px; }
+  .col-right   { grid-area: pg-right;  display: flex; flex-direction: column; gap: 14px; }
+  .col-bottom  { grid-area: pg-bottom; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
 
   /* ── Cards ───────────────────────────────────────────────────────────── */
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
-  .card-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 12px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px;
+  }
+  .card-title {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1.2px; color: var(--muted); margin-bottom: 14px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .card-title::before {
+    content: ''; display: inline-block; width: 3px; height: 12px;
+    background: var(--accent); border-radius: 2px; flex-shrink: 0;
+  }
+  /* override accent bar colour per card type */
+  #win-card  .card-title::before { background: var(--green); }
+  #exch-card .card-title::before { background: #f59e0b; }
+  #bet-card  .card-title::before { background: var(--accent); }
+  #proj-card .card-title::before { background: var(--purple); }
+  #score-card .card-title::before { background: var(--accent); }
+  #bbb-card  .card-title::before { background: var(--muted); }
+  #adj-card  .card-title::before { background: var(--yellow); }
 
   /* ── Status bar ──────────────────────────────────────────────────────── */
   #status-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 11px; color: var(--text); text-align: center; }
@@ -197,27 +230,31 @@
   #refresh-badge { position: fixed; bottom: 16px; right: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 6px 12px; font-size: 10px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
   .rb-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
 
+  @media (max-width: 1024px) {
+    .page {
+      grid-template-columns: 1fr 1fr;
+      padding: 12px;
+    }
+  }
+
   @media (max-width: 768px) {
     .topbar { padding: 10px 12px; gap: 8px; }
     .topbar-title { font-size: 12px; }
     .league-chip  { display: none; }
-    .page { padding: 10px; gap: 10px; }
+    .page {
+      grid-template-columns: 1fr;
+      grid-template-areas: "pg-status" "pg-left" "pg-right" "pg-bottom";
+      padding: 10px; gap: 10px;
+    }
+    .col-bottom { grid-template-columns: 1fr; }
     .card { padding: 12px; }
-
-    /* Win probability */
     .wp-team { width: 70px; }
     .wp-pct  { font-size: 20px; }
     .wp-name { font-size: 10px; }
-
-    /* Projection numbers */
     .proj-mid { font-size: 32px; }
     .proj-low, .proj-high { font-size: 20px; }
     .pt-pct { font-size: 20px; }
-
-    /* Signal grid: single column */
     .signal-grid { grid-template-columns: 1fr; }
-
-    /* Scrollbar hidden */
     ::-webkit-scrollbar { width: 0; }
   }
 
@@ -250,172 +287,177 @@
 <!-- Main content (hidden until loaded) -->
 <div class="page" id="main" style="display:none">
 
-  <!-- Status bar -->
+  <!-- Status bar — full width -->
   <div id="status-bar"></div>
 
-  <!-- WIN PROBABILITY -->
-  <div class="card" id="win-card">
-    <div class="card-title">Win Probability</div>
-    <div class="wp-row">
-      <div class="wp-team">
-        <div class="wp-name" id="wp-t1">—</div>
-        <div class="wp-pct green" id="wp-p1">—</div>
-      </div>
-      <div class="wp-bar">
-        <div class="wp-fill-g" id="wp-f1" style="width:50%"></div>
-        <div class="wp-fill-r" id="wp-f2" style="width:50%"></div>
-      </div>
-      <div class="wp-team right">
-        <div class="wp-name" id="wp-t2">—</div>
-        <div class="wp-pct red" id="wp-p2">—</div>
-      </div>
-    </div>
-    <div class="wp-note" id="wp-note"></div>
-    <!-- Key reasons driving the probability -->
-    <div id="wp-reasons" style="display:none; margin-top:12px; display:flex; flex-direction:column; gap:6px;"></div>
-    <!-- Pre-toss scenarios -->
-    <div id="pt-block" style="display:none">
-      <div class="pt-badge">⏳ Toss Pending — Two Scenarios</div>
-      <div class="pt-grid">
-        <div class="pt-cell" id="pt-cell-a">
-          <div class="pt-header" id="pt-hdr-a">—</div>
-          <div class="pt-pct" id="pt-pct-a">—</div>
-          <div class="pt-sub" id="pt-sub-a">—</div>
+  <!-- LEFT COLUMN: Trading decisions -->
+  <div class="col-left">
+
+    <!-- WIN PROBABILITY -->
+    <div class="card" id="win-card">
+      <div class="card-title">Win Probability</div>
+      <div class="wp-row">
+        <div class="wp-team">
+          <div class="wp-name" id="wp-t1">—</div>
+          <div class="wp-pct green" id="wp-p1">—</div>
         </div>
-        <div class="pt-cell" id="pt-cell-b">
-          <div class="pt-header" id="pt-hdr-b">—</div>
-          <div class="pt-pct" id="pt-pct-b">—</div>
-          <div class="pt-sub" id="pt-sub-b">—</div>
+        <div class="wp-bar">
+          <div class="wp-fill-g" id="wp-f1" style="width:50%"></div>
+          <div class="wp-fill-r" id="wp-f2" style="width:50%"></div>
+        </div>
+        <div class="wp-team right">
+          <div class="wp-name" id="wp-t2">—</div>
+          <div class="wp-pct red" id="wp-p2">—</div>
         </div>
       </div>
-      <div class="pt-footer">Probabilities reflect venue history, home advantage &amp; dew factor for each batting order. Updates automatically when toss is decided.</div>
+      <div class="wp-note" id="wp-note"></div>
+      <div id="wp-reasons" style="display:none; margin-top:12px; display:flex; flex-direction:column; gap:6px;"></div>
+      <div id="pt-block" style="display:none">
+        <div class="pt-badge">⏳ Toss Pending — Two Scenarios</div>
+        <div class="pt-grid">
+          <div class="pt-cell" id="pt-cell-a">
+            <div class="pt-header" id="pt-hdr-a">—</div>
+            <div class="pt-pct" id="pt-pct-a">—</div>
+            <div class="pt-sub" id="pt-sub-a">—</div>
+          </div>
+          <div class="pt-cell" id="pt-cell-b">
+            <div class="pt-header" id="pt-hdr-b">—</div>
+            <div class="pt-pct" id="pt-pct-b">—</div>
+            <div class="pt-sub" id="pt-sub-b">—</div>
+          </div>
+        </div>
+        <div class="pt-footer">Probabilities reflect venue history, home advantage &amp; dew factor for each batting order. Updates automatically when toss is decided.</div>
+      </div>
     </div>
+
+    <!-- EXCHANGE ODDS (lotus7book) — always visible -->
+    <div class="card" id="exch-card">
+      <div class="card-title">Live Exchange Odds &nbsp;<span id="exch-source" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--green);font-size:9px"></span></div>
+      <div id="exch-body"><div style="color:var(--muted);font-size:11px;text-align:center;padding:8px 0">Waiting for exchange data…</div></div>
+    </div>
+
+    <!-- BETTING SIGNALS -->
+    <div class="card" id="bet-card" style="display:none">
+      <div class="card-title">Innings Total Signals &nbsp;<span id="bet-league" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)"></span></div>
+      <div class="signal-grid" id="bet-signals"></div>
+      <div style="font-size:10px;color:var(--muted);margin-top:10px;text-align:center" id="bet-note"></div>
+    </div>
+
+    <!-- ENTRY ALERTS for this match -->
+    <div id="match-alert-banner" style="display:none;background:#0d1f0d;border:1px solid var(--green);border-radius:10px;overflow:hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px 4px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--green)">
+        ⚡ ENTRY ALERTS
+        <span id="match-alert-count" style="background:var(--green);color:#000;padding:1px 7px;border-radius:10px;font-size:10px"></span>
+      </div>
+      <div id="match-alert-list"></div>
+    </div>
+
   </div>
 
-  <!-- INNINGS PROJECTION -->
-  <div class="card" id="proj-card">
-    <div class="card-title">1st Innings Projection &nbsp;<span id="proj-venue" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)"></span></div>
-    <div class="proj-big">
-      <span class="proj-low" id="proj-low">—</span>
-      <span class="proj-dash">◂</span>
-      <span class="proj-mid" id="proj-mid">—</span>
-      <span class="proj-dash">►</span>
-      <span class="proj-high" id="proj-high">—</span>
-    </div>
-    <div class="proj-meta">
-      <div class="pm-box">
-        <div class="pm-val" id="proj-conf" style="color:var(--green)">—</div>
-        <div class="pm-lbl">Model Confidence</div>
-      </div>
-      <div class="pm-box">
-        <div class="pm-val" id="proj-err" style="color:var(--yellow)">—</div>
-        <div class="pm-lbl">Error Band</div>
-      </div>
-      <div class="pm-box">
-        <div class="pm-val" id="proj-league" style="color:var(--accent)">—</div>
-        <div class="pm-lbl">League</div>
-      </div>
-    </div>
-  </div>
+  <!-- RIGHT COLUMN: Live match data -->
+  <div class="col-right">
 
-  <!-- LIVE SCORECARD (shown when match is in play) -->
-  <div class="card" id="score-card" style="display:none">
-    <div class="card-title">Live Scorecard</div>
-    <div class="score-big">
-      <div class="score-runs" id="sc-score">—</div>
-      <div class="score-detail" id="sc-detail">—</div>
-      <div class="score-rr" id="sc-rr"></div>
-    </div>
-    <!-- Chase progress bar (2nd innings only) -->
-    <div id="chase-block" style="display:none">
-      <div class="chase-bar-wrap">
-        <div class="chase-bar"><div class="chase-fill" id="chase-fill" style="width:0%"></div></div>
-        <div class="chase-meta">
-          <span id="chase-need">—</span>
-          <span id="chase-rrr">—</span>
+    <!-- INNINGS PROJECTION -->
+    <div class="card" id="proj-card">
+      <div class="card-title">1st Innings Projection &nbsp;<span id="proj-venue" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)"></span></div>
+      <div class="proj-big">
+        <span class="proj-low" id="proj-low">—</span>
+        <span class="proj-dash">◂</span>
+        <span class="proj-mid" id="proj-mid">—</span>
+        <span class="proj-dash">►</span>
+        <span class="proj-high" id="proj-high">—</span>
+      </div>
+      <div class="proj-meta">
+        <div class="pm-box">
+          <div class="pm-val" id="proj-conf" style="color:var(--green)">—</div>
+          <div class="pm-lbl">Model Confidence</div>
+        </div>
+        <div class="pm-box">
+          <div class="pm-val" id="proj-err" style="color:var(--yellow)">—</div>
+          <div class="pm-lbl">Error Band</div>
+        </div>
+        <div class="pm-box">
+          <div class="pm-val" id="proj-league" style="color:var(--accent)">—</div>
+          <div class="pm-lbl">League</div>
         </div>
       </div>
     </div>
-    <!-- Players -->
-    <div class="score-grid">
-      <div>
-        <div class="section-head">Batting</div>
-        <div id="batters-list"></div>
+
+    <!-- LIVE SCORECARD -->
+    <div class="card" id="score-card" style="display:none">
+      <div class="card-title">Live Scorecard</div>
+      <div class="score-big">
+        <div class="score-runs" id="sc-score">—</div>
+        <div class="score-detail" id="sc-detail">—</div>
+        <div class="score-rr" id="sc-rr"></div>
       </div>
-      <div>
-        <div class="section-head">Bowling</div>
-        <div id="bowlers-list"></div>
+      <div id="chase-block" style="display:none">
+        <div class="chase-bar-wrap">
+          <div class="chase-bar"><div class="chase-fill" id="chase-fill" style="width:0%"></div></div>
+          <div class="chase-meta">
+            <span id="chase-need">—</span>
+            <span id="chase-rrr">—</span>
+          </div>
+        </div>
+      </div>
+      <div class="score-grid">
+        <div>
+          <div class="section-head">Batting</div>
+          <div id="batters-list"></div>
+        </div>
+        <div>
+          <div class="section-head">Bowling</div>
+          <div id="bowlers-list"></div>
+        </div>
       </div>
     </div>
-  </div>
 
-  <!-- BALL BY BALL -->
-  <div class="card" id="bbb-card" style="display:none">
-    <div class="card-title">Ball by Ball</div>
-    <div id="bbb-content"></div>
-  </div>
-
-  <!-- PROJECTION BREAKDOWN -->
-  <div class="card" id="adj-card" style="display:none">
-    <div class="card-title">Projection Breakdown</div>
-    <div id="adj-list"></div>
-  </div>
-
-  <!-- MODEL INTELLIGENCE -->
-  <div class="card">
-    <div class="card-title">🧠 Model Intelligence</div>
-
-    <div id="mi-venue-section" style="display:none">
-      <div class="mi-title">Venue Profile</div>
-      <div id="mi-tags"></div>
-      <div class="stat-grid" id="mi-stat-grid"></div>
-      <div class="venue-note" id="mi-notes"></div>
+    <!-- BALL BY BALL -->
+    <div class="card" id="bbb-card" style="display:none">
+      <div class="card-title">Ball by Ball</div>
+      <div id="bbb-content"></div>
     </div>
 
-    <div id="mi-phase-section" style="display:none" class="mi-section">
-      <div class="mi-title">Phase Averages — <span id="mi-league" style="color:var(--accent)"></span> (3-year data)</div>
-      <div class="phase-row" id="mi-phases"></div>
-    </div>
-
-    <div id="mi-ha-section" style="display:none" class="mi-section">
-      <div class="mi-title">Home Advantage Analysis</div>
-      <table class="ha-table">
-        <thead><tr><th>Scenario</th><th>Old Model</th><th>Backtest Data</th><th>Impact</th></tr></thead>
-        <tbody id="mi-ha-body"></tbody>
-      </table>
-      <div class="toss-note" id="mi-toss-note"></div>
-      <div style="font-size:9px;color:var(--muted);text-align:right;margin-top:6px" id="mi-sample"></div>
-    </div>
-
-    <div id="mi-empty" style="color:var(--muted);font-size:11px;padding:8px 0">
-      Model data not available yet. Open once a match is confirmed.
-    </div>
   </div>
 
-  <!-- EXCHANGE ODDS (lotus7book) — always visible, updates when data arrives -->
-  <div class="card" id="exch-card">
-    <div class="card-title">Live Exchange Odds &nbsp;<span id="exch-source" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--green);font-size:9px"></span></div>
-    <div id="exch-body"><div style="color:var(--muted);font-size:11px;text-align:center;padding:8px 0">Waiting for exchange data…</div></div>
-  </div>
+  <!-- BOTTOM ROW: Deep analysis (full width) -->
+  <div class="col-bottom">
 
-  <!-- ENTRY ALERTS for this match -->
-  <div id="match-alert-banner" style="display:none;background:#0d1f0d;border:1px solid var(--green);border-radius:10px;overflow:hidden;margin-bottom:0">
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px 4px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--green)">
-      ⚡ ENTRY ALERTS
-      <span id="match-alert-count" style="background:var(--green);color:#000;padding:1px 7px;border-radius:10px;font-size:10px"></span>
+    <!-- PROJECTION BREAKDOWN -->
+    <div class="card" id="adj-card" style="display:none">
+      <div class="card-title">Projection Breakdown</div>
+      <div id="adj-list"></div>
     </div>
-    <div id="match-alert-list"></div>
+
+    <!-- MODEL INTELLIGENCE -->
+    <div class="card">
+      <div class="card-title">🧠 Model Intelligence</div>
+      <div id="mi-venue-section" style="display:none">
+        <div class="mi-title">Venue Profile</div>
+        <div id="mi-tags"></div>
+        <div class="stat-grid" id="mi-stat-grid"></div>
+        <div class="venue-note" id="mi-notes"></div>
+      </div>
+      <div id="mi-phase-section" style="display:none" class="mi-section">
+        <div class="mi-title">Phase Averages — <span id="mi-league" style="color:var(--accent)"></span> (3-year data)</div>
+        <div class="phase-row" id="mi-phases"></div>
+      </div>
+      <div id="mi-ha-section" style="display:none" class="mi-section">
+        <div class="mi-title">Home Advantage Analysis</div>
+        <table class="ha-table">
+          <thead><tr><th>Scenario</th><th>Old Model</th><th>Backtest Data</th><th>Impact</th></tr></thead>
+          <tbody id="mi-ha-body"></tbody>
+        </table>
+        <div class="toss-note" id="mi-toss-note"></div>
+        <div style="font-size:9px;color:var(--muted);text-align:right;margin-top:6px" id="mi-sample"></div>
+      </div>
+      <div id="mi-empty" style="color:var(--muted);font-size:11px;padding:8px 0">
+        Model data not available yet. Open once a match is confirmed.
+      </div>
+    </div>
+
   </div>
 
-  <!-- BETTING SIGNALS -->
-  <div class="card" id="bet-card" style="display:none">
-    <div class="card-title">Innings Total Signals &nbsp;<span id="bet-league" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)"></span></div>
-    <div class="signal-grid" id="bet-signals"></div>
-    <div style="font-size:10px;color:var(--muted);margin-top:10px;text-align:center" id="bet-note"></div>
-  </div>
-
-  <!-- Refresh -->
-  <div style="height:60px"></div>
 </div>
 
 <div id="refresh-badge">
@@ -442,7 +484,7 @@ async function loadMatch() {
     if (!r.ok) { showError('Match not found'); return; }
     const m = await r.json();
     document.getElementById('loading').style.display = 'none';
-    document.getElementById('main').style.display    = 'flex';
+    document.getElementById('main').style.display    = 'grid';
     renderAll(m);
     document.getElementById('rb-text').textContent = 'Live · ' + new Date().toLocaleTimeString();
   } catch(e) {
