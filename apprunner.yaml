@@ -1,0 +1,24 @@
+version: 1.0
+runtime: python311
+
+build:
+  commands:
+    build:
+      - pip install -r requirements.txt
+
+run:
+  command: python3 dashboard/app.py
+  network:
+    port: 8080
+    env: PORT
+  env:
+    - name: PORT
+      value: "8080"
+    - name: FLASK_ENV
+      value: production
+  # Secrets — set these in App Runner console under "Environment variables"
+  # Do NOT put actual values here (this file is in git):
+  #   APP_USERNAME   → your login username
+  #   APP_PASSWORD   → your login password
+  #   FLASK_SECRET_KEY → a long random string (generate with: python3 -c "import secrets; print(secrets.token_hex(32))")
+  #   CRICAPI_KEY    → from cricapi.com

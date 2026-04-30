@@ -7,30 +7,72 @@ Run with:
 Then open: http://localhost:5050
 """
 import json
+import os
 import time
 import urllib.request
 from datetime import datetime
+from functools import wraps
 from pathlib import Path
 from typing import Optional
 
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from flask import Flask, render_template, Response, request
+from flask import (Flask, render_template, Response, request,
+                   redirect, url_for, session, flash)
 from dashboard.state import get as get_state
 from learning.trade_logger import get_trades, get_total_trade_count, get_all_completed_trades
 
 app = Flask(__name__, template_folder="templates")
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dolly-dev-secret-change-in-prod")
+
+# ── Auth credentials — set these as env vars in AWS, never hardcode ────────
+_APP_USER = os.environ.get("APP_USERNAME", "siri2026")
+_APP_PASS = os.environ.get("APP_PASSWORD", "Shirisha@2026")
+
+
+def login_required(f):
+    """Decorator: redirect to /login if not authenticated."""
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if not session.get("logged_in"):
+            return redirect(url_for("login", next=request.path))
+        return f(*args, **kwargs)
+    return decorated
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    error = None
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        if username == _APP_USER and password == _APP_PASS:
+            session.permanent = False
+            session["logged_in"] = True
+            session["user"] = username
+            next_page = request.args.get("next") or url_for("index")
+            return redirect(next_page)
+        error = "Invalid username or password."
+    return render_template("login.html", error=error)
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
 
 
 # ── REST endpoints (polled by JS as fallback) ──────────────────────────────
 
 @app.route("/")
+@login_required
 def index():
     return render_template("index.html")
 
 
 @app.route("/api/state")
+@login_required
 def api_state():
     state = get_state()
     # Enrich with fresh DB stats
@@ -40,26 +82,31 @@ def api_state():
 
 
 @app.route("/api/stats")
+@login_required
 def api_stats():
     return jsonify(_build_stats())
 
 
 @app.route("/api/trades")
+@login_required
 def api_trades():
     return jsonify(_recent_trades())
 
 
 @app.route("/api/all_matches")
+@login_required
 def api_all_matches():
     return jsonify(_fetch_all_matches())
 
 
 @app.route("/backtest")
+@login_required
 def backtest_page():
     return render_template("backtest.html")
 
 
 @app.route("/api/backtest/run")
+@login_required
 def api_backtest_run():
     from learning.backtester import run_backtest, summarise
     max_m  = int(request.args.get("max", 500))
@@ -83,6 +130,7 @@ def _save_backtest(data: dict):
 
 
 @app.route("/api/backtest/download")
+@login_required
 def api_backtest_download():
     """Trigger a fresh cricsheet download in the background."""
     import threading
@@ -97,6 +145,7 @@ def api_backtest_download():
 
 
 @app.route("/api/backtest/saved")
+@login_required
 def api_backtest_saved():
     from pathlib import Path as P
     p = P(__file__).parent.parent / "database" / "backtest.json"
@@ -109,11 +158,13 @@ def api_backtest_saved():
 # ── SSE stream — pushes full state every 2 seconds ────────────────────────
 
 @app.route("/match")
+@login_required
 def match_page():
     return render_template("match.html")
 
 
 @app.route("/api/match-data")
+@login_required
 def api_match_data():
     from flask import request as req
     title = req.args.get("title", "").strip()
@@ -125,6 +176,7 @@ def api_match_data():
 
 
 @app.route("/stream")
+@login_required
 def stream():
     def event_stream():
         while True:
