@@ -486,22 +486,26 @@ function _showExchConnectBtn() {
   if (!body) return;
   body.innerHTML = `
     <div style="text-align:center;padding:10px 0">
-      <div style="color:var(--muted);font-size:11px;margin-bottom:10px">
-        Exchange not connected — needs one-time admin setup
+      <div style="color:var(--muted);font-size:11px;margin-bottom:6px">
+        Exchange not connected
       </div>
-      <button onclick="showExchConnect()" style="background:rgba(248,130,52,.15);border:1px solid #f88234;color:#f88234;border-radius:6px;padding:6px 16px;font-size:11px;font-weight:700;font-family:inherit;cursor:pointer;letter-spacing:.5px">
-        🔗 Connect Exchange (admin only)
+      <div style="color:var(--muted);font-size:10px;margin-bottom:10px;line-height:1.5">
+        Recommended: set <code style="background:rgba(255,255,255,.06);padding:1px 4px;border-radius:3px">BETFAIR_APP_KEY</code> / <code style="background:rgba(255,255,255,.06);padding:1px 4px;border-radius:3px">BETFAIR_USERNAME</code> / <code style="background:rgba(255,255,255,.06);padding:1px 4px;border-radius:3px">BETFAIR_PASSWORD</code> env vars<br>
+        (free delayed key at <a href="https://developer.betfair.com" target="_blank" style="color:#f88234">developer.betfair.com</a>)
+      </div>
+      <button onclick="showExchConnect()" style="background:rgba(248,130,52,.15);border:1px solid #f88234;color:#f88234;border-radius:6px;padding:6px 14px;font-size:10px;font-weight:700;font-family:inherit;cursor:pointer;letter-spacing:.5px">
+        🔗 Connect via cookies (fallback)
       </button>
     </div>`;
 }
 
 function showExchConnect() {
   const cookies = prompt(
-    'One-time admin setup — everyone on this server will get live odds.\n\n' +
+    'Fallback: paste lotus7book browser cookies.\n\n' +
     '1. Open lotus7book.com in this browser and log in\n' +
     '2. Press F12 → Network tab → click any request to lotus7book.com\n' +
     '3. Scroll to Request Headers → find the "cookie:" line\n' +
-    '4. Copy that full value and paste it below:'
+    '4. Copy the full value and paste below:'
   );
   if (!cookies || !cookies.trim()) return;
   fetch('/api/set-lotus7-cookies', {
@@ -511,7 +515,7 @@ function showExchConnect() {
   }).then(r => r.json()).then(d => {
     if (d.ok) {
       document.getElementById('exch-body').innerHTML =
-        '<div style="color:var(--green);font-size:11px;text-align:center;padding:8px 0">✓ Connected — live odds will appear within 15s</div>';
+        '<div style="color:var(--green);font-size:11px;text-align:center;padding:8px 0">✓ Connected — live odds will appear within 30s</div>';
     }
   });
 }

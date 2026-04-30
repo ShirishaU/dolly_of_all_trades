@@ -197,25 +197,33 @@ def set_lotus7_cookies():
 @app.route("/api/lotus7-status")
 @login_required
 def lotus7_status():
-    from data.lotus7book_client import has_cookies
-    return jsonify({"connected": has_cookies()})
+    try:
+        from data.betfair_client import is_configured as bf_ok
+        if bf_ok():
+            return jsonify({"connected": True, "source": "betfair"})
+    except Exception:
+        pass
+    try:
+        from data.lotus7book_client import has_cookies
+        connected = has_cookies()
+        return jsonify({"connected": connected, "source": "lotus7book" if connected else "none"})
+    except Exception:
+        return jsonify({"connected": False, "source": "none"})
 
 
 @app.route("/api/exchange-odds")
 @login_required
 def api_exchange_odds():
-    """Return live exchange odds from lotus7book for a match title."""
-    from data.lotus7book_client import get_all_live_markets, get_match_odds, get_innings_total_odds
+    """Return live exchange odds for a match title (Betfair or lotus7book)."""
     title = request.args.get("title", "").strip()
     if not title:
-        return jsonify({"markets": get_all_live_markets()})
-    mw = get_match_odds(title)
-    it = get_innings_total_odds(title)
-    return jsonify({
-        "title": title,
-        "match_winner": mw,
-        "innings_total": it,
-    })
+        try:
+            from data.lotus7book_client import get_all_live_markets
+            return jsonify({"markets": get_all_live_markets()})
+        except Exception:
+            return jsonify({"markets": []})
+    odds = _fetch_exchange_odds(title)
+    return jsonify({"title": title, "odds": odds})
 
 
 # ── Browser-relay endpoint: browser fetches lotus7book (bypasses server-side block)
@@ -1114,33 +1122,71 @@ def _attach_projection(m: dict) -> dict:
     return m
 
 
-_lotus7_cache: dict = {}   # title → {"odds": dict, "ts": float}
-_LOTUS7_TTL = 15           # seconds — exchange odds move fast
+_exchange_cache: dict = {}   # title → {"odds": dict, "ts": float}
+_EXCHANGE_TTL = 30           # seconds — Betfair delayed data; lotus7book 15s but 30s is fine
+
+# Betfair legacy cache for innings line (kept for backward compat)
+_betfair_cache: dict = {}   # title → {"line": float, "ts": float}
 
 
-def _fetch_lotus7_odds(title: str) -> Optional[dict]:
-    """Fetch live exchange odds from lotus7book for a match title. Cached 15s."""
+def _fetch_exchange_odds(title: str) -> Optional[dict]:
+    """
+    Fetch live exchange odds.  Priority:
+      1. Betfair API (if BETFAIR_APP_KEY / USERNAME / PASSWORD are set)
+      2. lotus7book (if admin has pasted browser cookies)
+      3. None (dashboard shows connect prompt)
+    Result is cached 30 s.
+    """
     try:
-        from data.lotus7book_client import get_match_odds, get_innings_total_odds
         now = time.time()
-        cached = _lotus7_cache.get(title)
-        if cached and now - cached["ts"] < _LOTUS7_TTL:
+        cached = _exchange_cache.get(title)
+        if cached and now - cached["ts"] < _EXCHANGE_TTL:
             return cached["odds"]
-        odds = get_match_odds(title)
-        if odds:
-            odds["source"] = "lotus7book"
-            it = get_innings_total_odds(title)
-            if it:
-                odds["innings_line"] = it["line"]
-                odds["yes_price"]    = it["yes_price"]
-                odds["no_price"]     = it["no_price"]
-        _lotus7_cache[title] = {"odds": odds, "ts": now}
+
+        odds = None
+
+        # ── 1. Betfair Exchange API ──────────────────────────────────────────
+        try:
+            from data.betfair_client import get_match_odds as bf_match, \
+                get_innings_total_odds as bf_innings, is_configured
+            if is_configured():
+                odds = bf_match(title)
+                if odds:
+                    it = bf_innings(title)
+                    if it:
+                        odds["innings_line"] = it["line"]
+                        odds["yes_price"]    = it["yes_price"]
+                        odds["no_price"]     = it["no_price"]
+        except Exception:
+            pass
+
+        # ── 2. lotus7book (cookie-based) ────────────────────────────────────
+        if odds is None:
+            try:
+                from data.lotus7book_client import get_match_odds as l7_match, \
+                    get_innings_total_odds as l7_innings
+                odds = l7_match(title)
+                if odds:
+                    odds["source"] = "lotus7book"
+                    it = l7_innings(title)
+                    if it:
+                        odds["innings_line"] = it["line"]
+                        odds["yes_price"]    = it["yes_price"]
+                        odds["no_price"]     = it["no_price"]
+            except Exception:
+                pass
+
+        _exchange_cache[title] = {"odds": odds, "ts": now}
         return odds
     except Exception:
         return None
 
 
-_betfair_cache: dict = {}   # title → {"line": float, "ts": float}
+# Keep old name as alias so any existing call-sites still work
+_lotus7_cache = _exchange_cache
+def _fetch_lotus7_odds(title: str) -> Optional[dict]:
+    return _fetch_exchange_odds(title)
+
 
 def _generate_all_alerts(matches: list) -> list:
     """Run entry alerter across all matches and return flat list sorted by urgency."""
@@ -1162,18 +1208,10 @@ def _generate_all_alerts(matches: list) -> list:
 
 
 def _fetch_betfair_line(title: str) -> Optional[float]:
-    """Return Betfair innings total line if credentials are set. Cached 60s."""
+    """Return innings total line from exchange (Betfair or lotus7book). Cached via _exchange_cache."""
     try:
-        from data.betfair_client import get_innings_total_line, is_configured
-        if not is_configured():
-            return None
-        now = time.time()
-        cached = _betfair_cache.get(title)
-        if cached and now - cached["ts"] < 60:
-            return cached["line"]
-        line = get_innings_total_line(title)
-        _betfair_cache[title] = {"line": line, "ts": now}
-        return line
+        odds = _fetch_exchange_odds(title)
+        return odds.get("innings_line") if odds else None
     except Exception:
         return None
 

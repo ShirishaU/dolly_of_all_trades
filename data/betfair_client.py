@@ -1,20 +1,23 @@
 """
 Betfair Exchange API client — free Delayed App Key.
-Fetches cricket market odds (innings totals, match winner).
+Fetches cricket match winner + innings total odds (back/lay).
 
-Setup (one-time):
-  1. Create account at https://developer.betfair.com/
-  2. Get a free "Delayed" App Key (no cost, just register)
-  3. Set environment variables:
+Setup (one-time, free):
+  1. Create account at https://www.betfair.com/exchange/plus/
+  2. Visit https://developer.betfair.com/ → My Account → API Access → Create App Key
+  3. Choose "Delayed" (free) — gives ~1 min delayed data, fine for pre-match & in-play signals
+  4. Set environment variables:
        export BETFAIR_APP_KEY=your_delayed_app_key
        export BETFAIR_USERNAME=your_username
        export BETFAIR_PASSWORD=your_password
 
-Delayed key = market odds with ~1 min delay. Fine for pre-match.
-For real-time in-play odds you need a paid subscription.
+Returns the same dict shape as lotus7book_client.get_match_odds() so the dashboard
+can use either source transparently.
 """
 import json
 import os
+import re
+import time
 import urllib.request
 import urllib.parse
 from typing import Optional
@@ -23,18 +26,34 @@ BETFAIR_APP_KEY  = os.environ.get("BETFAIR_APP_KEY", "")
 BETFAIR_USERNAME = os.environ.get("BETFAIR_USERNAME", "")
 BETFAIR_PASSWORD = os.environ.get("BETFAIR_PASSWORD", "")
 
-LOGIN_URL    = "https://identitysso.betfair.com/api/login"
-API_URL      = "https://api.betfair.com/exchange/betting/json-rpc/v1"
-TIMEOUT      = 8
+LOGIN_URL = "https://identitysso-cert.betfair.com/api/login"
+API_URL   = "https://api.betfair.com/exchange/betting/json-rpc/v1"
+TIMEOUT   = 10
+
+CRICKET_EVENT_TYPE_ID = "4"
 
 _session_token: str = ""
+_token_ts: float = 0.0
+_TOKEN_TTL = 3600 * 4  # refresh session every 4 hours
+
+# In-memory cache for expensive API calls
+_market_cache: dict = {}   # event_id → (ts, markets list)
+_odds_cache:   dict = {}   # market_id → (ts, runners dict)
+_MARKET_TTL = 120          # market catalogue cached 2 min
+_ODDS_TTL   = 30           # runner prices cached 30s
 
 
-def login() -> bool:
-    """Log in and cache session token. Returns True on success."""
-    global _session_token
-    if not all([BETFAIR_APP_KEY, BETFAIR_USERNAME, BETFAIR_PASSWORD]):
+def is_configured() -> bool:
+    return bool(BETFAIR_APP_KEY and BETFAIR_USERNAME and BETFAIR_PASSWORD)
+
+
+def _login() -> bool:
+    global _session_token, _token_ts
+    if not is_configured():
         return False
+    # Reuse valid token
+    if _session_token and (time.time() - _token_ts) < _TOKEN_TTL:
+        return True
     try:
         payload = urllib.parse.urlencode({
             "username": BETFAIR_USERNAME,
@@ -42,32 +61,40 @@ def login() -> bool:
         }).encode()
         req = urllib.request.Request(
             LOGIN_URL, data=payload,
-            headers={"X-Application": BETFAIR_APP_KEY,
-                     "Accept": "application/json",
-                     "Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "X-Application": BETFAIR_APP_KEY,
+                "Accept": "application/json",
+                "Content-Type": "application/x-www-form-urlencoded",
+            },
         )
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             resp = json.loads(r.read())
         if resp.get("status") == "SUCCESS":
             _session_token = resp["token"]
+            _token_ts = time.time()
             return True
     except Exception:
         pass
     return False
 
 
-def _rpc(method: str, params: dict) -> Optional[dict]:
-    global _session_token
-    if not _session_token:
-        if not login():
-            return None
-    body = json.dumps([{"jsonrpc":"2.0","method":f"SportsAPING/v1.0/{method}","params":params,"id":1}]).encode()
-    req  = urllib.request.Request(
+def _rpc(method: str, params: dict) -> Optional[list]:
+    if not _login():
+        return None
+    body = json.dumps([{
+        "jsonrpc": "2.0",
+        "method": f"SportsAPING/v1.0/{method}",
+        "params": params,
+        "id": 1,
+    }]).encode()
+    req = urllib.request.Request(
         API_URL, data=body,
-        headers={"X-Application": BETFAIR_APP_KEY,
-                 "X-Authentication": _session_token,
-                 "Content-Type": "application/json",
-                 "Accept": "application/json"},
+        headers={
+            "X-Application": BETFAIR_APP_KEY,
+            "X-Authentication": _session_token,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
     )
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
@@ -77,82 +104,189 @@ def _rpc(method: str, params: dict) -> Optional[dict]:
         return None
 
 
-# ── Cricket market helpers ─────────────────────────────────────────────────
+def _normalize(name: str) -> str:
+    name = name.lower().strip()
+    name = re.sub(r"\s+", " ", name)
+    name = re.sub(r"\b20\d{2}\b", "", name).strip()
+    return name
 
-CRICKET_EVENT_TYPE_ID = "4"   # Betfair event type ID for cricket
 
-def get_cricket_events(team1: str, team2: str) -> list:
-    """Find Betfair events matching a team name pair."""
+def _fuzzy_match(a: str, b: str) -> bool:
+    """True if two team/event names are likely the same match."""
+    a_n, b_n = _normalize(a), _normalize(b)
+    if a_n == b_n:
+        return True
+    # Check word overlap — 2+ significant words in common
+    a_words = {w for w in a_n.split() if len(w) > 3}
+    b_words = {w for w in b_n.split() if len(w) > 3}
+    return len(a_words & b_words) >= 2
+
+
+def _find_cricket_event(match_title: str) -> Optional[str]:
+    """Find a Betfair event ID for a match title. Returns event_id or None."""
+    # Extract first team name for the text query
+    sep = " vs " if " vs " in match_title else " v "
+    team1 = match_title.split(sep)[0].strip()
+
     result = _rpc("listEvents", {
         "filter": {
             "eventTypeIds": [CRICKET_EVENT_TYPE_ID],
-            "textQuery": f"{team1}",
+            "textQuery": team1,
         }
     })
-    return result or []
+    if not result:
+        return None
+
+    for item in result:
+        event = item.get("event", {})
+        event_name = event.get("name", "")
+        # Try to match both teams
+        if _fuzzy_match(event_name, match_title):
+            return event.get("id")
+
+    return None
 
 
-def get_markets_for_event(event_id: str) -> list:
-    """List all markets for a Betfair event (match odds, innings totals, etc.)."""
+def _get_markets(event_id: str) -> list:
+    """Fetch and cache market catalogue for an event."""
+    cached = _market_cache.get(event_id)
+    if cached and time.time() - cached[0] < _MARKET_TTL:
+        return cached[1]
     result = _rpc("listMarketCatalogue", {
         "filter": {"eventIds": [event_id]},
         "marketProjection": ["MARKET_NAME", "RUNNER_DESCRIPTION", "EVENT"],
-        "maxResults": "20",
+        "maxResults": "30",
     })
-    return result or []
+    markets = result or []
+    _market_cache[event_id] = (time.time(), markets)
+    return markets
 
 
-def get_best_odds(market_id: str) -> Optional[dict]:
-    """
-    Get best available back/lay odds for a market.
-    Returns dict: {runner_name: {"back": float, "lay": float}, ...}
-    """
+def _get_runner_prices(market_id: str) -> dict:
+    """Fetch and cache best back/lay prices for a market's runners."""
+    cached = _odds_cache.get(market_id)
+    if cached and time.time() - cached[0] < _ODDS_TTL:
+        return cached[1]
     result = _rpc("listMarketBook", {
         "marketIds": [market_id],
         "priceProjection": {"priceData": ["EX_BEST_OFFERS"]},
     })
-    if not result:
-        return None
-    book    = result[0]
-    runners = book.get("runners", [])
-    odds    = {}
-    for r in runners:
-        name = r.get("runnerName") or r.get("selectionId", "?")
-        ex   = r.get("ex", {})
-        back = ex.get("availableToBack", [{}])[0].get("price", 0)
-        lay  = ex.get("availableToLay",  [{}])[0].get("price", 0)
-        odds[str(name)] = {"back": back, "lay": lay}
-    return odds
+    runners_out = {}
+    if result:
+        book = result[0]
+        for r in book.get("runners", []):
+            sel_id = str(r.get("selectionId", ""))
+            ex = r.get("ex", {})
+            back_list = ex.get("availableToBack", [])
+            lay_list  = ex.get("availableToLay",  [])
+            runners_out[sel_id] = {
+                "back":      back_list[0].get("price", 0.0) if back_list else 0.0,
+                "back_size": back_list[0].get("size",  0.0) if back_list else 0.0,
+                "lay":       lay_list[0].get("price",  0.0) if lay_list  else 0.0,
+                "lay_size":  lay_list[0].get("size",   0.0) if lay_list  else 0.0,
+            }
+    _odds_cache[market_id] = (time.time(), runners_out)
+    return runners_out
 
 
-def get_innings_total_line(match_title: str) -> Optional[float]:
+def get_match_odds(match_title: str) -> Optional[dict]:
     """
-    Try to find the innings total (runs line) for a match.
-    Returns the over/under line as a float, or None if not found.
-    This is best-effort — Betfair structures vary.
+    Get match winner back/lay odds from Betfair.
+
+    Returns same shape as lotus7book_client.get_match_odds():
+        {
+            "team_a": {"name": str, "back": float, "lay": float, "back_size": float},
+            "team_b": {"name": str, "back": float, "lay": float, "back_size": float},
+            "market_id": str,
+            "market_name": str,
+            "source": "betfair",
+        }
     """
-    team1 = match_title.split(" vs ")[0].strip() if " vs " in match_title else match_title
-    events = get_cricket_events(team1, "")
-    if not events:
+    if not is_configured():
         return None
-    event_id = events[0].get("event", {}).get("id")
+    event_id = _find_cricket_event(match_title)
     if not event_id:
         return None
-    markets = get_markets_for_event(event_id)
-    for mkt in markets:
-        name = mkt.get("marketName", "").lower()
-        if "total runs" in name or "innings runs" in name or "over/under" in name:
-            mid = mkt.get("marketId")
-            odds = get_best_odds(mid)
-            if odds:
-                # The line is often the market name, e.g. "Over/Under 185.5 Runs"
-                import re
-                nm = mkt.get("marketName", "")
-                m  = re.search(r'(\d+\.?\d*)', nm)
-                if m:
-                    return float(m.group(1))
+
+    markets = _get_markets(event_id)
+    match_mkt = None
+    for m in markets:
+        name = m.get("marketName", "").lower()
+        if "match odds" in name or "to win" in name or name == "match":
+            match_mkt = m
+            break
+    if not match_mkt:
+        return None
+
+    market_id   = match_mkt.get("marketId", "")
+    market_name = match_mkt.get("marketName", "")
+    runners_desc = match_mkt.get("runners", [])
+
+    runner_prices = _get_runner_prices(market_id)
+    if not runner_prices:
+        return None
+
+    resolved = []
+    for rd in runners_desc:
+        sel_id = str(rd.get("selectionId", ""))
+        name   = rd.get("runnerName", sel_id)
+        prices = runner_prices.get(sel_id, {"back": 0.0, "lay": 0.0, "back_size": 0.0, "lay_size": 0.0})
+        resolved.append({"name": name, **prices})
+
+    if len(resolved) < 2:
+        return None
+
+    return {
+        "team_a":      resolved[0],
+        "team_b":      resolved[1],
+        "market_id":   market_id,
+        "market_name": market_name,
+        "source":      "betfair",
+    }
+
+
+def get_innings_total_odds(match_title: str) -> Optional[dict]:
+    """
+    Find a Betfair innings total / over-under runs market.
+
+    Returns: {"line": float, "yes_price": float, "no_price": float, "market_name": str}
+    """
+    if not is_configured():
+        return None
+    event_id = _find_cricket_event(match_title)
+    if not event_id:
+        return None
+
+    markets = _get_markets(event_id)
+    for m in markets:
+        name = m.get("marketName", "")
+        name_l = name.lower()
+        if not any(k in name_l for k in ("total runs", "innings runs", "over/under", "runs scored")):
+            continue
+
+        market_id = m.get("marketId", "")
+        runners_desc = m.get("runners", [])
+
+        line_m = re.search(r"(\d+\.?\d*)", name)
+        if not line_m:
+            continue
+        line = float(line_m.group(1))
+
+        runner_prices = _get_runner_prices(market_id)
+        prices_list = []
+        for rd in runners_desc:
+            sel_id = str(rd.get("selectionId", ""))
+            p = runner_prices.get(sel_id, {})
+            prices_list.append(p.get("back", 1.95) or 1.95)
+
+        yes_price = prices_list[0] if prices_list else 1.95
+        no_price  = prices_list[1] if len(prices_list) > 1 else 1.95
+        return {"line": line, "yes_price": yes_price, "no_price": no_price, "market_name": name}
+
     return None
 
 
-def is_configured() -> bool:
-    return bool(BETFAIR_APP_KEY and BETFAIR_USERNAME and BETFAIR_PASSWORD)
+def get_innings_total_line(match_title: str) -> Optional[float]:
+    """Legacy helper used by app.py — returns just the line float."""
+    result = get_innings_total_odds(match_title)
+    return result["line"] if result else None
