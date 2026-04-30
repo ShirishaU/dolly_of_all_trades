@@ -232,8 +232,8 @@ TEAM_HOME_RECORD: Dict[str, Dict] = {
 # These replace LEAGUE_PHASE_AVERAGES for predictions when present.
 # Only include leagues that are currently active / have enough 2026-season matches.
 CURRENT_SEASON_PHASE_AVGS: Dict[str, Dict[str, int]] = {
-    # IPL 2026 — updated Apr 2026 (early season)
-    "IPL": {"pp": 57, "middle": 81, "death": 55},
+    # IPL 2026 — updated May 2026 from 9 completed matches (avg bat-first: 189)
+    "IPL": {"pp": 55, "middle": 79, "death": 53},
     # PSL 2026 — updated Apr 2026
     "PSL": {"pp": 55, "middle": 76, "death": 52},
 }
@@ -261,7 +261,7 @@ LEAGUE_PHASE_AVERAGES: Dict[str, Dict[str, int]] = {
 # Based on backtest in_range_pct: ±20 gives ~47% coverage across all leagues.
 # Widen slightly for high-variance leagues. Used as base before live narrowing.
 PROJ_HALF_WIDTH: Dict[str, int] = {
-    "IPL":        20,
+    "IPL":        28,  # widened May 2026: actual range 75-264 in IPL 2026 (was 20)
     "PSL":        22,   # higher variance (Karachi extremes)
     "T20_BLAST":  22,   # weather makes scores volatile
     "THE_HUNDRED":20,

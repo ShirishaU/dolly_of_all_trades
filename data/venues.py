@@ -32,7 +32,7 @@ class Venue:
 IPL_VENUES = {
     "chinnaswamy": Venue(
         "chinnaswamy", "M. Chinnaswamy Stadium", "Bangalore", "India", "IPL",
-        avg_first_innings=189, avg_low=174, avg_high=204,
+        avg_first_innings=192, avg_low=177, avg_high=207,
         pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
         chase_win_pct=0.61,  # IPL 212-match cricsheet backtest: 11/18 = 61% chase wins
         notes="Short boundaries. High dew. Historically best venue for chasing.",
@@ -46,7 +46,7 @@ IPL_VENUES = {
     ),
     "wankhede": Venue(
         "wankhede", "Wankhede Stadium", "Mumbai", "India", "IPL",
-        avg_first_innings=192, avg_low=177, avg_high=207,
+        avg_first_innings=202, avg_low=187, avg_high=217,
         pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
         chase_win_pct=0.48,  # IPL 212-match cricsheet backtest: 10/21 = 48% (near-neutral, slight bat-first edge)
         notes="Massive dew. MI home fortress.",
@@ -60,14 +60,14 @@ IPL_VENUES = {
     ),
     "ekana": Venue(
         "ekana", "Ekana Cricket Stadium", "Lucknow", "India", "IPL",
-        avg_first_innings=181, avg_low=161, avg_high=201,
+        avg_first_innings=177, avg_low=157, avg_high=197,
         pitch_type="Spin", dew_factor="LOW", swing_risk="NONE",
         chase_win_pct=0.65,  # IPL 212-match backtest: 13/20 = 65% chase wins (dew-heavy night games)
         notes="Recalibrated Apr 2026: true avg 181 (was 176). Chase-dominant (65%) due to night-game dew.",
     ),
     "sawai_mansingh": Venue(
         "sawai_mansingh", "Sawai Mansingh Stadium", "Jaipur", "India", "IPL",
-        avg_first_innings=191, avg_low=176, avg_high=206,
+        avg_first_innings=197, avg_low=182, avg_high=212,
         pitch_type="Spin", dew_factor="MEDIUM", swing_risk="NONE",
         chase_win_pct=0.62,  # IPL 212-match backtest: 10/16 = 62% chase wins
         notes="RR fortress. Moderate dew. Flat pitch. Chase-friendly (62%).",
@@ -89,7 +89,7 @@ IPL_VENUES = {
     ),
     "mullanpur": Venue(
         "mullanpur", "Maharaja Yadavindra Singh Stadium", "Mullanpur", "India", "IPL",
-        avg_first_innings=183, avg_low=163, avg_high=203,
+        avg_first_innings=193, avg_low=173, avg_high=213,
         pitch_type="Variable", dew_factor="MEDIUM", swing_risk="LOW",
         chase_win_pct=0.56,
         notes="Recalibrated Apr 2026: 1284-match dataset shows true avg 183 (was 152). Not a slow venue.",
