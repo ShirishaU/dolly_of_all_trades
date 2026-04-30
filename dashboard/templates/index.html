@@ -2226,6 +2226,32 @@ function _buildMatchRow(m, i) {
        </div>`
     : `<div class="am-proj"><div class="am-proj-label" style="color:var(--muted)">tap for details</div></div>`;
 
+  // Exchange odds row (live matches only)
+  let exchRowHtml = '';
+  if (cls === 'live') {
+    const exo = m.exchange_odds;
+    if (exo && exo.source !== 'default' && (exo.team_a || exo.team_b)) {
+      const bat = (m.batting_team || '').toLowerCase();
+      const taName = (exo.team_a && exo.team_a.name || '').toLowerCase();
+      const taIsBat = taName.split(' ').filter(w=>w.length>3).some(w=>bat.includes(w));
+      const batO  = taIsBat ? exo.team_a : exo.team_b;
+      const bowlO = taIsBat ? exo.team_b : exo.team_a;
+      const bb = batO  && batO.back  > 0 ? batO.back.toFixed(2)  : '—';
+      const bwb = bowlO && bowlO.back > 0 ? bowlO.back.toFixed(2) : '—';
+      const modelPct = Math.round((m.batting_win_prob || 0.5) * 100);
+      const mktPct   = batO && batO.back > 1 ? Math.round(100 / batO.back) : null;
+      const diff     = mktPct ? modelPct - mktPct : 0;
+      const edgeTxt  = Math.abs(diff) >= 4
+        ? `<span style="color:${diff>0?'var(--green)':'var(--red)'};font-weight:700;margin-left:5px">${diff>0?'▲BACK bat':'▼LAY bat'} ${Math.abs(diff)}%</span>` : '';
+      const itTxt = exo.innings_line
+        ? ` · IT ${exo.innings_line}` : '';
+      exchRowHtml = `<div style="font-size:10px;color:var(--muted);margin-top:3px">
+        📊 Bat <span style="color:var(--green);font-weight:700">${bb}</span>
+        Bowl <span style="color:var(--green);font-weight:700">${bwb}</span>${itTxt}${edgeTxt}
+      </div>`;
+    }
+  }
+
   const safeTitle = title.replace(/"/g, '&quot;');
   const safeSeries = series.replace(/"/g, '&quot;');
   return `<div class="am-row${proj ? ' has-proj' : ''}${isNewBall ? ' ball-update' : ''}" data-midx="${i}" data-cls="${cls}">
@@ -2233,6 +2259,7 @@ function _buildMatchRow(m, i) {
       <div class="am-title" title="${safeTitle}">${title}</div>
       <div class="am-series">${safeSeries}</div>
       ${bbbHtml}
+      ${exchRowHtml}
     </div>
     ${projHtml}
     <div class="am-status">${status}</div>
