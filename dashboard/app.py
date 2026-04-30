@@ -1110,4 +1110,5 @@ if __name__ == "__main__":
     port = int(_os.environ.get("PORT", 5050))   # Railway/Render/Heroku inject PORT
     print(f"\n  Dolly of All Trades Dashboard")
     print(f"  Open: http://localhost:{port}\n")
-    app.run(host="0.0.0.0", port=port, debug=False, threaded=True)
+    dev = _os.environ.get("FLASK_ENV", "development") != "production"
+    app.run(host="0.0.0.0", port=port, debug=False, use_reloader=dev, threaded=True)
