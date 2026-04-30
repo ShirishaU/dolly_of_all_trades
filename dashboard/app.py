@@ -197,6 +197,8 @@ def stream():
 
 # ── Helpers ────────────────────────────────────────────────────────────────
 
+_fetch_all_matches_cache: list = []   # stale-data guard: never flash empty on transient errors
+
 def _fetch_all_matches() -> list:
     # ── Primary: local Cricbuzz Node.js server ─────────────────────────────
     try:
@@ -218,44 +220,50 @@ def _fetch_all_matches() -> list:
     try:
         from data.cricapi_client import get_live_matches, is_configured
         if not is_configured():
-            return []
+            return _fetch_all_matches_cache or []
         raw = get_live_matches()
         enriched = []
         for cm in raw:
-            # Normalise CricAPI match object to our internal schema
-            name = cm.get("name", "")
-            teams = name.replace(" vs ", " v ").split(" v ") if " vs " in name or " v " in name else ["", ""]
-            team1 = teams[0].strip() if teams else ""
-            team2 = teams[1].strip() if len(teams) > 1 else ""
-            m = {
-                "id":           cm.get("id", ""),
-                "title":        name,
-                "name":         name,
-                "team1":        {"teamName": team1, "teamSName": team1},
-                "team2":        {"teamName": team2, "teamSName": team2},
-                "seriesName":   cm.get("series_id", ""),
-                "matchType":    cm.get("matchType", "T20"),
-                "venue":        cm.get("venue", ""),
-                "dateTimeGMT":  cm.get("dateTimeGMT", ""),
-                "matchStarted": cm.get("matchStarted", False),
-                "matchEnded":   cm.get("matchEnded", False),
-                "status":       cm.get("status", ""),
-                "liveScore":    "",
-                "tossWinner":   cm.get("tossWinner", ""),
-                "tossChoice":   cm.get("tossChoice", ""),
-                # Score from CricAPI score array
-                "score":        cm.get("score", []),
-                "_source":      "cricapi",
-            }
-            # Skip non-T20 matches
-            if m["matchType"] and m["matchType"].lower() not in ("t20", ""):
+            try:
+                # Normalise CricAPI match object to our internal schema
+                name = cm.get("name", "")
+                teams = name.replace(" vs ", " v ").split(" v ") if " vs " in name or " v " in name else ["", ""]
+                team1 = teams[0].strip() if teams else ""
+                team2 = teams[1].strip() if len(teams) > 1 else ""
+                m = {
+                    "id":           cm.get("id", ""),
+                    "title":        name,
+                    "name":         name,
+                    "team1":        {"teamName": team1, "teamSName": team1},
+                    "team2":        {"teamName": team2, "teamSName": team2},
+                    "seriesName":   cm.get("series_id", ""),
+                    "matchType":    cm.get("matchType", "T20"),
+                    "venue":        cm.get("venue", ""),
+                    "dateTimeGMT":  cm.get("dateTimeGMT", ""),
+                    "matchStarted": cm.get("matchStarted", False),
+                    "matchEnded":   cm.get("matchEnded", False),
+                    "status":       cm.get("status", ""),
+                    "liveScore":    "",
+                    "tossWinner":   cm.get("tossWinner", ""),
+                    "tossChoice":   cm.get("tossChoice", ""),
+                    # Score from CricAPI score array
+                    "score":        cm.get("score", []),
+                    "_source":      "cricapi",
+                }
+                # Skip non-T20 matches (t20 = club/league, t20i = internationals, both valid)
+                mt = m["matchType"].lower() if m["matchType"] else ""
+                if mt and mt not in ("t20", "t20i", ""):
+                    continue
+                m = _attach_cricapi_data(m)
+                m = _attach_projection(m)
+                enriched.append(m)
+            except Exception:
                 continue
-            m = _attach_cricapi_data(m)
-            m = _attach_projection(m)
-            enriched.append(m)
-        return enriched
+        if enriched:
+            _fetch_all_matches_cache[:] = enriched
+        return enriched if enriched else _fetch_all_matches_cache[:]
     except Exception:
-        return []
+        return _fetch_all_matches_cache[:]
 
 
 def _attach_live_score(m: dict) -> dict:
@@ -386,7 +394,7 @@ def _refresh_cricapi_store():
         for cm in cricapi_matches:
             if cm.get("matchEnded"):
                 continue
-            if cm.get("matchType") != "t20":
+            if (cm.get("matchType") or "").lower() not in ("t20", "t20i", ""):
                 continue
             name = cm.get("name", "")
             cid  = cm.get("id", "")

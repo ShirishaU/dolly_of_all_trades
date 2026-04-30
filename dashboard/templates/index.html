@@ -2241,7 +2241,7 @@ function connect() {
       const state = JSON.parse(e.data);
       if (state.error) return;
       renderMatches(state.live_matches || []);
-      renderAllMatches(state.all_matches || []);
+      if ((state.all_matches || []).length) renderAllMatches(state.all_matches);
       renderSignals(state.signals || []);
       renderTrades(state.recent_trades || []);
       updateStats(state.stats || {});
