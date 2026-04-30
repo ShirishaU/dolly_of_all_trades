@@ -2075,6 +2075,49 @@ function renderMatches(matches) {
         <span class="conf-pct">${confPct}% confidence</span>
         <span class="win-prob">Bat win: ${Math.round((m.batting_win_prob||0.5)*100)}%</span>
       </div>
+      ${(()=>{
+        const exo = m.exchange_odds;
+        if (!exo || exo.source === 'default' || (!exo.team_a && !exo.team_b)) return '';
+        const bat = (m.batting_team||'').toLowerCase();
+        const taName = (exo.team_a && exo.team_a.name || '').toLowerCase();
+        const taWords = taName.split(' ').filter(w=>w.length>3);
+        const taIsBat = taWords.some(w=>bat.includes(w));
+        const batOdds  = taIsBat ? exo.team_a : exo.team_b;
+        const bowlOdds = taIsBat ? exo.team_b : exo.team_a;
+        const batBack  = batOdds  && batOdds.back  > 0 ? batOdds.back.toFixed(2)  : '—';
+        const bowlBack = bowlOdds && bowlOdds.back > 0 ? bowlOdds.back.toFixed(2) : '—';
+        const batLay   = batOdds  && batOdds.lay   > 0 ? batOdds.lay.toFixed(2)   : '—';
+        const bowlLay  = bowlOdds && bowlOdds.lay  > 0 ? bowlOdds.lay.toFixed(2)  : '—';
+        const modelPct = Math.round((m.batting_win_prob||0.5)*100);
+        const mktPct   = batOdds && batOdds.back > 1 ? Math.round(100/batOdds.back) : null;
+        const edgePct  = mktPct ? modelPct - mktPct : 0;
+        const edgeHtml = Math.abs(edgePct) >= 4
+          ? `<span style="font-weight:800;color:${edgePct>0?'var(--green)':'var(--red)'};margin-left:6px">${edgePct>0?'BACK bat +'+edgePct+'%':'LAY bat '+edgePct+'%'}</span>`
+          : '';
+        const itHtml = exo.innings_line
+          ? `<div style="margin-top:4px;display:flex;gap:6px;align-items:center">
+               <span style="color:var(--muted);font-size:10px">IT Line:</span>
+               <span style="color:var(--accent);font-weight:700">${exo.innings_line}</span>
+               <span style="color:var(--muted);font-size:10px">Ov ${exo.yes_price>0?exo.yes_price.toFixed(2):'—'} / Un ${exo.no_price>0?exo.no_price.toFixed(2):'—'}</span>
+               ${(()=>{const pr=m.projection;if(!pr||!pr.mid)return'';const d=pr.mid-exo.innings_line;if(Math.abs(d)<2)return'';return`<span style="color:${d>0?'var(--green)':'var(--red)'};font-size:10px;font-weight:700">${d>0?'OVER':'UNDER'} model(${pr.mid})</span>`})()}
+             </div>` : '';
+        return `<div style="margin-top:8px;padding:6px 8px;background:rgba(63,185,80,.06);border:1px solid rgba(63,185,80,.15);border-radius:6px;font-size:11px">
+          <div style="display:flex;align-items:center;gap:4px;margin-bottom:3px">
+            <span style="color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.5px">Exchange</span>
+            <span style="color:var(--muted);font-size:9px">· lotus7book</span>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <span style="color:var(--muted)">Bat:</span>
+            <span style="color:var(--green);font-weight:700">${batBack}</span>
+            <span style="color:var(--muted);font-size:10px">lay ${batLay}</span>
+            <span style="color:var(--muted);margin-left:4px">Bowl:</span>
+            <span style="color:var(--green);font-weight:700">${bowlBack}</span>
+            <span style="color:var(--muted);font-size:10px">lay ${bowlLay}</span>
+            ${edgeHtml}
+          </div>
+          ${itHtml}
+        </div>`;
+      })()}
       ${(m.weather) ? `<div style="margin-top:8px;font-size:10px;color:var(--muted)">🌤 ${m.weather}</div>` : ''}
     </div>`;
   }).join('');
