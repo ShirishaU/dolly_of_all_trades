@@ -56,12 +56,24 @@ def _get(endpoint: str, params: dict = None) -> Optional[dict]:
 # ── Match discovery ────────────────────────────────────────────────────────
 
 def get_live_matches() -> list:
-    """Return all current matches. Cached 20 min to protect daily quota."""
+    """Return current + upcoming matches. Cached 20 min to protect daily quota."""
     def _fetch():
+        results = []
+        # Current/live matches
         resp = _get("currentMatches", {"offset": "0"})
-        if not resp or resp.get("status") != "success":
-            return []
-        return resp.get("data", [])
+        if resp and resp.get("status") == "success":
+            results.extend(resp.get("data", []))
+        # Upcoming matches (scheduled, not started yet)
+        resp2 = _get("matches", {"offset": "0"})
+        if resp2 and resp2.get("status") == "success":
+            upcoming = resp2.get("data", [])
+            # Deduplicate by match id
+            existing_ids = {m.get("id") for m in results}
+            for m in upcoming:
+                if m.get("id") not in existing_ids:
+                    results.append(m)
+                    existing_ids.add(m.get("id"))
+        return results
     return _cached("live_matches", 1200, _fetch) or []
 
 
