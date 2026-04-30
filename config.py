@@ -227,10 +227,21 @@ TEAM_HOME_RECORD: Dict[str, Dict] = {
     "sydney sixers":          {"bat_w": 7,  "bat_g": 13, "chase_w": 0,  "chase_g": 0,  "home_pct": 53.8, "away_pct": 65.0},
 }
 
+# ── Current-season phase averages — used in live projection ──────────────────
+# Updated each season from ball-by-ball data for the active leagues.
+# These replace LEAGUE_PHASE_AVERAGES for predictions when present.
+# Only include leagues that are currently active / have enough 2026-season matches.
+CURRENT_SEASON_PHASE_AVGS: Dict[str, Dict[str, int]] = {
+    # IPL 2026 — updated Apr 2026 (early season)
+    "IPL": {"pp": 57, "middle": 81, "death": 55},
+    # PSL 2026 — updated Apr 2026
+    "PSL": {"pp": 55, "middle": 76, "death": 52},
+}
+
 # ── Phase averages: powerplay (ov 1-6), middle (ov 7-15), death (ov 16-20) ───
-# Derived from 3-year cricsheet ball-by-ball data (Apr 2026).
-# Death overs assume all 5 bowled; middle = 9 overs.
-# These are used for phase-aware live projection and pre-match range widening.
+# Multi-year aggregate (3-year cricsheet backtest, Apr 2026).
+# Used ONLY as fallback when CURRENT_SEASON_PHASE_AVGS has no entry for the league,
+# and for backtesting / ML training.
 LEAGUE_PHASE_AVERAGES: Dict[str, Dict[str, int]] = {
     # Derived from 1,296-match cricsheet ball-by-ball backtest (Apr 2026).
     # Format: powerplay (ov 1-6), middle (ov 7-15), death (ov 16-20).

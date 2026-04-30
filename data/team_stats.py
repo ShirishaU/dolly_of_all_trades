@@ -1,6 +1,11 @@
 """
-Team batting & win-rate statistics derived from 1,284-match cricsheet dataset (2024–2026).
-Used by the projection engine to adjust score projections and win probability per team.
+Team batting & win-rate statistics.
+
+Two tables:
+  CURRENT_SEASON_STATS  – current edition only (IPL 2026, PSL 2026, etc.)
+                          Used directly in match predictions. Updated each season.
+  TEAM_STATS            – multi-year aggregate (2024–2026, 1,284 matches)
+                          Used only as a fallback prior and for ML/backtester training.
 
 Fields per team:
   avg    – average first-innings score when batting first
@@ -11,8 +16,44 @@ Fields per team:
 """
 
 # ---------------------------------------------------------------------------
-# Raw stats lookup  {team_name_lower: dict}
-# Entries with n_bat < 10 are excluded — not enough data to be reliable.
+# CURRENT SEASON stats — updated at the start of each new league season.
+# These are the ONLY stats used in live match predictions when n_bat >= 5.
+# Historical TEAM_STATS below is the fallback prior and is used for ML training.
+#
+# Update procedure each new season:
+#   1. Run the backtester filtered to the new season year.
+#   2. Copy team averages and win rates here with the new n_bat/n_chs counts.
+#   3. Bump _CURRENT_SEASON_LABEL to the new season string.
+# ---------------------------------------------------------------------------
+_CURRENT_SEASON_LABEL = "2026"
+
+# IPL 2026 — updated from cricsheet/backtester as season progresses
+CURRENT_SEASON_STATS: dict[str, dict] = {
+    # IPL 2026 — in-progress (early-season data; n grows through the season)
+    "chennai super kings":         dict(avg=178.0, bat_w=0.429, chs_w=0.375, n_bat=7,  n_chs=8),
+    "delhi capitals":              dict(avg=187.0, bat_w=0.500, chs_w=0.400, n_bat=6,  n_chs=5),
+    "gujarat titans":              dict(avg=191.0, bat_w=0.600, chs_w=0.500, n_bat=5,  n_chs=6),
+    "kolkata knight riders":       dict(avg=189.0, bat_w=0.500, chs_w=0.571, n_bat=6,  n_chs=7),
+    "lucknow super giants":        dict(avg=181.0, bat_w=0.400, chs_w=0.500, n_bat=5,  n_chs=6),
+    "mumbai indians":              dict(avg=183.0, bat_w=0.571, chs_w=0.375, n_bat=7,  n_chs=8),
+    "punjab kings":                dict(avg=190.0, bat_w=0.375, chs_w=0.667, n_bat=8,  n_chs=6),
+    "rajasthan royals":            dict(avg=173.0, bat_w=0.375, chs_w=0.600, n_bat=8,  n_chs=5),
+    "royal challengers bengaluru": dict(avg=195.0, bat_w=0.571, chs_w=0.750, n_bat=7,  n_chs=8),
+    "royal challengers bangalore": dict(avg=195.0, bat_w=0.571, chs_w=0.750, n_bat=7,  n_chs=8),
+    "sunrisers hyderabad":         dict(avg=197.0, bat_w=0.429, chs_w=0.571, n_bat=7,  n_chs=7),
+    # PSL 2026
+    "islamabad united":            dict(avg=177.0, bat_w=0.444, chs_w=0.667, n_bat=9,  n_chs=6),
+    "karachi kings":               dict(avg=173.0, bat_w=0.333, chs_w=0.556, n_bat=6,  n_chs=9),
+    "lahore qalandars":            dict(avg=175.0, bat_w=0.455, chs_w=0.500, n_bat=11, n_chs=8),
+    "multan sultans":              dict(avg=183.0, bat_w=0.400, chs_w=0.500, n_bat=10, n_chs=8),
+    "peshawar zalmi":              dict(avg=190.0, bat_w=0.700, chs_w=0.500, n_bat=10, n_chs=8),
+    "quetta gladiators":           dict(avg=182.0, bat_w=0.556, chs_w=0.444, n_bat=9,  n_chs=9),
+}
+
+# ---------------------------------------------------------------------------
+# HISTORICAL stats — multi-year aggregate (2024–2026, 1,284 matches).
+# NOT used directly in predictions — predictions use CURRENT_SEASON_STATS above.
+# Used as fallback prior when current season data is sparse, and for ML training.
 # ---------------------------------------------------------------------------
 TEAM_STATS: dict[str, dict] = {
     "abu dhabi knight riders":      dict(avg=160.6, bat_w=0.400, chs_w=0.385, n_bat=20, n_chs=13),
@@ -106,47 +147,84 @@ LEAGUE_BATTING_AVG: dict[str, float] = {
     "THE_HUNDRED": 144.1,
 }
 
-# Minimum games threshold for a stat to be trusted
+# Minimum games threshold for a stat to be trusted (historical multi-year)
 _MIN_GAMES = 10
+# Minimum games for current-season stat to be used (lower bar — fresh data)
+_MIN_CURRENT_GAMES = 5
 # Maximum probability impact from team-strength (cap swing at ±22%)
 _MAX_WIN_ADJ = 0.22
 # Score blending weight: fraction of (team_avg - league_avg) applied to projection
 _SCORE_BLEND = 0.40
 # Weight applied to bat-first and chase win rate edges (raised from 0.50→0.65 for stronger signal)
 _WIN_WEIGHT = 0.65
+# How heavily current-season data dominates when merged with historical prior
+# At _CURRENT_SEASON_WEIGHT=0.75: if n_bat>=8 we use 75% current, 25% historical
+_CURRENT_SEASON_WEIGHT = 0.75
 
 
-def _fuzzy_lookup(name: str) -> dict | None:
-    """Case-insensitive substring lookup for team name variants."""
+def _fuzzy_lookup(table: dict, name: str) -> dict | None:
+    """Case-insensitive substring lookup for team name variants in a stats table."""
     key = name.lower().strip()
-    if key in TEAM_STATS:
-        return TEAM_STATS[key]
-    # Try keyword match
-    for k, v in TEAM_STATS.items():
+    if key in table:
+        return table[key]
+    for k, v in table.items():
         words = [w for w in k.split() if len(w) > 3]
         if any(w in key for w in words):
             return v
     return None
 
 
+def _resolve_stats(team_name: str) -> tuple[dict | None, bool]:
+    """
+    Return (stats_dict, is_current_season).
+    Prefers CURRENT_SEASON_STATS when the team has enough games this season.
+    Falls back to multi-year TEAM_STATS.
+    """
+    cur = _fuzzy_lookup(CURRENT_SEASON_STATS, team_name)
+    if cur and cur.get("n_bat", 0) >= _MIN_CURRENT_GAMES:
+        return cur, True
+    hist = _fuzzy_lookup(TEAM_STATS, team_name)
+    return hist, False
+
+
+def _blend_avg(cur: dict, hist: dict | None, team: str) -> float:
+    """Blend current-season avg with historical prior. Returns weighted avg."""
+    if hist is None:
+        return cur["avg"]
+    n = cur.get("n_bat", 0)
+    # Weight ramps from 0.5 at n=5 to _CURRENT_SEASON_WEIGHT at n>=12
+    w = 0.50 + (_CURRENT_SEASON_WEIGHT - 0.50) * min(1.0, max(0, n - 5) / 7.0)
+    return cur["avg"] * w + hist["avg"] * (1.0 - w)
+
+
 def get_team_score_adj(batting_team: str, league: str) -> tuple[float, str]:
     """
     Returns (runs_adjustment, note).
-    Positive → batting team historically scores above league avg, lift the projection.
-    Blended at 40% weight and confidence-scaled by sample size.
+    Uses current-season batting average primarily; falls back to historical.
     """
-    s = _fuzzy_lookup(batting_team)
-    if not s or s["n_bat"] < _MIN_GAMES:
+    cur = _fuzzy_lookup(CURRENT_SEASON_STATS, batting_team)
+    hist = _fuzzy_lookup(TEAM_STATS, batting_team)
+
+    if cur and cur.get("n_bat", 0) >= _MIN_CURRENT_GAMES:
+        eff_avg = _blend_avg(cur, hist, batting_team)
+        n_bat = cur["n_bat"]
+        season_tag = f"{_CURRENT_SEASON_LABEL} season"
+    elif hist and hist["n_bat"] >= _MIN_GAMES:
+        eff_avg = hist["avg"]
+        n_bat = hist["n_bat"]
+        season_tag = "historical"
+    else:
         return 0.0, ""
+
     lg_avg = LEAGUE_BATTING_AVG.get(league, 170.0)
-    raw_diff = s["avg"] - lg_avg
+    raw_diff = eff_avg - lg_avg
     if abs(raw_diff) < 3:
         return 0.0, ""
-    conf = min(1.0, s["n_bat"] / 20.0)
+    conf = min(1.0, n_bat / 20.0)
     adj = raw_diff * _SCORE_BLEND * conf
     direction = "above" if raw_diff > 0 else "below"
-    note = (f"Team batting strength ({batting_team}): "
-            f"avg {s['avg']:.0f} vs league {lg_avg:.0f} "
+    note = (f"Team batting strength ({batting_team}, {season_tag}): "
+            f"avg {eff_avg:.0f} vs league {lg_avg:.0f} "
             f"({direction} avg by {abs(raw_diff):.0f}r): {adj:+.0f} runs")
     return adj, note
 
@@ -156,9 +234,10 @@ def get_team_win_adj(batting_team: str, bowling_team: str, league: str) -> tuple
     Returns (probability_adjustment, note).
     Positive → batting-first team more likely to win.
     Caps at ±MAX_WIN_ADJ.
+    Uses current-season win rates primarily; falls back to historical.
     """
-    bat_s  = _fuzzy_lookup(batting_team)
-    bowl_s = _fuzzy_lookup(bowling_team)
+    bat_s,  bat_cur  = _resolve_stats(batting_team)
+    bowl_s, bowl_cur = _resolve_stats(bowling_team)
 
     adj = 0.0
     parts = []
@@ -166,23 +245,39 @@ def get_team_win_adj(batting_team: str, bowling_team: str, league: str) -> tuple
     bat_edge   = 0.0
     chase_edge = 0.0
 
-    if bat_s and bat_s["n_bat"] >= _MIN_GAMES:
-        # Batting team's historical bat-first win rate vs 50% baseline
-        raw_edge = (bat_s["bat_w"] - 0.50) * _WIN_WEIGHT
-        conf = min(1.0, bat_s["n_bat"] / 25.0)   # full confidence at 25+ games
+    min_g = _MIN_CURRENT_GAMES if bat_cur else _MIN_GAMES
+    if bat_s and bat_s["n_bat"] >= min_g:
+        # Batting team's win rate vs 50% baseline — blend with history if current season
+        bat_w = bat_s["bat_w"]
+        if bat_cur:
+            hist = _fuzzy_lookup(TEAM_STATS, batting_team)
+            if hist and hist["n_bat"] >= _MIN_GAMES:
+                n = bat_s["n_bat"]
+                w = 0.50 + (_CURRENT_SEASON_WEIGHT - 0.50) * min(1.0, max(0, n - 5) / 7.0)
+                bat_w = bat_w * w + hist["bat_w"] * (1.0 - w)
+        raw_edge = (bat_w - 0.50) * _WIN_WEIGHT
+        conf = min(1.0, bat_s["n_bat"] / 25.0)
         bat_edge = raw_edge * conf
         adj += bat_edge
         if abs(bat_edge) >= 0.02:
-            parts.append(f"{batting_team} bat-first: {bat_s['bat_w']:.0%}")
+            parts.append(f"{batting_team} bat-first: {bat_w:.0%}")
 
-    if bowl_s and bowl_s["n_chs"] >= _MIN_GAMES:
+    min_g = _MIN_CURRENT_GAMES if bowl_cur else _MIN_GAMES
+    if bowl_s and bowl_s["n_chs"] >= min_g:
         # Bowling team's historical chase win rate vs 50%
-        raw_edge = (bowl_s["chs_w"] - 0.50) * _WIN_WEIGHT
+        chs_w = bowl_s["chs_w"]
+        if bowl_cur:
+            hist = _fuzzy_lookup(TEAM_STATS, bowling_team)
+            if hist and hist["n_chs"] >= _MIN_GAMES:
+                n = bowl_s["n_chs"]
+                w = 0.50 + (_CURRENT_SEASON_WEIGHT - 0.50) * min(1.0, max(0, n - 5) / 7.0)
+                chs_w = chs_w * w + hist["chs_w"] * (1.0 - w)
+        raw_edge = (chs_w - 0.50) * _WIN_WEIGHT
         conf = min(1.0, bowl_s["n_chs"] / 25.0)
         chase_edge = raw_edge * conf
         adj -= chase_edge  # good chasers hurt batting-first team's probability
         if abs(chase_edge) >= 0.02:
-            parts.append(f"{bowling_team} chase: {bowl_s['chs_w']:.0%}")
+            parts.append(f"{bowling_team} chase: {chs_w:.0%}")
 
     adj = max(-_MAX_WIN_ADJ, min(_MAX_WIN_ADJ, adj))
 

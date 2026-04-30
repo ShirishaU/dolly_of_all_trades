@@ -199,6 +199,68 @@ def stream():
 
 _fetch_all_matches_cache: list = []   # stale-data guard: never flash empty on transient errors
 
+# Team keyword → league — used when CricAPI match title has no explicit league name
+_TEAM_LEAGUE_MAP: list[tuple[str, str]] = [
+    # IPL
+    ("gujarat titans",          "IPL"),
+    ("royal challengers",       "IPL"),
+    ("mumbai indians",          "IPL"),
+    ("chennai super kings",     "IPL"),
+    ("kolkata knight riders",   "IPL"),
+    ("delhi capitals",          "IPL"),
+    ("rajasthan royals",        "IPL"),
+    ("sunrisers hyderabad",     "IPL"),
+    ("punjab kings",            "IPL"),
+    ("lucknow super giants",    "IPL"),
+    # PSL
+    ("lahore qalandars",        "PSL"),
+    ("karachi kings",           "PSL"),
+    ("multan sultans",          "PSL"),
+    ("islamabad united",        "PSL"),
+    ("peshawar zalmi",          "PSL"),
+    ("quetta gladiators",       "PSL"),
+    # BBL
+    ("sydney sixers",           "BBL"),
+    ("sydney thunder",          "BBL"),
+    ("melbourne stars",         "BBL"),
+    ("melbourne renegades",     "BBL"),
+    ("brisbane heat",           "BBL"),
+    ("perth scorchers",         "BBL"),
+    ("adelaide strikers",       "BBL"),
+    ("hobart hurricanes",       "BBL"),
+    # SA20
+    ("mi cape town",            "SA20"),
+    ("joburg super kings",      "SA20"),
+    ("paarl royals",            "SA20"),
+    ("durban super giants",     "SA20"),
+    ("pretoria capitals",       "SA20"),
+    ("sunrisers eastern cape",  "SA20"),
+    # CPL
+    ("trinbago knight riders",  "CPL"),
+    ("barbados royals",         "CPL"),
+    ("guyana amazon warriors",  "CPL"),
+    ("jamaica tallawahs",       "CPL"),
+    ("st kitts",                "CPL"),
+    ("st lucia kings",          "CPL"),
+    # ILT20
+    ("dubai capitals",          "ILT20"),
+    ("gulf giants",             "ILT20"),
+    ("mi emirates",             "ILT20"),
+    ("abu dhabi knight riders", "ILT20"),
+    ("desert vipers",           "ILT20"),
+    ("sharjah warriorz",        "ILT20"),
+]
+
+
+def _infer_league_from_teams(title: str) -> str:
+    """Infer league from team names in match title (fallback for CricAPI sources)."""
+    t = title.lower()
+    for kw, league in _TEAM_LEAGUE_MAP:
+        if kw in t:
+            return league
+    return "UNKNOWN"
+
+
 def _fetch_all_matches() -> list:
     # ── Primary: local Cricbuzz Node.js server ─────────────────────────────
     try:
@@ -250,9 +312,10 @@ def _fetch_all_matches() -> list:
                     "score":        cm.get("score", []),
                     "_source":      "cricapi",
                 }
-                # Skip non-T20 matches (t20 = club/league, t20i = internationals, both valid)
+                # Skip non-T20 matches
+                # CricAPI uses: t20 (domestic league), t20i (international), it20 (invited T20)
                 mt = m["matchType"].lower() if m["matchType"] else ""
-                if mt and mt not in ("t20", "t20i", ""):
+                if mt and mt not in ("t20", "t20i", "it20", ""):
                     continue
                 m = _attach_cricapi_data(m)
                 m = _attach_projection(m)
@@ -512,13 +575,20 @@ def _attach_projection(m: dict) -> dict:
         title  = m.get("title", "")
         place  = (m.get("timeAndPlace") or {}).get("place", "")
 
-        # Detect league
-        text = (slug + " " + series).lower()
+        # Detect league — for CricAPI matches seriesName is a UUID, so also search
+        # the match title and team names for league keywords.
+        text = (slug + " " + series + " " + title).lower()
         league = "UNKNOWN"
         for lg, kws in LEAGUE_KEYWORDS.items():
             if any(k in text for k in kws):
                 league = lg
                 break
+
+        # If still unknown, infer from team names (covers CricAPI where title is
+        # "Gujarat Titans vs Royal Challengers Bangalore, 26th Match" with no
+        # "ipl" in it).
+        if league == "UNKNOWN":
+            league = _infer_league_from_teams(title)
 
         # Detect venue — try place field, CricAPI venue, title/slug keywords, then team home lookup
         cricapi_venue = m.get("cricapiVenue", "")

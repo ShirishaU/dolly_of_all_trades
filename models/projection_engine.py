@@ -9,7 +9,7 @@ import math
 from config import (
     BSS_ADJUSTMENT, FORMAT_MULTIPLIER, DEW_CHASE_BOOST,
     HOME_ADVANTAGE, HIGH_CONFIDENCE_THRESHOLD, MED_CONFIDENCE_THRESHOLD,
-    LEAGUE_PHASE_AVERAGES, PROJ_HALF_WIDTH,
+    LEAGUE_PHASE_AVERAGES, CURRENT_SEASON_PHASE_AVGS, PROJ_HALF_WIDTH,
 )
 from data.venues import get_venue, Venue
 from data.players import get_player
@@ -169,7 +169,10 @@ def calculate_live_projection(match: MatchData) -> LiveAdjustment:
     if match.current_over < 0.5:
         return LiveAdjustment(certainty=0.3)
 
-    phases = LEAGUE_PHASE_AVERAGES.get(match.league, LEAGUE_PHASE_AVERAGES["UNKNOWN"])
+    # Use current-season phase averages for predictions; fall back to multi-year aggregate
+    phases = (CURRENT_SEASON_PHASE_AVGS.get(match.league)
+              or LEAGUE_PHASE_AVERAGES.get(match.league)
+              or LEAGUE_PHASE_AVERAGES["UNKNOWN"])
     pp_avg     = phases["pp"]      # expected powerplay (6 ov)
     mid_avg    = phases["middle"]  # expected middle (9 ov)
     death_avg  = phases["death"]   # expected death (5 ov)
