@@ -1048,7 +1048,7 @@
 
       <!-- INNINGS PROJECTION -->
       <div id="modal-proj-block" class="proj-block" style="display:none">
-        <div class="proj-block-title">1st Innings Projection &nbsp;<span id="modal-venue-inline" style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)"></span></div>
+        <div class="proj-block-title" id="modal-proj-title">1st Innings Projection &nbsp;<span id="modal-venue-inline" style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)"></span></div>
         <div class="proj-big">
           <span class="low" id="modal-low">—</span>
           <span class="dash">◂</span>
@@ -1362,6 +1362,15 @@ function openModal(matchData) {
 
   // ── Projection block ──────────────────────────────────────────────────
   document.getElementById('modal-proj-block').style.display = 'block';
+  // Label: completed match shows result context, not "projection"
+  const projTitleEl = document.getElementById('modal-proj-title');
+  if (matchData.matchEnded) {
+    const winner = matchData.status && matchData.status.toLowerCase().includes('won')
+      ? matchData.status : '';
+    projTitleEl.firstChild.textContent = winner ? 'Result · ' : 'Match Complete · ';
+  } else {
+    projTitleEl.firstChild.textContent = '1st Innings Projection ';
+  }
   document.getElementById('modal-low').textContent  = proj.low;
   document.getElementById('modal-mid').textContent  = proj.mid;
   document.getElementById('modal-high').textContent = proj.high;

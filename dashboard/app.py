@@ -850,8 +850,9 @@ def _attach_projection(m: dict) -> dict:
         proj = calculate_projection(md)
 
         # Pre-toss: compute reverse batting order scenario too
+        # Skip entirely for completed matches — result is already known
         pre_toss_scenarios = None
-        if not toss_known:
+        if not toss_known and not m.get("matchEnded"):
             import dataclasses as _dc
             md_rev = _dc.replace(md, batting_team=bowling_team, bowling_team=batting_team)
             proj_rev = calculate_projection(md_rev)
@@ -900,11 +901,15 @@ def _attach_projection(m: dict) -> dict:
                 proj.adjustments.append(chase_note)
 
         # Completed match: override with actual result from status string
+        # status e.g. "Sunrisers Hyderabad won by 5 wickets" or "Mumbai Indians won by 12 runs"
         if m.get("matchEnded"):
             status_text = (m.get("status") or "").lower()
             if "won" in status_text:
-                bat_words = [w for w in batting_team.lower().split() if len(w) > 3]
-                win_prob = 1.0 if any(w in status_text for w in bat_words) else 0.0
+                bowl_words = [w for w in bowling_team.lower().split() if len(w) > 3]
+                if any(w in status_text for w in bowl_words):
+                    win_prob = 0.0   # bowling_team won → batting_team lost
+                else:
+                    win_prob = 1.0   # batting_team won (or can't determine → default to bat team)
 
         m["projection"] = {
             "low":         proj.low,
