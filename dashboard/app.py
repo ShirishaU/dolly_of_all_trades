@@ -387,6 +387,7 @@ def _fetch_all_matches() -> list:
                 mt = m["matchType"].lower() if m["matchType"] else ""
                 if mt and mt not in ("t20", "t20i", "it20", ""):
                     continue
+                m = _attach_live_score(m)    # miniscore → liveScore, batters, bowlers
                 m = _attach_cricapi_data(m)
                 m = _attach_projection(m)
                 enriched.append(m)
