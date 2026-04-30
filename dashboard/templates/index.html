@@ -1362,22 +1362,44 @@ function openModal(matchData) {
 
   // ── Projection block ──────────────────────────────────────────────────
   document.getElementById('modal-proj-block').style.display = 'block';
-  // Label: completed match shows result context, not "projection"
-  const projTitleEl = document.getElementById('modal-proj-title');
+  const projTitleEl  = document.getElementById('modal-proj-title');
+  const _liveScore   = matchData.liveScore || matchData.live_score || '';
+  const _is2ndInns   = _liveScore.includes('|') || (proj && proj.runs_needed > 0);
+  const confEl       = document.getElementById('modal-conf');
+
   if (matchData.matchEnded) {
     const winner = matchData.status && matchData.status.toLowerCase().includes('won')
       ? matchData.status : '';
     projTitleEl.firstChild.textContent = winner ? 'Result · ' : 'Match Complete · ';
+    // Show actual innings scores, not stale model estimates
+    const innings = _liveScore.split(' | ');
+    if (innings.length >= 2) {
+      const s1 = innings[0].replace(/^[^:]+:\s*/, '').replace(/\s*\(.*\)/, '').trim();
+      const s2 = innings[1].replace(/^[^:]+:\s*/, '').replace(/\s*\(.*\)/, '').trim();
+      document.getElementById('modal-low').textContent  = s1;
+      document.getElementById('modal-mid').textContent  = s2;
+      document.getElementById('modal-high').textContent = winner ? 'Final' : '—';
+    } else {
+      document.getElementById('modal-low').textContent  = proj.low;
+      document.getElementById('modal-mid').textContent  = proj.mid;
+      document.getElementById('modal-high').textContent = proj.high;
+    }
+    confEl.textContent = 'Completed';
+    confEl.style.color = 'var(--muted)';
   } else {
-    projTitleEl.firstChild.textContent = '1st Innings Projection ';
+    if (_is2ndInns) {
+      projTitleEl.firstChild.textContent = proj && proj.runs_needed > 0
+        ? 'Chase Projection ' : '2nd Innings Projection ';
+    } else {
+      projTitleEl.firstChild.textContent = '1st Innings Projection ';
+    }
+    document.getElementById('modal-low').textContent  = proj.low;
+    document.getElementById('modal-mid').textContent  = proj.mid;
+    document.getElementById('modal-high').textContent = proj.high;
+    const confPct = Math.round((proj.confidence||0)*100);
+    confEl.textContent = confPct + '%';
+    confEl.style.color = confPct>=70?'var(--green)':confPct>=55?'var(--accent)':'var(--yellow)';
   }
-  document.getElementById('modal-low').textContent  = proj.low;
-  document.getElementById('modal-mid').textContent  = proj.mid;
-  document.getElementById('modal-high').textContent = proj.high;
-  const confPct = Math.round((proj.confidence||0)*100);
-  const confEl  = document.getElementById('modal-conf');
-  confEl.textContent = confPct + '%';
-  confEl.style.color = confPct>=70?'var(--green)':confPct>=55?'var(--accent)':'var(--yellow)';
   document.getElementById('modal-league-tag').textContent = _modalLeague;
   const venueName = (proj.venue_name||'').replace(/_/g,' ');
   document.getElementById('modal-venue-inline').textContent = venueName && venueName!=='unknown' ? '· ' + venueName : '';
