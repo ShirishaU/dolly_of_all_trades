@@ -231,15 +231,29 @@ def calculate_live_projection(match: MatchData) -> LiveAdjustment:
         actual_mid = match.middle_runs    if match.middle_runs > 0    else mid_avg
         overs_into_death = current_over - 15.0
         runs_in_death_so_far = match.current_score - actual_pp - actual_mid
+        remaining_death = 20.0 - current_over
         if overs_into_death > 0:
             death_rr_so_far   = max(0, runs_in_death_so_far) / overs_into_death
             death_rr_avg      = death_avg / 5.0
             # In death, weight current pace much more heavily
             projected_death_rr = death_rr_so_far * 0.75 + death_rr_avg * 0.25
-            remaining_death    = 20.0 - current_over
             projected_total    = match.current_score + projected_death_rr * remaining_death
         else:
             projected_total = match.current_score + death_avg
+
+        # ── Hard cap: wickets remaining severely limits scoring ───────────
+        # With N wickets left in R overs, max realistic addition ≈
+        # wickets_left × avg_runs_per_wicket_in_death (≈8) + tailender_rr × overs
+        wickets_left = max(0, 10 - match.current_wickets)
+        if wickets_left <= 3 and remaining_death > 0:
+            tail_rr = 5.5 if wickets_left == 1 else 6.5 if wickets_left == 2 else 7.5
+            max_addition = tail_rr * remaining_death
+            capped = match.current_score + max_addition
+            if capped < projected_total:
+                projected_total = capped
+                notes.append(f"Wickets cap ({wickets_left}w left, {remaining_death:.1f} ov): "
+                              f"max ~{capped:.0f}")
+
         notes.append(f"Death (ov {current_over:.1f}): {match.current_wickets}w down, "
                      f"proj total ~{projected_total:.0f}")
 
