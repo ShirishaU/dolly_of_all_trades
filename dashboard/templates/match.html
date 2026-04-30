@@ -553,18 +553,26 @@ function renderWinProb(m) {
     p2El.className = 'wp-pct ' + (pAvg2 > pAvg1 ? 'green' : 'red');
     p1El.textContent = pAvg1 + '%';
     p2El.textContent = pAvg2 + '%';
-    document.getElementById('wp-note').textContent = 'Pre-toss estimate — averaged across both batting scenarios';
+    const aWin       = Math.round(pt.if_a_bats_win * 100);
+    const bWin       = Math.round((1 - pt.if_b_bats_win) * 100);
+    const aChaserWin = 100 - aWin;
+    const bChaserWin = 100 - bWin;
+    const avgChasePct = Math.round((aChaserWin + bChaserWin) / 2);
 
-    // Each cell shows the batting team's own win probability in that scenario
-    const aWin = Math.round(pt.if_a_bats_win * 100);             // TeamA wins when A bats
-    const bWin = Math.round((1 - pt.if_b_bats_win) * 100);       // TeamB wins when B bats
+    const tossNote = avgChasePct >= 58
+      ? 'Chase-friendly venue — toss winner should field (chaser wins ~' + avgChasePct + '% here)'
+      : avgChasePct <= 42
+      ? 'Bat-first venue — toss winner should bat (batting first wins ~' + (100 - avgChasePct) + '% here)'
+      : 'Balanced venue — toss less decisive, team strength dominates';
+    document.getElementById('wp-note').textContent = tossNote;
+
     const aIsOverallFav = avgA > 0.5;
     document.getElementById('pt-hdr-a').textContent = 'If ' + pt.team_a + ' bats first';
     document.getElementById('pt-hdr-b').textContent = 'If ' + pt.team_b + ' bats first';
     document.getElementById('pt-pct-a').textContent = aWin + '%';
     document.getElementById('pt-pct-b').textContent = bWin + '%';
-    document.getElementById('pt-sub-a').textContent = 'Proj: ' + pt.proj_if_a_bats + ' · ' + pt.team_a + ' bats';
-    document.getElementById('pt-sub-b').textContent = 'Proj: ' + pt.proj_if_b_bats + ' · ' + pt.team_b + ' bats';
+    document.getElementById('pt-sub-a').textContent = 'Proj: ' + pt.proj_if_a_bats + ' · Chaser wins ' + aChaserWin + '%';
+    document.getElementById('pt-sub-b').textContent = 'Proj: ' + pt.proj_if_b_bats + ' · Chaser wins ' + bChaserWin + '%';
     document.getElementById('pt-cell-a').className = 'pt-cell' + (aIsOverallFav ? ' winner' : '');
     document.getElementById('pt-cell-b').className = 'pt-cell' + (!aIsOverallFav ? ' winner' : '');
     ptBlock.style.display = 'block';
