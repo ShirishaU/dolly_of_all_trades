@@ -654,6 +654,17 @@ function renderProjection(m) {
   document.getElementById('proj-league').textContent = m.league_detected || '';
   const vName = (proj.venue_name || '').replace(/_/g,' ');
   document.getElementById('proj-venue').textContent  = vName && vName !== 'unknown' ? '· ' + vName : '';
+
+  // Update projection card title: 2nd innings = chase context
+  const projTitle = document.querySelector('#proj-card .card-title');
+  if (projTitle) {
+    if (proj.runs_needed > 0) {
+      const target = proj.runs_needed + (m.scorecard && m.scorecard.score ? m.scorecard.score : 0);
+      projTitle.innerHTML = '2nd Innings &nbsp;<span style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--accent)">Chasing ' + target + '</span> &nbsp;<span id="proj-venue" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)">· ' + (vName || '') + '</span>';
+    } else {
+      projTitle.innerHTML = '1st Innings Projection &nbsp;<span id="proj-venue" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)">' + (vName && vName !== 'unknown' ? '· ' + vName : '') + '</span>';
+    }
+  }
 }
 
 // ── Live scorecard ────────────────────────────────────────────────────────

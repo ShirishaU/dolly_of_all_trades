@@ -245,8 +245,12 @@ def get_match_scorecard(match_id: str) -> dict:
         if not scorecard:
             return {}
 
-        # Use the latest (highest inningsId) innings
+        # Use the latest (highest inningsId) innings; also track 1st innings for chase
         latest = max(scorecard, key=lambda x: x.get("inningsid", 0))
+        first  = min(scorecard, key=lambda x: x.get("inningsid", 0))
+        is_second_innings = len(scorecard) >= 2 and latest.get("inningsid", 1) != first.get("inningsid", 1)
+        first_innings_score = first.get("score", 0) if is_second_innings else 0
+        chase_target = first_innings_score + 1 if is_second_innings else 0
 
         score    = latest.get("score", 0)
         wickets  = latest.get("wickets", 0)
@@ -315,10 +319,14 @@ def get_match_scorecard(match_id: str) -> dict:
             "batter2":    batter2,
             "bowler1":    bowler1,
             "bowler2":    bowler2,
-            "all_batters":latest.get("batsman", []),
-            "all_bowlers":bowlers,
-            "is_complete":data.get("ismatchcomplete", False),
-            "liveScore":  live_score_str,
+            "all_batters":       latest.get("batsman", []),
+            "all_bowlers":       bowlers,
+            "is_complete":       data.get("ismatchcomplete", False),
+            "liveScore":         live_score_str,
+            "innings_number":    inn_id,
+            "is_second_innings": is_second_innings,
+            "chase_target":      chase_target,
+            "first_innings_score": first_innings_score,
         }
 
     return _cached(f"scard_{match_id}", 30, _fetch) or {}

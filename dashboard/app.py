@@ -587,6 +587,16 @@ def _attach_live_score(m: dict) -> dict:
         m["total_balls"] = d.get("total_balls_seen", 0)
         m["new_ball"]    = d.get("new_ball", False)
 
+        # Chase / 2nd innings fields from scard
+        if d.get("chase_target"):
+            m["chase_target"]       = d["chase_target"]
+        if d.get("is_second_innings"):
+            m["is_second_innings"]  = True
+        if d.get("innings_number"):
+            m["innings_number"]     = d["innings_number"]
+        if d.get("first_innings_score"):
+            m["first_innings_score"] = d["first_innings_score"]
+
         m["isLive"] = bool(m["liveScore"])
 
     except Exception:
@@ -804,6 +814,38 @@ def _attach_projection(m: dict) -> dict:
                 batting_team, bowling_team = team_a, team_b
         else:
             batting_team, bowling_team = team_a, team_b
+
+        # ── 2nd innings detection ──────────────────────────────────────────────
+        # If scard says it's 2nd innings, or live score shows the BOWLING team batting,
+        # swap roles so batting_team = current batting team (the chaser).
+        is_2nd = bool(m.get("is_second_innings"))
+        if not is_2nd and live_score_str and batting_first_cric:
+            # Check if live score team ≠ batting-first team → must be 2nd innings
+            live_lo = live_score_str.lower()
+            bat_first_words = [w for w in batting_team.lower().split() if len(w) > 3]
+            live_shows_bat_first = any(w in live_lo for w in bat_first_words)
+            if not live_shows_bat_first:
+                is_2nd = True
+        if is_2nd:
+            # Swap: the team chasing is now "batting"
+            batting_team, bowling_team = bowling_team, batting_team
+            # Set up chase vars if not already set
+            chase_target = m.get("chase_target", 0)
+            if not chase_target and m.get("first_innings_score"):
+                chase_target = m["first_innings_score"] + 1
+            if chase_target and live_score_str:
+                import re as _re2
+                _cs = _re2.search(r'(\d+)/(\d+)\s*\((\d+\.?\d*)\)', live_score_str)
+                if _cs:
+                    chase_score = int(_cs.group(1))
+                    chase_balls_done = round(float(_cs.group(3))) * 6
+                    balls_left = max(0, 120 - chase_balls_done)
+                    runs_needed = max(0, chase_target - chase_score)
+                    rrr = (runs_needed / (balls_left / 6)) if balls_left > 0 else 99.0
+                    m["chase_runs_needed"] = runs_needed
+                    m["chase_balls_left"]  = balls_left
+                    m["chase_rrr"]         = round(rrr, 2)
+                    m["chase_target"]      = chase_target
 
         # Last resort: look up home venue from team name
         # Use toss winner as home hint — toss winner is almost always home team in IPL
