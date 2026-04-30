@@ -1,5 +1,5 @@
 """
-RapidAPI Cricbuzz client — 1,000 req/hr free tier.
+RapidAPI Cricbuzz client — 18,000 req/month (600/day) free tier.
 https://rapidapi.com/cricketapilive/api/cricbuzz-cricket
 
 Confirmed endpoints:
@@ -13,11 +13,11 @@ NOT available on this API (404):
   /mcenter/v1/{matchId}/liveScore       — use scard instead
   /mcenter/v1/{matchId}/commentary/*    — use Cricbuzz OBO scraper instead
 
-Rate budget at default TTLs (5 live matches):
-  get_live_and_upcoming : 2 calls/min  (60s cache)  →  120/hr
-  get_match_scorecard   : 1 call/30s per match (5×2/min) → 600/hr
+Rate budget at conservative TTLs (2 concurrent live matches):
+  get_live_and_upcoming : 3 calls / 15 min  →  288/day
+  get_match_scorecard   : 1 call / 2 min per live match × 2 matches × 4 hrs → 240/day
   get_match_info        : 1 call on first use per match (30 min cache) → negligible
-  Total: ~720/hr  ✓  well within 1,000/hr limit
+  Total: ~530/day  ✓  within 600/day (18,000/month) limit
 
 Set the key via environment variable:
   export RAPIDAPI_KEY=your_key_here
@@ -154,14 +154,21 @@ def _build_live_score_str(t1: dict, t2: dict, score: dict, state: str) -> str:
 
 def get_live_and_upcoming(t20_only: bool = True) -> list[dict]:
     """
-    Fetch live + upcoming T20 matches. Deduplicates by match ID.
-    Cached 60 s.
+    Fetch live + upcoming + recent T20 matches. Deduplicates by match ID.
+    Per-endpoint TTLs to stay within 18,000 req/month budget:
+      live     — 10 min  (score comes from scard, not this)
+      upcoming — 15 min  (schedules rarely change mid-day)
+      recent   — 60 min  (completed results don't change)
     """
     def _fetch():
         all_m: list[dict] = []
         seen: set[str] = set()
-        for path in ("matches/v1/live", "matches/v1/upcoming"):
-            data = _get(path)
+        for path, ttl in (
+            ("matches/v1/live",      600),
+            ("matches/v1/upcoming",  900),
+            ("matches/v1/recent",   3600),
+        ):
+            data = _cached(f"raw_{path}", ttl, lambda p=path: _get(p))
             if not data:
                 continue
             for m in _extract_matches(data):
@@ -174,7 +181,8 @@ def get_live_and_upcoming(t20_only: bool = True) -> list[dict]:
                      if m["matchType"] in ("t20", "t20i", "it20", "")]
         return all_m
 
-    return _cached("live_upcoming", 60, _fetch) or []
+    # Combine results every 60s (cheap — uses per-endpoint cached data above)
+    return _cached("live_upcoming_combined", 60, _fetch) or []
 
 
 def get_match_info(match_id: str) -> dict:
@@ -308,7 +316,7 @@ def get_match_scorecard(match_id: str) -> dict:
             "is_complete":data.get("ismatchcomplete", False),
         }
 
-    return _cached(f"scard_{match_id}", 30, _fetch) or {}
+    return _cached(f"scard_{match_id}", 120, _fetch) or {}
 
 
 # ── Toss parser ────────────────────────────────────────────────────────────────
