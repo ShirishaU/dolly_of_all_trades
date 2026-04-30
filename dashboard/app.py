@@ -83,9 +83,15 @@ def index():
 @login_required
 def api_state():
     state = get_state()
-    # Enrich with fresh DB stats
     state["stats"] = _build_stats()
     state["recent_trades"] = _recent_trades()
+    state["all_matches"] = _fetch_all_matches()
+    if not state.get("live_matches"):
+        state["live_matches"] = [
+            m for m in state["all_matches"]
+            if m.get("ms") == "live"
+            or (m.get("matchStarted") and not m.get("matchEnded"))
+        ]
     return jsonify(state)
 
 
@@ -193,6 +199,13 @@ def stream():
                 state["stats"] = _build_stats()
                 state["recent_trades"] = _recent_trades()
                 state["all_matches"] = _fetch_all_matches()
+                # Top panel: use trader's rich data if available, else derive from API
+                if not state.get("live_matches"):
+                    state["live_matches"] = [
+                        m for m in state["all_matches"]
+                        if m.get("ms") == "live"
+                        or (m.get("matchStarted") and not m.get("matchEnded"))
+                    ]
                 data = json.dumps(state, default=str)
                 yield f"data: {data}\n\n"
             except Exception as e:
