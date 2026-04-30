@@ -198,15 +198,60 @@ def stream():
 # ── Helpers ────────────────────────────────────────────────────────────────
 
 def _fetch_all_matches() -> list:
+    # ── Primary: local Cricbuzz Node.js server ─────────────────────────────
     try:
         with urllib.request.urlopen("http://localhost:8000/v1/matches/live", timeout=3) as r:
             data = json.loads(r.read())
         matches = data.get("data", {}).get("matches", [])
+        if matches:
+            enriched = []
+            for m in matches:
+                m = _attach_live_score(m)
+                m = _attach_cricapi_data(m)
+                m = _attach_projection(m)
+                enriched.append(m)
+            return enriched
+    except Exception:
+        pass
+
+    # ── Fallback: CricAPI (works on AWS where Node server isn't running) ───
+    try:
+        from data.cricapi_client import get_live_matches, is_configured
+        if not is_configured():
+            return []
+        raw = get_live_matches()
         enriched = []
-        for m in matches:
-            m = _attach_live_score(m)     # pull cricbuzz score data
-            m = _attach_cricapi_data(m)   # enrich with CricAPI toss + ball-by-ball
-            m = _attach_projection(m)     # run projection engine
+        for cm in raw:
+            # Normalise CricAPI match object to our internal schema
+            name = cm.get("name", "")
+            teams = name.replace(" vs ", " v ").split(" v ") if " vs " in name or " v " in name else ["", ""]
+            team1 = teams[0].strip() if teams else ""
+            team2 = teams[1].strip() if len(teams) > 1 else ""
+            m = {
+                "id":           cm.get("id", ""),
+                "title":        name,
+                "name":         name,
+                "team1":        {"teamName": team1, "teamSName": team1},
+                "team2":        {"teamName": team2, "teamSName": team2},
+                "seriesName":   cm.get("series_id", ""),
+                "matchType":    cm.get("matchType", "T20"),
+                "venue":        cm.get("venue", ""),
+                "dateTimeGMT":  cm.get("dateTimeGMT", ""),
+                "matchStarted": cm.get("matchStarted", False),
+                "matchEnded":   cm.get("matchEnded", False),
+                "status":       cm.get("status", ""),
+                "liveScore":    "",
+                "tossWinner":   cm.get("tossWinner", ""),
+                "tossChoice":   cm.get("tossChoice", ""),
+                # Score from CricAPI score array
+                "score":        cm.get("score", []),
+                "_source":      "cricapi",
+            }
+            # Skip non-T20 matches
+            if m["matchType"] and m["matchType"].lower() not in ("t20", ""):
+                continue
+            m = _attach_cricapi_data(m)
+            m = _attach_projection(m)
             enriched.append(m)
         return enriched
     except Exception:
