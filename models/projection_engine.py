@@ -536,7 +536,30 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
                 f"win signal {pp_win_signal:.0%} (blended {pp_weight:.0%})"
             )
 
-    batting_win_prob = max(0.10, min(0.90, batting_win_prob))
+    # ── Mid-innings live score signal (overs 6–20, 1st innings) ──────────
+    # Once we know actual runs scored and wickets fallen past the PP,
+    # project the likely final total using resources remaining and compare
+    # to venue average. Replaces PP signal weight as innings progresses.
+    if match.current_over > 6.0 and match.current_score > 0 and venue:
+        wickets_left  = max(1, 10 - match.current_wickets)
+        overs_left    = max(0.1, 20.0 - match.current_over)
+        # Resource-weighted remaining run rate: fewer wickets → lower rate
+        resource_factor   = wickets_left / 10.0
+        remaining_rr      = (venue_avg / 20.0) * resource_factor * 1.8
+        projected_final   = match.current_score + remaining_rr * overs_left
+        score_ratio       = projected_final / venue_avg if venue_avg > 0 else 1.0
+        # Sigmoid centred at 1.0 — steeper than PP (k=5) since later in innings
+        live_signal = 1.0 / (1.0 + math.exp(-5.0 * (score_ratio - 1.0)))
+        # Weight grows from 0 at over 6 → 0.75 at over 18, caps at 0.75
+        live_weight = min(0.75, ((match.current_over - 6.0) / 12.0) * 0.75)
+        batting_win_prob  = live_weight * live_signal + (1.0 - live_weight) * batting_win_prob
+        adjustments.append(
+            f"Live pace (ov {match.current_over:.1f}, {match.current_score}/{match.current_wickets}w): "
+            f"proj {projected_final:.0f} vs avg {venue_avg:.0f} → "
+            f"signal {live_signal:.0%} (wt {live_weight:.0%})"
+        )
+
+    batting_win_prob = max(0.05, min(0.95, batting_win_prob))
 
     # ── Build structured context for UI analysis panel ────────────────────
     from config import TEAM_HOME_RECORD
