@@ -1496,30 +1496,12 @@ function openModal(matchData) {
   document.getElementById('wt-prob2').textContent = p2 + '%';
   document.getElementById('wt-fair1').textContent = fair1;
   document.getElementById('wt-fair2').textContent = fair2;
-  // Auto-fill exchange odds from lotus7book if available
-  const exo = matchData.exchange_odds;
-  let exchOdds1 = '', exchOdds2 = '';
-  if (exo && exo.source !== 'default' && exo.team_a && exo.team_b) {
-    // Match team_a/b to our team1/team2 by name overlap
-    const exA = (exo.team_a.name || '').toLowerCase();
-    const exB = (exo.team_b.name || '').toLowerCase();
-    const t1w = _team1.toLowerCase().split(' ').filter(w=>w.length>3);
-    const matchesA = t1w.some(w => exA.includes(w));
-    exchOdds1 = matchesA ? (exo.team_a.back||'') : (exo.team_b.back||'');
-    exchOdds2 = matchesA ? (exo.team_b.back||'') : (exo.team_a.back||'');
-  }
-  document.getElementById('wt-odds1').value = exchOdds1;
-  document.getElementById('wt-odds2').value = exchOdds2;
+  document.getElementById('wt-odds1').value = '';
+  document.getElementById('wt-odds2').value = '';
   document.getElementById('wt-sig1').textContent = '—';
   document.getElementById('wt-sig2').textContent = '—';
-  if (exchOdds1 || exchOdds2) {
-    document.getElementById('winner-dir').textContent  = 'Live exchange odds loaded — reviewing…';
-    document.getElementById('winner-dir').className    = 'sb-dir pass';
-    setTimeout(calcWinner, 50);
-  } else {
-    document.getElementById('winner-dir').textContent  = 'Enter exchange odds above';
-    document.getElementById('winner-dir').className    = 'sb-dir pass';
-  }
+  document.getElementById('winner-dir').textContent  = 'Enter exchange odds above';
+  document.getElementById('winner-dir').className    = 'sb-dir pass';
   document.getElementById('winner-banner').className = 'signal-banner pass';
   document.getElementById('winner-detail').textContent = '';
   document.getElementById('winner-stake').textContent  = '';
@@ -1533,11 +1515,7 @@ function openModal(matchData) {
   document.getElementById('bz-dead-range').textContent   = (overLine+1) + ' – ' + (underLine-1);
   document.getElementById('bz-under-thresh').textContent = '≥ ' + underLine;
 
-  // Auto-fill innings total line: Betfair first, then lotus7book innings total
-  const betfairLine = matchData.betfair_line || null;
-  const exchItLine  = exo && exo.innings_line ? exo.innings_line : null;
-  const autoLine    = betfairLine || exchItLine;
-  const autoSrc     = betfairLine ? 'Betfair' : exchItLine ? 'Exchange' : null;
+  const autoLine = matchData.betfair_line || null;
   document.getElementById('modal-line-input').value = autoLine || '';
   if (autoLine) {
     setTimeout(calcSignal, 50);
@@ -2075,49 +2053,6 @@ function renderMatches(matches) {
         <span class="conf-pct">${confPct}% confidence</span>
         <span class="win-prob">Bat win: ${Math.round((m.batting_win_prob||0.5)*100)}%</span>
       </div>
-      ${(()=>{
-        const exo = m.exchange_odds;
-        if (!exo || exo.source === 'default' || (!exo.team_a && !exo.team_b)) return '';
-        const bat = (m.batting_team||'').toLowerCase();
-        const taName = (exo.team_a && exo.team_a.name || '').toLowerCase();
-        const taWords = taName.split(' ').filter(w=>w.length>3);
-        const taIsBat = taWords.some(w=>bat.includes(w));
-        const batOdds  = taIsBat ? exo.team_a : exo.team_b;
-        const bowlOdds = taIsBat ? exo.team_b : exo.team_a;
-        const batBack  = batOdds  && batOdds.back  > 0 ? batOdds.back.toFixed(2)  : '—';
-        const bowlBack = bowlOdds && bowlOdds.back > 0 ? bowlOdds.back.toFixed(2) : '—';
-        const batLay   = batOdds  && batOdds.lay   > 0 ? batOdds.lay.toFixed(2)   : '—';
-        const bowlLay  = bowlOdds && bowlOdds.lay  > 0 ? bowlOdds.lay.toFixed(2)  : '—';
-        const modelPct = Math.round((m.batting_win_prob||0.5)*100);
-        const mktPct   = batOdds && batOdds.back > 1 ? Math.round(100/batOdds.back) : null;
-        const edgePct  = mktPct ? modelPct - mktPct : 0;
-        const edgeHtml = Math.abs(edgePct) >= 4
-          ? `<span style="font-weight:800;color:${edgePct>0?'var(--green)':'var(--red)'};margin-left:6px">${edgePct>0?'BACK bat +'+edgePct+'%':'LAY bat '+edgePct+'%'}</span>`
-          : '';
-        const itHtml = exo.innings_line
-          ? `<div style="margin-top:4px;display:flex;gap:6px;align-items:center">
-               <span style="color:var(--muted);font-size:10px">IT Line:</span>
-               <span style="color:var(--accent);font-weight:700">${exo.innings_line}</span>
-               <span style="color:var(--muted);font-size:10px">Ov ${exo.yes_price>0?exo.yes_price.toFixed(2):'—'} / Un ${exo.no_price>0?exo.no_price.toFixed(2):'—'}</span>
-               ${(()=>{const pr=m.projection;if(!pr||!pr.mid)return'';const d=pr.mid-exo.innings_line;if(Math.abs(d)<2)return'';return`<span style="color:${d>0?'var(--green)':'var(--red)'};font-size:10px;font-weight:700">${d>0?'OVER':'UNDER'} model(${pr.mid})</span>`})()}
-             </div>` : '';
-        return `<div style="margin-top:8px;padding:6px 8px;background:rgba(63,185,80,.06);border:1px solid rgba(63,185,80,.15);border-radius:6px;font-size:11px">
-          <div style="display:flex;align-items:center;gap:4px;margin-bottom:3px">
-            <span style="color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.5px">Exchange</span>
-            <span style="color:var(--muted);font-size:9px">· lotus7book</span>
-          </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <span style="color:var(--muted)">Bat:</span>
-            <span style="color:var(--green);font-weight:700">${batBack}</span>
-            <span style="color:var(--muted);font-size:10px">lay ${batLay}</span>
-            <span style="color:var(--muted);margin-left:4px">Bowl:</span>
-            <span style="color:var(--green);font-weight:700">${bowlBack}</span>
-            <span style="color:var(--muted);font-size:10px">lay ${bowlLay}</span>
-            ${edgeHtml}
-          </div>
-          ${itHtml}
-        </div>`;
-      })()}
       ${(m.weather) ? `<div style="margin-top:8px;font-size:10px;color:var(--muted)">🌤 ${m.weather}</div>` : ''}
     </div>`;
   }).join('');
@@ -2226,31 +2161,6 @@ function _buildMatchRow(m, i) {
        </div>`
     : `<div class="am-proj"><div class="am-proj-label" style="color:var(--muted)">tap for details</div></div>`;
 
-  // Exchange odds row (live matches only)
-  let exchRowHtml = '';
-  if (cls === 'live') {
-    const exo = m.exchange_odds;
-    if (exo && exo.source !== 'default' && (exo.team_a || exo.team_b)) {
-      const bat = (m.batting_team || '').toLowerCase();
-      const taName = (exo.team_a && exo.team_a.name || '').toLowerCase();
-      const taIsBat = taName.split(' ').filter(w=>w.length>3).some(w=>bat.includes(w));
-      const batO  = taIsBat ? exo.team_a : exo.team_b;
-      const bowlO = taIsBat ? exo.team_b : exo.team_a;
-      const bb = batO  && batO.back  > 0 ? batO.back.toFixed(2)  : '—';
-      const bwb = bowlO && bowlO.back > 0 ? bowlO.back.toFixed(2) : '—';
-      const modelPct = Math.round((m.batting_win_prob || 0.5) * 100);
-      const mktPct   = batO && batO.back > 1 ? Math.round(100 / batO.back) : null;
-      const diff     = mktPct ? modelPct - mktPct : 0;
-      const edgeTxt  = Math.abs(diff) >= 4
-        ? `<span style="color:${diff>0?'var(--green)':'var(--red)'};font-weight:700;margin-left:5px">${diff>0?'▲BACK bat':'▼LAY bat'} ${Math.abs(diff)}%</span>` : '';
-      const itTxt = exo.innings_line
-        ? ` · IT ${exo.innings_line}` : '';
-      exchRowHtml = `<div style="font-size:10px;color:var(--muted);margin-top:3px">
-        📊 Bat <span style="color:var(--green);font-weight:700">${bb}</span>
-        Bowl <span style="color:var(--green);font-weight:700">${bwb}</span>${itTxt}${edgeTxt}
-      </div>`;
-    }
-  }
 
   const safeTitle = title.replace(/"/g, '&quot;');
   const safeSeries = series.replace(/"/g, '&quot;');
@@ -2259,7 +2169,6 @@ function _buildMatchRow(m, i) {
       <div class="am-title" title="${safeTitle}">${title}</div>
       <div class="am-series">${safeSeries}</div>
       ${bbbHtml}
-      ${exchRowHtml}
     </div>
     ${projHtml}
     <div class="am-status">${status}</div>

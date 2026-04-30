@@ -330,10 +330,10 @@
       </div>
     </div>
 
-    <!-- EXCHANGE ODDS (lotus7book) — always visible -->
+    <!-- MODEL FAIR ODDS -->
     <div class="card" id="exch-card">
-      <div class="card-title">Live Exchange Odds &nbsp;<span id="exch-source" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--green);font-size:9px"></span></div>
-      <div id="exch-body"><div style="color:var(--muted);font-size:11px;text-align:center;padding:8px 0">Waiting for exchange data…</div></div>
+      <div class="card-title">Model Fair Odds</div>
+      <div id="exch-body"></div>
     </div>
 
     <!-- BETTING SIGNALS -->
@@ -475,50 +475,6 @@ const EDGE_THRESHOLDS = {
 const _matchTitle = new URLSearchParams(location.search).get('title') || '';
 document.title = _matchTitle ? _matchTitle + ' — Dolly' : 'Match Analysis — Dolly';
 
-// ── Lotus7book cookie connect ─────────────────────────────────────────────
-// Check server cookie status on load — show connect button only if not set
-fetch('/api/lotus7-status').then(r=>r.json()).then(d => {
-  if (!d.connected) _showExchConnectBtn();
-});
-
-function _showExchConnectBtn() {
-  const body = document.getElementById('exch-body');
-  if (!body) return;
-  body.innerHTML = `
-    <div style="text-align:center;padding:10px 0">
-      <div style="color:var(--muted);font-size:11px;margin-bottom:6px">
-        Exchange not connected
-      </div>
-      <div style="color:var(--muted);font-size:10px;margin-bottom:10px;line-height:1.5">
-        Recommended: set <code style="background:rgba(255,255,255,.06);padding:1px 4px;border-radius:3px">BETFAIR_APP_KEY</code> / <code style="background:rgba(255,255,255,.06);padding:1px 4px;border-radius:3px">BETFAIR_USERNAME</code> / <code style="background:rgba(255,255,255,.06);padding:1px 4px;border-radius:3px">BETFAIR_PASSWORD</code> env vars<br>
-        (free delayed key at <a href="https://developer.betfair.com" target="_blank" style="color:#f88234">developer.betfair.com</a>)
-      </div>
-      <button onclick="showExchConnect()" style="background:rgba(248,130,52,.15);border:1px solid #f88234;color:#f88234;border-radius:6px;padding:6px 14px;font-size:10px;font-weight:700;font-family:inherit;cursor:pointer;letter-spacing:.5px">
-        🔗 Connect via cookies (fallback)
-      </button>
-    </div>`;
-}
-
-function showExchConnect() {
-  const cookies = prompt(
-    'Fallback: paste lotus7book browser cookies.\n\n' +
-    '1. Open lotus7book.com in this browser and log in\n' +
-    '2. Press F12 → Network tab → click any request to lotus7book.com\n' +
-    '3. Scroll to Request Headers → find the "cookie:" line\n' +
-    '4. Copy the full value and paste below:'
-  );
-  if (!cookies || !cookies.trim()) return;
-  fetch('/api/set-lotus7-cookies', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({cookies: cookies.trim()})
-  }).then(r => r.json()).then(d => {
-    if (d.ok) {
-      document.getElementById('exch-body').innerHTML =
-        '<div style="color:var(--green);font-size:11px;text-align:center;padding:8px 0">✓ Connected — live odds will appear within 30s</div>';
-    }
-  });
-}
 
 // ── Fetch + render ────────────────────────────────────────────────────────
 let _lastMid = null;
@@ -1199,101 +1155,75 @@ function _deriveMatchAlerts(m) {
   return Object.values(seen).sort((a,b) => b.edge_pct - a.edge_pct);
 }
 
-// ── Exchange odds (lotus7book) ────────────────────────────────────────────
+// ── Model fair odds card ──────────────────────────────────────────────────
 function renderExchangeOdds(m) {
-  const card = document.getElementById('exch-card');
-  const exo = m.exchange_odds;
-  if (!exo || exo.source === 'default' || (!exo.team_a && !exo.team_b)) {
-    document.getElementById('exch-body').innerHTML = `
-      <div style="text-align:center;padding:10px 0">
-        <div style="color:var(--muted);font-size:11px;margin-bottom:10px">No exchange data — lotus7book requires browser cookies</div>
-        <button onclick="showExchConnect()" style="background:rgba(248,130,52,.15);border:1px solid #f88234;color:#f88234;border-radius:6px;padding:6px 16px;font-size:11px;font-weight:700;font-family:inherit;cursor:pointer;letter-spacing:.5px">
-          🔗 Connect lotus7book
-        </button>
-      </div>`;
-    document.getElementById('exch-source').textContent = '';
+  const body = document.getElementById('exch-body');
+  if (!body) return;
+
+  const proj     = m.projection || {};
+  const winProb  = proj.win_prob != null ? proj.win_prob : null;
+  const batTeam  = m.batting_team  || 'Batting';
+  const bowlTeam = m.bowling_team  || 'Bowling';
+
+  if (winProb == null) {
+    body.innerHTML = '<div style="color:var(--muted);font-size:11px;text-align:center;padding:8px 0">Waiting for projection data…</div>';
     return;
   }
-  document.getElementById('exch-source').textContent = '· ' + (exo.source || 'exchange');
 
-  const proj = m.projection || {};
-  const modelMid = proj.mid || 0;
+  const batPct   = Math.round(winProb * 100);
+  const bowlPct  = 100 - batPct;
 
-  // Win probability implied by exchange back prices
-  const taBack = exo.team_a ? exo.team_a.back : 0;
-  const tbBack = exo.team_b ? exo.team_b.back : 0;
-  const taLay  = exo.team_a ? exo.team_a.lay  : 0;
-  const tbLay  = exo.team_b ? exo.team_b.lay  : 0;
-  const taImpl = taBack > 1 ? Math.round(100 / taBack) : '—';
-  const tbImpl = tbBack > 1 ? Math.round(100 / tbBack) : '—';
-  const modelWin = Math.round((proj.win_prob || 0.5) * 100);
-  const batTeam = m.batting_team || (exo.team_a ? exo.team_a.name : 'Team A');
-  const bowlTeam = m.bowling_team || (exo.team_b ? exo.team_b.name : 'Team B');
+  // Fair decimal = 1 / probability (no margin)
+  const batFair  = winProb > 0 ? (1 / winProb).toFixed(2) : '—';
+  const bowlFair = (1 - winProb) > 0 ? (1 / (1 - winProb)).toFixed(2) : '—';
 
-  // Edge detection: compare model win% vs implied market %
-  function edgeStr(modelPct, mktPct, label) {
-    if (!mktPct || mktPct === '—') return '';
-    const diff = modelPct - mktPct;
-    if (Math.abs(diff) < 3) return '';
-    const dir = diff > 0 ? 'BACK' : 'LAY';
-    const col = diff > 0 ? 'var(--green)' : 'var(--red)';
-    return `<span style="color:${col};font-weight:700;margin-left:6px">${dir} ${label} (edge ${diff > 0 ? '+' : ''}${diff}%)</span>`;
-  }
+  // Confidence label
+  const conf = batPct >= 70 ? {txt:'Strong favourite', col:'var(--green)'}
+             : batPct >= 60 ? {txt:'Slight favourite',  col:'var(--accent)'}
+             : batPct >= 50 ? {txt:'Marginal edge',     col:'var(--muted)'}
+             :                {txt:'Bowling team ahead', col:'var(--red)'};
 
-  const taEdge = exo.team_a ? edgeStr(modelWin, taImpl, exo.team_a.name || batTeam) : '';
-  const tbEdge = exo.team_b ? edgeStr(100 - modelWin, tbImpl, exo.team_b.name || bowlTeam) : '';
+  // Innings total fair line from projection
+  const mid = proj.mid || 0;
+  const lo  = proj.lo  || 0;
+  const hi  = proj.hi  || 0;
+  const itRow = mid ? `
+    <tr style="border-top:1px solid var(--border)">
+      <td style="padding:7px 0;color:var(--muted);font-size:11px" colspan="3">Innings total (model)</td>
+    </tr>
+    <tr>
+      <td style="padding:4px 0">
+        <span style="color:var(--text);font-weight:700">Fair line</span>
+        <span style="color:var(--muted);font-size:10px;margin-left:6px">range ${lo}–${hi}</span>
+      </td>
+      <td style="color:var(--accent);font-weight:700;font-size:18px">${mid}</td>
+      <td style="color:var(--muted);font-size:10px;line-height:1.5">
+        Back Over if market &lt; ${Math.round(mid * 0.97)}<br>
+        Back Under if market &gt; ${Math.round(mid * 1.03)}
+      </td>
+    </tr>` : '';
 
-  // Innings total odds if available
-  const itLine  = exo.innings_line || 0;
-  const yesPrice = exo.yes_price || 0;
-  const noPrice  = exo.no_price  || 0;
-  let itRow = '';
-  if (itLine && modelMid) {
-    const lineVsModel = modelMid > itLine ? `Model OVER by ${Math.round(modelMid - itLine)} runs → consider OVER bet`
-                      : modelMid < itLine ? `Model UNDER by ${Math.round(itLine - modelMid)} runs → consider UNDER bet`
-                      : 'Line matches model';
-    const itCol = modelMid > itLine ? 'var(--green)' : modelMid < itLine ? 'var(--red)' : 'var(--muted)';
-    itRow = `
-      <tr><td colspan="4" style="padding-top:10px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Innings Total</td></tr>
-      <tr>
-        <td style="color:var(--text)">Market Line</td>
-        <td style="color:var(--accent);font-weight:700">${itLine}</td>
-        <td>Over ${yesPrice > 0 ? yesPrice.toFixed(2) : '—'} / Under ${noPrice > 0 ? noPrice.toFixed(2) : '—'}</td>
-        <td style="color:${itCol};font-size:10px">${lineVsModel}</td>
-      </tr>`;
-  }
-
-  document.getElementById('exch-body').innerHTML = `
+  body.innerHTML = `
     <table style="width:100%;border-collapse:collapse;font-size:12px">
       <tr style="color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px">
-        <td style="padding-bottom:6px">Team</td>
-        <td style="padding-bottom:6px">Back</td>
-        <td style="padding-bottom:6px">Lay</td>
-        <td style="padding-bottom:6px">Implied%</td>
-        <td style="padding-bottom:6px">Model%</td>
-        <td style="padding-bottom:6px">Signal</td>
+        <td style="padding-bottom:8px">Team</td>
+        <td style="padding-bottom:8px">Win %</td>
+        <td style="padding-bottom:8px">Fair decimal</td>
       </tr>
-      ${exo.team_a ? `<tr style="border-top:1px solid var(--border);padding-top:4px">
-        <td style="padding:6px 0;font-weight:700;color:var(--text)">${exo.team_a.name || batTeam}</td>
-        <td style="color:var(--green);font-weight:700">${taBack > 0 ? taBack.toFixed(2) : '—'}</td>
-        <td style="color:var(--red)">${taLay  > 0 ? taLay.toFixed(2)  : '—'}</td>
-        <td style="color:var(--muted)">${taImpl}%</td>
-        <td style="color:var(--accent);font-weight:700">${modelWin}%</td>
-        <td style="font-size:11px">${taEdge || '<span style="color:var(--muted)">fair</span>'}</td>
-      </tr>` : ''}
-      ${exo.team_b ? `<tr style="border-top:1px solid var(--border)">
-        <td style="padding:6px 0;font-weight:700;color:var(--text)">${exo.team_b.name || bowlTeam}</td>
-        <td style="color:var(--green);font-weight:700">${tbBack > 0 ? tbBack.toFixed(2) : '—'}</td>
-        <td style="color:var(--red)">${tbLay  > 0 ? tbLay.toFixed(2)  : '—'}</td>
-        <td style="color:var(--muted)">${tbImpl}%</td>
-        <td style="color:var(--accent);font-weight:700">${100 - modelWin}%</td>
-        <td style="font-size:11px">${tbEdge || '<span style="color:var(--muted)">fair</span>'}</td>
-      </tr>` : ''}
+      <tr style="border-top:1px solid var(--border)">
+        <td style="padding:7px 0;font-weight:700;color:var(--text)">${batTeam}</td>
+        <td style="font-size:20px;font-weight:700;color:var(--accent)">${batPct}%</td>
+        <td style="color:var(--green);font-weight:700;font-size:16px">${batFair}</td>
+      </tr>
+      <tr style="border-top:1px solid var(--border)">
+        <td style="padding:7px 0;font-weight:700;color:var(--text)">${bowlTeam}</td>
+        <td style="font-size:20px;font-weight:700;color:var(--accent)">${bowlPct}%</td>
+        <td style="color:var(--green);font-weight:700;font-size:16px">${bowlFair}</td>
+      </tr>
       ${itRow}
     </table>
-    <div style="font-size:10px;color:var(--muted);margin-top:8px">
-      Back = best available back price · Lay = best lay price · Implied% = 1/back · Model% = our win probability
-    </div>`;
+    <div style="margin-top:10px;font-size:11px;color:${conf.col};font-weight:600">${conf.txt}</div>
+    <div style="font-size:10px;color:var(--muted);margin-top:3px">Fair decimal = 1 ÷ win probability (no overround). Back if market price is higher.</div>`;
 }
 
 // ── Betting signals ───────────────────────────────────────────────────────
