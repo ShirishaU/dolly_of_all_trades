@@ -278,7 +278,27 @@ def _fetch_all_matches() -> list:
     except Exception:
         pass
 
-    # ── Fallback: CricAPI (works on AWS where Node server isn't running) ───
+    # ── Primary cloud source: RapidAPI Cricbuzz (1,000 req/hr) ───────────────
+    try:
+        from data.rapidapi_cricbuzz_client import get_live_and_upcoming, is_configured as rap_ok
+        if rap_ok():
+            raw = get_live_and_upcoming(t20_only=True)
+            if raw:
+                enriched = []
+                for m in raw:
+                    try:
+                        m = _attach_rapidapi_data(m)
+                        m = _attach_projection(m)
+                        enriched.append(m)
+                    except Exception:
+                        continue
+                if enriched:
+                    _fetch_all_matches_cache[:] = enriched
+                    return enriched
+    except Exception:
+        pass
+
+    # ── Fallback: CricAPI (100 req/day — last resort) ─────────────────────
     try:
         from data.cricapi_client import get_live_matches, is_configured
         if not is_configured():
@@ -327,6 +347,87 @@ def _fetch_all_matches() -> list:
         return enriched if enriched else _fetch_all_matches_cache[:]
     except Exception:
         return _fetch_all_matches_cache[:]
+
+
+def _attach_rapidapi_data(m: dict) -> dict:
+    """Enrich a RapidAPI-sourced match with toss and live scorecard data."""
+    match_id = str(m.get("matchId") or m.get("id") or "")
+    if not match_id:
+        return m
+    try:
+        from data.rapidapi_cricbuzz_client import get_match_info, get_match_scorecard
+
+        # Toss info (cached 30 min)
+        info = get_match_info(match_id)
+        if info:
+            if info.get("toss_winner"):
+                m["tossWinner"] = info["toss_winner"]
+            if info.get("toss_choice"):
+                m["tossChoice"] = info["toss_choice"]
+
+        # Live scorecard (cached 30 s — skip pre-match)
+        if m.get("matchStarted") and not m.get("matchEnded"):
+            scard = get_match_scorecard(match_id)
+            if scard:
+                m["runRate"]     = str(scard.get("run_rate", ""))
+                m["pp_runs"]     = scard.get("pp_runs", 0)
+                m["pp_wickets"]  = scard.get("pp_wickets", 0)
+                m["mid_runs"]    = scard.get("mid_runs", 0)
+                m["mid_wickets"] = scard.get("mid_wickets", 0)
+
+                # battingFirst from innings order (more reliable than toss string parsing)
+                bat_team   = scard.get("bat_team", "")
+                innings_id = scard.get("innings_id", 1)
+                if bat_team:
+                    title  = m.get("title", "")
+                    parts  = title.split(" vs ")
+                    team_a = parts[0].strip() if parts else ""
+                    team_b = parts[1].strip() if len(parts) > 1 else ""
+                    if innings_id == 1:
+                        m["battingFirst"] = bat_team
+                    else:
+                        bt_l = bat_team.lower()
+                        if any(w in bt_l for w in team_b.lower().split() if len(w) > 3):
+                            m["battingFirst"] = team_a
+                        else:
+                            m["battingFirst"] = team_b
+
+                b1 = scard.get("batter1", {})
+                b2 = scard.get("batter2", {})
+                m["batsmanOne"]       = b1.get("name", "")
+                m["batsmanOneRun"]    = b1.get("runs", "")
+                m["batsmanOneBall"]   = b1.get("balls", "")
+                m["batsmanOneSR"]     = b1.get("sr", "")
+                m["batsmanTwo"]       = b2.get("name", "")
+                m["batsmanTwoRun"]    = b2.get("runs", "")
+                m["batsmanTwoBall"]   = b2.get("balls", "")
+                m["batsmanTwoSR"]     = b2.get("sr", "")
+
+                w1 = scard.get("bowler1", {})
+                w2 = scard.get("bowler2", {})
+                m["bowlerOne"]        = w1.get("name", "")
+                m["bowlerOneOver"]    = w1.get("overs", "")
+                m["bowlerOneRun"]     = w1.get("runs", "")
+                m["bowlerOneWickets"] = w1.get("wkts", "")
+                m["bowlerOneEconomy"] = w1.get("eco", "")
+                m["bowlerTwo"]        = w2.get("name", "")
+                m["bowlerTwoEconomy"] = w2.get("eco", "")
+
+                m["isLive"] = True
+
+                # OBO for ball-by-ball strip (scard doesn't have this)
+                # RapidAPI match IDs are native Cricbuzz IDs — OBO URL works directly
+                # Use scard PP/mid stats (more accurate); OBO paginated so only returns recent overs
+                try:
+                    from data.cricbuzz_scraper import get_over_by_over
+                    obo = get_over_by_over(match_id, innings_id)
+                    if obo.get("balls"):
+                        m["ballByBall"] = obo["balls"][-12:]
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    return m
 
 
 def _attach_live_score(m: dict) -> dict:

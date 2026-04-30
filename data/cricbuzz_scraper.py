@@ -1,7 +1,12 @@
 """
-Direct Cricbuzz scraper — replaces the Node.js cricbuzz-live server for score data.
-Cricbuzz now uses Next.js, embedding all data in self.__next_f.push() script tags.
-We parse those to get live scores, batsmen, bowlers, and ball-by-ball commentary.
+Direct Cricbuzz scraper.
+Primary data source: Cricbuzz's over-by-over JSON API
+  GET /api/mcenter/over-by-over/{matchId}/{inningsId}
+  Returns structured per-over data with ovrSummary, cumulative score, batter/bowler info.
+  Clean JSON — no HTML parsing needed for phase stats or ball-by-ball.
+
+Fallback: parse Next.js-embedded JSON from the live-scores HTML page for current
+batter/bowler stats and live scorecard when the over-by-over API hasn't updated yet.
 """
 import json
 import re
@@ -23,10 +28,174 @@ _score_cache: dict = {}
 _SCORE_TTL_LIVE = 8     # 8s during live play — catches each delivery
 _SCORE_TTL_IDLE = 60    # 60s for preview/completed matches
 
+# Over-by-over cache: (match_id, innings_id) → {"data": list, "ts": float}
+_obо_cache: dict = {}
+_OBO_TTL = 12   # refresh every 12s during live play (one over ≈ 4–5 min)
+
 # Ball accumulator: persists ALL balls seen across fetches per match
 # match_id → {"balls": {over_key: ball_dict}, "pp_runs": int, "mid_runs": int,
 #              "pp_wkts": int, "mid_wkts": int, "last_ball": str}
 _ball_acc: dict = {}
+
+
+# ── Over-by-over API ──────────────────────────────────────────────────────────
+
+def _parse_ovr_summary(ovrSummary: str, over_num: int) -> list[dict]:
+    """
+    Parse Cricbuzz ovrSummary string into a list of ball dicts.
+    Format: "1 4 1 1 1 1 " — space-separated. Special tokens:
+      W  = wicket, L1/L2 = leg bye, b1 = bye, wd = wide, nb = no ball
+    Returns balls in delivery order (ball 1 first).
+    """
+    balls = []
+    tokens = [t for t in ovrSummary.strip().split(" ") if t]
+    for i, tok in enumerate(tokens):
+        tok_lo = tok.lower()
+        is_wicket = tok_lo == "w"
+        is_wide   = tok_lo in ("wd", "wide")
+        is_noball = tok_lo.startswith("nb")
+        # Extract run value: numeric prefix or suffix
+        run_match = re.search(r'\d+', tok)
+        runs = int(run_match.group()) if run_match else 0
+        balls.append({
+            "over":      f"{over_num}.{i + 1}",
+            "runs":      runs,
+            "wicket":    is_wicket,
+            "wide":      is_wide,
+            "no_ball":   is_noball,
+            "token":     tok,
+            "commentary": "",
+        })
+    return balls
+
+
+def get_over_by_over(match_id: str, innings_id: int) -> dict:
+    """
+    Fetch all completed overs for an innings from Cricbuzz's over-by-over API.
+    Returns:
+      {
+        "overs":       list of over dicts (index 0 = most recent),
+        "balls":       flat list of ball dicts, oldest first,
+        "pp_runs":     int,  "pp_wickets":  int,
+        "mid_runs":    int,  "mid_wickets": int,
+        "death_runs":  int,  "death_wickets": int,
+        "total_runs":  int,  "total_wickets": int,
+        "current_over": float,   # e.g. 14.3
+        "batters":     [{"name": str, "runs": int, "balls": int}],
+        "bowler":      {"name": str, "overs": int, "runs": int, "wickets": int},
+        "bat_team":    str,
+      }
+    """
+    cache_key = f"{match_id}_{innings_id}"
+    now = time.time()
+    cached = _obо_cache.get(cache_key)
+    if cached and now - cached["ts"] < _OBO_TTL:
+        return cached["data"]
+
+    empty = {
+        "overs": [], "balls": [],
+        "pp_runs": 0, "pp_wickets": 0,
+        "mid_runs": 0, "mid_wickets": 0,
+        "death_runs": 0, "death_wickets": 0,
+        "total_runs": 0, "total_wickets": 0,
+        "current_over": 0.0,
+        "batters": [], "bowler": {}, "bat_team": "",
+    }
+
+    try:
+        url = f"{BASE}/api/mcenter/over-by-over/{match_id}/{innings_id}"
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
+            data = json.loads(r.read())
+
+        overs_raw = data.get("paginatedData", [])
+        if not overs_raw:
+            return empty
+
+        # overs_raw is newest-first; reverse to get oldest-first for accumulation
+        overs_asc = list(reversed(overs_raw))
+
+        all_balls: list[dict] = []
+        pp_r = pp_w = mid_r = mid_w = dth_r = dth_w = 0
+
+        for ov in overs_asc:
+            ov_num   = ov.get("overs", 0)   # 1-indexed over number just completed
+            ovr_sum  = ov.get("ovrSummary", "")
+            balls    = _parse_ovr_summary(ovr_sum, ov_num)
+            all_balls.extend(balls)
+            ov_runs  = ov.get("runs", 0)
+            # Determine phase from 1-indexed over number
+            if ov_num <= 6:
+                pp_r  += ov_runs
+                pp_w  += sum(1 for b in balls if b["wicket"])
+            elif ov_num <= 15:
+                mid_r += ov_runs
+                mid_w += sum(1 for b in balls if b["wicket"])
+            else:
+                dth_r += ov_runs
+                dth_w += sum(1 for b in balls if b["wicket"])
+
+        # Most recent over entry for current state
+        latest = overs_raw[0]
+        latest_ov_num = latest.get("overs", 0)
+        latest_balls  = len([t for t in latest.get("ovrSummary", "").strip().split(" ") if t])
+        # current_over: e.g. after over 14 completes → 14.0;
+        # during over 15 with 3 balls bowled → 14.3 (standard cricket notation)
+        if latest.get("event") == "over-break":
+            current_over = float(latest_ov_num)
+        else:
+            current_over = float(latest_ov_num - 1) + latest_balls / 10.0
+
+        # Batter info from most recent over entry
+        batters = []
+        for name, runs, balls_faced in zip(
+            latest.get("batStrikerNames", []),
+            [latest.get("batStrikerRuns", 0)],
+            [latest.get("batStrikerBalls", 0)],
+        ):
+            batters.append({"name": name, "runs": runs, "balls": balls_faced})
+        if latest.get("batNonStrikerNames"):
+            for name in latest["batNonStrikerNames"]:
+                batters.append({
+                    "name": name,
+                    "runs": latest.get("batNonStrikerRuns", 0),
+                    "balls": latest.get("batNonStrikerBalls", 0),
+                })
+
+        # Bowler info
+        bowler = {}
+        bowl_names = latest.get("bowlNames", [])
+        if bowl_names:
+            bowler = {
+                "name":    bowl_names[0],
+                "overs":   latest.get("bowlOvers", 0),
+                "runs":    latest.get("bowlRuns", 0),
+                "wickets": latest.get("bowlWickets", 0),
+                "maidens": latest.get("bowlMaidens", 0),
+            }
+
+        result = {
+            "overs":          overs_raw,
+            "balls":          all_balls,
+            "pp_runs":        pp_r,
+            "pp_wickets":     pp_w,
+            "mid_runs":       mid_r,
+            "mid_wickets":    mid_w,
+            "death_runs":     dth_r,
+            "death_wickets":  dth_w,
+            "total_runs":     latest.get("score", 0),
+            "total_wickets":  latest.get("wickets", 0),
+            "current_over":   current_over,
+            "batters":        batters,
+            "bowler":         bowler,
+            "bat_team":       latest.get("batTeamName", ""),
+        }
+
+        _obо_cache[cache_key] = {"data": result, "ts": now}
+        return result
+
+    except Exception:
+        return empty
 
 
 def _fetch_html(url: str) -> str:
@@ -73,17 +242,15 @@ def _find_json_with_key(payloads: list, key: str) -> Optional[dict]:
     return None
 
 
-def get_live_score(match_id: str, slug: str = "") -> dict:
+def get_live_score(match_id: str, slug: str = "", innings_id: int = 0) -> dict:
     """
-    Scrape live score for a match from Cricbuzz.
-    Returns dict with: liveScore, runRate, update, result,
-    batter1/2 (name/runs/balls/sr), bowler1/2 (name/overs/runs/wkts/eco),
-    innings (list of {team, score, wickets, overs}), ballByBall (list),
-    phase stats: pp_runs, pp_wickets, mid_runs, mid_wickets, new_ball_flag.
+    Returns live match state for the projection engine.
+    Primary source: /api/mcenter/over-by-over/{matchId}/{inningsId} — structured JSON,
+    precise phase stats, full ball-by-ball.
+    Fallback/supplement: live-scores HTML page for liveScore string, toss, result.
     """
     now = time.time()
     cached = _score_cache.get(match_id)
-    # Use tight TTL for live matches, relaxed for idle
     prev_was_live = cached and bool(cached["data"].get("ballByBall"))
     ttl = _SCORE_TTL_LIVE if prev_was_live else _SCORE_TTL_IDLE
     if cached and now - cached["ts"] < ttl:
@@ -96,56 +263,102 @@ def get_live_score(match_id: str, slug: str = "") -> dict:
         "batter1": {}, "batter2": {},
         "bowler1": {}, "bowler2": {},
         "ballByBall": [],
+        "pp_runs": 0, "pp_wickets": 0,
+        "mid_runs": 0, "mid_wickets": 0,
+        "total_balls_seen": 0,
+        "new_ball": False,
     }
 
+    # ── 1. Over-by-over API (primary for phase stats + ball-by-ball) ─────────
+    # Determine current innings: try innings_id arg, else guess from cached data,
+    # else probe innings 1 then 2.
+    def _try_obo(inn_id: int) -> dict:
+        return get_over_by_over(match_id, inn_id)
+
+    obo: dict = {}
+    if innings_id:
+        obo = _try_obo(innings_id)
+    else:
+        # Try innings 2 first (most likely to be live/recent), fall back to 1
+        obo2 = _try_obo(2)
+        obo1 = _try_obo(1)
+        # Pick whichever has more data
+        obo = obo2 if obo2.get("balls") else obo1
+
+    if obo.get("balls"):
+        last_ball_key = obo["balls"][-1]["over"] if obo["balls"] else ""
+        prev_last = ""
+        if cached:
+            prev_ball = cached["data"].get("_last_obo_ball", "")
+            prev_last = prev_ball
+
+        balls_for_display = obo["balls"][-12:]   # last 12 deliveries for strip
+        result["ballByBall"]     = balls_for_display
+        result["pp_runs"]        = obo["pp_runs"]
+        result["pp_wickets"]     = obo["pp_wickets"]
+        result["mid_runs"]       = obo["mid_runs"]
+        result["mid_wickets"]    = obo["mid_wickets"]
+        result["total_balls_seen"] = len(obo["balls"])
+        result["new_ball"]       = (last_ball_key != prev_last and last_ball_key != "")
+        result["_last_obo_ball"] = last_ball_key
+
+        # Batter/bowler from OBO data
+        batters = obo.get("batters", [])
+        if len(batters) >= 1:
+            b = batters[0]
+            sr = round(b["runs"] / b["balls"] * 100, 1) if b.get("balls") else 0.0
+            result["batter1"] = {"name": b["name"], "runs": b["runs"], "balls": b["balls"], "sr": str(sr)}
+        if len(batters) >= 2:
+            b = batters[1]
+            sr = round(b["runs"] / b["balls"] * 100, 1) if b.get("balls") else 0.0
+            result["batter2"] = {"name": b["name"], "runs": b["runs"], "balls": b["balls"], "sr": str(sr)}
+        bwl = obo.get("bowler", {})
+        if bwl:
+            eco = round(bwl["runs"] / bwl["overs"], 2) if bwl.get("overs") else 0.0
+            result["bowler1"] = {
+                "name": bwl["name"], "overs": str(bwl["overs"]),
+                "runs": str(bwl["runs"]), "wkts": str(bwl["wickets"]), "eco": str(eco),
+            }
+
+    # ── 2. HTML scrape — liveScore string, toss, result, CRR ─────────────────
     try:
         if not slug:
             slug = f"match-{match_id}"
         url = f"{BASE}/live-cricket-scores/{match_id}/{slug}"
         html = _fetch_html(url)
 
-        # ── Meta description: fastest way to get current score ─────────────
         desc_m = re.search(r'<meta name="description" content="([^"]{0,600})"', html)
         if desc_m:
             desc = desc_m.group(1)
-            # Format: "Follow IPL | SRH 249/4 (18.4) vs MI 243/5 (Batter1 R(B) Batter2 R(B))"
             score_m = re.search(
                 r'\|\s*([^|]+?)\s*(\d+/\d+)\s*\((\d+\.?\d*)\)\s*vs\s*([^|]+?)\s*(\d+/\d+)',
                 desc
             )
             if score_m:
-                t1 = score_m.group(1).strip()
-                s1 = score_m.group(2)
-                ov1 = score_m.group(3)
-                t2 = score_m.group(4).strip()
-                s2 = score_m.group(5)
+                t1, s1, ov1 = score_m.group(1).strip(), score_m.group(2), score_m.group(3)
+                t2, s2 = score_m.group(4).strip(), score_m.group(5)
                 result["innings"] = [
                     {"team": t1, "score": s1, "overs": ov1},
                     {"team": t2, "score": s2, "overs": ""},
                 ]
                 result["liveScore"] = f"{t1}: {s1} ({ov1} ov)  |  {t2}: {s2}"
+            # Batters from desc (only if OBO didn't already fill them)
+            if not result["batter1"]:
+                batters_m = re.findall(r'([A-Z][a-z]+(?: [A-Z][a-z]+)+)\s+(\d+)\((\d+)\)', desc)
+                if len(batters_m) >= 1:
+                    result["batter1"] = {"name": batters_m[0][0], "runs": batters_m[0][1], "balls": batters_m[0][2]}
+                if len(batters_m) >= 2:
+                    result["batter2"] = {"name": batters_m[1][0], "runs": batters_m[1][1], "balls": batters_m[1][2]}
 
-            # Parse current batters from desc "(Name R(B) Name R(B))"
-            batters_m = re.findall(r'([A-Z][a-z]+(?: [A-Z][a-z]+)+)\s+(\d+)\((\d+)\)', desc)
-            if len(batters_m) >= 1:
-                result["batter1"] = {"name": batters_m[0][0], "runs": batters_m[0][1], "balls": batters_m[0][2]}
-            if len(batters_m) >= 2:
-                result["batter2"] = {"name": batters_m[1][0], "runs": batters_m[1][1], "balls": batters_m[1][2]}
-
-        # ── Result / status ─────────────────────────────────────────────────
         result_m = re.search(r'won by [^<"]{3,60}', html, re.I)
         if result_m:
             result["result"] = result_m.group(0).strip()
             result["update"] = result["result"]
 
-        # ── Toss + result from embedded Next.js JSON ────────────────────────
-        # Cricbuzz embeds: "tossWinnerId":62,"tossWinnerName":"Mumbai Indians","decision":"Batting"
         toss_m = re.search(r'"tossWinnerName"\s*:\s*"([^"]+)"[^}]*"decision"\s*:\s*"([^"]+)"', html)
         if toss_m:
             result["tossWinner"] = toss_m.group(1)
             result["tossChoice"] = "bat" if "bat" in toss_m.group(2).lower() else "bowl"
-
-        # Also try alternate toss pattern (text)
         if not result["tossWinner"]:
             toss2 = re.search(r'"tossWinnerName"\s*:\s*"([^"]+)"', html)
             if toss2:
@@ -154,126 +367,41 @@ def get_live_score(match_id: str, slug: str = "") -> dict:
             if choice2:
                 result["tossChoice"] = "bat" if "batting" in choice2.group(1).lower() else "bowl"
 
-        # Winning team
         win_team = re.search(r'"winningTeam"\s*:\s*"([^"]+)"', html)
         if win_team:
             result["winner"] = win_team.group(1)
 
-        # ── CRR from page ───────────────────────────────────────────────────
         crr_m = re.search(r'CRR[:\s]*(\d+\.\d+)', html)
         if crr_m:
             result["runRate"] = crr_m.group(1)
 
-        # ── Ball-by-ball from Next.js payload ───────────────────────────────
-        # During live matches commType="ball"; post-match it becomes "commentary"
-        payloads = _extract_next_data(html)
-        for payload in payloads:
-            if "matchCommentary" not in payload:
-                continue
-            # Find all ball-type commentary entries
-            ball_entries = re.findall(
-                r'"commType"\s*:\s*"ball"\s*,\s*"commText"\s*:\s*"([^"]{0,300})"'
-                r'.*?"overNum"\s*:\s*(\d+).*?"ballNum"\s*:\s*(\d+)'
-                r'.*?"batRuns"\s*:\s*(\d+)',
-                payload, re.DOTALL
-            )
-            if not ball_entries:
-                # Try alternate field order
-                ball_entries_alt = re.findall(
-                    r'"overNum"\s*:\s*(\d+)[^}]*"ballNum"\s*:\s*(\d+)[^}]*"batRuns"\s*:\s*(\d+)[^}]*"commType"\s*:\s*"ball"',
-                    payload
+        # HTML ball-by-ball fallback — only used when OBO returned nothing
+        if not result["ballByBall"]:
+            payloads = _extract_next_data(html)
+            for payload in payloads:
+                if "matchCommentary" not in payload:
+                    continue
+                ball_entries = re.findall(
+                    r'"commType"\s*:\s*"ball"\s*,\s*"commText"\s*:\s*"([^"]{0,300})"'
+                    r'.*?"overNum"\s*:\s*(\d+).*?"ballNum"\s*:\s*(\d+)'
+                    r'.*?"batRuns"\s*:\s*(\d+)',
+                    payload, re.DOTALL
                 )
-                if ball_entries_alt:
+                if ball_entries:
                     balls = []
-                    for ov, bl, runs in reversed(ball_entries_alt[-24:]):
-                        balls.append({"over": f"{ov}.{bl}", "runs": int(runs), "wicket": False, "commentary": "", "batter": "", "bowler": ""})
-                    result["ballByBall"] = balls
-                continue
-
-            balls = []
-            for comm_text, over_num, ball_num, bat_runs in reversed(ball_entries[-24:]):
-                clean = re.sub(r'<[^>]+>', '', comm_text)
-                is_wicket = "wicket" in clean.lower() or "out" in clean.lower()
-                balls.append({
-                    "over": f"{over_num}.{ball_num}",
-                    "runs": int(bat_runs),
-                    "wicket": is_wicket,
-                    "commentary": clean[:100],
-                    "batter": "",
-                    "bowler": "",
-                })
-            if balls:
-                result["ballByBall"] = balls
-                break
-
-        # ── Live scorecard (batters/bowlers) from scorecard payload ─────────
-        for payload in payloads:
-            if "batTeamScore" not in payload and "batsmanList" not in payload:
-                continue
-            # Try to find batsman/bowler arrays
-            bat_list = re.findall(
-                r'"name"\s*:\s*"([^"]+)"[^}]*"runs"\s*:\s*(\d+)[^}]*"balls"\s*:\s*(\d+)[^}]*"strikeRate"\s*:\s*"([^"]+)"',
-                payload
-            )
-            bowl_list = re.findall(
-                r'"name"\s*:\s*"([^"]+)"[^}]*"overs"\s*:\s*"([^"]+)"[^}]*"runs"\s*:\s*(\d+)[^}]*"wickets"\s*:\s*(\d+)[^}]*"economy"\s*:\s*"([^"]+)"',
-                payload
-            )
-            if bat_list and len(bat_list) >= 1:
-                result["batter1"] = {"name": bat_list[0][0], "runs": bat_list[0][1], "balls": bat_list[0][2], "sr": bat_list[0][3]}
-            if bat_list and len(bat_list) >= 2:
-                result["batter2"] = {"name": bat_list[1][0], "runs": bat_list[1][1], "balls": bat_list[1][2], "sr": bat_list[1][3]}
-            if bowl_list and len(bowl_list) >= 1:
-                result["bowler1"] = {"name": bowl_list[0][0], "overs": bowl_list[0][1], "runs": bowl_list[0][2], "wkts": bowl_list[0][3], "eco": bowl_list[0][4]}
-            if bowl_list and len(bowl_list) >= 2:
-                result["bowler2"] = {"name": bowl_list[1][0], "overs": bowl_list[1][1], "runs": bowl_list[1][2], "wkts": bowl_list[1][3], "eco": bowl_list[1][4]}
-            if bat_list or bowl_list:
-                break
+                    for comm_text, over_num, ball_num, bat_runs in reversed(ball_entries[-24:]):
+                        clean = re.sub(r'<[^>]+>', '', comm_text)
+                        is_wicket = "wicket" in clean.lower() or "out" in clean.lower()
+                        balls.append({
+                            "over": f"{over_num}.{ball_num}", "runs": int(bat_runs),
+                            "wicket": is_wicket, "commentary": clean[:100],
+                        })
+                    if balls:
+                        result["ballByBall"] = balls
+                        break
 
     except Exception:
         pass
-
-    # ── Ball accumulator — merge new balls into persistent store ──────────
-    new_balls = result.get("ballByBall", [])
-    if new_balls:
-        acc = _ball_acc.setdefault(match_id, {
-            "balls": {}, "pp_runs": 0, "pp_wkts": 0,
-            "mid_runs": 0, "mid_wkts": 0, "last_ball": "",
-        })
-        prev_last = acc["last_ball"]
-        for b in new_balls:
-            key = b.get("over", "")        # e.g. "6.3"
-            if key and key not in acc["balls"]:
-                acc["balls"][key] = b
-        # Recompute phase totals from all accumulated balls
-        pp_r = pp_w = mid_r = mid_w = 0
-        for key, b in acc["balls"].items():
-            try:
-                ov = float(key.split(".")[0])  # over number (0-indexed)
-            except ValueError:
-                continue
-            r = b.get("runs", 0)
-            w = 1 if b.get("wicket") else 0
-            if ov < 6:          # overs 0-5 = powerplay
-                pp_r += r; pp_w += w
-            elif ov < 15:       # overs 6-14 = middle
-                mid_r += r; mid_w += w
-        acc["pp_runs"] = pp_r;  acc["pp_wkts"] = pp_w
-        acc["mid_runs"] = mid_r; acc["mid_wkts"] = mid_w
-        # Detect new ball since last fetch
-        latest_key = max(acc["balls"].keys(), key=lambda k: tuple(int(x) for x in k.split(".")), default="")
-        acc["last_ball"] = latest_key
-        result["new_ball"] = (latest_key != prev_last and latest_key != "")
-        result["pp_runs"]    = acc["pp_runs"]
-        result["pp_wickets"] = acc["pp_wkts"]
-        result["mid_runs"]   = acc["mid_runs"]
-        result["mid_wickets"]= acc["mid_wkts"]
-        result["total_balls_seen"] = len(acc["balls"])
-    else:
-        result["new_ball"] = False
-        result["pp_runs"] = result["pp_wickets"] = 0
-        result["mid_runs"] = result["mid_wickets"] = 0
-        result["total_balls_seen"] = 0
 
     _score_cache[match_id] = {"data": result, "ts": time.time()}
     return result

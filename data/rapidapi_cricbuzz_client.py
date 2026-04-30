@@ -1,0 +1,336 @@
+"""
+RapidAPI Cricbuzz client — 1,000 req/hr free tier.
+https://rapidapi.com/cricketapilive/api/cricbuzz-cricket
+
+Confirmed endpoints:
+  GET /matches/v1/live                  — currently live matches
+  GET /matches/v1/upcoming              — scheduled matches
+  GET /matches/v1/recent                — recently completed matches
+  GET /mcenter/v1/{matchId}             — match info: venue, state, tossstatus
+  GET /mcenter/v1/{matchId}/scard       — live scorecard: PP stats, batters, bowlers
+
+NOT available on this API (404):
+  /mcenter/v1/{matchId}/liveScore       — use scard instead
+  /mcenter/v1/{matchId}/commentary/*    — use Cricbuzz OBO scraper instead
+
+Rate budget at default TTLs (5 live matches):
+  get_live_and_upcoming : 2 calls/min  (60s cache)  →  120/hr
+  get_match_scorecard   : 1 call/30s per match (5×2/min) → 600/hr
+  get_match_info        : 1 call on first use per match (30 min cache) → negligible
+  Total: ~720/hr  ✓  well within 1,000/hr limit
+
+Set the key via environment variable:
+  export RAPIDAPI_KEY=your_key_here
+"""
+import json
+import os
+import re
+import ssl
+import time
+import urllib.request
+from typing import Optional
+
+RAPIDAPI_KEY  = os.environ.get("RAPIDAPI_KEY", "57866ec09dmshecbc6c5ed82c008p1e5b3ajsnbcfb3b183041")
+RAPIDAPI_HOST = "cricbuzz-cricket.p.rapidapi.com"
+BASE_URL      = f"https://{RAPIDAPI_HOST}"
+TIMEOUT       = 8
+
+_ssl_ctx = ssl.create_default_context()
+_ssl_ctx.check_hostname = False
+_ssl_ctx.verify_mode    = ssl.CERT_NONE
+
+# ── TTL cache ─────────────────────────────────────────────────────────────────
+_cache: dict = {}
+
+def _cached(key: str, ttl: int, fetch_fn):
+    now = time.time()
+    entry = _cache.get(key)
+    if entry and now - entry["ts"] < ttl:
+        return entry["data"]
+    result = fetch_fn()
+    if result is not None:
+        _cache[key] = {"data": result, "ts": now}
+    return result
+
+
+def _get(path: str) -> Optional[dict]:
+    if not RAPIDAPI_KEY:
+        return None
+    url = f"{BASE_URL}/{path}"
+    req = urllib.request.Request(url, headers={
+        "x-rapidapi-key":  RAPIDAPI_KEY,
+        "x-rapidapi-host": RAPIDAPI_HOST,
+        "Content-Type":    "application/json",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
+            return json.loads(r.read())
+    except Exception:
+        return None
+
+
+# ── Match list helpers ─────────────────────────────────────────────────────────
+
+def _extract_matches(data: dict) -> list[dict]:
+    """
+    Flatten typeMatches → seriesMatches → matches into a plain list.
+    Skips adDetail entries (no seriesAdWrapper key).
+    """
+    results = []
+    for type_block in data.get("typeMatches", []):
+        for sm in type_block.get("seriesMatches", []):
+            # Skip ad slots
+            sa = sm.get("seriesAdWrapper")
+            if not sa:
+                continue
+            series_name = sa.get("seriesName", "")
+            for m_wrap in sa.get("matches", []):
+                info  = m_wrap.get("matchInfo", {})
+                score = m_wrap.get("matchScore", {})
+                results.append(_normalise(info, score, series_name))
+    return results
+
+
+def _normalise(info: dict, score: dict, series_name: str) -> dict:
+    """Convert one RapidAPI matchInfo + matchScore into our internal schema."""
+    match_id  = str(info.get("matchId", ""))
+    t1        = info.get("team1", {})
+    t2        = info.get("team2", {})
+    venue     = info.get("venueInfo", {})
+    state     = info.get("state", "")        # "Preview" | "In Progress" | "Complete" | "Abandon"
+    status    = info.get("status", "")
+
+    live_score = _build_live_score_str(t1, t2, score, state)
+
+    start_ms = info.get("startDate", "")
+    date_str = ""
+    if start_ms:
+        try:
+            date_str = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(int(start_ms) / 1000))
+        except Exception:
+            pass
+
+    return {
+        "id":           match_id,
+        "matchId":      match_id,
+        "title":        f"{t1.get('teamName', '')} vs {t2.get('teamName', '')}",
+        "name":         f"{t1.get('teamName', '')} vs {t2.get('teamName', '')}",
+        "matchDesc":    info.get("matchDesc", ""),
+        "seriesName":   series_name,
+        "matchType":    info.get("matchFormat", "T20").lower(),
+        "matchFormat":  info.get("matchFormat", "T20"),
+        "team1":        {"teamName": t1.get("teamName", ""), "teamSName": t1.get("teamSName", "")},
+        "team2":        {"teamName": t2.get("teamName", ""), "teamSName": t2.get("teamSName", "")},
+        "venue":        venue.get("ground", ""),
+        "city":         venue.get("city", ""),
+        "dateTimeGMT":  date_str,
+        "matchStarted": state not in ("", "Preview"),
+        "matchEnded":   state in ("Complete", "Abandon"),
+        "status":       status,
+        "overview":     state.lower(),
+        "liveScore":    live_score,
+        "_source":      "rapidapi",
+    }
+
+
+def _build_live_score_str(t1: dict, t2: dict, score: dict, state: str) -> str:
+    """Compact score string from match-list score block."""
+    if not score or state in ("", "Preview"):
+        return ""
+    parts = []
+    for key, team in (("team1Score", t1), ("team2Score", t2)):
+        ts = score.get(key, {})
+        if not ts:
+            continue
+        sname = team.get("teamSName") or team.get("teamName", "?")
+        inn = ts.get("inngs2") or ts.get("inngs1") or {}
+        if inn and inn.get("runs") is not None:
+            r, w, ov = inn.get("runs", ""), inn.get("wickets", ""), inn.get("overs", "")
+            parts.append(f"{sname}: {r}/{w} ({ov} ov)" if w != "" else f"{sname}: {r}")
+    return "  |  ".join(parts)
+
+
+# ── Public API ─────────────────────────────────────────────────────────────────
+
+def get_live_and_upcoming(t20_only: bool = True) -> list[dict]:
+    """
+    Fetch live + upcoming T20 matches. Deduplicates by match ID.
+    Cached 60 s.
+    """
+    def _fetch():
+        all_m: list[dict] = []
+        seen: set[str] = set()
+        for path in ("matches/v1/live", "matches/v1/upcoming"):
+            data = _get(path)
+            if not data:
+                continue
+            for m in _extract_matches(data):
+                mid = m["id"]
+                if mid and mid not in seen:
+                    seen.add(mid)
+                    all_m.append(m)
+        if t20_only:
+            all_m = [m for m in all_m
+                     if m["matchType"] in ("t20", "t20i", "it20", "")]
+        return all_m
+
+    return _cached("live_upcoming", 60, _fetch) or []
+
+
+def get_match_info(match_id: str) -> dict:
+    """
+    Fetch match details from /mcenter/v1/{matchId}.
+    Returns toss info, venue, state. Cached 30 min (toss never changes mid-match).
+    Keys returned:
+      toss_winner  str   e.g. "Mumbai Indians"
+      toss_choice  str   "bat" | "bowl"
+      venue        str
+      city         str
+      state        str
+    """
+    def _fetch():
+        data = _get(f"mcenter/v1/{match_id}")
+        if not data:
+            return {}
+        toss_status = data.get("tossstatus", "")  # "England opt to bat"
+        toss_winner, toss_choice = _parse_toss(toss_status)
+        venue = data.get("venueinfo", {})
+        return {
+            "toss_winner":  toss_winner,
+            "toss_choice":  toss_choice,
+            "toss_raw":     toss_status,
+            "venue":        venue.get("ground", ""),
+            "city":         venue.get("city", ""),
+            "state":        data.get("state", ""),
+            "status":       data.get("status", ""),
+            "day_night":    data.get("daynight", False),
+        }
+    return _cached(f"info_{match_id}", 1800, _fetch) or {}
+
+
+def get_match_scorecard(match_id: str) -> dict:
+    """
+    Fetch live scorecard from /mcenter/v1/{matchId}/scard.
+    Returns a dict ready to plug into the projection engine:
+      innings_id       int
+      bat_team         str   short name of batting team
+      score            int   current total
+      wickets          int
+      overs            float
+      run_rate         float
+      pp_runs          int   powerplay runs (0-6 overs)
+      pp_wickets       int
+      mid_runs         int   estimated middle overs (7-15)
+      mid_wickets      int   estimated
+      batter1/batter2  dict  {name, runs, balls, sr}   current batters
+      bowler1          dict  {name, overs, runs, wickets, economy} current bowler
+      all_batters      list  full batting card (for XI detection)
+      all_bowlers      list  full bowling card
+      is_complete      bool
+    Cached 30 s for live matches.
+    """
+    def _fetch():
+        data = _get(f"mcenter/v1/{match_id}/scard")
+        if not data:
+            return {}
+        scorecard = data.get("scorecard", [])
+        if not scorecard:
+            return {}
+
+        # Use the latest (highest inningsId) innings
+        latest = max(scorecard, key=lambda x: x.get("inningsid", 0))
+
+        score    = latest.get("score", 0)
+        wickets  = latest.get("wickets", 0)
+        overs    = float(latest.get("overs", 0) or 0)
+        rr       = float(latest.get("runrate", 0) or 0)
+        inn_id   = latest.get("inningsid", 1)
+        bat_team = latest.get("batteamsname", latest.get("batteamname", ""))
+
+        # Powerplay from pp field
+        pp_data = latest.get("pp", {}).get("powerplay", [{}])[0] if latest.get("pp", {}).get("powerplay") else {}
+        pp_runs = pp_data.get("run", 0) or 0
+        pp_wkts = pp_data.get("wickets", 0) or 0
+
+        # Middle overs estimate: total - pp - death (death = 0 if < 16 overs)
+        death_starts_at = 16.0
+        if overs <= 6.0:
+            mid_runs = 0; mid_wkts = 0
+        elif overs <= death_starts_at:
+            mid_runs = max(0, score - pp_runs)
+            mid_wkts = max(0, wickets - pp_wkts)
+        else:
+            # Need to estimate death runs — use run rate of last overs
+            # For now: mid_runs = what was scored overs 7-15 based on proportion
+            mid_runs = max(0, score - pp_runs)   # will be refined by OBO scraper
+            mid_wkts = max(0, wickets - pp_wkts)
+
+        # Current batters: outdec == "batting"
+        at_crease = [b for b in latest.get("batsman", []) if b.get("outdec") == "batting"]
+        def _bat(b):
+            sr = b.get("strkrate", "0") or "0"
+            return {"name": b.get("name", ""), "runs": b.get("runs", 0),
+                    "balls": b.get("balls", 0), "sr": sr}
+
+        batter1 = _bat(at_crease[0]) if len(at_crease) > 0 else {}
+        batter2 = _bat(at_crease[1]) if len(at_crease) > 1 else {}
+
+        # Current bowler: last in bowling list (most recently bowled)
+        bowlers = latest.get("bowler", [])
+        def _bowl(b):
+            return {
+                "name":    b.get("name", ""),
+                "overs":   str(b.get("overs", "")),
+                "runs":    str(b.get("runs", 0)),
+                "wkts":    str(b.get("wickets", 0)),
+                "eco":     str(b.get("economy", 0)),
+            }
+        bowler1 = _bowl(bowlers[-1]) if bowlers else {}
+        bowler2 = _bowl(bowlers[-2]) if len(bowlers) >= 2 else {}
+
+        return {
+            "innings_id": inn_id,
+            "bat_team":   bat_team,
+            "score":      score,
+            "wickets":    wickets,
+            "overs":      overs,
+            "run_rate":   rr,
+            "pp_runs":    pp_runs,
+            "pp_wickets": pp_wkts,
+            "mid_runs":   mid_runs,
+            "mid_wickets":mid_wkts,
+            "batter1":    batter1,
+            "batter2":    batter2,
+            "bowler1":    bowler1,
+            "bowler2":    bowler2,
+            "all_batters":latest.get("batsman", []),
+            "all_bowlers":bowlers,
+            "is_complete":data.get("ismatchcomplete", False),
+        }
+
+    return _cached(f"scard_{match_id}", 30, _fetch) or {}
+
+
+# ── Toss parser ────────────────────────────────────────────────────────────────
+
+def _parse_toss(tossstatus: str) -> tuple[str, str]:
+    """
+    Parse tossstatus string into (winner_name, choice).
+    Handles formats:
+      "England opt to bat"
+      "Mumbai Indians won the toss and elected to bat"
+      "Gujarat Titans opt to bowl"
+    Returns ("", "") if unparseable.
+    """
+    s = tossstatus.strip()
+    if not s:
+        return "", ""
+    choice = "bat" if re.search(r'\bbat\b', s, re.I) else "bowl" if re.search(r'\bbowl\b', s, re.I) else ""
+    # Extract team name: everything before "opt" or "won"
+    m = re.match(r'^(.+?)\s+(?:opt|won)\b', s, re.I)
+    winner = m.group(1).strip() if m else ""
+    return winner, choice
+
+
+def is_configured() -> bool:
+    return bool(RAPIDAPI_KEY)
