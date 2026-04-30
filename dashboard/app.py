@@ -261,6 +261,55 @@ def _infer_league_from_teams(title: str) -> str:
     return "UNKNOWN"
 
 
+# ── Tradeable match filter ─────────────────────────────────────────────────
+# RapidAPI returns every T20 globally. Only show major franchise leagues and
+# Full ICC Member internationals — drop women's and associate-nation tours.
+
+_MAJOR_SERIES_KW = (
+    "indian premier league", "ipl",
+    "pakistan super league", "psl",
+    "big bash", "bbl",
+    "caribbean premier", "cpl",
+    "international league t20", "ilt20",
+    "sa20",
+    "t20 blast", "vitality t20",
+    "the hundred",
+    "major league cricket", "mlc",
+    "super smash",
+    "t20 world cup", "icc men",
+    "asia cup",
+)
+
+_FULL_ICC_MEMBERS = {
+    "afghanistan", "australia", "bangladesh", "england", "india",
+    "ireland", "new zealand", "pakistan", "south africa",
+    "sri lanka", "west indies", "zimbabwe",
+}
+
+
+def _is_tradeable_match(m: dict) -> bool:
+    series = (m.get("seriesName") or "").lower()
+    title  = (m.get("title")      or "").lower()
+
+    # Drop women's cricket
+    if "women" in series or "women" in title:
+        return False
+
+    # Keep any known major franchise league or ICC event
+    if any(kw in series for kw in _MAJOR_SERIES_KW):
+        return True
+
+    # Keep T20I/bilateral series where at least one team is a Full ICC Member
+    parts = title.split(" vs ")
+    if len(parts) == 2:
+        t1 = parts[0].strip().lower()
+        t2 = parts[1].split(",")[0].strip().lower()
+        if any(m in t1 or m in t2 for m in _FULL_ICC_MEMBERS):
+            return True
+
+    return False
+
+
 def _fetch_all_matches() -> list:
     # ── Primary: local Cricbuzz Node.js server ─────────────────────────────
     try:
@@ -284,6 +333,7 @@ def _fetch_all_matches() -> list:
         if rap_ok():
             raw = get_live_and_upcoming(t20_only=True)
             if raw:
+                raw = [m for m in raw if _is_tradeable_match(m)]
                 enriched = []
                 for m in raw:
                     try:
