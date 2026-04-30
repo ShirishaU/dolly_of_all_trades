@@ -156,16 +156,31 @@ TEAM_HOME_VENUE = {
 }
 
 
-def _detect_home_venue(batting_team: str, bowling_team: str) -> str:
-    """Look up the home team's venue when the API returns no venue field."""
+def _detect_home_venue(batting_team: str, bowling_team: str, home_hint: str = "") -> str:
+    """Look up the home team's venue when the API returns no venue field.
+    home_hint: toss winner name or first team in title — tried first since
+    toss winner is almost always the home team in IPL/franchise T20.
+    """
     bt = batting_team.lower()
     bl = bowling_team.lower()
-    for name, key in TEAM_HOME_VENUE.items():
-        if name in bt:
-            return key
+    hint = home_hint.lower()
+
+    # 1. Try the home hint (toss winner / first team in title)
+    if hint:
+        for name, key in TEAM_HOME_VENUE.items():
+            if name in hint:
+                return key
+
+    # 2. Try bowling team (home teams in IPL often win toss and field)
     for name, key in TEAM_HOME_VENUE.items():
         if name in bl:
             return key
+
+    # 3. Fall back to batting team
+    for name, key in TEAM_HOME_VENUE.items():
+        if name in bt:
+            return key
+
     return "unknown"
 
 

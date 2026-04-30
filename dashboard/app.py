@@ -805,8 +805,10 @@ def _attach_projection(m: dict) -> dict:
             batting_team, bowling_team = team_a, team_b
 
         # Last resort: look up home venue from team name
+        # Use toss winner as home hint — toss winner is almost always home team in IPL
         if venue_key == "unknown":
-            venue_key = _detect_home_venue(batting_team, bowling_team)
+            home_hint = m.get("tossWinner", "") or team_a
+            venue_key = _detect_home_venue(batting_team, bowling_team, home_hint)
 
         is_night = league in ("IPL", "PSL", "ILT20", "SA20", "BBL", "CPL", "T20_BLAST", "THE_HUNDRED", "MLC")
 
