@@ -844,6 +844,13 @@ def _attach_projection(m: dict) -> dict:
             except Exception:
                 pass   # XI scrape failed — fall through to defaults
 
+        # Detect innings completion: all out, 20 overs done, or match ended
+        innings_complete = (
+            current_wickets >= 10
+            or current_over >= 20.0
+            or bool(m.get("matchEnded"))
+        )
+
         md = MatchData(
             league=league,
             venue_key=venue_key,
@@ -861,6 +868,7 @@ def _attach_projection(m: dict) -> dict:
             powerplay_wickets=m.get("pp_wickets", 0),
             middle_runs=m.get("mid_runs", 0),
             middle_wickets=m.get("mid_wickets", 0),
+            innings_complete=innings_complete,
         )
         proj = calculate_projection(md)
 

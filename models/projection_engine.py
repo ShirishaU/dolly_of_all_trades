@@ -46,6 +46,7 @@ class MatchData:
     powerplay_wickets: int = 0         # wickets in powerplay
     middle_runs: int = 0               # actual overs 7-15 runs (0 if not yet done)
     middle_wickets: int = 0
+    innings_complete: bool = False     # True when 1st innings is fully done (all out / 20 ovs)
 
 
 @dataclass
@@ -335,6 +336,39 @@ def get_motivation_adjustment(match: MatchData) -> tuple[float, str]:
 # ─────────────────────────────────────────────────────────────────────────────
 def calculate_projection(match: MatchData) -> ProjectionRange:
     adjustments = []
+
+    # ── 1st innings complete: lock projection to actual score, compute chase win prob ──
+    innings_done = (
+        match.innings_complete
+        or match.current_wickets >= 10
+        or match.current_over >= 20.0
+    )
+    if innings_done and match.current_score > 0:
+        venue: Venue | None = get_venue(match.venue_key)
+        venue_avg = venue.effective_avg() if venue else 175
+        actual = match.current_score
+        target = actual + 1
+        # Chase win prob: sigmoid centred on venue avg (steeper — we know exact target)
+        ratio = target / venue_avg if venue_avg > 0 else 1.0
+        chase_win_p = 1.0 / (1.0 + math.exp(-8.0 * (1.0 - ratio)))
+        # Blend with venue historical chase rate (40/60)
+        venue_base = venue.chase_win_pct if venue else 0.50
+        chase_win_blended = 0.60 * chase_win_p + 0.40 * venue_base
+        batting_team_win = max(0.05, min(0.95, 1.0 - chase_win_blended))
+        adj_note = (
+            f"1st innings complete: {actual} all out. "
+            f"Chase of {target} vs venue avg {venue_avg} → "
+            f"GT chase win {chase_win_blended:.0%} → batting team {batting_team_win:.0%}"
+        )
+        venue_name = venue.name if venue else match.venue_key
+        return ProjectionRange(
+            low=actual, high=actual, midpoint=actual,
+            confidence=0.99,
+            league=match.league,
+            venue=venue_name,
+            adjustments=[adj_note],
+            batting_team_win_prob=batting_team_win,
+        )
 
     # Step 1 — venue base
     venue: Venue | None = get_venue(match.venue_key)
