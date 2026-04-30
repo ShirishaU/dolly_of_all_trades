@@ -1966,11 +1966,12 @@ function setAmFilter(f, btn) {
 let _lastAllMatches = [];
 
 function _classifyMatch(m) {
+  if (m.matchEnded) return 'completed';
   const ov = (m.overview || m.status || '').toLowerCase().trim();
   if (ov === 'preview' || ov === 'toss' || ov === 'upcoming') return 'upcoming';
-  if (ov.includes(' won') || ov.startsWith('won') || ov === 'result' ||
-      ov === 'abandon' || ov.includes('abandon')) return 'completed';
-  if (m.liveScore) return 'live';
+  if (ov === 'complete' || ov.includes(' won') || ov.startsWith('won') ||
+      ov === 'result' || ov === 'abandon' || ov.includes('abandon')) return 'completed';
+  if (m.matchStarted && m.liveScore) return 'live';
   return 'upcoming';
 }
 
@@ -2037,9 +2038,17 @@ function _buildMatchRow(m, i) {
   }
   if (proj) _prevProjection[m.id || m.title || i] = proj.mid;
 
+  const liveScoreStr = m.liveScore || '';
+  let projLabel = '1st innings proj';
+  if (cls === 'live') {
+    if (proj && proj.runs_needed > 0) projLabel = 'chase proj';
+    else if (liveScoreStr.includes('|')) projLabel = '2nd innings proj';
+    else projLabel = 'live proj';
+  }
+
   const projHtml = proj
     ? `<div class="am-proj">
-         <div class="am-proj-label">1st innings proj</div>
+         <div class="am-proj-label">${projLabel}</div>
          <div class="am-proj-range">${proj.low} — ${proj.mid} — ${proj.high}</div>
          <div class="am-proj-venue">${league !== 'UNKNOWN' ? league : ''}${venue && venue !== 'unknown' ? ' · ' + venue : ''}</div>
          ${projHistHtml}
