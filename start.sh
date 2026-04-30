@@ -14,12 +14,6 @@ cleanup() {
 }
 trap cleanup SIGINT SIGTERM
 
-# Check watchdog is available for auto-reload
-HAS_WATCHDOG=false
-if python3 -c "import watchdog" 2>/dev/null; then
-    HAS_WATCHDOG=true
-fi
-
 # Kill anything already on our ports
 for PORT in 5050 8000; do
     EXISTING=$(lsof -ti tcp:$PORT 2>/dev/null || true)
@@ -70,15 +64,7 @@ cd "$PROJECT"
 mkdir -p logs
 
 echo -e "  ${YELLOW}[2/3]${NC} Starting dashboard..."
-if $HAS_WATCHDOG; then
-    watchmedo auto-restart \
-        --patterns="*.py;*.html;*.css;*.js" \
-        --recursive \
-        --directory="$PROJECT" \
-        -- python3 dashboard/app.py > logs/dashboard.log 2>&1 &
-else
-    python3 dashboard/app.py > logs/dashboard.log 2>&1 &
-fi
+python3 dashboard/app.py > logs/dashboard.log 2>&1 &
 DASHBOARD_PID=$!
 
 for i in $(seq 1 10); do
@@ -92,23 +78,10 @@ for i in $(seq 1 10); do
         cleanup
     fi
 done
-if $HAS_WATCHDOG; then
-    echo -e "  ${GREEN}↺${NC} Auto-reload active     (watching *.py *.html *.css *.js)"
-else
-    echo -e "  ${YELLOW}⚠${NC}  Auto-reload off        (run: pip install watchdog)"
-fi
 
 # ── 3. Live trader ────────────────────────────────────────────────────────
 echo -e "  ${YELLOW}[3/3]${NC} Starting live trader..."
-if $HAS_WATCHDOG; then
-    watchmedo auto-restart \
-        --patterns="*.py" \
-        --recursive \
-        --directory="$PROJECT" \
-        -- python3 live_trader.py > logs/trader.log 2>&1 &
-else
-    python3 live_trader.py > logs/trader.log 2>&1 &
-fi
+python3 live_trader.py > logs/trader.log 2>&1 &
 TRADER_PID=$!
 sleep 1
 

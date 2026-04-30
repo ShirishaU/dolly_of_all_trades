@@ -11,6 +11,3 @@ requests>=2.31.0
 
 # Background scheduling
 schedule>=1.2.0
-
-# Dev: hot-reload (optional but recommended locally)
-watchdog>=3.0.0
