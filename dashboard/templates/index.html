@@ -630,9 +630,107 @@
 
   /* ── RESPONSIVE ── */
   @media (max-width: 1100px) {
-    .main { grid-template-columns: 1fr; }
+    .main { grid-template-columns: 1fr; height: auto; }
     .right-panel { border-left: none; border-top: 1px solid var(--border); }
     .stats-bar { grid-template-columns: repeat(4, 1fr); }
+  }
+
+  @media (max-width: 768px) {
+    /* Header */
+    .header { padding: 10px 14px; flex-wrap: wrap; gap: 8px; position: relative; }
+    .header-left { flex-wrap: wrap; gap: 8px; }
+    .logo { font-size: 15px; }
+    .badge { display: none; }
+    .header-right { width: 100%; justify-content: space-between; font-size: 11px; gap: 10px; }
+    #clock { font-size: 12px; }
+
+    /* Stats bar: 2 columns */
+    .stats-bar { grid-template-columns: repeat(2, 1fr); }
+    .stat-value { font-size: 16px; }
+    .stat-label { font-size: 9px; }
+
+    /* Main layout: single column, no fixed height */
+    .main { grid-template-columns: 1fr; height: auto; }
+    .left-panel  { padding: 12px; gap: 12px; overflow-y: visible; }
+    .right-panel { padding: 12px; gap: 12px; overflow-y: visible; border-left: none; border-top: 1px solid var(--border); }
+
+    /* Match cards */
+    .match-card { padding: 12px; }
+    .match-title { font-size: 12px; }
+    .live-score  { font-size: 18px; }
+    .proj-mid    { font-size: 17px; }
+    .proj-low, .proj-high { font-size: 14px; }
+
+    /* All-matches rows: stack info */
+    .am-row {
+      grid-template-columns: 1fr auto;
+      grid-template-rows: auto auto;
+      gap: 6px;
+    }
+    .am-proj  { grid-column: 1 / -1; }
+    .am-status { display: none; }
+
+    /* Win probability */
+    .wp-team-left, .wp-team-right { width: 60px; }
+    .wp-tpct { font-size: 18px; }
+    .wp-tname { font-size: 10px; }
+
+    /* Modal: full screen */
+    .modal { width: 100%; max-width: 100%; border-radius: 0; max-height: 100vh; margin: 0; }
+    .modal-overlay { align-items: flex-end; }
+
+    /* Winner table: hide less important columns */
+    .wt-header, .wt-row { grid-template-columns: 2fr 70px 90px; }
+    .wt-header > *:nth-child(4),
+    .wt-header > *:nth-child(5),
+    .wt-row > *:nth-child(4),
+    .wt-row > *:nth-child(5) { display: none; }
+
+    /* Proj big numbers */
+    .proj-big .mid  { font-size: 32px; }
+    .proj-big .low, .proj-big .high { font-size: 22px; }
+
+    /* Conf block */
+    .conf-block { flex-wrap: wrap; }
+    .conf-item  { min-width: calc(50% - 6px); }
+
+    /* Bet zones */
+    .bet-zones { flex-direction: column; gap: 6px; }
+
+    /* Phase row */
+    .phase-row { gap: 3px; }
+    .phase-val { font-size: 13px; }
+
+    /* Hedge grid */
+    .hedge-grid { grid-template-columns: 100px 1fr; }
+
+    /* Signal rows */
+    .signal-row { grid-template-columns: auto 1fr; }
+    .signal-meta { display: none; }
+
+    /* Trades table: hide columns */
+    .trades-table th:nth-child(4),
+    .trades-table td:nth-child(4),
+    .trades-table th:nth-child(5),
+    .trades-table td:nth-child(5) { display: none; }
+
+    /* Filter bar */
+    .am-filter-bar { gap: 5px; }
+    .am-filter { font-size: 9px; padding: 3px 8px; }
+
+    /* Scrollbar hidden on mobile */
+    ::-webkit-scrollbar { width: 0; }
+  }
+
+  @media (max-width: 420px) {
+    .stats-bar { grid-template-columns: repeat(2, 1fr); }
+    .header-left > div:not(.logo) { display: none; }
+    .match-header { flex-wrap: wrap; gap: 6px; }
+    .players-row { grid-template-columns: 1fr; }
+    .conf-block { flex-direction: column; }
+    .wt-header, .wt-row { grid-template-columns: 1fr 70px; }
+    .wt-header > *:nth-child(n+3),
+    .wt-row > *:nth-child(n+3) { display: none; }
   }
 </style>
 </head>
@@ -641,7 +739,7 @@
 <!-- HEADER -->
 <div class="header">
   <div class="header-left">
-    <div class="logo">DOLLY <span>ANALYTICS</span></div>
+    <div class="logo">DOLLY <span>OF ALL TRADES</span></div>
     <div class="badge">Global T20 Trading Model v2.0</div>
     <div style="font-size:11px;">
       <span class="status-dot" id="cricket-dot"></span>
