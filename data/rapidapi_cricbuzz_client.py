@@ -296,6 +296,10 @@ def get_match_scorecard(match_id: str) -> dict:
         bowler1 = _bowl(bowlers[-1]) if bowlers else {}
         bowler2 = _bowl(bowlers[-2]) if len(bowlers) >= 2 else {}
 
+        # Build liveScore string e.g. "Gujarat Titans: 87/3 (11.2 ov)"
+        overs_str = f"{overs:.1f}" if overs else "0.0"
+        live_score_str = f"{bat_team}: {score}/{wickets} ({overs_str} ov)" if bat_team else ""
+
         return {
             "innings_id": inn_id,
             "bat_team":   bat_team,
@@ -314,9 +318,10 @@ def get_match_scorecard(match_id: str) -> dict:
             "all_batters":latest.get("batsman", []),
             "all_bowlers":bowlers,
             "is_complete":data.get("ismatchcomplete", False),
+            "liveScore":  live_score_str,
         }
 
-    return _cached(f"scard_{match_id}", 120, _fetch) or {}
+    return _cached(f"scard_{match_id}", 30, _fetch) or {}
 
 
 # ── Toss parser ────────────────────────────────────────────────────────────────

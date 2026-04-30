@@ -424,6 +424,9 @@ def _attach_rapidapi_data(m: dict) -> dict:
                 m["pp_wickets"]  = scard.get("pp_wickets", 0)
                 m["mid_runs"]    = scard.get("mid_runs", 0)
                 m["mid_wickets"] = scard.get("mid_wickets", 0)
+                # Update liveScore string from scard (refreshes every 30s now)
+                if scard.get("liveScore"):
+                    m["liveScore"] = scard["liveScore"]
 
                 # battingFirst from innings order (more reliable than toss string parsing)
                 bat_team   = scard.get("bat_team", "")
