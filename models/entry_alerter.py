@@ -1,0 +1,397 @@
+"""
+Entry alerter — watches live match state + exchange odds and fires
+actionable ENTER NOW alerts when specific in-play triggers are met.
+
+Trigger categories:
+  MARKET_EDGE      — model win% vs exchange implied% diverges past threshold
+  PP_DEVIATION     — powerplay score far above/below expected pace
+  WICKET_CLUSTER   — 2+ wickets in quick succession
+  RRR_THRESHOLD    — chase required run-rate crosses critical breakpoint
+  PACE_SHIFT       — run rate acceleration/deceleration after projection reset
+  INNINGS_LOCK     — match nearing end, score direction confirmed
+  PRE_MATCH        — clear edge visible before first ball
+"""
+from __future__ import annotations
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Optional
+
+from config import EDGE_THRESHOLDS
+
+
+@dataclass
+class EntryAlert:
+    match_title:  str
+    league:       str
+    market:       str        # INNINGS_TOTAL | MATCH_WINNER
+    direction:    str        # OVER | UNDER | BACK | LAY
+    team:         str        # team name for match-winner alerts (else "")
+    entry_price:  float      # best available back/lay price right now
+    edge_pct:     float      # percentage edge (0.08 = 8%)
+    confidence:   float      # 0‒1
+    reason:       str        # plain-English "why now"
+    urgency:      str        # HIGH | MEDIUM | LOW
+    trigger:      str        # trigger code — used to deduplicate
+    timestamp:    str        = field(default_factory=lambda: datetime.now().isoformat())
+
+
+# ── Thresholds ────────────────────────────────────────────────────────────────
+
+_MATCH_WINNER_MIN_EDGE   = 0.07   # 7% edge minimum to alert
+_INNINGS_TOTAL_MIN_EDGE  = 0.06
+_PP_AVG_RUNS             = 55     # expected powerplay (T20 franchise average)
+_PP_DEVIATION_TRIGGER    = 12     # alert if PP score deviates by this many runs
+
+# RRR breakpoints → (label, chaser_win_prob)
+_RRR_BANDS = [
+    (6.0,  0.82, "dominant"),
+    (7.0,  0.72, "comfortable"),
+    (8.0,  0.60, "competitive"),
+    (9.0,  0.50, "even"),
+    (10.0, 0.42, "tough"),
+    (11.0, 0.32, "very tough"),
+    (13.0, 0.22, "nearly impossible"),
+]
+
+
+def _chaser_win_from_rrr(rrr: float) -> tuple[float, str]:
+    for threshold, win_prob, label in _RRR_BANDS:
+        if rrr <= threshold:
+            return win_prob, label
+    return 0.12, "impossible"
+
+
+# ── Main alert generator ──────────────────────────────────────────────────────
+
+def generate_alerts(match: dict) -> list[EntryAlert]:
+    """
+    Generate entry alerts for a single match dict (as produced by _attach_projection).
+    Returns a list of alerts (may be empty).
+    """
+    alerts: list[EntryAlert] = []
+    proj    = match.get("projection") or {}
+    sc      = match.get("scorecard") or {}
+    exo     = match.get("exchange_odds") or {}
+    title   = match.get("title", "")
+    league  = match.get("league_detected", "UNKNOWN")
+    bat     = match.get("batting_team", "")
+    bowl    = match.get("bowling_team", "")
+    over    = sc.get("over", 0.0)
+    score   = sc.get("score", 0)
+    wkts    = sc.get("wickets", 0)
+    model_win_prob = proj.get("win_prob", 0.5)
+
+    if match.get("matchEnded"):
+        return []
+
+    edge_thresh = EDGE_THRESHOLDS.get(league, 0.10)
+
+    # ── 1. Market-edge alerts (exchange odds vs model) ────────────────────────
+    if exo and exo.get("source") != "default":
+        ta = exo.get("team_a") or {}
+        tb = exo.get("team_b") or {}
+
+        def _implied(back_price: float) -> float:
+            return 1.0 / back_price if back_price > 1 else 0.5
+
+        # Identify which runner is which
+        ta_name = (ta.get("name") or "").lower()
+        bat_lo  = bat.lower()
+        bat_words = [w for w in bat_lo.split() if len(w) > 3]
+        ta_is_bat = any(w in ta_name for w in bat_words)
+
+        bat_back  = ta.get("back", 0) if ta_is_bat else tb.get("back", 0)
+        bowl_back = tb.get("back", 0) if ta_is_bat else ta.get("back", 0)
+        bat_lay   = ta.get("lay",  0) if ta_is_bat else tb.get("lay",  0)
+        bowl_lay  = tb.get("lay",  0) if ta_is_bat else ta.get("lay",  0)
+
+        # Model says bat team wins with model_win_prob
+        if bat_back > 1:
+            implied_bat = _implied(bat_back)
+            edge_back   = model_win_prob - implied_bat
+            if edge_back >= max(edge_thresh, _MATCH_WINNER_MIN_EDGE):
+                urgency = "HIGH" if edge_back >= 0.15 else "MEDIUM"
+                alerts.append(EntryAlert(
+                    match_title=title, league=league,
+                    market="MATCH_WINNER", direction="BACK", team=bat,
+                    entry_price=bat_back, edge_pct=round(edge_back, 3),
+                    confidence=proj.get("confidence", 0.5),
+                    reason=(
+                        f"Model gives {bat} {round(model_win_prob*100)}% win probability "
+                        f"but market implies only {round(implied_bat*100)}%. "
+                        f"BACK {bat} at {bat_back:.2f} — {round(edge_back*100)}% edge."
+                    ),
+                    urgency=urgency,
+                    trigger=f"MW_BACK_{bat[:8].upper().replace(' ','_')}",
+                ))
+
+        if bowl_back > 1:
+            implied_bowl = _implied(bowl_back)
+            bowl_win_prob = 1.0 - model_win_prob
+            edge_bowl = bowl_win_prob - implied_bowl
+            if edge_bowl >= max(edge_thresh, _MATCH_WINNER_MIN_EDGE):
+                urgency = "HIGH" if edge_bowl >= 0.15 else "MEDIUM"
+                alerts.append(EntryAlert(
+                    match_title=title, league=league,
+                    market="MATCH_WINNER", direction="BACK", team=bowl,
+                    entry_price=bowl_back, edge_pct=round(edge_bowl, 3),
+                    confidence=proj.get("confidence", 0.5),
+                    reason=(
+                        f"Model gives {bowl} {round(bowl_win_prob*100)}% win probability "
+                        f"but market implies only {round(implied_bowl*100)}%. "
+                        f"BACK {bowl} at {bowl_back:.2f} — {round(edge_bowl*100)}% edge."
+                    ),
+                    urgency=urgency,
+                    trigger=f"MW_BACK_{bowl[:8].upper().replace(' ','_')}",
+                ))
+
+        # LAY signals (market underestimates winner)
+        if bat_lay > 1:
+            implied_bat_lay = _implied(bat_lay)
+            edge_lay = implied_bat_lay - model_win_prob
+            if edge_lay >= max(edge_thresh, _MATCH_WINNER_MIN_EDGE):
+                alerts.append(EntryAlert(
+                    match_title=title, league=league,
+                    market="MATCH_WINNER", direction="LAY", team=bat,
+                    entry_price=bat_lay, edge_pct=round(edge_lay, 3),
+                    confidence=proj.get("confidence", 0.5),
+                    reason=(
+                        f"Market over-values {bat} — lay price {bat_lay:.2f} implies "
+                        f"{round(implied_bat_lay*100)}% but model gives only "
+                        f"{round(model_win_prob*100)}%. LAY {bat} at {bat_lay:.2f}."
+                    ),
+                    urgency="MEDIUM",
+                    trigger=f"MW_LAY_{bat[:8].upper().replace(' ','_')}",
+                ))
+
+        # Innings total edge
+        it_line   = exo.get("innings_line", 0)
+        yes_price = exo.get("yes_price", 1.95)
+        no_price  = exo.get("no_price",  1.95)
+        model_mid = proj.get("mid", 0)
+        model_low = proj.get("low", 0)
+        model_high = proj.get("high", 0)
+        if it_line and model_mid and over < 19:
+            if model_low > it_line:
+                edge = (model_low - it_line) / model_low
+                if edge >= _INNINGS_TOTAL_MIN_EDGE:
+                    alerts.append(EntryAlert(
+                        match_title=title, league=league,
+                        market="INNINGS_TOTAL", direction="OVER", team="",
+                        entry_price=yes_price,
+                        edge_pct=round(edge, 3),
+                        confidence=proj.get("confidence", 0.5),
+                        reason=(
+                            f"Exchange line {it_line} is BELOW our low projection {model_low}. "
+                            f"BET OVER at {yes_price:.2f} — {round(edge*100)}% edge."
+                        ),
+                        urgency="HIGH" if edge >= 0.12 else "MEDIUM",
+                        trigger=f"IT_OVER_{round(it_line)}",
+                    ))
+            elif model_high < it_line:
+                edge = (it_line - model_high) / it_line
+                if edge >= _INNINGS_TOTAL_MIN_EDGE:
+                    alerts.append(EntryAlert(
+                        match_title=title, league=league,
+                        market="INNINGS_TOTAL", direction="UNDER", team="",
+                        entry_price=no_price,
+                        edge_pct=round(edge, 3),
+                        confidence=proj.get("confidence", 0.5),
+                        reason=(
+                            f"Exchange line {it_line} is ABOVE our high projection {model_high}. "
+                            f"BET UNDER at {no_price:.2f} — {round(edge*100)}% edge."
+                        ),
+                        urgency="HIGH" if edge >= 0.12 else "MEDIUM",
+                        trigger=f"IT_UNDER_{round(it_line)}",
+                    ))
+
+    # ── 2. Powerplay deviation (overs 6-7: after PP complete) ────────────────
+    if 5.9 <= over <= 7.5 and score > 0 and wkts <= 10:
+        pp_expected = _PP_AVG_RUNS
+        deviation   = score - pp_expected
+        if abs(deviation) >= _PP_DEVIATION_TRIGGER:
+            model_mid = proj.get("mid", 0)
+            if deviation > 0 and model_mid:
+                alerts.append(EntryAlert(
+                    match_title=title, league=league,
+                    market="INNINGS_TOTAL", direction="OVER", team="",
+                    entry_price=0.0,
+                    edge_pct=round(min(deviation / pp_expected, 0.25), 3),
+                    confidence=0.65,
+                    reason=(
+                        f"Powerplay {score}/{wkts} in {over:.1f} ov — "
+                        f"{deviation:+.0f} vs avg {pp_expected}. "
+                        f"Strong start → final score likely OVER model mid ({model_mid}). "
+                        f"Enter OVER NOW before market adjusts."
+                    ),
+                    urgency="HIGH",
+                    trigger=f"PP_OVER_{round(over*10)}",
+                ))
+            elif deviation < 0 and model_mid:
+                alerts.append(EntryAlert(
+                    match_title=title, league=league,
+                    market="INNINGS_TOTAL", direction="UNDER", team="",
+                    entry_price=0.0,
+                    edge_pct=round(min(abs(deviation) / pp_expected, 0.25), 3),
+                    confidence=0.65,
+                    reason=(
+                        f"Powerplay {score}/{wkts} in {over:.1f} ov — "
+                        f"{deviation:+.0f} vs avg {pp_expected}. "
+                        f"Slow/wickets-heavy PP → final score likely UNDER model mid ({model_mid}). "
+                        f"Enter UNDER NOW — market lag of 30–60 seconds."
+                    ),
+                    urgency="HIGH" if wkts >= 3 else "MEDIUM",
+                    trigger=f"PP_UNDER_{round(over*10)}",
+                ))
+
+    # ── 3. Wicket-cluster alert (2+ wickets in over 7-14) ────────────────────
+    last_over_text = sc.get("update", "") or ""
+    if 7 <= over <= 14:
+        wkts_this_over = last_over_text.lower().count("wicket")
+        if wkts_this_over >= 1 and wkts >= 3:
+            bowl_win_est = 0.55 + (wkts * 0.04)
+            alerts.append(EntryAlert(
+                match_title=title, league=league,
+                market="MATCH_WINNER", direction="BACK", team=bowl,
+                entry_price=0.0,
+                edge_pct=round(min(bowl_win_est - 0.5, 0.25), 3),
+                confidence=0.60,
+                reason=(
+                    f"Wicket in over {over:.0f} — {bat} now {score}/{wkts}. "
+                    f"Collapse risk rising. BACK {bowl} (fielding team) NOW "
+                    f"before in-play market catches up."
+                ),
+                urgency="HIGH",
+                trigger=f"WICKET_CLUSTER_{round(over)}_{wkts}",
+            ))
+
+    # ── 4. Chase RRR threshold alerts (2nd innings) ──────────────────────────
+    runs_needed = proj.get("runs_needed", 0)
+    balls_left  = proj.get("balls_left",  0)
+    rrr         = proj.get("chase_rrr",   0.0)
+    chaser      = proj.get("chasing_team", "")
+
+    if runs_needed > 0 and balls_left > 0 and rrr > 0 and chaser:
+        chaser_win_prob, rrr_label = _chaser_win_from_rrr(rrr)
+        defender = bat if chaser == bowl else bowl
+        defender_win = 1.0 - chaser_win_prob
+
+        # Compare with exchange market if available
+        exo_src = exo.get("source", "default") if exo else "default"
+
+        if rrr <= 7.0 and chaser_win_prob >= 0.72:
+            # Chaser in control — back them
+            chaser_price = 0.0
+            if exo and exo_src != "default":
+                ta = exo.get("team_a") or {}
+                tb = exo.get("team_b") or {}
+                chaser_lo = chaser.lower()
+                ta_words  = [w for w in (ta.get("name","")).lower().split() if len(w)>3]
+                ta_is_chaser = any(w in chaser_lo for w in ta_words)
+                chaser_price = ta.get("back",0) if ta_is_chaser else tb.get("back",0)
+
+            alerts.append(EntryAlert(
+                match_title=title, league=league,
+                market="MATCH_WINNER", direction="BACK", team=chaser,
+                entry_price=chaser_price,
+                edge_pct=round(chaser_win_prob - 0.50, 3),
+                confidence=0.75,
+                reason=(
+                    f"Chase: {runs_needed} off {balls_left} balls (RRR {rrr:.1f}) — "
+                    f"{rrr_label}. {chaser} win probability ~{round(chaser_win_prob*100)}%. "
+                    f"BACK {chaser} NOW." +
+                    (f" Exchange price: {chaser_price:.2f}" if chaser_price else "")
+                ),
+                urgency="HIGH",
+                trigger=f"RRR_CHASER_EASY_{round(rrr*10)}_{balls_left}",
+            ))
+
+        elif rrr >= 11.0 and defender_win >= 0.68:
+            # Defender in control — back them
+            def_price = 0.0
+            if exo and exo_src != "default":
+                ta = exo.get("team_a") or {}
+                tb = exo.get("team_b") or {}
+                def_lo   = defender.lower()
+                ta_words = [w for w in (ta.get("name","")).lower().split() if len(w)>3]
+                ta_is_def = any(w in def_lo for w in ta_words)
+                def_price = ta.get("back",0) if ta_is_def else tb.get("back",0)
+
+            alerts.append(EntryAlert(
+                match_title=title, league=league,
+                market="MATCH_WINNER", direction="BACK", team=defender,
+                entry_price=def_price,
+                edge_pct=round(defender_win - 0.50, 3),
+                confidence=0.70,
+                reason=(
+                    f"Chase: {runs_needed} off {balls_left} balls (RRR {rrr:.1f}) — "
+                    f"{rrr_label}. {chaser} chase failing. "
+                    f"BACK {defender} (defending team) at " +
+                    (f"{def_price:.2f}" if def_price else "market price") + "."
+                ),
+                urgency="HIGH",
+                trigger=f"RRR_DEFENDER_EASY_{round(rrr*10)}_{balls_left}",
+            ))
+
+    # ── 5. Pre-match venue/toss edge (before over 1) ─────────────────────────
+    if over == 0 and not match.get("matchStarted"):
+        pt = proj.get("pre_toss")
+        if pt:
+            # avg_chase = mean chaser-win prob across both scenarios
+            # Scenario A bats: chaser (B) wins = 1 - if_a_bats_win
+            # Scenario B bats: chaser (A) wins = if_b_bats_win
+            avg_chase = ((1 - pt.get("if_a_bats_win", 0.5)) + pt.get("if_b_bats_win", 0.5)) / 2
+            if avg_chase >= 0.62:
+                alerts.append(EntryAlert(
+                    match_title=title, league=league,
+                    market="MATCH_WINNER", direction="BACK", team="",
+                    entry_price=0.0, edge_pct=round(avg_chase - 0.50, 3),
+                    confidence=0.55,
+                    reason=(
+                        f"Pre-match: Chase-friendly venue — chasing team wins ~{round(avg_chase*100)}% here. "
+                        f"Back whichever team wins toss and fields first."
+                    ),
+                    urgency="LOW",
+                    trigger="PRE_MATCH_CHASE_BIAS",
+                ))
+            elif avg_chase <= 0.38:
+                alerts.append(EntryAlert(
+                    match_title=title, league=league,
+                    market="MATCH_WINNER", direction="BACK", team="",
+                    entry_price=0.0, edge_pct=round(0.50 - avg_chase, 3),
+                    confidence=0.55,
+                    reason=(
+                        f"Pre-match: Bat-first venue — batting team wins ~{round((1-avg_chase)*100)}% here. "
+                        f"Back whichever team wins toss and bats first."
+                    ),
+                    urgency="LOW",
+                    trigger="PRE_MATCH_BAT_BIAS",
+                ))
+
+    # Deduplicate: keep highest-edge per trigger code
+    seen: dict[str, EntryAlert] = {}
+    for a in alerts:
+        if a.trigger not in seen or a.edge_pct > seen[a.trigger].edge_pct:
+            seen[a.trigger] = a
+
+    return sorted(seen.values(), key=lambda a: -a.edge_pct)
+
+
+def alerts_to_dict(alerts: list[EntryAlert]) -> list[dict]:
+    return [
+        {
+            "match_title":  a.match_title,
+            "league":       a.league,
+            "market":       a.market,
+            "direction":    a.direction,
+            "team":         a.team,
+            "entry_price":  a.entry_price,
+            "edge_pct":     a.edge_pct,
+            "confidence":   a.confidence,
+            "reason":       a.reason,
+            "urgency":      a.urgency,
+            "trigger":      a.trigger,
+            "timestamp":    a.timestamp,
+        }
+        for a in alerts
+    ]

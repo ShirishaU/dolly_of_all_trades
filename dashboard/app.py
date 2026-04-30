@@ -92,6 +92,7 @@ def api_state():
             if m.get("ms") == "live"
             or (m.get("matchStarted") and not m.get("matchEnded"))
         ]
+    state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
     return jsonify(state)
 
 
@@ -177,6 +178,24 @@ def match_page():
     return no_cache(make_response(render_template("match.html")))
 
 
+@app.route("/api/exchange-odds")
+@login_required
+def api_exchange_odds():
+    """Return live exchange odds from lotus7book for a match title."""
+    from data.lotus7book_client import get_all_live_markets, get_match_odds, get_innings_total_odds
+    title = request.args.get("title", "").strip()
+    if not title:
+        # Return all available markets if no title specified
+        return jsonify({"markets": get_all_live_markets()})
+    mw = get_match_odds(title)
+    it = get_innings_total_odds(title)
+    return jsonify({
+        "title": title,
+        "match_winner": mw,
+        "innings_total": it,
+    })
+
+
 @app.route("/api/match-data")
 @login_required
 def api_match_data():
@@ -206,6 +225,8 @@ def stream():
                         if m.get("ms") == "live"
                         or (m.get("matchStarted") and not m.get("matchEnded"))
                     ]
+                # Generate entry alerts across all matches
+                state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
                 data = json.dumps(state, default=str)
                 yield f"data: {data}\n\n"
             except Exception as e:
@@ -1005,6 +1026,8 @@ def _attach_projection(m: dict) -> dict:
         m["bowling_team"]    = bowling_team
         # Try to fetch live Betfair market line (requires credentials)
         m["betfair_line"] = _fetch_betfair_line(title)
+        # Live exchange odds from lotus7book (no credentials needed)
+        m["exchange_odds"] = _fetch_lotus7_odds(title)
         # Structured live scorecard for the dashboard
         m["scorecard"] = {
             "live_score":   live_score_str,
@@ -1030,7 +1053,52 @@ def _attach_projection(m: dict) -> dict:
     return m
 
 
+_lotus7_cache: dict = {}   # title → {"odds": dict, "ts": float}
+_LOTUS7_TTL = 15           # seconds — exchange odds move fast
+
+
+def _fetch_lotus7_odds(title: str) -> Optional[dict]:
+    """Fetch live exchange odds from lotus7book for a match title. Cached 15s."""
+    try:
+        from data.lotus7book_client import get_match_odds, get_innings_total_odds
+        now = time.time()
+        cached = _lotus7_cache.get(title)
+        if cached and now - cached["ts"] < _LOTUS7_TTL:
+            return cached["odds"]
+        odds = get_match_odds(title)
+        if odds:
+            odds["source"] = "lotus7book"
+            it = get_innings_total_odds(title)
+            if it:
+                odds["innings_line"] = it["line"]
+                odds["yes_price"]    = it["yes_price"]
+                odds["no_price"]     = it["no_price"]
+        _lotus7_cache[title] = {"odds": odds, "ts": now}
+        return odds
+    except Exception:
+        return None
+
+
 _betfair_cache: dict = {}   # title → {"line": float, "ts": float}
+
+def _generate_all_alerts(matches: list) -> list:
+    """Run entry alerter across all matches and return flat list sorted by urgency."""
+    try:
+        from models.entry_alerter import generate_alerts, alerts_to_dict
+        all_alerts = []
+        for m in matches:
+            try:
+                alerts = generate_alerts(m)
+                all_alerts.extend(alerts_to_dict(alerts))
+            except Exception:
+                continue
+        # Sort: HIGH first, then by edge
+        urgency_rank = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
+        all_alerts.sort(key=lambda a: (urgency_rank.get(a["urgency"], 9), -a["edge_pct"]))
+        return all_alerts
+    except Exception:
+        return []
+
 
 def _fetch_betfair_line(title: str) -> Optional[float]:
     """Return Betfair innings total line if credentials are set. Cached 60s."""

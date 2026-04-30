@@ -732,9 +732,69 @@
     .wt-header > *:nth-child(n+3),
     .wt-row > *:nth-child(n+3) { display: none; }
   }
+  /* ── ENTRY ALERT BANNER ── */
+  #alert-banner {
+    display: none;
+    position: sticky; top: 0; z-index: 200;
+    background: #0d1f0d; border-bottom: 2px solid var(--green);
+    padding: 0; animation: alertSlide .3s ease-out;
+  }
+  @keyframes alertSlide { from { transform: translateY(-100%); opacity: 0; } to { transform: none; opacity: 1; } }
+  .alert-item {
+    display: flex; align-items: flex-start; gap: 14px;
+    padding: 12px 18px; border-bottom: 1px solid rgba(63,185,80,.15);
+    cursor: pointer;
+  }
+  .alert-item:last-child { border-bottom: none; }
+  .alert-item:hover { background: rgba(63,185,80,.06); }
+  .alert-urgency {
+    flex-shrink: 0; font-size: 9px; font-weight: 900; letter-spacing: 1px;
+    padding: 3px 7px; border-radius: 4px; margin-top: 2px;
+  }
+  .alert-urgency.HIGH   { background: var(--green); color: #000; animation: urgencyPulse 1s infinite; }
+  .alert-urgency.MEDIUM { background: var(--yellow); color: #000; }
+  .alert-urgency.LOW    { background: var(--border); color: var(--muted); }
+  @keyframes urgencyPulse { 0%,100%{opacity:1} 50%{opacity:.6} }
+  .alert-dir {
+    flex-shrink: 0; font-size: 11px; font-weight: 900; padding: 3px 8px;
+    border-radius: 4px; margin-top: 2px;
+  }
+  .alert-dir.BACK  { background: rgba(63,185,80,.2);  color: var(--green); }
+  .alert-dir.BACK.OVER  { background: rgba(63,185,80,.2);  color: var(--green); }
+  .alert-dir.UNDER { background: rgba(248,81,73,.2);  color: var(--red); }
+  .alert-dir.LAY   { background: rgba(248,81,73,.2);  color: var(--red); }
+  .alert-body { flex: 1; min-width: 0; }
+  .alert-match { font-size: 11px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .alert-reason { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+  .alert-meta { flex-shrink: 0; text-align: right; font-size: 10px; }
+  .alert-edge { font-size: 14px; font-weight: 900; color: var(--green); }
+  .alert-price { color: var(--accent); margin-top: 2px; }
+  .alert-time  { color: var(--muted); margin-top: 2px; }
+  .alert-dismiss { flex-shrink: 0; font-size: 16px; color: var(--muted); cursor: pointer; padding: 2px 6px; align-self: center; }
+  .alert-dismiss:hover { color: var(--text); }
+  #alert-banner-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 18px 0; font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1px; color: var(--green);
+  }
+  #alert-count-badge {
+    background: var(--green); color: #000; font-size: 10px; font-weight: 900;
+    padding: 1px 7px; border-radius: 10px; margin-left: 8px;
+  }
+  #alert-close-all { background: none; border: none; color: var(--muted); font-size: 11px; cursor: pointer; font-family: inherit; }
+  #alert-close-all:hover { color: var(--text); }
 </style>
 </head>
 <body>
+
+<!-- ENTRY ALERT BANNER (sticky, appears when signals fire) -->
+<div id="alert-banner">
+  <div id="alert-banner-header">
+    <span>⚡ ENTRY ALERTS <span id="alert-count-badge">0</span></span>
+    <button id="alert-close-all" onclick="dismissAllAlerts()">Dismiss all ×</button>
+  </div>
+  <div id="alert-list"></div>
+</div>
 
 <!-- HEADER -->
 <div class="header">
@@ -1436,12 +1496,30 @@ function openModal(matchData) {
   document.getElementById('wt-prob2').textContent = p2 + '%';
   document.getElementById('wt-fair1').textContent = fair1;
   document.getElementById('wt-fair2').textContent = fair2;
-  document.getElementById('wt-odds1').value = '';
-  document.getElementById('wt-odds2').value = '';
+  // Auto-fill exchange odds from lotus7book if available
+  const exo = matchData.exchange_odds;
+  let exchOdds1 = '', exchOdds2 = '';
+  if (exo && exo.source !== 'default' && exo.team_a && exo.team_b) {
+    // Match team_a/b to our team1/team2 by name overlap
+    const exA = (exo.team_a.name || '').toLowerCase();
+    const exB = (exo.team_b.name || '').toLowerCase();
+    const t1w = _team1.toLowerCase().split(' ').filter(w=>w.length>3);
+    const matchesA = t1w.some(w => exA.includes(w));
+    exchOdds1 = matchesA ? (exo.team_a.back||'') : (exo.team_b.back||'');
+    exchOdds2 = matchesA ? (exo.team_b.back||'') : (exo.team_a.back||'');
+  }
+  document.getElementById('wt-odds1').value = exchOdds1;
+  document.getElementById('wt-odds2').value = exchOdds2;
   document.getElementById('wt-sig1').textContent = '—';
   document.getElementById('wt-sig2').textContent = '—';
-  document.getElementById('winner-dir').textContent  = 'Enter exchange odds above';
-  document.getElementById('winner-dir').className    = 'sb-dir pass';
+  if (exchOdds1 || exchOdds2) {
+    document.getElementById('winner-dir').textContent  = 'Live exchange odds loaded — reviewing…';
+    document.getElementById('winner-dir').className    = 'sb-dir pass';
+    setTimeout(calcWinner, 50);
+  } else {
+    document.getElementById('winner-dir').textContent  = 'Enter exchange odds above';
+    document.getElementById('winner-dir').className    = 'sb-dir pass';
+  }
   document.getElementById('winner-banner').className = 'signal-banner pass';
   document.getElementById('winner-detail').textContent = '';
   document.getElementById('winner-stake').textContent  = '';
@@ -1455,16 +1533,19 @@ function openModal(matchData) {
   document.getElementById('bz-dead-range').textContent   = (overLine+1) + ' – ' + (underLine-1);
   document.getElementById('bz-under-thresh').textContent = '≥ ' + underLine;
 
-  // Auto-fill Betfair line if server fetched it
+  // Auto-fill innings total line: Betfair first, then lotus7book innings total
   const betfairLine = matchData.betfair_line || null;
-  document.getElementById('modal-line-input').value = betfairLine || '';
-  if (betfairLine) {
-    setTimeout(calcSignal, 50);   // trigger signal calc after DOM settles
+  const exchItLine  = exo && exo.innings_line ? exo.innings_line : null;
+  const autoLine    = betfairLine || exchItLine;
+  const autoSrc     = betfairLine ? 'Betfair' : exchItLine ? 'Exchange' : null;
+  document.getElementById('modal-line-input').value = autoLine || '';
+  if (autoLine) {
+    setTimeout(calcSignal, 50);
   }
   document.getElementById('modal-signal-banner').className = 'signal-banner pass';
   document.getElementById('sb-dir').className   = 'sb-dir pass';
-  document.getElementById('sb-dir').textContent = betfairLine
-    ? `Betfair line loaded: ${betfairLine} — calculating…`
+  document.getElementById('sb-dir').textContent = autoLine
+    ? `${autoSrc} line loaded: ${autoLine} — calculating…`
     : 'Enter the exchange line above';
   document.getElementById('sb-detail').textContent = '';
   document.getElementById('sb-stake').textContent  = '';
@@ -2288,6 +2369,86 @@ function updateModelStatus(state) {
   document.getElementById('trader-status').style.color = traderOn ? 'var(--green)' : 'var(--yellow)';
 }
 
+// ── Entry alert system ────────────────────────────────────────────────────
+const _dismissedAlerts = new Set();   // trigger keys dismissed this session
+const _notifiedAlerts  = new Set();   // HIGH alerts already notified this session
+let   _notifPermission = 'default';
+
+// Request notification permission once on page load
+if ('Notification' in window) {
+  Notification.requestPermission().then(p => { _notifPermission = p; });
+}
+
+function _sendBrowserNotif(alert) {
+  if (_notifPermission !== 'granted') return;
+  const title = `⚡ ${alert.urgency} ALERT — ${alert.direction} ${alert.team || alert.market}`;
+  const body  = `${alert.match_title}\n${alert.reason.slice(0, 120)}`;
+  try {
+    const n = new Notification(title, { body, icon: '/static/favicon.ico', tag: alert.trigger });
+    n.onclick = () => { window.focus(); n.close(); };
+    if (alert.urgency === 'HIGH') setTimeout(() => n.close(), 8000);
+    else setTimeout(() => n.close(), 5000);
+  } catch(e) {}
+}
+
+function renderEntryAlerts(alerts) {
+  const banner = document.getElementById('alert-banner');
+  const list   = document.getElementById('alert-list');
+
+  // Filter out dismissed alerts
+  const active = (alerts || []).filter(a => !_dismissedAlerts.has(a.trigger));
+  document.getElementById('alert-count-badge').textContent = active.length;
+
+  if (!active.length) { banner.style.display = 'none'; return; }
+
+  // Fire browser notifications for new HIGH alerts
+  active.forEach(a => {
+    if (a.urgency === 'HIGH' && !_notifiedAlerts.has(a.trigger)) {
+      _notifiedAlerts.add(a.trigger);
+      _sendBrowserNotif(a);
+    }
+  });
+
+  banner.style.display = 'block';
+  list.innerHTML = active.map(a => {
+    const dirClass = a.direction === 'BACK' || a.direction === 'OVER' ? 'BACK' : 'UNDER';
+    const edgeStr  = (a.edge_pct * 100).toFixed(1) + '%';
+    const priceStr = a.entry_price > 1 ? 'at ' + a.entry_price.toFixed(2) : '';
+    const time     = a.timestamp ? new Date(a.timestamp).toLocaleTimeString('en-GB', {hour:'2-digit',minute:'2-digit'}) : '';
+    const matchSlug = encodeURIComponent(a.match_title);
+    return `
+      <div class="alert-item" onclick="window.location='/match?title=${matchSlug}'">
+        <div class="alert-urgency ${a.urgency}">${a.urgency}</div>
+        <div class="alert-dir ${dirClass}">${a.direction}</div>
+        <div class="alert-body">
+          <div class="alert-match">${a.match_title} · ${a.league} · ${a.market.replace('_',' ')}</div>
+          <div class="alert-reason">${a.reason}</div>
+        </div>
+        <div class="alert-meta">
+          <div class="alert-edge">${edgeStr} edge</div>
+          ${priceStr ? `<div class="alert-price">${priceStr}</div>` : ''}
+          <div class="alert-time">${time}</div>
+        </div>
+        <div class="alert-dismiss" onclick="event.stopPropagation();dismissAlert('${a.trigger}')">×</div>
+      </div>`;
+  }).join('');
+}
+
+function dismissAlert(trigger) {
+  _dismissedAlerts.add(trigger);
+  const banner = document.getElementById('alert-banner');
+  const remaining = banner.querySelectorAll('.alert-item').length - 1;
+  if (remaining <= 0) banner.style.display = 'none';
+  else renderEntryAlerts(_lastAlerts);
+}
+
+function dismissAllAlerts() {
+  (_lastAlerts || []).forEach(a => _dismissedAlerts.add(a.trigger));
+  document.getElementById('alert-banner').style.display = 'none';
+}
+
+let _lastAlerts = [];
+
 // ── SSE connection ────────────────────────────────────────────────────────
 function connect() {
   const evtSource = new EventSource('/stream');
@@ -2302,6 +2463,8 @@ function connect() {
       renderTrades(state.recent_trades || []);
       updateStats(state.stats || {});
       updateModelStatus(state);
+      _lastAlerts = state.entry_alerts || [];
+      renderEntryAlerts(_lastAlerts);
     } catch(err) {
       console.error('Parse error:', err);
     }
@@ -2317,10 +2480,13 @@ function connect() {
 // Initial load via REST, then connect SSE
 fetch('/api/state').then(r => r.json()).then(state => {
   renderMatches(state.live_matches || []);
+  if ((state.all_matches || []).length) renderAllMatches(state.all_matches);
   renderSignals(state.signals || []);
   renderTrades(state.recent_trades || []);
   updateStats(state.stats || {});
   updateModelStatus(state);
+  _lastAlerts = state.entry_alerts || [];
+  renderEntryAlerts(_lastAlerts);
 }).catch(() => {});
 
 connect();

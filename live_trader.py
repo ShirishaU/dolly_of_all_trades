@@ -18,6 +18,7 @@ from data.cricket_client import (
     to_match_data, POLL_INTERVAL, LiveMatchInfo,
 )
 from data.weather_client import fetch_weather, WEATHER_SENSITIVE_LEAGUES
+from data.lotus7book_client import odds_for_match
 from models.projection_engine import calculate_projection
 from models.signal_generator import scan_all_signals
 from models.risk_engine import calculate_stake, get_league_multiplier
@@ -66,15 +67,23 @@ def process_match(info: LiveMatchInfo):
     projection = calculate_projection(match)
     print(f"\n  {projection}")
 
+    # Fetch live exchange odds (falls back to neutral defaults if unavailable)
+    live_odds = odds_for_match(info.title, info.batting_team)
+    innings_line = live_odds.get("innings_line_from_market") or projection.midpoint
+    odds_source = live_odds.get("source", "default")
+    print(f"  Odds source: {odds_source}"
+          + (f" · {live_odds.get('market_name', '')}" if odds_source != "default" else "")
+          + f"  |  bat={live_odds['batting_team_odds']:.2f}  bowl={live_odds['bowling_team_odds']:.2f}"
+          + f"  yes={live_odds['yes_price']:.2f}  no={live_odds['no_price']:.2f}")
+
     # Scan for signals
-    innings_line = projection.midpoint * 1.0   # placeholder = our midpoint
     signals = scan_all_signals(
         match,
         innings_line=innings_line,
-        yes_price=1.95,
-        no_price=1.95,
-        batting_team_odds=2.0,
-        bowling_team_odds=2.0,
+        yes_price=live_odds["yes_price"],
+        no_price=live_odds["no_price"],
+        batting_team_odds=live_odds["batting_team_odds"],
+        bowling_team_odds=live_odds["bowling_team_odds"],
         batters_at_crease=[info.batter1_name, info.batter2_name],
         bowlers_bowling=[info.bowler1_name, info.bowler2_name],
     )
@@ -114,6 +123,15 @@ def process_match(info: LiveMatchInfo):
             }
             for s in signals
         ],
+        "exchange_odds": {
+            "source": live_odds.get("source", "default"),
+            "market_name": live_odds.get("market_name", ""),
+            "batting_team_odds": live_odds["batting_team_odds"],
+            "bowling_team_odds": live_odds["bowling_team_odds"],
+            "yes_price": live_odds["yes_price"],
+            "no_price": live_odds["no_price"],
+            "innings_line": innings_line,
+        },
     }
     push_match(match_state)
 

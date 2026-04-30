@@ -392,6 +392,21 @@
     </div>
   </div>
 
+  <!-- ENTRY ALERTS for this match -->
+  <div id="match-alert-banner" style="display:none;background:#0d1f0d;border:1px solid var(--green);border-radius:10px;overflow:hidden;margin-bottom:0">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px 4px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--green)">
+      ⚡ ENTRY ALERTS
+      <span id="match-alert-count" style="background:var(--green);color:#000;padding:1px 7px;border-radius:10px;font-size:10px"></span>
+    </div>
+    <div id="match-alert-list"></div>
+  </div>
+
+  <!-- EXCHANGE ODDS (lotus7book) -->
+  <div class="card" id="exch-card" style="display:none">
+    <div class="card-title">Live Exchange Odds &nbsp;<span id="exch-source" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--green);font-size:9px"></span></div>
+    <div id="exch-body"></div>
+  </div>
+
   <!-- BETTING SIGNALS -->
   <div class="card" id="bet-card" style="display:none">
     <div class="card-title">Innings Total Signals &nbsp;<span id="bet-league" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)"></span></div>
@@ -907,6 +922,284 @@ function renderModelIntelligence(m) {
   document.getElementById('mi-sample').textContent = ctx.league_matches ? 'Based on ' + ctx.league_matches + ' ' + (m.league_detected || '') + ' matches (2023–2026)' : '';
 }
 
+// ── Entry alerts for this match ───────────────────────────────────────────
+const _mDismissed = new Set();
+let   _mLastAlerts = [];
+let   _mNotifPermission = 'default';
+
+if ('Notification' in window) {
+  Notification.requestPermission().then(p => { _mNotifPermission = p; });
+}
+
+function renderMatchAlerts(m) {
+  // Build alerts client-side from the match data already loaded
+  // (server also sends entry_alerts on /api/state; here we derive from match directly)
+  const alerts = _deriveMatchAlerts(m);
+  _mLastAlerts  = alerts;
+  const banner  = document.getElementById('match-alert-banner');
+  const list    = document.getElementById('match-alert-list');
+  const active  = alerts.filter(a => !_mDismissed.has(a.trigger));
+  document.getElementById('match-alert-count').textContent = active.length;
+
+  if (!active.length) { banner.style.display = 'none'; return; }
+  banner.style.display = 'block';
+
+  // Browser notification for HIGH urgency (once per trigger)
+  active.forEach(a => {
+    if (a.urgency === 'HIGH' && !_mNotified.has(a.trigger)) {
+      _mNotified.add(a.trigger);
+      if (_mNotifPermission === 'granted') {
+        try {
+          const n = new Notification(
+            `⚡ ENTER NOW — ${a.direction} ${a.team || a.market}`,
+            { body: a.reason.slice(0,120), tag: a.trigger }
+          );
+          setTimeout(() => n.close(), 8000);
+        } catch(e) {}
+      }
+    }
+  });
+
+  list.innerHTML = active.map(a => {
+    const isGreen = a.direction === 'BACK' || a.direction === 'OVER';
+    const col  = isGreen ? 'var(--green)' : 'var(--red)';
+    const bg   = isGreen ? 'rgba(63,185,80,.15)' : 'rgba(248,81,73,.15)';
+    const edge = (a.edge_pct * 100).toFixed(1);
+    const price = a.entry_price > 1 ? ` · Enter at ${a.entry_price.toFixed(2)}` : '';
+    const pulse = a.urgency === 'HIGH' ? 'animation:urgencyPulse 1s infinite' : '';
+    return `
+      <div style="display:flex;align-items:flex-start;gap:12px;padding:10px 16px;border-top:1px solid rgba(63,185,80,.12)">
+        <div style="flex-shrink:0;font-size:9px;font-weight:900;letter-spacing:1px;padding:3px 7px;border-radius:4px;background:${a.urgency==='HIGH'?'var(--green)':a.urgency==='MEDIUM'?'var(--yellow)':'var(--border)'};color:${a.urgency==='LOW'?'var(--muted)':'#000'};margin-top:2px;${pulse}">${a.urgency}</div>
+        <div style="flex-shrink:0;font-size:11px;font-weight:900;padding:3px 8px;border-radius:4px;background:${bg};color:${col};margin-top:2px">${a.direction}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:11px;font-weight:700;color:var(--text)">${a.market.replace(/_/g,' ')}${a.team ? ' · ' + a.team : ''}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:3px;line-height:1.4">${a.reason}</div>
+        </div>
+        <div style="flex-shrink:0;text-align:right;font-size:11px">
+          <div style="font-size:15px;font-weight:900;color:${col}">${edge}% edge</div>
+          ${price ? `<div style="color:var(--accent);margin-top:2px">${price}</div>` : ''}
+        </div>
+        <div onclick="_mDismissed.add('${a.trigger}');renderMatchAlerts(${JSON.stringify(m).replace(/</g,'\\u003c')})" style="flex-shrink:0;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 4px;align-self:center">×</div>
+      </div>`;
+  }).join('');
+}
+
+const _mNotified = new Set();
+
+function _deriveMatchAlerts(m) {
+  const alerts = [];
+  const proj   = m.projection || {};
+  const sc     = m.scorecard  || {};
+  const exo    = m.exchange_odds;
+  const over   = sc.over || 0;
+  const score  = sc.score || 0;
+  const wkts   = sc.wickets || 0;
+  const modelWin = proj.win_prob || 0.5;
+  const bat    = m.batting_team || '';
+  const bowl   = m.bowling_team || '';
+  const league = m.league_detected || '';
+  const threshMap = {IPL:0.06,PSL:0.12,T20_BLAST:0.15,THE_HUNDRED:0.12,CPL:0.15,ILT20:0.15,SA20:0.12,BBL:0.10};
+  const thresh = threshMap[league] || 0.10;
+
+  if (m.matchEnded) return alerts;
+
+  function implied(p) { return p > 1 ? 1/p : 0.5; }
+
+  // ── Market-edge (match winner) ──────────────────────────────────────────
+  if (exo && exo.source !== 'default' && exo.team_a && exo.team_b) {
+    const batLo = bat.toLowerCase();
+    const taName = (exo.team_a.name || '').toLowerCase();
+    const taWords = taName.split(' ').filter(w=>w.length>3);
+    const taIsBat = taWords.some(w => batLo.includes(w));
+    const batBack  = taIsBat ? exo.team_a.back : exo.team_b.back;
+    const bowlBack = taIsBat ? exo.team_b.back : exo.team_a.back;
+    const batLay   = taIsBat ? exo.team_a.lay  : exo.team_b.lay;
+
+    if (batBack > 1) {
+      const impBat = implied(batBack);
+      const edge   = modelWin - impBat;
+      if (edge >= Math.max(thresh, 0.07)) {
+        alerts.push({ market:'MATCH_WINNER', direction:'BACK', team:bat,
+          entry_price: batBack, edge_pct: +edge.toFixed(3), urgency: edge>=0.15?'HIGH':'MEDIUM',
+          reason: `Model gives ${bat} ${Math.round(modelWin*100)}% win prob vs market implied ${Math.round(impBat*100)}%. BACK at ${batBack.toFixed(2)}.`,
+          trigger: `MW_BACK_${bat.slice(0,8).toUpperCase().replace(/ /g,'_')}` });
+      }
+    }
+    if (bowlBack > 1) {
+      const bowlWin = 1 - modelWin;
+      const impBowl = implied(bowlBack);
+      const edge    = bowlWin - impBowl;
+      if (edge >= Math.max(thresh, 0.07)) {
+        alerts.push({ market:'MATCH_WINNER', direction:'BACK', team:bowl,
+          entry_price: bowlBack, edge_pct: +edge.toFixed(3), urgency: edge>=0.15?'HIGH':'MEDIUM',
+          reason: `Model gives ${bowl} ${Math.round(bowlWin*100)}% win prob vs market implied ${Math.round(impBowl*100)}%. BACK at ${bowlBack.toFixed(2)}.`,
+          trigger: `MW_BACK_${bowl.slice(0,8).toUpperCase().replace(/ /g,'_')}` });
+      }
+    }
+    if (batLay > 1) {
+      const impLay = implied(batLay);
+      const edge   = impLay - modelWin;
+      if (edge >= Math.max(thresh, 0.07)) {
+        alerts.push({ market:'MATCH_WINNER', direction:'LAY', team:bat,
+          entry_price: batLay, edge_pct: +edge.toFixed(3), urgency:'MEDIUM',
+          reason: `Market over-values ${bat} — lay at ${batLay.toFixed(2)} implies ${Math.round(impLay*100)}% but model gives only ${Math.round(modelWin*100)}%.`,
+          trigger: `MW_LAY_${bat.slice(0,8).toUpperCase().replace(/ /g,'_')}` });
+      }
+    }
+    // Innings total
+    const itLine = exo.innings_line || 0;
+    const yesP   = exo.yes_price || 1.95;
+    const noP    = exo.no_price  || 1.95;
+    const mid    = proj.mid || 0;
+    const lo     = proj.low || 0;
+    const hi     = proj.high || 0;
+    if (itLine && mid && over < 19) {
+      if (lo > itLine) {
+        const edge = (lo - itLine) / lo;
+        if (edge >= 0.06) alerts.push({ market:'INNINGS_TOTAL', direction:'OVER', team:'',
+          entry_price:yesP, edge_pct:+edge.toFixed(3), urgency:edge>=0.12?'HIGH':'MEDIUM',
+          reason:`Exchange line ${itLine} is below our low projection ${lo}. BET OVER at ${yesP.toFixed(2)}.`,
+          trigger:`IT_OVER_${Math.round(itLine)}` });
+      } else if (hi < itLine) {
+        const edge = (itLine - hi) / itLine;
+        if (edge >= 0.06) alerts.push({ market:'INNINGS_TOTAL', direction:'UNDER', team:'',
+          entry_price:noP, edge_pct:+edge.toFixed(3), urgency:edge>=0.12?'HIGH':'MEDIUM',
+          reason:`Exchange line ${itLine} is above our high projection ${hi}. BET UNDER at ${noP.toFixed(2)}.`,
+          trigger:`IT_UNDER_${Math.round(itLine)}` });
+      }
+    }
+  }
+
+  // ── Powerplay deviation ─────────────────────────────────────────────────
+  if (over >= 5.9 && over <= 7.5 && score > 0) {
+    const dev = score - 55;
+    if (Math.abs(dev) >= 12) {
+      const dir = dev > 0 ? 'OVER' : 'UNDER';
+      alerts.push({ market:'INNINGS_TOTAL', direction:dir, team:'',
+        entry_price:0, edge_pct:+(Math.min(Math.abs(dev)/55, 0.25)).toFixed(3),
+        urgency:'HIGH',
+        reason:`Powerplay ${score}/${wkts} (${over.toFixed(1)} ov) — ${dev>0?'+':''}${dev} vs avg 55. ` +
+               (dev>0 ? `Strong start → BET OVER before market adjusts.` : `Slow PP → BET UNDER now.`),
+        trigger:`PP_${dir}_${Math.round(over*10)}` });
+    }
+  }
+
+  // ── Chase RRR alerts ────────────────────────────────────────────────────
+  const rrr    = proj.chase_rrr || 0;
+  const runsN  = proj.runs_needed || 0;
+  const ballsL = proj.balls_left  || 0;
+  const chaser = proj.chasing_team || '';
+  if (rrr > 0 && runsN > 0 && chaser) {
+    const defender = chaser === bowl ? bat : bowl;
+    if (rrr <= 7) {
+      const cWin = rrr<=6?0.82:0.72;
+      alerts.push({ market:'MATCH_WINNER', direction:'BACK', team:chaser,
+        entry_price:0, edge_pct:+(cWin-0.5).toFixed(3), urgency:'HIGH',
+        reason:`Chase: ${runsN} off ${ballsL}b (RRR ${rrr.toFixed(1)}) — comfortable. BACK ${chaser} NOW.`,
+        trigger:`RRR_CHASE_EASY_${Math.round(rrr*10)}_${ballsL}` });
+    } else if (rrr >= 11) {
+      const dWin = rrr>=13?0.78:0.68;
+      alerts.push({ market:'MATCH_WINNER', direction:'BACK', team:defender,
+        entry_price:0, edge_pct:+(dWin-0.5).toFixed(3), urgency:'HIGH',
+        reason:`Chase: ${runsN} off ${ballsL}b (RRR ${rrr.toFixed(1)}) — nearly impossible. BACK ${defender} NOW.`,
+        trigger:`RRR_DEF_EASY_${Math.round(rrr*10)}_${ballsL}` });
+    }
+  }
+
+  // Deduplicate, sort by edge
+  const seen = {};
+  alerts.forEach(a => { if (!seen[a.trigger] || a.edge_pct > seen[a.trigger].edge_pct) seen[a.trigger]=a; });
+  return Object.values(seen).sort((a,b) => b.edge_pct - a.edge_pct);
+}
+
+// ── Exchange odds (lotus7book) ────────────────────────────────────────────
+function renderExchangeOdds(m) {
+  const card = document.getElementById('exch-card');
+  const exo = m.exchange_odds;
+  if (!exo || exo.source === 'default') { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  document.getElementById('exch-source').textContent = '· ' + (exo.source || 'exchange');
+
+  const proj = m.projection || {};
+  const modelMid = proj.mid || 0;
+
+  // Win probability implied by exchange back prices
+  const taBack = exo.team_a ? exo.team_a.back : 0;
+  const tbBack = exo.team_b ? exo.team_b.back : 0;
+  const taLay  = exo.team_a ? exo.team_a.lay  : 0;
+  const tbLay  = exo.team_b ? exo.team_b.lay  : 0;
+  const taImpl = taBack > 1 ? Math.round(100 / taBack) : '—';
+  const tbImpl = tbBack > 1 ? Math.round(100 / tbBack) : '—';
+  const modelWin = Math.round((proj.win_prob || 0.5) * 100);
+  const batTeam = m.batting_team || (exo.team_a ? exo.team_a.name : 'Team A');
+  const bowlTeam = m.bowling_team || (exo.team_b ? exo.team_b.name : 'Team B');
+
+  // Edge detection: compare model win% vs implied market %
+  function edgeStr(modelPct, mktPct, label) {
+    if (!mktPct || mktPct === '—') return '';
+    const diff = modelPct - mktPct;
+    if (Math.abs(diff) < 3) return '';
+    const dir = diff > 0 ? 'BACK' : 'LAY';
+    const col = diff > 0 ? 'var(--green)' : 'var(--red)';
+    return `<span style="color:${col};font-weight:700;margin-left:6px">${dir} ${label} (edge ${diff > 0 ? '+' : ''}${diff}%)</span>`;
+  }
+
+  const taEdge = exo.team_a ? edgeStr(modelWin, taImpl, exo.team_a.name || batTeam) : '';
+  const tbEdge = exo.team_b ? edgeStr(100 - modelWin, tbImpl, exo.team_b.name || bowlTeam) : '';
+
+  // Innings total odds if available
+  const itLine  = exo.innings_line || 0;
+  const yesPrice = exo.yes_price || 0;
+  const noPrice  = exo.no_price  || 0;
+  let itRow = '';
+  if (itLine && modelMid) {
+    const lineVsModel = modelMid > itLine ? `Model OVER by ${Math.round(modelMid - itLine)} runs → consider OVER bet`
+                      : modelMid < itLine ? `Model UNDER by ${Math.round(itLine - modelMid)} runs → consider UNDER bet`
+                      : 'Line matches model';
+    const itCol = modelMid > itLine ? 'var(--green)' : modelMid < itLine ? 'var(--red)' : 'var(--muted)';
+    itRow = `
+      <tr><td colspan="4" style="padding-top:10px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Innings Total</td></tr>
+      <tr>
+        <td style="color:var(--text)">Market Line</td>
+        <td style="color:var(--accent);font-weight:700">${itLine}</td>
+        <td>Over ${yesPrice > 0 ? yesPrice.toFixed(2) : '—'} / Under ${noPrice > 0 ? noPrice.toFixed(2) : '—'}</td>
+        <td style="color:${itCol};font-size:10px">${lineVsModel}</td>
+      </tr>`;
+  }
+
+  document.getElementById('exch-body').innerHTML = `
+    <table style="width:100%;border-collapse:collapse;font-size:12px">
+      <tr style="color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px">
+        <td style="padding-bottom:6px">Team</td>
+        <td style="padding-bottom:6px">Back</td>
+        <td style="padding-bottom:6px">Lay</td>
+        <td style="padding-bottom:6px">Implied%</td>
+        <td style="padding-bottom:6px">Model%</td>
+        <td style="padding-bottom:6px">Signal</td>
+      </tr>
+      ${exo.team_a ? `<tr style="border-top:1px solid var(--border);padding-top:4px">
+        <td style="padding:6px 0;font-weight:700;color:var(--text)">${exo.team_a.name || batTeam}</td>
+        <td style="color:var(--green);font-weight:700">${taBack > 0 ? taBack.toFixed(2) : '—'}</td>
+        <td style="color:var(--red)">${taLay  > 0 ? taLay.toFixed(2)  : '—'}</td>
+        <td style="color:var(--muted)">${taImpl}%</td>
+        <td style="color:var(--accent);font-weight:700">${modelWin}%</td>
+        <td style="font-size:11px">${taEdge || '<span style="color:var(--muted)">fair</span>'}</td>
+      </tr>` : ''}
+      ${exo.team_b ? `<tr style="border-top:1px solid var(--border)">
+        <td style="padding:6px 0;font-weight:700;color:var(--text)">${exo.team_b.name || bowlTeam}</td>
+        <td style="color:var(--green);font-weight:700">${tbBack > 0 ? tbBack.toFixed(2) : '—'}</td>
+        <td style="color:var(--red)">${tbLay  > 0 ? tbLay.toFixed(2)  : '—'}</td>
+        <td style="color:var(--muted)">${tbImpl}%</td>
+        <td style="color:var(--accent);font-weight:700">${100 - modelWin}%</td>
+        <td style="font-size:11px">${tbEdge || '<span style="color:var(--muted)">fair</span>'}</td>
+      </tr>` : ''}
+      ${itRow}
+    </table>
+    <div style="font-size:10px;color:var(--muted);margin-top:8px">
+      Back = best available back price · Lay = best lay price · Implied% = 1/back · Model% = our win probability
+    </div>`;
+}
+
 // ── Betting signals ───────────────────────────────────────────────────────
 function renderBetting(m) {
   const proj = m.projection || {};
@@ -943,12 +1236,14 @@ function renderBetting(m) {
 function renderAll(m) {
   renderNav(m);
   renderStatus(m);
+  renderMatchAlerts(m);
   renderWinProb(m);
   renderProjection(m);
   renderScorecard(m);
   renderBBB(m);
   renderBreakdown(m);
   renderModelIntelligence(m);
+  renderExchangeOdds(m);
   renderBetting(m);
 }
 
