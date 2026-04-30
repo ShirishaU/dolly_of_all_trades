@@ -25,12 +25,12 @@ _ssl_ctx.verify_mode = ssl.CERT_NONE
 
 # Score cache: match_id → {"data": dict, "ts": float}
 _score_cache: dict = {}
-_SCORE_TTL_LIVE = 8     # 8s during live play — catches each delivery
-_SCORE_TTL_IDLE = 60    # 60s for preview/completed matches
+_SCORE_TTL_LIVE = 4     # 4s during live play — near per-ball
+_SCORE_TTL_IDLE = 30    # 30s for preview/completed matches
 
 # Over-by-over cache: (match_id, innings_id) → {"data": list, "ts": float}
 _obо_cache: dict = {}
-_OBO_TTL = 12   # refresh every 12s during live play (one over ≈ 4–5 min)
+_OBO_TTL = 8    # refresh every 8s during live play
 
 # Ball accumulator: persists ALL balls seen across fetches per match
 # match_id → {"balls": {over_key: ball_dict}, "pp_runs": int, "mid_runs": int,
@@ -576,6 +576,6 @@ def refresh_slug_cache():
 
 
 def get_slug(match_id: str) -> str:
-    if time.time() - _slug_cache_ts > 300:  # refresh every 5 min
+    if time.time() - _slug_cache_ts > 120:  # refresh every 2 min
         refresh_slug_cache()
     return _slug_cache.get(str(match_id), "")

@@ -74,7 +74,7 @@ def get_live_matches() -> list:
                     results.append(m)
                     existing_ids.add(m.get("id"))
         return results
-    return _cached("live_matches", 1200, _fetch) or []
+    return _cached("live_matches", 120, _fetch) or []
 
 
 def find_match_id(title: str) -> Optional[str]:
@@ -130,7 +130,7 @@ def get_match_info(match_id: str) -> Optional[dict]:
         if not resp or resp.get("status") != "success":
             return None
         return resp.get("data")
-    return _cached(f"info_{match_id}", 600, _fetch)
+    return _cached(f"info_{match_id}", 120, _fetch)
 
 
 def get_toss_info(match_id: str) -> dict:
@@ -195,7 +195,7 @@ def get_ball_by_ball(match_id: str, offset: int = 0) -> list:
         if not resp or resp.get("status") != "success":
             return []
         return resp.get("data", {}).get("bbb", [])
-    return _cached(f"bbb_{match_id}", 120, _fetch) or []
+    return _cached(f"bbb_{match_id}", 30, _fetch) or []
 
 
 def is_configured() -> bool:

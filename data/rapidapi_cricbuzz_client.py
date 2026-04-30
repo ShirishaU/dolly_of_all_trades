@@ -171,9 +171,9 @@ def get_live_and_upcoming(t20_only: bool = True) -> list[dict]:
         all_m: list[dict] = []
         seen: set[str] = set()
         for path, ttl in (
-            ("matches/v1/live",      600),
-            ("matches/v1/upcoming",  900),
-            ("matches/v1/recent",   3600),
+            ("matches/v1/live",      30),    # 30s — detect new live matches fast
+            ("matches/v1/upcoming",  120),   # 2 min — schedule rarely changes
+            ("matches/v1/recent",    300),   # 5 min — completed results
         ):
             data = _cached(f"raw_{path}", ttl, lambda p=path: _get(p))
             if not data:
@@ -188,8 +188,8 @@ def get_live_and_upcoming(t20_only: bool = True) -> list[dict]:
                      if m["matchType"] in ("t20", "t20i", "it20", "")]
         return all_m
 
-    # Combine results every 60s (cheap — uses per-endpoint cached data above)
-    return _cached("live_upcoming_combined", 60, _fetch) or []
+    # Combine results every 15s (cheap — uses per-endpoint cached data above)
+    return _cached("live_upcoming_combined", 15, _fetch) or []
 
 
 def get_match_info(match_id: str) -> dict:

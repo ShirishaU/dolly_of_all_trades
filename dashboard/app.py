@@ -626,7 +626,7 @@ def _attach_live_score(m: dict) -> dict:
 # It maps match title → enrichment dict (toss, venue, status, bbb).
 _cricapi_store: dict = {}          # title → enrichment fields
 _cricapi_last_refresh: float = 0   # epoch seconds of last full refresh
-_CRICAPI_TTL = 1200                # 20 minutes between full refreshes
+_CRICAPI_TTL = 300                 # 5 minutes between full refreshes
 
 
 def _refresh_cricapi_store():
