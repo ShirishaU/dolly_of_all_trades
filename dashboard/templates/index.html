@@ -1317,27 +1317,43 @@ function openModal(matchData) {
 
   const pt = proj.pre_toss;
   if (!proj.toss_known && pt) {
-    // Pre-toss: show averaged win % across both batting scenarios
-    const avgA = (pt.if_a_bats_win + pt.if_b_bats_win) / 2;
-    _winProb1 = avgA;
-    p1 = Math.round(avgA * 100);
+    // Batting-first win prob for each scenario
+    const aWin       = Math.round(pt.if_a_bats_win * 100);          // team_a wins when batting first
+    const bWin       = Math.round((1 - pt.if_b_bats_win) * 100);    // team_b wins when batting first
+    const aChaserWin = 100 - aWin;   // chaser win prob in scenario A
+    const bChaserWin = 100 - bWin;   // chaser win prob in scenario B
+    const avgChasePct = Math.round((aChaserWin + bChaserWin) / 2);
+
+    // Overall win probability: team_a's chance averaged across both toss outcomes
+    // = P(team_a wins | bats first)*0.5 + P(team_a wins | fields first)*0.5
+    const p1a_bats   = pt.if_a_bats_win;           // team_a wins if team_a bats
+    const p1a_fields = pt.if_b_bats_win;            // team_a wins if team_b bats
+    _winProb1 = (p1a_bats + p1a_fields) / 2;
+    p1 = Math.round(_winProb1 * 100);
     p2 = 100 - p1;
     fill2El.style.flex = 'none';
     fill1El.style.width = p1 + '%';
     fill2El.style.width = p2 + '%';
-    document.getElementById('wp-pct1').textContent  = p1 + '%';
-    document.getElementById('wp-pct2').textContent  = p2 + '%';
-    document.getElementById('wp-note').textContent  = 'Pre-toss estimate — averaged across both batting scenarios';
+    document.getElementById('wp-pct1').textContent = p1 + '%';
+    document.getElementById('wp-pct2').textContent = p2 + '%';
 
-    // Populate scenario table — each cell shows the batting team's win probability
-    const aWin = Math.round(pt.if_a_bats_win * 100);
-    const bWin = Math.round((1 - pt.if_b_bats_win) * 100);  // team_b win prob when B bats
+    // Toss recommendation note
+    const tossNote = avgChasePct >= 58
+      ? `Chase-friendly venue — toss winner should field (chaser wins ~${avgChasePct}% here)`
+      : avgChasePct <= 42
+      ? `Bat-first venue — toss winner should bat (batting first wins ~${100-avgChasePct}% here)`
+      : `Balanced venue — toss less decisive, team strength dominates`;
+    document.getElementById('wp-note').textContent = tossNote;
+
+    // Scenario cards: show batting team win% + chaser advantage clearly
     document.getElementById('pt-th-a').textContent  = `If ${pt.team_a} bats first`;
     document.getElementById('pt-th-b').textContent  = `If ${pt.team_b} bats first`;
     document.getElementById('pt-win-a').textContent = aWin + '%';
     document.getElementById('pt-win-b').textContent = bWin + '%';
-    document.getElementById('pt-proj-a').textContent = `Proj: ${pt.proj_if_a_bats}  |  ${pt.team_a} bats`;
-    document.getElementById('pt-proj-b').textContent = `Proj: ${pt.proj_if_b_bats}  |  ${pt.team_b} bats`;
+    document.getElementById('pt-proj-a').textContent =
+      `Proj: ${pt.proj_if_a_bats} · Chaser wins ${aChaserWin}%`;
+    document.getElementById('pt-proj-b').textContent =
+      `Proj: ${pt.proj_if_b_bats} · Chaser wins ${bChaserWin}%`;
     ptBlock.style.display = 'block';
   } else {
     // Toss known: normal display
