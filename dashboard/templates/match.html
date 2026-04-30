@@ -475,40 +475,27 @@ const EDGE_THRESHOLDS = {
 const _matchTitle = new URLSearchParams(location.search).get('title') || '';
 document.title = _matchTitle ? _matchTitle + ' — Dolly' : 'Match Analysis — Dolly';
 
-// ── Browser relay: fetch lotus7book directly (browser has session cookies,
-//    server-side Python gets 444 blocked). POST raw payload to our server. ──
-const _LOTUS7_URL = 'https://lotus7book.com/api/exchange/odds/eventType/4?includeOutrights=true';
-let _relayActive = false;
-
-async function _relayLotus7() {
-  try {
-    const r = await fetch(_LOTUS7_URL, {
-      headers: {
-        'Accept': 'application/json, text/plain, */*',
-        'Referer': 'https://lotus7book.com/',
-      },
-      credentials: 'include',
-    });
-    if (!r.ok) return;
-    const body = await r.json();
-    if (!body.result) return;
-    // POST raw payload to our server for parsing
-    await fetch('/api/relay-exchange-raw', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ result: body.result }),
-    });
-  } catch(e) { /* CORS or network error — silent */ }
+// ── Lotus7book cookie connect ─────────────────────────────────────────────
+function showExchConnect() {
+  const cookies = prompt(
+    'To get live exchange odds:\n\n' +
+    '1. Open lotus7book.com in this browser and log in\n' +
+    '2. Press F12 → Network tab → click any request to lotus7book.com\n' +
+    '3. Scroll to Request Headers → find the "cookie:" line\n' +
+    '4. Copy that full value and paste it below:'
+  );
+  if (!cookies || !cookies.trim()) return;
+  fetch('/api/set-lotus7-cookies', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({cookies: cookies.trim()})
+  }).then(r => r.json()).then(d => {
+    if (d.ok) {
+      document.getElementById('exch-body').innerHTML =
+        '<div style="color:var(--green);font-size:11px;text-align:center;padding:8px 0">✓ Cookies set — odds will appear within 15s</div>';
+    }
+  });
 }
-
-// Start relay loop: every 15s, push fresh odds to server
-function _startRelayLoop() {
-  if (_relayActive) return;
-  _relayActive = true;
-  _relayLotus7();
-  setInterval(_relayLotus7, 15000);
-}
-_startRelayLoop();
 
 // ── Fetch + render ────────────────────────────────────────────────────────
 let _lastMid = null;
@@ -1194,7 +1181,13 @@ function renderExchangeOdds(m) {
   const card = document.getElementById('exch-card');
   const exo = m.exchange_odds;
   if (!exo || exo.source === 'default' || (!exo.team_a && !exo.team_b)) {
-    document.getElementById('exch-body').innerHTML = '<div style="color:var(--muted);font-size:11px;text-align:center;padding:8px 0">Waiting for exchange data…</div>';
+    document.getElementById('exch-body').innerHTML = `
+      <div style="text-align:center;padding:10px 0">
+        <div style="color:var(--muted);font-size:11px;margin-bottom:10px">No exchange data — lotus7book requires browser cookies</div>
+        <button onclick="showExchConnect()" style="background:rgba(248,130,52,.15);border:1px solid #f88234;color:#f88234;border-radius:6px;padding:6px 16px;font-size:11px;font-weight:700;font-family:inherit;cursor:pointer;letter-spacing:.5px">
+          🔗 Connect lotus7book
+        </button>
+      </div>`;
     document.getElementById('exch-source').textContent = '';
     return;
   }

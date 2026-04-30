@@ -178,6 +178,19 @@ def match_page():
     return no_cache(make_response(render_template("match.html")))
 
 
+@app.route("/api/set-lotus7-cookies", methods=["POST"])
+@login_required
+def set_lotus7_cookies():
+    """Accept browser cookies from the user to authenticate lotus7book requests."""
+    from data.lotus7book_client import set_session_cookies
+    data = request.get_json(silent=True) or {}
+    cookies = data.get("cookies", "").strip()
+    if not cookies:
+        return jsonify({"ok": False, "error": "no cookies provided"}), 400
+    set_session_cookies(cookies)
+    return jsonify({"ok": True})
+
+
 @app.route("/api/exchange-odds")
 @login_required
 def api_exchange_odds():

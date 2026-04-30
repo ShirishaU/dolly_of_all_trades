@@ -14,59 +14,83 @@ import base64
 import json
 import os
 import re
-import ssl
 import time
-import urllib.request
 import zlib
 from typing import Optional
 
-# Bypass SSL cert verification (macOS Python 3.11 ships without system certs;
-# this is public read-only odds data so there is no security concern)
-_SSL_CTX = ssl.create_default_context()
-_SSL_CTX.check_hostname = False
-_SSL_CTX.verify_mode = ssl.CERT_NONE
+try:
+    from curl_cffi import requests as _cf_requests
+    _CURL_OK = True
+except ImportError:
+    _cf_requests = None
+    _CURL_OK = False
 
 _BASE_URL = os.environ.get("LOTUS7BOOK_URL", "https://lotus7book.com")
-_CRICKET_EVENT_TYPE = "4"
-_TIMEOUT = 6
-_CACHE_TTL = 15   # seconds — exchange odds change fast, don't hammer the server
+_TIMEOUT = 8
+_CACHE_TTL = 15   # seconds
 
 _cache: dict = {}   # key → (timestamp, data)
 
+# Session cookies injected at runtime via /api/set-lotus7-cookies
+# Format: raw Cookie header string e.g. "cf_clearance=xxx; session=yyy"
+_session_cookies: str = os.environ.get("LOTUS7BOOK_COOKIES", "")
+
+
+def set_session_cookies(cookie_str: str) -> None:
+    """Store cookies captured from the user's browser (called via dashboard API)."""
+    global _session_cookies
+    _session_cookies = cookie_str.strip()
+    _cache.clear()   # invalidate cache so next fetch uses new cookies
+
 
 def _fetch_raw() -> Optional[list]:
-    """Fetch and decompress all cricket exchange markets."""
+    """Fetch and decompress all cricket exchange markets using curl_cffi (Chrome impersonation)."""
     cache_key = "all_markets"
     cached = _cache.get(cache_key)
     if cached and (time.time() - cached[0]) < _CACHE_TTL:
         return cached[1]
 
+    if not _CURL_OK:
+        return None
+
     try:
         url = f"{_BASE_URL}/api/exchange/odds/eventType/4?includeOutrights=true"
-        req = urllib.request.Request(
-            url,
-            headers={
-                "Accept": "application/json, text/plain, */*",
-                "Accept-Encoding": "gzip, deflate, br",
-                "Referer": _BASE_URL + "/",
-                "User-Agent": (
-                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    "Chrome/124.0.0.0 Safari/537.36"
-                ),
-            },
-        )
-        with urllib.request.urlopen(req, timeout=_TIMEOUT, context=_SSL_CTX) as r:
-            body = json.loads(r.read())
+        headers = {
+            "Accept": "application/json, text/plain, */*",
+            "Accept-Language": "en-GB,en;q=0.9",
+            "Referer": f"{_BASE_URL}/exchange/cricket",
+            "sec-ch-ua": '"Chromium";v="124","Google Chrome";v="124","Not-A.Brand";v="99"',
+            "sec-ch-ua-mobile": "?0",
+            "sec-ch-ua-platform": '"macOS"',
+        }
+        if _session_cookies:
+            headers["Cookie"] = _session_cookies
 
+        r = _cf_requests.get(
+            url,
+            headers=headers,
+            impersonate="chrome124",
+            timeout=_TIMEOUT,
+        )
+        if r.status_code != 200:
+            return None
+
+        body = r.json()
         if not body.get("success"):
             return None
 
         compressed_b64 = body.get("result", "")
         raw_bytes = base64.b64decode(compressed_b64)
-        # Skip custom 10-byte header, then raw deflate (negative wbits = no zlib header)
-        decompressed = zlib.decompress(raw_bytes[10:], -15)
-        markets = json.loads(decompressed)
+        # Try known skip=10 header first, then auto-detect
+        markets = None
+        for skip in [10, 0, 4, 8, 12, 16]:
+            try:
+                markets = json.loads(zlib.decompress(raw_bytes[skip:], -15))
+                break
+            except Exception:
+                continue
+        if markets is None:
+            return None
 
         _cache[cache_key] = (time.time(), markets)
         return markets

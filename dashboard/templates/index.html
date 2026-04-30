@@ -2519,30 +2519,6 @@ function dismissAllAlerts() {
 
 let _lastAlerts = [];
 
-// ── Browser relay: fetch lotus7book directly and forward raw payload to server ──
-// Server-side Python gets HTTP 444 blocked; browser has valid session cookies.
-;(function _startLotus7Relay() {
-  const URL7 = 'https://lotus7book.com/api/exchange/odds/eventType/4?includeOutrights=true';
-  async function relay() {
-    try {
-      const r = await fetch(URL7, {
-        headers: { 'Accept': 'application/json, text/plain, */*', 'Referer': 'https://lotus7book.com/' },
-        credentials: 'include',
-      });
-      if (!r.ok) return;
-      const body = await r.json();
-      if (!body.result) return;
-      await fetch('/api/relay-exchange-raw', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ result: body.result }),
-      });
-    } catch(e) { /* CORS or network — silent */ }
-  }
-  relay();
-  setInterval(relay, 15000);
-})();
-
 // ── SSE connection ────────────────────────────────────────────────────────
 function connect() {
   const evtSource = new EventSource('/stream');
