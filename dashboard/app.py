@@ -425,6 +425,24 @@ def _attach_rapidapi_data(m: dict) -> dict:
                         m["ballByBall"] = obo["balls"][-12:]
                 except Exception:
                     pass
+
+                # 2nd innings chase: compute runs_needed/balls_left from liveScore
+                # liveScore format: "T1: 154/4 (20.0 ov)  |  T2: 65/2 (8.0 ov)"
+                if innings_id == 2:
+                    import re as _re2
+                    live_str = m.get("liveScore", "")
+                    score_parts = _re2.findall(r'(\d+)/\d+\s*\((\d+\.?\d*)\s*ov\)', live_str)
+                    if len(score_parts) >= 2:
+                        target = int(score_parts[0][0]) + 1  # 1st innings total + 1
+                        chasing_score = scard.get("score", 0)
+                        chasing_overs = scard.get("overs", 0.0)
+                        runs_needed = target - chasing_score
+                        balls_done = int(chasing_overs) * 6 + round((chasing_overs % 1) * 10)
+                        balls_left = max(0, 120 - balls_done)
+                        if runs_needed > 0 and balls_left > 0:
+                            m["chase_runs_needed"] = runs_needed
+                            m["chase_balls_left"]  = balls_left
+                            m["chase_rrr"] = round(runs_needed / (balls_left / 6), 2)
     except Exception:
         pass
     return m
@@ -830,6 +848,13 @@ def _attach_projection(m: dict) -> dict:
             chase_note = f"Chase: {runs_needed} off {balls_left}b (RRR {rrr:.1f}) → {bowling_team} win prob {chaser_win:.0%}"
             if chase_note:
                 proj.adjustments.append(chase_note)
+
+        # Completed match: override with actual result from status string
+        if m.get("matchEnded"):
+            status_text = (m.get("status") or "").lower()
+            if "won" in status_text:
+                bat_words = [w for w in batting_team.lower().split() if len(w) > 3]
+                win_prob = 1.0 if any(w in status_text for w in bat_words) else 0.0
 
         m["projection"] = {
             "low":         proj.low,
