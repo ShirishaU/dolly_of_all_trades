@@ -17,8 +17,8 @@ COPY . .
 # Create runtime directories
 RUN mkdir -p logs database
 
-# Expose Flask dashboard
-EXPOSE 5050
+# PORT is injected by Railway/Render/App Runner at runtime — default 5050 locally
+ENV PORT=5050
+EXPOSE $PORT
 
-# Default: dashboard only (live trader opt-in via CMD override)
 CMD ["python3", "dashboard/app.py"]

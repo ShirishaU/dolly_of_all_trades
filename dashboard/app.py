@@ -677,6 +677,8 @@ def jsonify(data):
 
 
 if __name__ == "__main__":
-    print("\n  Dolly Analytics Dashboard")
-    print("  Open: http://localhost:5050\n")
-    app.run(host="0.0.0.0", port=5050, debug=False, threaded=True)
+    import os as _os
+    port = int(_os.environ.get("PORT", 5050))   # Railway/Render/Heroku inject PORT
+    print(f"\n  Dolly Analytics Dashboard")
+    print(f"  Open: http://localhost:{port}\n")
+    app.run(host="0.0.0.0", port=port, debug=False, threaded=True)
