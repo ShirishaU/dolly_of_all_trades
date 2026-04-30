@@ -392,6 +392,12 @@
     </div>
   </div>
 
+  <!-- EXCHANGE ODDS (lotus7book) — always visible, updates when data arrives -->
+  <div class="card" id="exch-card">
+    <div class="card-title">Live Exchange Odds &nbsp;<span id="exch-source" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--green);font-size:9px"></span></div>
+    <div id="exch-body"><div style="color:var(--muted);font-size:11px;text-align:center;padding:8px 0">Waiting for exchange data…</div></div>
+  </div>
+
   <!-- ENTRY ALERTS for this match -->
   <div id="match-alert-banner" style="display:none;background:#0d1f0d;border:1px solid var(--green);border-radius:10px;overflow:hidden;margin-bottom:0">
     <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px 4px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--green)">
@@ -399,12 +405,6 @@
       <span id="match-alert-count" style="background:var(--green);color:#000;padding:1px 7px;border-radius:10px;font-size:10px"></span>
     </div>
     <div id="match-alert-list"></div>
-  </div>
-
-  <!-- EXCHANGE ODDS (lotus7book) -->
-  <div class="card" id="exch-card" style="display:none">
-    <div class="card-title">Live Exchange Odds &nbsp;<span id="exch-source" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--green);font-size:9px"></span></div>
-    <div id="exch-body"></div>
   </div>
 
   <!-- BETTING SIGNALS -->
@@ -1116,8 +1116,11 @@ function _deriveMatchAlerts(m) {
 function renderExchangeOdds(m) {
   const card = document.getElementById('exch-card');
   const exo = m.exchange_odds;
-  if (!exo || exo.source === 'default') { card.style.display = 'none'; return; }
-  card.style.display = 'block';
+  if (!exo || exo.source === 'default' || (!exo.team_a && !exo.team_b)) {
+    document.getElementById('exch-body').innerHTML = '<div style="color:var(--muted);font-size:11px;text-align:center;padding:8px 0">Waiting for exchange data…</div>';
+    document.getElementById('exch-source').textContent = '';
+    return;
+  }
   document.getElementById('exch-source').textContent = '· ' + (exo.source || 'exchange');
 
   const proj = m.projection || {};
