@@ -1,5 +1,5 @@
 """
-Dolly Analytics — Real-time prediction dashboard.
+Dolly of All Trades — Real-time prediction dashboard.
 Flask app with SSE for live push to browser.
 
 Run with:
@@ -731,6 +731,6 @@ def jsonify(data):
 if __name__ == "__main__":
     import os as _os
     port = int(_os.environ.get("PORT", 5050))   # Railway/Render/Heroku inject PORT
-    print(f"\n  Dolly Analytics Dashboard")
+    print(f"\n  Dolly of All Trades Dashboard")
     print(f"  Open: http://localhost:{port}\n")
     app.run(host="0.0.0.0", port=port, debug=False, threaded=True)

@@ -1,4 +1,4 @@
-# Dolly the Trader — Global Cricket Prediction Model
+# Dolly of All Trades — Global Cricket Prediction Model
 
 > Statistical T20 cricket prediction engine covering IPL, PSL, BBL, T20 Blast, The Hundred, SA20, ILT20, CPL, and MLC. Generates first-innings score projections and win probability signals for live and pre-match trading.
 
@@ -24,8 +24,8 @@
 
 ```bash
 # 1. Clone this repo
-git clone https://github.com/ShirishaU/dolly_the_trader.git
-cd dolly_the_trader
+git clone https://github.com/ShirishaU/dolly_of_all_trades.git
+cd dolly_of_all_trades
 
 # 2. Create virtualenv and install deps
 python3 -m venv venv
@@ -62,7 +62,7 @@ docker-compose up -d
 ## Project Structure
 
 ```
-dolly_the_trader/
+dolly_of_all_trades/
 ├── config.py                  # ERA adjustments, BSS weights, league params
 ├── main.py                    # System status / self-learning overview
 ├── live_trader.py             # Live Betfair trading loop
