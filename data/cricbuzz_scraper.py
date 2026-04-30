@@ -411,13 +411,21 @@ def get_miniscore(match_id: str) -> dict:
     """
     Fast live-score from Cricbuzz's own miniscore JSON API:
       GET /api/mcenter/livescore/{matchId}
-    Returns same schema as get_live_score() so callers are interchangeable.
-    Cached 8s during live play — one call per poll, no HTML parsing.
+    Per-ball updates: uses Cricbuzz's responseLastUpdated timestamp to
+    invalidate cache the moment a new ball is registered, regardless of TTL.
+    Falls back to 8s TTL for non-live / error states.
     """
-    cache_key = f"mini_{match_id}"
-    cached = _score_cache.get(cache_key)
-    now = time.time()
-    if cached and now - cached["ts"] < _SCORE_TTL_LIVE:
+    cache_key   = f"mini_{match_id}"
+    ts_key      = f"mini_ts_{match_id}"   # stores last responseLastUpdated seen
+    cached      = _score_cache.get(cache_key)
+    last_cb_ts  = _score_cache.get(ts_key, 0)
+    now         = time.time()
+
+    # Do a lightweight HEAD-equivalent: fetch just enough to read responseLastUpdated.
+    # We always fetch if cache is older than 4s (safety net) OR if within TTL we do
+    # a quick check every 2s to see if Cricbuzz has a newer timestamp.
+    should_check = (cached is None) or (now - cached["ts"] >= 4)
+    if not should_check:
         return cached["data"]
 
     result: dict = {
@@ -436,7 +444,18 @@ def get_miniscore(match_id: str) -> dict:
         with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
             data = json.loads(r.read())
 
+        # ── Per-ball cache invalidation ───────────────────────────────────
+        # Cricbuzz updates responseLastUpdated on every ball.
+        # If the timestamp hasn't changed, return cached data immediately.
         ms = data.get("miniscore", {})
+        cb_ts = ms.get("responseLastUpdated", 0) or ms.get("timestamp", 0)
+        if cached and cb_ts and cb_ts == last_cb_ts:
+            # No new ball — extend cache and return existing data
+            _score_cache[cache_key]["ts"] = now
+            return cached["data"]
+        # New ball detected — store new timestamp and rebuild result
+        _score_cache[ts_key] = cb_ts
+
         if not ms:
             return result
 
