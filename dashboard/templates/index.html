@@ -1,0 +1,2174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Dolly Analytics — Live Predictions</title>
+<style>
+  :root {
+    --bg:       #0d1117;
+    --surface:  #161b22;
+    --border:   #30363d;
+    --accent:   #58a6ff;
+    --green:    #3fb950;
+    --red:      #f85149;
+    --yellow:   #d29922;
+    --purple:   #bc8cff;
+    --text:     #e6edf3;
+    --muted:    #8b949e;
+    --card-bg:  #1c2128;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'SF Mono', 'Fira Code', monospace; font-size: 13px; }
+
+  /* ── HEADER ── */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 16px; }
+  .logo { font-size: 18px; font-weight: 700; color: var(--accent); letter-spacing: 1px; }
+  .logo span { color: var(--green); }
+  .badge { background: #1f2937; border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; font-size: 11px; color: var(--muted); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+  .dot-green { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+  .dot-red   { background: var(--red); }
+  .dot-yellow{ background: var(--yellow); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+  .header-right { display: flex; align-items: center; gap: 20px; font-size: 12px; color: var(--muted); }
+  #clock { color: var(--text); font-size: 13px; font-weight: 600; }
+
+  /* ── STATS BAR ── */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-cell {
+    background: var(--surface);
+    padding: 12px 16px;
+    text-align: center;
+  }
+  .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 4px; }
+  .stat-value { font-size: 20px; font-weight: 700; }
+  .stat-value.green { color: var(--green); }
+  .stat-value.red   { color: var(--red); }
+  .stat-value.blue  { color: var(--accent); }
+  .stat-value.yellow{ color: var(--yellow); }
+
+  /* ── LAYOUT ── */
+  .main { display: grid; grid-template-columns: 1fr 380px; gap: 0; height: calc(100vh - 100px); }
+  .left-panel  { overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+  .right-panel { border-left: 1px solid var(--border); overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; background: var(--surface); }
+
+  /* ── SECTION HEADERS ── */
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .section-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .count-badge { background: var(--accent); color: #000; border-radius: 10px; padding: 1px 7px; font-size: 10px; font-weight: 700; }
+
+  /* ── MATCH CARDS ── */
+  .match-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    transition: border-color .2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .match-card::before {
+    content: '';
+    position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: var(--accent);
+  }
+  .match-card.has-signal::before { background: var(--green); }
+  .match-card:hover { border-color: var(--accent); }
+
+  .match-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .match-title  { font-size: 13px; font-weight: 700; color: var(--text); line-height: 1.3; }
+  .league-tag   { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 3px; text-transform: uppercase; white-space: nowrap; }
+  .tag-ipl      { background: #1a3a6b; color: #60a5fa; }
+  .tag-psl      { background: #1a3b1a; color: var(--green); }
+  .tag-blast    { background: #3b1a1a; color: #f87171; }
+  .tag-cpl      { background: #2d1a3b; color: var(--purple); }
+  .tag-ilt20    { background: #3b2d1a; color: #fb923c; }
+  .tag-sa20     { background: #1a3b2d; color: #34d399; }
+  .tag-bbl      { background: #1a2b3b; color: #38bdf8; }
+  .tag-default  { background: #2a2a2a; color: var(--muted); }
+
+  .score-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+  .live-score { font-size: 22px; font-weight: 700; color: var(--text); }
+  .run-rate   { font-size: 12px; color: var(--muted); }
+  .update-text { font-size: 11px; color: var(--yellow); margin-bottom: 10px; min-height: 14px; }
+
+  .players-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .player-box { background: #0d1117; border-radius: 4px; padding: 6px 8px; }
+  .player-name { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .player-stat { font-size: 13px; font-weight: 600; color: var(--text); }
+  .sr-high { color: var(--green); }
+  .sr-med  { color: var(--yellow); }
+
+  .projection-bar { margin-top: 4px; }
+  .proj-label { font-size: 10px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .8px; }
+  .proj-range {
+    display: flex; align-items: center; gap: 8px;
+    background: #0d1117; border-radius: 4px; padding: 8px 12px;
+  }
+  .proj-low  { font-size: 16px; font-weight: 700; color: var(--red); }
+  .proj-mid  { font-size: 20px; font-weight: 700; color: var(--text); flex: 1; text-align: center; }
+  .proj-high { font-size: 16px; font-weight: 700; color: var(--green); }
+  .proj-divider { color: var(--border); }
+
+  .confidence-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .conf-bar-bg { flex: 1; background: #0d1117; border-radius: 99px; height: 4px; }
+  .conf-bar-fill { height: 4px; border-radius: 99px; background: var(--accent); transition: width .5s; }
+  .conf-pct { font-size: 11px; color: var(--muted); }
+  .win-prob { font-size: 11px; color: var(--accent); margin-left: 4px; }
+
+  /* ── EMPTY STATE ── */
+  .empty-state {
+    background: var(--card-bg);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 40px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .empty-icon { font-size: 32px; margin-bottom: 12px; }
+  .empty-title { font-size: 14px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+  .empty-sub   { font-size: 12px; line-height: 1.5; }
+
+  /* ── SIGNALS TABLE ── */
+  .signal-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .signal-row {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+    align-items: start;
+    transition: background .15s;
+  }
+  .signal-row:last-child { border-bottom: none; }
+  .signal-row:hover { background: #1c2128; }
+
+  .signal-dir {
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 3px;
+    white-space: nowrap; text-transform: uppercase;
+  }
+  .dir-yes  { background: #1a3b1a; color: var(--green); border: 1px solid var(--green); }
+  .dir-no   { background: #3b1a1a; color: var(--red);   border: 1px solid var(--red); }
+  .dir-back { background: #1a2b3b; color: var(--accent); border: 1px solid var(--accent); }
+  .dir-lay  { background: #2d1a3b; color: var(--purple); border: 1px solid var(--purple); }
+
+  .signal-body .sig-match { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+  .signal-body .sig-trigger { font-size: 10px; color: var(--muted); line-height: 1.4; }
+
+  .signal-meta { text-align: right; }
+  .edge-pct { font-size: 14px; font-weight: 700; color: var(--green); }
+  .stake-amt { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .sig-time  { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* ── TRADES TABLE ── */
+  .trades-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .trades-table th {
+    text-align: left; padding: 6px 8px;
+    color: var(--muted); font-weight: 600; text-transform: uppercase;
+    font-size: 10px; letter-spacing: .6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .trades-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .trades-table tr:last-child td { border-bottom: none; }
+  .trades-table tr:hover td { background: #1c2128; }
+  .outcome-win  { color: var(--green); font-weight: 700; }
+  .outcome-loss { color: var(--red);   font-weight: 700; }
+  .pnl-pos { color: var(--green); }
+  .pnl-neg { color: var(--red); }
+
+  /* ── MODEL STATUS ── */
+  .model-status-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+  }
+  .model-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .model-row:last-child { border-bottom: none; }
+  .model-key   { color: var(--muted); font-size: 11px; }
+  .model-value { font-size: 12px; font-weight: 600; }
+  .val-active  { color: var(--green); }
+  .val-waiting { color: var(--yellow); }
+  .val-error   { color: var(--red); }
+
+  /* ── SCROLLBARS ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── BLINK ANIMATION for new signals ── */
+  @keyframes newSignal { 0%{background:#1a3b1a} 100%{background:var(--card-bg)} }
+  .signal-new { animation: newSignal 2s ease-out; }
+
+  /* ── NEW BALL FLASH for live match rows ── */
+  @keyframes ballFlash {
+    0%   { border-color: var(--green); background: rgba(63,185,80,.12); }
+    60%  { border-color: rgba(63,185,80,.4); background: rgba(63,185,80,.04); }
+    100% { border-color: var(--border); background: var(--card-bg); }
+  }
+  .am-row.ball-update { animation: ballFlash 2s ease-out; }
+
+  /* ── MINI BALL DOTS (live row) ── */
+  .bbb-strip { display:flex; align-items:center; gap:3px; margin-top:5px; flex-wrap:nowrap; overflow:hidden; }
+  .bbb-mini {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:20px; height:20px; border-radius:50%;
+    font-size:10px; font-weight:800; flex-shrink:0;
+    background:var(--border); color:var(--text);
+  }
+  .bbb-mini.bbb-dot { background:#2a2a2a; color:var(--muted); }
+  .bbb-mini.bbb-4   { background:#1a4a2e; color:#4ade80; }
+  .bbb-mini.bbb-6   { background:#1a3a5c; color:#60a5fa; }
+  .bbb-mini.bbb-w   { background:#4a1a1a; color:#f87171; }
+  .live-ov { font-size:9px; color:var(--muted); margin-left:4px; white-space:nowrap; }
+
+  /* ── ALL MATCHES PANEL ── */
+  .all-matches-grid { display: flex; flex-direction: column; gap: 6px; }
+  .am-row {
+    display: grid;
+    grid-template-columns: 1fr 160px 90px 70px;
+    align-items: center;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    gap: 10px;
+    font-size: 12px;
+    transition: border-color .15s;
+  }
+  .am-row:hover { border-color: var(--accent); }
+  .am-row.has-proj { border-left: 2px solid var(--accent); }
+  .am-title { font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .am-series { font-size: 10px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .am-proj { display: flex; flex-direction: column; gap: 3px; }
+  .am-proj-range { font-family: monospace; font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: .5px; }
+  .am-proj-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; }
+  .am-proj-venue { font-size: 9px; color: var(--muted); }
+  .am-status { font-size: 10px; color: var(--muted); }
+  .am-type { font-size: 10px; padding: 2px 6px; border-radius: 3px; background: #1e2a1e; color: var(--green); text-align: center; font-weight: 600; text-transform: uppercase; }
+  .am-type.type-international { background: #1e1e2a; color: #7b8cde; }
+  .am-type.type-domestic { background: #2a1e1e; color: #de8c7b; }
+  .am-type.type-women { background: #2a1e2a; color: #de7bde; }
+  .am-filter-bar { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .am-filter { font-size: 10px; padding: 3px 10px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; transition: all .15s; }
+  .am-filter.active, .am-filter:hover { border-color: var(--accent); color: var(--accent); background: rgba(0,212,100,.08); }
+
+  /* ── MATCH GROUP HEADERS ── */
+  .match-group { margin-bottom: 6px; }
+  .match-group-header {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 0 6px; cursor: pointer; user-select: none;
+    border-bottom: 1px solid var(--border); margin-bottom: 6px;
+  }
+  .match-group-header:hover .mg-title { color: var(--text); }
+  .mg-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .mg-dot.live     { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+  .mg-dot.upcoming { background: var(--yellow); }
+  .mg-dot.completed{ background: var(--muted); }
+  .mg-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); flex: 1; }
+  .mg-count { font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 10px; }
+  .mg-count.live     { background: rgba(63,185,80,.15); color: var(--green); }
+  .mg-count.upcoming { background: rgba(210,153,34,.15); color: var(--yellow); }
+  .mg-count.completed{ background: rgba(139,148,158,.1); color: var(--muted); }
+  .mg-chevron { font-size: 10px; color: var(--muted); transition: transform .2s; }
+  .mg-chevron.collapsed { transform: rotate(-90deg); }
+  .match-group-body { display: flex; flex-direction: column; gap: 6px; }
+  .match-group-body.hidden { display: none; }
+
+  /* Completed rows are dimmer */
+  .match-group.completed-group .am-row { opacity: 0.65; }
+  .match-group.completed-group .am-row:hover { opacity: 1; }
+
+  /* ── MATCH DETAIL MODAL ── */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0; z-index: 1000;
+    background: rgba(0,0,0,.75);
+    backdrop-filter: blur(4px);
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    width: 560px;
+    max-width: 95vw;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 24px 64px rgba(0,0,0,.8);
+    animation: modalIn .18s ease-out;
+  }
+  @keyframes modalIn { from { transform: scale(.95); opacity:0; } to { transform: scale(1); opacity:1; } }
+  .modal-header {
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  .modal-title  { font-size: 15px; font-weight: 700; color: var(--text); line-height: 1.3; }
+  .modal-series { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .modal-close  { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; padding: 0 4px; line-height: 1; }
+  .modal-close:hover { color: var(--text); }
+  .modal-body   { padding: 18px 20px; display: flex; flex-direction: column; gap: 18px; }
+
+  .proj-block {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  .proj-block-title {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--muted); margin-bottom: 12px;
+  }
+  .proj-big {
+    display: flex; align-items: baseline; justify-content: center; gap: 16px;
+    margin-bottom: 12px;
+  }
+  .proj-big .low  { font-size: 28px; font-weight: 700; color: var(--red); }
+  .proj-big .mid  { font-size: 42px; font-weight: 700; color: var(--text); }
+  .proj-big .high { font-size: 28px; font-weight: 700; color: var(--green); }
+  .proj-big .dash { font-size: 20px; color: var(--border); }
+
+  .conf-block { display: flex; gap: 12px; }
+  .conf-item  { flex: 1; text-align: center; background: #0d1117; border-radius: 6px; padding: 10px; }
+  .conf-item .ci-val { font-size: 20px; font-weight: 700; }
+  .conf-item .ci-lbl { font-size: 9px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin-top: 3px; }
+
+  /* ── TRADE SIGNAL BLOCK ── */
+  .trade-block-title {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--muted); margin-bottom: 10px; font-weight: 700;
+  }
+
+  /* Betting zones strip */
+  .bet-zones { display: flex; gap: 8px; margin-bottom: 12px; }
+  .bz {
+    flex: 1; border-radius: 7px; padding: 10px 8px; text-align: center;
+    border: 1px solid var(--border);
+  }
+  .bz-over  { background: rgba(0,200,100,.08); border-color: var(--green); }
+  .bz-dead  { background: rgba(255,255,255,.03); }
+  .bz-under { background: rgba(248,113,113,.08); border-color: #f87171; }
+  .bz-label { font-size: 9px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin-bottom: 4px; }
+  .bz-range { font-size: 13px; font-weight: 800; }
+  .bz-over  .bz-range { color: var(--green); }
+  .bz-dead  .bz-range { color: var(--muted); }
+  .bz-under .bz-range { color: #f87171; }
+  .bz-action{ font-size: 10px; margin-top: 3px; font-weight: 700; }
+  .bz-over  .bz-action { color: var(--green); }
+  .bz-dead  .bz-action { color: var(--muted); }
+  .bz-under .bz-action { color: #f87171; }
+
+  /* Confirm input row */
+  .confirm-row {
+    display: flex; gap: 8px; align-items: stretch; margin-bottom: 10px;
+  }
+  .confirm-row label {
+    font-size: 10px; color: var(--muted); white-space: nowrap; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .7px; align-self: center;
+  }
+  .line-input {
+    flex: 1; background: #0d1117; border: 1px solid var(--border);
+    border-radius: 6px; padding: 9px 12px; color: var(--text);
+    font-size: 16px; font-weight: 800; font-family: inherit;
+    text-align: center; outline: none;
+  }
+  .line-input:focus { border-color: var(--accent); }
+  .bankroll-input {
+    width: 110px; background: #0d1117; border: 1px solid var(--border);
+    border-radius: 6px; padding: 9px 10px; color: var(--text);
+    font-size: 13px; font-weight: 600; font-family: inherit;
+    text-align: center; outline: none;
+  }
+  .bankroll-input:focus { border-color: var(--accent); }
+
+  /* Result banner */
+  .signal-banner {
+    border-radius: 8px; padding: 14px 18px;
+    background: #0d1117; border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    transition: all .15s;
+  }
+  .signal-banner.over  { border-color: var(--green); background: rgba(0,200,100,.07); }
+  .signal-banner.under { border-color: #f87171;      background: rgba(248,113,113,.07); }
+  .signal-banner.pass  { border-color: #444; }
+  .sb-left {}
+  .sb-dir {
+    font-size: 20px; font-weight: 900; letter-spacing: .5px;
+  }
+  .sb-dir.over  { color: var(--green); }
+  .sb-dir.under { color: #f87171; }
+  .sb-dir.pass  { color: var(--muted); }
+  .sb-detail { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .sb-detail b { color: var(--text); }
+  .sb-stake {
+    text-align: right;
+    font-size: 22px; font-weight: 900; color: var(--accent);
+    line-height: 1;
+  }
+  .sb-stake-lbl { font-size: 9px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); margin-top: 3px; }
+
+  /* Live scorecard */
+  .sc-main { background: var(--card-bg); border:1px solid var(--border); border-radius:7px; padding:10px 14px; margin-bottom:8px; }
+  .sc-score-row { display:flex; align-items:baseline; gap:10px; }
+  .sc-batting-team { font-size:12px; font-weight:700; color:var(--muted); }
+  .sc-score { font-size:22px; font-weight:900; color:var(--text); }
+  .sc-rr    { font-size:11px; color:var(--accent); font-weight:700; }
+  .sc-players { background:var(--card-bg); border:1px solid var(--border); border-radius:7px; padding:8px 10px; }
+  .sc-player-row { display:grid; grid-template-columns:1fr 36px 36px 50px; gap:4px; padding:3px 0; font-size:12px; align-items:center; }
+  .sc-player-row.header { font-size:9px; text-transform:uppercase; letter-spacing:.7px; color:var(--muted); font-weight:700; border-bottom:1px solid var(--border); padding-bottom:4px; margin-bottom:2px; }
+  .bbb-ball { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; font-size:12px; font-weight:800; background:var(--border); color:var(--text); }
+  .bbb-dot  { background:#2a2a2a; color:var(--muted); }
+  .bbb-4    { background:#1a4a2e; color:#4ade80; }
+  .bbb-6    { background:#1a3a5c; color:#60a5fa; }
+  .bbb-w    { background:#4a1a1a; color:#f87171; }
+  .bbb-over { font-size:10px; color:var(--muted); margin-left:4px; }
+
+  /* Win probability bar */
+  .wp-row { display:flex; align-items:center; gap:10px; }
+  .wp-team-left,.wp-team-right { width:90px; flex-shrink:0; }
+  .wp-team-right { text-align:right; }
+  .wp-tname { font-size:11px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .wp-tpct  { font-size:22px; font-weight:900; line-height:1.1; }
+  .team1pct { color:var(--green); }
+  .team2pct { color:#f87171; }
+  .wp-bar-wrap { flex:1; }
+  .wp-bar  { display:flex; height:10px; border-radius:5px; overflow:hidden; background:var(--border); }
+  .wp-fill1 { background:var(--green); transition:width .5s; }
+  .wp-fill2 { background:#f87171;      transition:width .5s; flex:1; }
+  .pre-toss-badge { display:inline-block; background:#f59e0b22; border:1px solid #f59e0b; color:#f59e0b; font-size:9px; font-weight:700; letter-spacing:1px; padding:2px 7px; border-radius:4px; text-transform:uppercase; }
+  .pt-table { width:100%; border-collapse:collapse; margin-top:10px; }
+  .pt-table td { padding:8px 10px; font-size:11px; text-align:center; border:1px solid var(--border); }
+  .pt-table th { padding:6px 10px; font-size:9px; text-transform:uppercase; letter-spacing:.8px; color:var(--muted); background:rgba(255,255,255,.03); border:1px solid var(--border); }
+  .pt-win  { font-size:18px; font-weight:900; }
+  .pt-proj { font-size:10px; color:var(--muted); margin-top:2px; }
+
+  /* Bankroll row */
+  .bankroll-input {
+    background:#0d1117; border:1px solid var(--border); border-radius:6px;
+    padding:8px 10px; color:var(--text); font-size:13px; font-weight:700;
+    font-family:inherit; outline:none; width:130px;
+  }
+  .bankroll-input:focus { border-color:var(--accent); }
+
+  /* Bet tabs */
+  .bet-tabs-row { display:flex; gap:6px; margin-bottom:12px; }
+  .bet-tab {
+    flex:1; padding:7px 4px; background:#0d1117; border:1px solid var(--border);
+    border-radius:6px; color:var(--muted); font-size:11px; font-weight:700;
+    cursor:pointer; font-family:inherit; transition:all .15s; white-space:nowrap;
+  }
+  .bet-tab:hover  { border-color:var(--accent); color:var(--text); }
+  .bet-tab.active { background:var(--accent); border-color:var(--accent); color:#000; }
+  .bet-tab-panel  { display:flex; flex-direction:column; gap:10px; }
+
+  /* Innings total confirm row */
+  .confirm-row { display:flex; gap:8px; align-items:center; }
+  .confirm-row label { font-size:10px; color:var(--muted); white-space:nowrap; font-weight:700; text-transform:uppercase; letter-spacing:.7px; }
+  .line-input {
+    flex:1; background:#0d1117; border:1px solid var(--border); border-radius:6px;
+    padding:9px 12px; color:var(--text); font-size:16px; font-weight:800;
+    font-family:inherit; text-align:center; outline:none;
+  }
+  .line-input:focus { border-color:var(--accent); }
+
+  /* Signal banner */
+  .signal-banner {
+    border-radius:8px; padding:13px 16px; background:#0d1117;
+    border:2px solid var(--border); display:flex; align-items:center;
+    justify-content:space-between; transition:all .15s;
+  }
+  .signal-banner.over  { border-color:var(--green); background:rgba(0,200,100,.07); }
+  .signal-banner.under { border-color:#f87171; background:rgba(248,113,113,.07); }
+  .signal-banner.pass  { border-color:#333; }
+  .sb-dir { font-size:18px; font-weight:900; letter-spacing:.3px; }
+  .sb-dir.over  { color:var(--green); }
+  .sb-dir.under { color:#f87171; }
+  .sb-dir.pass  { color:var(--muted); font-size:13px; font-weight:400; }
+  .sb-detail { font-size:11px; color:var(--muted); margin-top:3px; }
+  .sb-detail b { color:var(--text); }
+  .sb-stake     { font-size:24px; font-weight:900; color:var(--accent); line-height:1; }
+  .sb-stake-lbl { font-size:9px; text-transform:uppercase; letter-spacing:.7px; color:var(--muted); margin-top:2px; }
+
+  /* Match winner table */
+  .winner-table { display:flex; flex-direction:column; gap:0; border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+  .wt-header { display:grid; grid-template-columns:2fr 80px 80px 110px 1fr; gap:8px; padding:7px 10px; background:#0d1117; font-size:9px; text-transform:uppercase; letter-spacing:.8px; color:var(--muted); font-weight:700; }
+  .wt-row { display:grid; grid-template-columns:2fr 80px 80px 110px 1fr; gap:8px; padding:9px 10px; align-items:center; border-top:1px solid var(--border); }
+  .wt-name { font-size:12px; font-weight:700; color:var(--text); }
+  .wt-prob { font-size:13px; font-weight:700; color:var(--accent); }
+  .wt-fair { font-size:12px; color:var(--muted); }
+  .wt-odds-input { background:#0d1117; border:1px solid var(--border); border-radius:5px; padding:5px 8px; color:var(--text); font-size:13px; font-weight:700; font-family:inherit; outline:none; width:100%; text-align:center; }
+  .wt-odds-input:focus { border-color:var(--accent); }
+  .wt-sig { font-size:11px; font-weight:700; }
+  .wt-sig.bet  { color:var(--green); }
+  .wt-sig.nobет{ color:var(--muted); }
+
+  /* Hedge calculator */
+  .hedge-grid { display:grid; grid-template-columns:130px 1fr; gap:8px; align-items:center; margin-bottom:10px; }
+  .hedge-grid label { font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.6px; }
+  .hg-input { background:#0d1117; border:1px solid var(--border); border-radius:6px; padding:8px 10px; color:var(--text); font-size:13px; font-weight:700; font-family:inherit; outline:none; width:100%; }
+  .hg-input:focus { border-color:var(--accent); }
+  .hedge-result { background:#0d1117; border:1px solid var(--border); border-radius:8px; padding:12px 14px; display:flex; flex-direction:column; gap:8px; }
+  .hr-row  { display:flex; justify-content:space-between; align-items:center; }
+  .hr-lbl  { font-size:11px; color:var(--muted); }
+  .hr-val  { font-size:14px; font-weight:800; color:var(--text); }
+  .hr-val.green { color:var(--green); }
+  .hr-val.red   { color:#f87171; }
+
+  .adj-list { display:flex; flex-direction:column; gap:6px; }
+  .adj-row  {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 7px 10px; border-radius: 5px;
+    background: rgba(255,255,255,.025);
+    font-size: 12px; line-height: 1.4; color: var(--text);
+  }
+  .adj-icon { flex-shrink: 0; width: 16px; text-align: center; }
+  .adj-num  { flex-shrink: 0; font-weight: 700; width: 44px; text-align: right; font-size: 11px; }
+  .adj-pos  { color: var(--green); }
+  .adj-neg  { color: var(--red); }
+  .adj-neu  { color: var(--muted); }
+
+  .venue-block {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: 6px;
+    background: var(--card-bg); border: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .venue-block .vb-icon { font-size: 18px; }
+  .venue-block .vb-name { font-weight: 600; }
+  .venue-block .vb-det  { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* ── MODEL ANALYSIS PANEL ── */
+  .analysis-panel { display:flex; flex-direction:column; gap:10px; }
+
+  .ap-section-title {
+    font-size:10px; text-transform:uppercase; letter-spacing:1px;
+    color:var(--muted); font-weight:700; margin-bottom:6px;
+  }
+  /* Stat grid: icon + label + value */
+  .ap-grid {
+    display:grid; grid-template-columns:1fr 1fr; gap:6px;
+  }
+  .ap-stat {
+    background:#0d1117; border-radius:6px; padding:8px 10px;
+    display:flex; flex-direction:column; gap:2px;
+  }
+  .ap-stat-label { font-size:9px; text-transform:uppercase; letter-spacing:.7px; color:var(--muted); }
+  .ap-stat-value { font-size:15px; font-weight:700; color:var(--text); }
+  .ap-stat-sub   { font-size:10px; color:var(--muted); }
+  .ap-stat-value.green { color:var(--green); }
+  .ap-stat-value.red   { color:var(--red); }
+  .ap-stat-value.yellow{ color:var(--yellow); }
+  .ap-stat-value.blue  { color:var(--accent); }
+
+  /* Home advantage comparison table */
+  .ha-table { width:100%; border-collapse:collapse; font-size:11px; }
+  .ha-table th { font-size:9px; text-transform:uppercase; letter-spacing:.7px; color:var(--muted);
+                 padding:5px 8px; border-bottom:1px solid var(--border); text-align:left; font-weight:700; }
+  .ha-table td { padding:6px 8px; border-bottom:1px solid var(--border); vertical-align:middle; }
+  .ha-table tr:last-child td { border-bottom:none; }
+  .ha-old { color:var(--muted); text-decoration:line-through; font-size:10px; }
+  .ha-new  { font-weight:700; }
+  .ha-new.pos { color:var(--green); }
+  .ha-new.neg { color:var(--red); }
+  .ha-new.neu { color:var(--muted); }
+
+  /* Phase bar */
+  .phase-row { display:flex; gap:4px; margin-top:4px; }
+  .phase-block {
+    flex:1; border-radius:5px; padding:8px 6px; text-align:center;
+    background:#0d1117; border:1px solid var(--border);
+  }
+  .phase-label { font-size:9px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin-bottom:3px; }
+  .phase-val   { font-size:16px; font-weight:800; color:var(--text); }
+  .phase-overs { font-size:9px; color:var(--muted); margin-top:2px; }
+  .phase-live  { border-color:var(--accent); background:rgba(88,166,255,.06); }
+  .phase-live .phase-val { color:var(--accent); }
+
+  /* Venue pill tags */
+  .venue-tags { display:flex; gap:5px; flex-wrap:wrap; margin-top:4px; }
+  .vtag {
+    font-size:10px; font-weight:700; padding:3px 9px; border-radius:10px;
+    border:1px solid var(--border); color:var(--muted); background:#0d1117;
+  }
+  .vtag.flat    { border-color:#4ade80; color:#4ade80; }
+  .vtag.spin    { border-color:#f97316; color:#f97316; }
+  .vtag.swing   { border-color:#60a5fa; color:#60a5fa; }
+  .vtag.bounce  { border-color:#c084fc; color:#c084fc; }
+  .vtag.high-dew  { border-color:#38bdf8; color:#38bdf8; }
+  .vtag.large   { border-color:var(--muted); }
+  .vtag.small   { border-color:#f87171; color:#f87171; }
+
+  /* clickable rows */
+  .am-row { cursor: pointer; }
+  .match-card { cursor: pointer; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 1100px) {
+    .main { grid-template-columns: 1fr; }
+    .right-panel { border-left: none; border-top: 1px solid var(--border); }
+    .stats-bar { grid-template-columns: repeat(4, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-left">
+    <div class="logo">DOLLY <span>ANALYTICS</span></div>
+    <div class="badge">Global T20 Trading Model v2.0</div>
+    <div style="font-size:11px;">
+      <span class="status-dot" id="cricket-dot"></span>
+      <span id="cricket-status" style="color:var(--muted)">Cricket server...</span>
+    </div>
+    <div style="font-size:11px;">
+      <span class="status-dot" id="trader-dot"></span>
+      <span id="trader-status" style="color:var(--muted)">Live trader...</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <nav style="display:flex;gap:6px;margin-right:16px;">
+      <a href="/" style="padding:5px 12px;border-radius:5px;font-size:11px;font-weight:700;letter-spacing:.5px;text-decoration:none;background:var(--accent);color:#000;">Dashboard</a>
+      <a href="/backtest" style="padding:5px 12px;border-radius:5px;font-size:11px;font-weight:700;letter-spacing:.5px;text-decoration:none;border:1px solid var(--border);color:var(--muted);">Backtest</a>
+    </nav>
+    <span>IPL · PSL · T20 Blast · CPL · ILT20 · SA20 · BBL</span>
+    <span id="clock">--:--:--</span>
+  </div>
+</div>
+
+<!-- STATS BAR -->
+<div class="stats-bar">
+  <div class="stat-cell">
+    <div class="stat-label">Total Trades</div>
+    <div class="stat-value blue" id="stat-trades">0</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-label">Win Rate</div>
+    <div class="stat-value green" id="stat-wr">0%</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-label">Total P&amp;L</div>
+    <div class="stat-value" id="stat-pnl">₹0</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-label">Sharpe</div>
+    <div class="stat-value yellow" id="stat-sharpe">0.00</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-label">Today Signals</div>
+    <div class="stat-value blue" id="stat-today-sig">0</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-label">Today Wins</div>
+    <div class="stat-value green" id="stat-today-wins">0</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-label">Today P&amp;L</div>
+    <div class="stat-value" id="stat-today-pnl">₹0</div>
+  </div>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div class="main">
+
+  <!-- LEFT: Live Matches + Signals -->
+  <div class="left-panel">
+
+    <!-- Live Matches -->
+    <div>
+      <div class="section-header">
+        <span class="section-title">Live Matches</span>
+        <span class="count-badge" id="match-count">0</span>
+      </div>
+      <div id="matches-container">
+        <div class="empty-state">
+          <div class="empty-icon">🏏</div>
+          <div class="empty-title">No live T20 matches right now</div>
+          <div class="empty-sub">
+            The model is watching all leagues.<br/>
+            IPL evening matches typically start ~19:30 IST.<br/>
+            Matches will appear here automatically.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- All Matches (from Cricbuzz) — split by status -->
+    <div>
+      <div class="section-header">
+        <span class="section-title">Matches</span>
+        <span class="count-badge" id="all-match-count">0</span>
+      </div>
+      <div class="am-filter-bar">
+        <button class="am-filter active" onclick="setAmFilter('all',this)">All</button>
+        <button class="am-filter" onclick="setAmFilter('international',this)">International</button>
+        <button class="am-filter" onclick="setAmFilter('league',this)">League</button>
+        <button class="am-filter" onclick="setAmFilter('domestic',this)">Domestic</button>
+        <button class="am-filter" onclick="setAmFilter('women',this)">Women</button>
+      </div>
+      <!-- Live group -->
+      <div class="match-group" id="group-live">
+        <div class="match-group-header" onclick="toggleGroup('live')">
+          <span class="mg-dot live"></span>
+          <span class="mg-title">Live</span>
+          <span class="mg-count live" id="gc-live">0</span>
+          <span class="mg-chevron" id="gv-live">▾</span>
+        </div>
+        <div class="match-group-body" id="gb-live"></div>
+      </div>
+      <!-- Upcoming group -->
+      <div class="match-group" id="group-upcoming">
+        <div class="match-group-header" onclick="toggleGroup('upcoming')">
+          <span class="mg-dot upcoming"></span>
+          <span class="mg-title">Upcoming</span>
+          <span class="mg-count upcoming" id="gc-upcoming">0</span>
+          <span class="mg-chevron" id="gv-upcoming">▾</span>
+        </div>
+        <div class="match-group-body" id="gb-upcoming"></div>
+      </div>
+      <!-- Completed group -->
+      <div class="match-group completed-group" id="group-completed">
+        <div class="match-group-header" onclick="toggleGroup('completed')">
+          <span class="mg-dot completed"></span>
+          <span class="mg-title">Completed</span>
+          <span class="mg-count completed" id="gc-completed">0</span>
+          <span class="mg-chevron collapsed" id="gv-completed">▾</span>
+        </div>
+        <div class="match-group-body hidden" id="gb-completed"></div>
+      </div>
+    </div>
+
+    <!-- Active Signals -->
+    <div>
+      <div class="section-header">
+        <span class="section-title">Signals</span>
+        <span class="count-badge" id="signal-count">0</span>
+      </div>
+      <div id="signals-container">
+        <div class="empty-state">
+          <div class="empty-icon">📡</div>
+          <div class="empty-title">No signals yet</div>
+          <div class="empty-sub">Signals appear when edge exceeds the league threshold.<br/>Waiting for live matches...</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: Trades + Model Status -->
+  <div class="right-panel">
+
+    <!-- Recent Trades -->
+    <div>
+      <div class="section-header">
+        <span class="section-title">Recent Trades</span>
+      </div>
+      <div id="trades-container">
+        <div style="color:var(--muted); font-size:12px; text-align:center; padding:20px;">
+          No trades logged yet
+        </div>
+      </div>
+    </div>
+
+    <!-- Model Status -->
+    <div>
+      <div class="section-header">
+        <span class="section-title">Model Status</span>
+      </div>
+      <div class="model-status-card" id="model-status-card">
+        <div class="model-row">
+          <span class="model-key">Projection Engine</span>
+          <span class="model-value val-active">ACTIVE ✓</span>
+        </div>
+        <div class="model-row">
+          <span class="model-key">Venues loaded</span>
+          <span class="model-value val-active" id="ms-venues">64</span>
+        </div>
+        <div class="model-row">
+          <span class="model-key">Players loaded</span>
+          <span class="model-value val-active" id="ms-players">65</span>
+        </div>
+        <div class="model-row">
+          <span class="model-key">Recalibrator</span>
+          <span class="model-value" id="ms-recal">Waiting</span>
+        </div>
+        <div class="model-row">
+          <span class="model-key">ML Layer</span>
+          <span class="model-value" id="ms-ml">Not trained</span>
+        </div>
+        <div class="model-row">
+          <span class="model-key">Patterns found</span>
+          <span class="model-value" id="ms-patterns">0</span>
+        </div>
+        <div class="model-row">
+          <span class="model-key">Last poll</span>
+          <span class="model-value" id="ms-poll" style="color:var(--muted)">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Projection Adjustments Key -->
+    <div>
+      <div class="section-header">
+        <span class="section-title">Adjustment Key</span>
+      </div>
+      <div class="model-status-card">
+        <div class="model-row"><span class="model-key">Overcast Blast/Hundred</span><span class="model-value val-error">−25 runs</span></div>
+        <div class="model-row"><span class="model-key">Night dew HIGH</span><span class="model-value val-active">+8% chase</span></div>
+        <div class="model-row"><span class="model-key">Debutant opener vs elite pace</span><span class="model-value val-error">−15 runs</span></div>
+        <div class="model-row"><span class="model-key">Karachi worn pitch (15+ matches)</span><span class="model-value val-error">−20 runs</span></div>
+        <div class="model-row"><span class="model-key">Wanderers altitude (1700m)</span><span class="model-value val-active">+10 runs</span></div>
+        <div class="model-row"><span class="model-key">Cape Doctor wind (30+ km/h)</span><span class="model-value val-error">−8 runs</span></div>
+        <div class="model-row"><span class="model-key">Dead rubber: bowling qualified</span><span class="model-value val-active">+10% bat team</span></div>
+        <div class="model-row"><span class="model-key">Star batter set (SR 180+)</span><span class="model-value val-error">CUT all NO</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MATCH DETAIL MODAL -->
+<div class="modal-overlay" id="match-modal" onclick="closeModal(event)">
+  <div class="modal" id="modal-inner">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="modal-title">—</div>
+        <div class="modal-series" id="modal-series">—</div>
+      </div>
+      <button class="modal-close" onclick="closeModalDirect()">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- No projection state -->
+      <div id="modal-no-proj" style="display:none; text-align:center; padding:20px; color:var(--muted)">
+        <div style="font-size:28px; margin-bottom:10px">📡</div>
+        <div style="font-size:13px; font-weight:600; color:var(--text); margin-bottom:6px">No projection available</div>
+        <div style="font-size:11px">Match not mapped to a known league/venue. Only IPL, PSL, BBL, T20 Blast, CPL, ILT20, SA20 are supported.</div>
+      </div>
+
+      <!-- LIVE SCORECARD (shown when match is in progress) -->
+      <div id="modal-scorecard" style="display:none">
+        <div class="trade-block-title">Live Score</div>
+        <div class="sc-main">
+          <div class="sc-score-row">
+            <span class="sc-batting-team" id="sc-batting-team">—</span>
+            <span class="sc-score" id="sc-score">—</span>
+            <span class="sc-rr" id="sc-rr"></span>
+          </div>
+          <div id="sc-update" style="font-size:11px; color:var(--muted); margin-top:2px"></div>
+        </div>
+        <div class="sc-players">
+          <div class="sc-player-row header">
+            <span>Batters</span><span>R</span><span>B</span><span>SR</span>
+          </div>
+          <div class="sc-player-row" id="sc-b1"><span id="sc-b1-name">—</span><span id="sc-b1-r">—</span><span id="sc-b1-b">—</span><span id="sc-b1-sr">—</span></div>
+          <div class="sc-player-row" id="sc-b2"><span id="sc-b2-name">—</span><span id="sc-b2-r">—</span><span id="sc-b2-b">—</span><span id="sc-b2-sr">—</span></div>
+          <div class="sc-player-row header" style="margin-top:6px">
+            <span>Bowlers</span><span>O</span><span>R</span><span>W</span>
+          </div>
+          <div class="sc-player-row" id="sc-bl1"><span id="sc-bl1-name">—</span><span id="sc-bl1-o">—</span><span id="sc-bl1-r">—</span><span id="sc-bl1-w">—</span></div>
+          <div class="sc-player-row" id="sc-bl2"><span id="sc-bl2-name">—</span><span id="sc-bl2-o">—</span><span id="sc-bl2-r">—</span><span id="sc-bl2-w">—</span></div>
+        </div>
+        <!-- Ball-by-ball ticker -->
+        <div id="sc-bbb" style="display:none; margin-top:8px; display:flex; align-items:center; gap:4px; flex-wrap:wrap"></div>
+      </div>
+
+      <!-- WIN PROBABILITY -->
+      <div id="modal-win-block" style="display:none">
+        <div class="trade-block-title">Win Probability</div>
+        <div class="wp-row">
+          <div class="wp-team-left">
+            <div class="wp-tname" id="wp-name1">—</div>
+            <div class="wp-tpct team1pct" id="wp-pct1">—</div>
+          </div>
+          <div class="wp-bar-wrap">
+            <div class="wp-bar">
+              <div class="wp-fill1" id="wp-fill1" style="width:50%"></div>
+              <div class="wp-fill2" id="wp-fill2" style="width:50%"></div>
+            </div>
+          </div>
+          <div class="wp-team-right">
+            <div class="wp-tname" id="wp-name2">—</div>
+            <div class="wp-tpct team2pct" id="wp-pct2">—</div>
+          </div>
+        </div>
+        <div style="font-size:10px; color:var(--muted); text-align:center; margin-top:5px" id="wp-note">Based on venue, league &amp; dew factor. Updates when batting team known.</div>
+        <!-- PRE-TOSS SCENARIOS — hidden until toss is pending -->
+        <div id="pre-toss-block" style="display:none; margin-top:12px">
+          <div style="text-align:center; margin-bottom:6px">
+            <span class="pre-toss-badge">⏳ Toss Pending — Two Scenarios</span>
+          </div>
+          <table class="pt-table">
+            <thead>
+              <tr><th id="pt-th-a">—</th><th id="pt-th-b">—</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <div class="pt-win team1pct" id="pt-win-a">—</div>
+                  <div class="pt-proj" id="pt-proj-a">—</div>
+                </td>
+                <td>
+                  <div class="pt-win team1pct" id="pt-win-b">—</div>
+                  <div class="pt-proj" id="pt-proj-b">—</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="font-size:9px;color:var(--muted);text-align:center;margin-top:6px">
+            Probabilities update automatically once toss result is known
+          </div>
+        </div>
+      </div>
+
+      <!-- INNINGS PROJECTION -->
+      <div id="modal-proj-block" class="proj-block" style="display:none">
+        <div class="proj-block-title">1st Innings Projection &nbsp;<span id="modal-venue-inline" style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)"></span></div>
+        <div class="proj-big">
+          <span class="low" id="modal-low">—</span>
+          <span class="dash">◂</span>
+          <span class="mid" id="modal-mid">—</span>
+          <span class="dash">▸</span>
+          <span class="high" id="modal-high">—</span>
+        </div>
+        <div class="conf-block">
+          <div class="conf-item">
+            <div class="ci-val" id="modal-conf">—</div>
+            <div class="ci-lbl">Model Confidence</div>
+          </div>
+          <div class="conf-item">
+            <div class="ci-val" id="modal-error-band" style="color:var(--yellow)">±20</div>
+            <div class="ci-lbl">Error Band</div>
+          </div>
+          <div class="conf-item">
+            <div class="ci-val" id="modal-league-tag" style="color:var(--accent)">—</div>
+            <div class="ci-lbl">League</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BANKROLL (shared across all tabs) -->
+      <div id="modal-bankroll-row" style="display:none; display:flex; align-items:center; gap:8px;">
+        <span style="font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.7px; font-weight:700; white-space:nowrap">Your Bankroll ₹</span>
+        <input class="bankroll-input" id="modal-bankroll-input" type="number"
+               min="1000" value="100000" oninput="onBankrollChange()" style="flex:1" />
+      </div>
+
+      <!-- BET TABS -->
+      <div id="modal-bet-tabs" style="display:none">
+        <div class="bet-tabs-row">
+          <button class="bet-tab active" id="btab-total"   onclick="switchTab('total')">📊 Innings Total</button>
+          <button class="bet-tab"        id="btab-winner"  onclick="switchTab('winner')">🏆 Match Winner</button>
+          <button class="bet-tab"        id="btab-hedge"   onclick="switchTab('hedge')">🛡 Hedge / Lock</button>
+        </div>
+
+        <!-- TAB: Innings Total -->
+        <div id="tab-total" class="bet-tab-panel">
+          <div class="bet-zones">
+            <div class="bz bz-over">
+              <div class="bz-label">Bet OVER if line ≤</div>
+              <div class="bz-range" id="bz-over-thresh">—</div>
+              <div class="bz-action">BET OVER ↑</div>
+            </div>
+            <div class="bz bz-dead">
+              <div class="bz-label">No edge zone</div>
+              <div class="bz-range" id="bz-dead-range">—</div>
+              <div class="bz-action">SKIP</div>
+            </div>
+            <div class="bz bz-under">
+              <div class="bz-label">Bet UNDER if line ≥</div>
+              <div class="bz-range" id="bz-under-thresh">—</div>
+              <div class="bz-action">BET UNDER ↓</div>
+            </div>
+          </div>
+          <div class="confirm-row">
+            <label>Exchange line</label>
+            <input class="line-input" id="modal-line-input" type="number" min="80" max="320"
+                   placeholder="e.g. 185" oninput="calcSignal()" />
+          </div>
+          <div class="signal-banner pass" id="modal-signal-banner">
+            <div class="sb-left">
+              <div class="sb-dir pass" id="sb-dir">Enter the exchange line above</div>
+              <div class="sb-detail" id="sb-detail"></div>
+            </div>
+            <div style="text-align:right">
+              <div class="sb-stake" id="sb-stake"></div>
+              <div class="sb-stake-lbl" id="sb-stake-lbl"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: Match Winner -->
+        <div id="tab-winner" class="bet-tab-panel" style="display:none">
+          <div class="winner-table">
+            <div class="wt-header">
+              <span>Team</span><span>Our Prob</span><span>Fair Odds</span><span>Exchange Odds</span><span>Signal</span>
+            </div>
+            <div class="wt-row" id="wt-row1">
+              <span class="wt-name" id="wt-name1">—</span>
+              <span class="wt-prob" id="wt-prob1">—</span>
+              <span class="wt-fair" id="wt-fair1">—</span>
+              <input class="wt-odds-input" id="wt-odds1" type="number" step="0.01" min="1.01" placeholder="1.85" oninput="calcWinner()" />
+              <span class="wt-sig" id="wt-sig1">—</span>
+            </div>
+            <div class="wt-row" id="wt-row2">
+              <span class="wt-name" id="wt-name2">—</span>
+              <span class="wt-prob" id="wt-prob2">—</span>
+              <span class="wt-fair" id="wt-fair2">—</span>
+              <input class="wt-odds-input" id="wt-odds2" type="number" step="0.01" min="1.01" placeholder="2.10" oninput="calcWinner()" />
+              <span class="wt-sig" id="wt-sig2">—</span>
+            </div>
+          </div>
+          <div class="signal-banner pass" id="winner-banner">
+            <div class="sb-left">
+              <div class="sb-dir pass" id="winner-dir">Enter exchange odds above</div>
+              <div class="sb-detail" id="winner-detail"></div>
+            </div>
+            <div style="text-align:right">
+              <div class="sb-stake" id="winner-stake"></div>
+              <div class="sb-stake-lbl" id="winner-stake-lbl"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: Hedge / Lock Profit -->
+        <div id="tab-hedge" class="bet-tab-panel" style="display:none">
+          <div style="font-size:11px; color:var(--muted); margin-bottom:10px">
+            Enter your original bet details + current market odds to lock profit.
+          </div>
+          <div class="hedge-grid">
+            <label>Original bet</label>
+            <select id="hg-dir" class="hg-input" onchange="calcHedge()">
+              <option value="over">OVER (backed score to be high)</option>
+              <option value="under">UNDER (backed score to be low)</option>
+              <option value="team1">WIN — Team 1 (batting first)</option>
+              <option value="team2">WIN — Team 2 (bowling first)</option>
+            </select>
+            <label>Original odds</label>
+            <input class="hg-input" id="hg-orig-odds" type="number" step="0.01" min="1.01" placeholder="1.95" oninput="calcHedge()" />
+            <label>Original stake ₹</label>
+            <input class="hg-input" id="hg-orig-stake" type="number" min="100" placeholder="2000" oninput="calcHedge()" />
+            <label>Current opposite odds</label>
+            <input class="hg-input" id="hg-curr-odds" type="number" step="0.01" min="1.01" placeholder="e.g. 2.80" oninput="calcHedge()" />
+          </div>
+          <div class="hedge-result" id="hedge-result">
+            <div class="hr-row"><span class="hr-lbl">Hedge stake</span><span class="hr-val" id="hr-stake">—</span></div>
+            <div class="hr-row"><span class="hr-lbl">Locked profit (either result)</span><span class="hr-val green" id="hr-locked">—</span></div>
+            <div class="hr-row"><span class="hr-lbl">Profit if original wins (no hedge)</span><span class="hr-val" id="hr-if-win">—</span></div>
+            <div class="hr-row"><span class="hr-lbl">Loss if original loses (no hedge)</span><span class="hr-val red" id="hr-if-lose">—</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Projection Breakdown -->
+      <div id="modal-adj-section" style="display:none">
+        <div style="font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:8px">Projection Breakdown</div>
+        <div class="adj-list" id="modal-adj-list"></div>
+      </div>
+
+      <!-- MODEL ANALYSIS PANEL — collapsed by default, toggle to expand -->
+      <div id="modal-analysis-wrap" style="display:none">
+        <div onclick="toggleAnalysis()" style="
+          display:flex; align-items:center; justify-content:space-between;
+          cursor:pointer; padding:10px 14px; margin: 0 -20px;
+          background:rgba(88,166,255,.07); border-top:1px solid var(--border);
+          border-bottom:1px solid var(--border);
+        ">
+          <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--accent)">
+            🧠 Model Intelligence
+          </span>
+          <span id="analysis-chevron" style="font-size:11px;color:var(--muted);transition:transform .2s">▾</span>
+        </div>
+        <div id="modal-analysis" style="display:none; padding-top:14px">
+        <div class="analysis-panel">
+
+          <!-- Venue profile -->
+          <div>
+            <div class="ap-section-title">Venue Profile</div>
+            <div id="ap-venue-tags" class="venue-tags"></div>
+            <div class="ap-grid" style="margin-top:8px" id="ap-venue-grid"></div>
+            <div id="ap-venue-notes" style="font-size:10px;color:var(--muted);margin-top:6px;line-height:1.5;font-style:italic"></div>
+          </div>
+
+          <!-- Phase breakdown -->
+          <div>
+            <div class="ap-section-title">Phase Averages — <span id="ap-league-name" style="color:var(--accent)"></span> (3-year data)</div>
+            <div class="phase-row" id="ap-phase-row"></div>
+          </div>
+
+          <!-- Home advantage comparison -->
+          <div id="ap-home-section">
+            <div class="ap-section-title">Home Advantage Analysis</div>
+            <table class="ha-table" id="ap-ha-table">
+              <thead><tr><th>Scenario</th><th>Old Model</th><th>Backtest Data</th><th>Impact</th></tr></thead>
+              <tbody id="ap-ha-body"></tbody>
+            </table>
+          </div>
+
+          <!-- Sample size note -->
+          <div id="ap-sample-note" style="font-size:10px;color:var(--muted);text-align:right;margin-top:-4px"></div>
+
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Modal globals ─────────────────────────────────────────────────────────
+const EDGE_THRESHOLDS = {
+  IPL:0.06, PSL:0.12, T20_BLAST:0.15, THE_HUNDRED:0.12,
+  CPL:0.15, ILT20:0.15, SA20:0.12, BBL:0.10, MLC:0.20, LPL:0.15, TNPL:0.25, STATE:0.30,
+};
+const WINNER_EDGE_THRESH = 0.05;   // 5% edge required for match winner market
+const KELLY_FRACTION = 0.25;
+const MAX_STAKE_PCT  = 0.05;
+let _modalProj   = null;
+let _modalLeague = 'IPL';
+let _team1 = '', _team2 = '';
+let _winProb1 = 0.5;   // team1 (batting first)
+
+function _bankroll() {
+  return parseFloat(document.getElementById('modal-bankroll-input').value) || 100000;
+}
+function _stakeFor(edgeFrac, odds) {
+  const kelly = Math.abs(edgeFrac) / (odds - 1);
+  const frac  = Math.min(kelly * KELLY_FRACTION, MAX_STAKE_PCT);
+  return Math.max(100, Math.round(_bankroll() * frac / 100) * 100);
+}
+function _fmt(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
+
+// ── Open modal ────────────────────────────────────────────────────────────
+function openModal(matchData) {
+  let proj = matchData.projection;
+  if (!proj && matchData.projection_mid) {
+    proj = {
+      low: matchData.projection_low, mid: matchData.projection_mid,
+      high: matchData.projection_high, confidence: matchData.confidence,
+      win_prob: matchData.batting_win_prob,
+      venue_name: (matchData.venue_key||'').replace(/_/g,' '), adjustments:[],
+    };
+  }
+  const title  = matchData.title || matchData.name || '—';
+  const series = matchData.seriesName || matchData.series || matchData.league_detected || matchData.league || '';
+  document.getElementById('modal-title').textContent  = title;
+  document.getElementById('modal-series').textContent = series;
+
+  const noProj = document.getElementById('modal-no-proj');
+  if (!proj || !proj.mid) {
+    noProj.style.display = 'block';
+    ['modal-win-block','modal-proj-block','modal-bankroll-row',
+     'modal-bet-tabs','modal-adj-section'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+    document.getElementById('match-modal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    return;
+  }
+  noProj.style.display = 'none';
+
+  // ── Store globals ──────────────────────────────────────────────────────
+  _modalProj   = proj;
+  _modalLeague = matchData.league_detected || matchData.league || 'IPL';
+  const parts  = title.split(' vs ');
+  _team1       = parts[0]?.trim() || 'Team 1';
+  _team2       = parts[1]?.trim() || 'Team 2';
+  _winProb1    = proj.win_prob ?? 0.5;
+
+  // ── Win probability bar ───────────────────────────────────────────────
+  const winBlk     = document.getElementById('modal-win-block');
+  const ptBlock    = document.getElementById('pre-toss-block');
+  const fill1El    = document.getElementById('wp-fill1');
+  const fill2El    = document.getElementById('wp-fill2');
+  winBlk.style.display = 'block';
+  document.getElementById('wp-name1').textContent = _team1;
+  document.getElementById('wp-name2').textContent = _team2;
+
+  // p1/p2 used later by the winner tab — define at this scope
+  let p1 = Math.round(_winProb1 * 100);
+  let p2 = 100 - p1;
+
+  const pt = proj.pre_toss;
+  if (!proj.toss_known && pt) {
+    // Pre-toss: show averaged win % across both batting scenarios
+    const avgA = (pt.if_a_bats_win + pt.if_b_bats_win) / 2;
+    _winProb1 = avgA;
+    p1 = Math.round(avgA * 100);
+    p2 = 100 - p1;
+    fill2El.style.flex = 'none';
+    fill1El.style.width = p1 + '%';
+    fill2El.style.width = p2 + '%';
+    document.getElementById('wp-pct1').textContent  = p1 + '%';
+    document.getElementById('wp-pct2').textContent  = p2 + '%';
+    document.getElementById('wp-note').textContent  = 'Pre-toss estimate — averaged across both batting scenarios';
+
+    // Populate scenario table — each cell shows the batting team's win probability
+    const aWin = Math.round(pt.if_a_bats_win * 100);
+    const bWin = Math.round((1 - pt.if_b_bats_win) * 100);  // team_b win prob when B bats
+    document.getElementById('pt-th-a').textContent  = `If ${pt.team_a} bats first`;
+    document.getElementById('pt-th-b').textContent  = `If ${pt.team_b} bats first`;
+    document.getElementById('pt-win-a').textContent = aWin + '%';
+    document.getElementById('pt-win-b').textContent = bWin + '%';
+    document.getElementById('pt-proj-a').textContent = `Proj: ${pt.proj_if_a_bats}  |  ${pt.team_a} bats`;
+    document.getElementById('pt-proj-b').textContent = `Proj: ${pt.proj_if_b_bats}  |  ${pt.team_b} bats`;
+    ptBlock.style.display = 'block';
+  } else {
+    // Toss known: normal display
+    fill2El.style.flex = '';       // restore flex:1 from CSS class
+    ptBlock.style.display = 'none';
+    const p1 = Math.round(_winProb1 * 100);
+    const p2 = 100 - p1;
+    document.getElementById('wp-pct1').textContent  = p1 + '%';
+    document.getElementById('wp-pct2').textContent  = p2 + '%';
+    document.getElementById('wp-fill1').style.width = p1 + '%';
+    document.getElementById('wp-fill2').style.width = p2 + '%';
+    const tossTxt = matchData.scorecard?.toss_winner
+      ? `${matchData.scorecard.toss_winner} won toss`
+      : '';
+    const favNote = p1 > p2
+      ? `${_team1} favoured (bats first${tossTxt ? ' · ' + tossTxt : ''}, dew factored in)`
+      : p1 < p2
+      ? `${_team2} favoured (chasing${tossTxt ? ' · ' + tossTxt : ''}, dew conditions)`
+      : 'Even match — flip could go either way';
+    document.getElementById('wp-note').textContent = favNote;
+  }
+
+  // ── Projection block ──────────────────────────────────────────────────
+  document.getElementById('modal-proj-block').style.display = 'block';
+  document.getElementById('modal-low').textContent  = proj.low;
+  document.getElementById('modal-mid').textContent  = proj.mid;
+  document.getElementById('modal-high').textContent = proj.high;
+  const confPct = Math.round((proj.confidence||0)*100);
+  const confEl  = document.getElementById('modal-conf');
+  confEl.textContent = confPct + '%';
+  confEl.style.color = confPct>=70?'var(--green)':confPct>=55?'var(--accent)':'var(--yellow)';
+  document.getElementById('modal-league-tag').textContent = _modalLeague;
+  const venueName = (proj.venue_name||'').replace(/_/g,' ');
+  document.getElementById('modal-venue-inline').textContent = venueName && venueName!=='unknown' ? '· ' + venueName : '';
+
+  // ── Bankroll row ──────────────────────────────────────────────────────
+  document.getElementById('modal-bankroll-row').style.display = 'flex';
+
+  // ── Bet tabs ──────────────────────────────────────────────────────────
+  document.getElementById('modal-bet-tabs').style.display = 'block';
+  switchTab('total');   // always open on Innings Total
+
+  // ── Winner tab: populate team names & probabilities ───────────────────
+  const fair1 = (1 / _winProb1).toFixed(2);
+  const fair2 = (1 / (1-_winProb1)).toFixed(2);
+  document.getElementById('wt-name1').textContent = _team1;
+  document.getElementById('wt-name2').textContent = _team2;
+  document.getElementById('wt-prob1').textContent = p1 + '%';
+  document.getElementById('wt-prob2').textContent = p2 + '%';
+  document.getElementById('wt-fair1').textContent = fair1;
+  document.getElementById('wt-fair2').textContent = fair2;
+  document.getElementById('wt-odds1').value = '';
+  document.getElementById('wt-odds2').value = '';
+  document.getElementById('wt-sig1').textContent = '—';
+  document.getElementById('wt-sig2').textContent = '—';
+  document.getElementById('winner-dir').textContent  = 'Enter exchange odds above';
+  document.getElementById('winner-dir').className    = 'sb-dir pass';
+  document.getElementById('winner-banner').className = 'signal-banner pass';
+  document.getElementById('winner-detail').textContent = '';
+  document.getElementById('winner-stake').textContent  = '';
+  document.getElementById('winner-stake-lbl').textContent = '';
+
+  // ── Innings total tab: zones + reset ─────────────────────────────────
+  const thresh = EDGE_THRESHOLDS[_modalLeague] || 0.10;
+  const overLine  = Math.floor(proj.mid / (1 + thresh));
+  const underLine = Math.ceil(proj.mid  / (1 - thresh));
+  document.getElementById('bz-over-thresh').textContent  = '≤ ' + overLine;
+  document.getElementById('bz-dead-range').textContent   = (overLine+1) + ' – ' + (underLine-1);
+  document.getElementById('bz-under-thresh').textContent = '≥ ' + underLine;
+
+  // Auto-fill Betfair line if server fetched it
+  const betfairLine = matchData.betfair_line || null;
+  document.getElementById('modal-line-input').value = betfairLine || '';
+  if (betfairLine) {
+    setTimeout(calcSignal, 50);   // trigger signal calc after DOM settles
+  }
+  document.getElementById('modal-signal-banner').className = 'signal-banner pass';
+  document.getElementById('sb-dir').className   = 'sb-dir pass';
+  document.getElementById('sb-dir').textContent = betfairLine
+    ? `Betfair line loaded: ${betfairLine} — calculating…`
+    : 'Enter the exchange line above';
+  document.getElementById('sb-detail').textContent = '';
+  document.getElementById('sb-stake').textContent  = '';
+  document.getElementById('sb-stake-lbl').textContent = '';
+
+  // ── Live scorecard block (shown when match is in progress) ────────────
+  const sc = matchData.scorecard || {};
+  _renderLiveScorecard(sc, matchData);
+
+  // ── Model analysis panel ───────────────────────────────────────────────
+  try { _renderAnalysisPanel(proj, matchData); } catch(e) { console.error('Analysis panel error:', e); }
+
+  // ── Fix error band to use real proj half-width from context ───────────
+  const hw = proj.context?.proj_half_width;
+  if (hw) document.getElementById('modal-error-band').textContent = '±' + hw;
+
+  // ── Hedge tab: reset ──────────────────────────────────────────────────
+  ['hg-orig-odds','hg-orig-stake','hg-curr-odds'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('hr-stake').textContent  = '—';
+  document.getElementById('hr-locked').textContent = '—';
+  document.getElementById('hr-if-win').textContent = '—';
+  document.getElementById('hr-if-lose').textContent = '—';
+
+  // ── Projection breakdown ──────────────────────────────────────────────
+  const adjSec = document.getElementById('modal-adj-section');
+  const adjs   = proj.adjustments || [];
+  if (adjs.length) {
+    adjSec.style.display = 'block';
+    document.getElementById('modal-adj-list').innerHTML = adjs.map(txt => {
+      const numMatch = txt.match(/([+-]\d+)/);
+      const pctMatch = txt.match(/([+-]\d+(?:\.\d+)?%)/);
+      let badge='', cls='adj-neu';
+      if (numMatch) { const n=parseInt(numMatch[1]); badge=numMatch[1]+' runs'; cls=n>0?'adj-pos':n<0?'adj-neg':'adj-neu'; }
+      else if (pctMatch) { badge=pctMatch[1]; cls=pctMatch[1].startsWith('+')?'adj-pos':'adj-neg'; }
+      const icon = /venue|avg/.test(txt.toLowerCase())      ? '🏟'
+                 : /era/.test(txt.toLowerCase())             ? '📈'
+                 : /weather|cloud/.test(txt.toLowerCase())   ? '🌤'
+                 : /dew/.test(txt.toLowerCase())             ? '💧'
+                 : /absent/.test(txt.toLowerCase())          ? '❌'
+                 : /pitch/.test(txt.toLowerCase())           ? '🌱'
+                 : /format/.test(txt.toLowerCase())          ? '📐'
+                 : /bss/.test(txt.toLowerCase())             ? '💪'
+                 : /live/.test(txt.toLowerCase())            ? '🔴'
+                 : /dead rubber/.test(txt.toLowerCase())     ? '😴'
+                 : /playoff/.test(txt.toLowerCase())         ? '🏆' : '•';
+      return `<div class="adj-row"><span class="adj-icon">${icon}</span><span style="flex:1">${txt}</span>${badge?`<span class="adj-num ${cls}">${badge}</span>`:''}</div>`;
+    }).join('');
+  } else { adjSec.style.display = 'none'; }
+
+  document.getElementById('match-modal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+// ── Tab switching ─────────────────────────────────────────────────────────
+function switchTab(tab) {
+  ['total','winner','hedge'].forEach(t => {
+    document.getElementById('tab-'+t).style.display    = t===tab ? 'flex' : 'none';
+    document.getElementById('btab-'+t).classList.toggle('active', t===tab);
+  });
+}
+
+// ── Innings total signal ──────────────────────────────────────────────────
+function calcSignal() {
+  if (!_modalProj) return;
+  const line    = parseFloat(document.getElementById('modal-line-input').value);
+  const banner  = document.getElementById('modal-signal-banner');
+  const dirEl   = document.getElementById('sb-dir');
+  const detEl   = document.getElementById('sb-detail');
+  const stakeEl = document.getElementById('sb-stake');
+  const lblEl   = document.getElementById('sb-stake-lbl');
+  if (!line||line<80||line>320) {
+    banner.className='signal-banner pass'; dirEl.className='sb-dir pass';
+    dirEl.textContent='Enter the exchange line above';
+    detEl.textContent=stakeEl.textContent=lblEl.textContent=''; return;
+  }
+  const thresh  = EDGE_THRESHOLDS[_modalLeague]||0.10;
+  const raw     = (_modalProj.mid - line)/line;
+  const abs     = Math.abs(raw);
+  const dir     = raw>0?'over':'under';
+  const conf    = Math.round((_modalProj.confidence||0)*100);
+  if (abs < thresh) {
+    banner.className='signal-banner pass'; dirEl.className='sb-dir pass';
+    dirEl.textContent='NO BET — edge too thin';
+    detEl.innerHTML=`Edge <b>${(abs*100).toFixed(1)}%</b> vs required <b>${(thresh*100).toFixed(0)}%</b> · Model: <b>${_modalProj.mid}</b>`;
+    stakeEl.textContent=lblEl.textContent=''; return;
+  }
+  const stake = _stakeFor(raw, 1.95);
+  banner.className=`signal-banner ${dir}`; dirEl.className=`sb-dir ${dir}`;
+  dirEl.textContent=`${dir.toUpperCase()} ${line}`;
+  detEl.innerHTML=`Edge <b>${(abs*100).toFixed(1)}%</b> · Model <b>${_modalProj.mid}</b> · Conf <b>${conf}%</b>`;
+  stakeEl.textContent=_fmt(stake); lblEl.textContent='Stake now';
+}
+function onBankrollChange() { calcSignal(); calcWinner(); calcHedge(); }
+
+// ── Match winner signal ───────────────────────────────────────────────────
+function calcWinner() {
+  const o1 = parseFloat(document.getElementById('wt-odds1').value);
+  const o2 = parseFloat(document.getElementById('wt-odds2').value);
+  const fair1 = 1/_winProb1, fair2 = 1/(1-_winProb1);
+  let bestEdge=0, bestTeam='', bestOdds=0, bestProb=0;
+
+  // Team 1 signal
+  if (o1 >= 1.01) {
+    const e1 = (o1-fair1)/fair1;
+    const sig1 = document.getElementById('wt-sig1');
+    if (e1 >= WINNER_EDGE_THRESH) {
+      sig1.textContent='BET ✓'; sig1.className='wt-sig bet';
+      if (e1>bestEdge){bestEdge=e1;bestTeam=_team1;bestOdds=o1;bestProb=_winProb1;}
+    } else { sig1.textContent=e1<0?'Skip ✗':'Thin'; sig1.className='wt-sig nobет'; }
+  } else { document.getElementById('wt-sig1').textContent='—'; document.getElementById('wt-sig1').className='wt-sig'; }
+
+  // Team 2 signal
+  if (o2 >= 1.01) {
+    const e2 = (o2-fair2)/fair2;
+    const sig2 = document.getElementById('wt-sig2');
+    if (e2 >= WINNER_EDGE_THRESH) {
+      sig2.textContent='BET ✓'; sig2.className='wt-sig bet';
+      if (e2>bestEdge){bestEdge=e2;bestTeam=_team2;bestOdds=o2;bestProb=1-_winProb1;}
+    } else { sig2.textContent=e2<0?'Skip ✗':'Thin'; sig2.className='wt-sig nobет'; }
+  } else { document.getElementById('wt-sig2').textContent='—'; document.getElementById('wt-sig2').className='wt-sig'; }
+
+  const bnr=document.getElementById('winner-banner'),dir=document.getElementById('winner-dir'),
+        det=document.getElementById('winner-detail'),sk=document.getElementById('winner-stake'),
+        sl=document.getElementById('winner-stake-lbl');
+  if (bestEdge>0) {
+    const stake=_stakeFor(bestEdge, bestOdds);
+    bnr.className='signal-banner over'; dir.className='sb-dir over';
+    dir.textContent=`BET ${bestTeam.toUpperCase()}`;
+    det.innerHTML=`Odds <b>${bestOdds}</b> · Our prob <b>${Math.round(bestProb*100)}%</b> · Fair odds <b>${(1/bestProb).toFixed(2)}</b> · Edge <b>${(bestEdge*100).toFixed(1)}%</b>`;
+    sk.textContent=_fmt(stake); sl.textContent='Stake now';
+  } else if (o1>=1.01||o2>=1.01) {
+    bnr.className='signal-banner pass'; dir.className='sb-dir pass';
+    dir.textContent='NO BET — insufficient edge on either team';
+    det.textContent=''; sk.textContent=''; sl.textContent='';
+  } else {
+    bnr.className='signal-banner pass'; dir.className='sb-dir pass';
+    dir.textContent='Enter exchange odds above';
+    det.textContent=''; sk.textContent=''; sl.textContent='';
+  }
+}
+
+// ── Hedge / lock profit ───────────────────────────────────────────────────
+function calcHedge() {
+  const origOdds  = parseFloat(document.getElementById('hg-orig-odds').value);
+  const origStake = parseFloat(document.getElementById('hg-orig-stake').value);
+  const currOdds  = parseFloat(document.getElementById('hg-curr-odds').value);
+  const hr = id => document.getElementById(id);
+  if (!origOdds||!origStake||!currOdds||origOdds<1.01||currOdds<1.01) {
+    ['hr-stake','hr-locked','hr-if-win','hr-if-lose'].forEach(id=>hr(id).textContent='—'); return;
+  }
+  // Back original at origOdds, stake origStake → potential win = origStake*(origOdds-1)
+  // Hedge: back opposite at currOdds, stake H
+  // If original wins: origStake*(origOdds-1) - H = locked
+  // If hedge wins:    H*(currOdds-1) - origStake = locked
+  // Equal: origStake*origOdds - H = H*currOdds - origStake + origStake
+  //        origStake*origOdds = H*currOdds  → H = origStake*origOdds/currOdds
+  const hedgeStake  = origStake * origOdds / currOdds;
+  const locked      = origStake*(origOdds-1) - hedgeStake;
+  const profitIfWin = origStake*(origOdds-1);
+  const lossIfLose  = -origStake;
+  hr('hr-stake').textContent   = _fmt(hedgeStake);
+  hr('hr-locked').textContent  = (locked>=0?'+':'')+_fmt(locked);
+  hr('hr-locked').className    = 'hr-val ' + (locked>=0?'green':'red');
+  hr('hr-if-win').textContent  = '+' + _fmt(profitIfWin);
+  hr('hr-if-lose').textContent = _fmt(lossIfLose);
+}
+
+function closeModal(e)     { if (e.target===document.getElementById('match-modal')) closeModalDirect(); }
+function closeModalDirect(){ document.getElementById('match-modal').classList.remove('open'); document.body.style.overflow=''; }
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModalDirect(); });
+
+function _renderLiveScorecard(sc, matchData) {
+  const el = document.getElementById('modal-scorecard');
+  const liveScore = sc.live_score || matchData.liveScore || '';
+  const tossWinner = sc.toss_winner || matchData.tossWinner || '';
+  const tossChoice = sc.toss_choice || matchData.tossChoice || '';
+  const battingFirst = sc.batting_first || matchData.battingFirst || matchData.batting_team || '';
+
+  // Always show scorecard block if we have ANY info (toss or score)
+  if (!liveScore && !tossWinner) { el.style.display='none'; return; }
+  el.style.display = 'block';
+
+  // Status / update line
+  let statusLine = sc.update || matchData.update || matchData.cricapiStatus || '';
+  if (tossWinner && !statusLine) {
+    const choiceVerb = tossChoice === 'bat' ? 'elected to bat' : 'elected to bowl';
+    statusLine = `🪙 ${tossWinner} won toss, ${choiceVerb}`;
+  }
+  document.getElementById('sc-update').textContent = statusLine;
+
+  if (liveScore) {
+    // Score header
+    document.getElementById('sc-batting-team').textContent = battingFirst || matchData.batting_team || '';
+    document.getElementById('sc-score').textContent = liveScore;
+    const rr = sc.run_rate || matchData.runRate || '';
+    document.getElementById('sc-rr').textContent = rr ? 'CRR ' + rr : '';
+
+    // Batters
+    const b1 = sc.batter1 || {};
+    const b2 = sc.batter2 || {};
+    document.getElementById('sc-b1-name').textContent = b1.name || '—';
+    document.getElementById('sc-b1-r').textContent    = b1.runs !== undefined ? b1.runs : '—';
+    document.getElementById('sc-b1-b').textContent    = b1.balls !== undefined ? String(b1.balls).replace('(','').replace(')','') : '—';
+    document.getElementById('sc-b1-sr').textContent   = b1.sr || '—';
+    document.getElementById('sc-b2-name').textContent = b2.name || '—';
+    document.getElementById('sc-b2-r').textContent    = b2.runs !== undefined ? b2.runs : '—';
+    document.getElementById('sc-b2-b').textContent    = b2.balls !== undefined ? String(b2.balls).replace('(','').replace(')','') : '—';
+    document.getElementById('sc-b2-sr').textContent   = b2.sr || '—';
+
+    // Bowlers
+    const bl1 = sc.bowler1 || {};
+    const bl2 = sc.bowler2 || {};
+    document.getElementById('sc-bl1-name').textContent = bl1.name || '—';
+    document.getElementById('sc-bl1-o').textContent    = bl1.overs || '—';
+    document.getElementById('sc-bl1-r').textContent    = bl1.runs || '—';
+    document.getElementById('sc-bl1-w').textContent    = bl1.wkts || '—';
+    document.getElementById('sc-bl2-name').textContent = bl2.name || '—';
+    document.getElementById('sc-bl2-o').textContent    = '—';
+    document.getElementById('sc-bl2-r').textContent    = '—';
+    document.getElementById('sc-bl2-w').textContent    = '—';
+  } else {
+    // Pre-match: just show toss info, hide score rows
+    document.getElementById('sc-batting-team').textContent = battingFirst ? `${battingFirst} to bat` : '—';
+    document.getElementById('sc-score').textContent = 'Innings yet to begin';
+    document.getElementById('sc-rr').textContent = '';
+    ['sc-b1-name','sc-b1-r','sc-b1-b','sc-b1-sr',
+     'sc-b2-name','sc-b2-r','sc-b2-b','sc-b2-sr',
+     'sc-bl1-name','sc-bl1-o','sc-bl1-r','sc-bl1-w',
+     'sc-bl2-name','sc-bl2-o','sc-bl2-r','sc-bl2-w'].forEach(id => {
+       const el2 = document.getElementById(id); if(el2) el2.textContent = '—';
+     });
+  }
+
+  // Ball-by-ball ticker (last 6 deliveries)
+  const bbb = sc.ball_by_ball || [];
+  const bbbEl = document.getElementById('sc-bbb');
+  if (bbbEl) {
+    if (bbb.length) {
+      bbbEl.style.display = 'block';
+      bbbEl.innerHTML = bbb.slice(0,6).map(b => {
+        const r = b.runs !== undefined ? b.runs : '?';
+        const isWkt = b.wicket || String(b.commentary||'').toLowerCase().includes('wicket');
+        const dot   = r == 0 && !isWkt;
+        const six   = r == 6;
+        const four  = r == 4;
+        const cls   = isWkt ? 'bbb-w' : six ? 'bbb-6' : four ? 'bbb-4' : dot ? 'bbb-dot' : '';
+        const label = isWkt ? 'W' : String(r);
+        return `<span class="bbb-ball ${cls}" title="${b.commentary||''}">${label}</span>`;
+      }).join('') + `<span class="bbb-over">Ov ${bbb[0]?.over||''}</span>`;
+    } else {
+      bbbEl.style.display = 'none';
+    }
+  }
+
+  // Update win probability dynamically based on live score
+  if (sc.score > 0 && sc.over > 0) {
+    const proj = _modalProj;
+    if (proj) {
+      const paceAdj = sc.score / (sc.over / 20) / proj.mid;
+      let wp1 = _winProb1;
+      if (paceAdj > 1.05) wp1 = Math.min(0.85, wp1 + 0.05 * (paceAdj - 1) * 10);
+      if (paceAdj < 0.95) wp1 = Math.max(0.15, wp1 - 0.05 * (1 - paceAdj) * 10);
+      wp1 = Math.max(0.10, Math.min(0.90, wp1 - sc.wickets * 0.02));
+      const p1 = Math.round(wp1*100), p2 = 100-p1;
+      document.getElementById('wp-pct1').textContent  = p1+'%';
+      document.getElementById('wp-pct2').textContent  = p2+'%';
+      document.getElementById('wp-fill1').style.width = p1+'%';
+      document.getElementById('wp-fill2').style.width = p2+'%';
+      document.getElementById('wp-note').textContent  =
+        `Live: ${sc.score}/${sc.wickets} (${sc.over} ov) — pace ${(paceAdj*100).toFixed(0)}% of projection`;
+    }
+  }
+}
+
+// ── Model Analysis Panel ─────────────────────────────────────────────────
+function toggleAnalysis() {
+  const panel   = document.getElementById('modal-analysis');
+  const chevron = document.getElementById('analysis-chevron');
+  const isOpen  = panel.style.display !== 'none';
+  panel.style.display       = isOpen ? 'none' : 'block';
+  chevron.style.transform   = isOpen ? '' : 'rotate(180deg)';
+}
+
+function _renderAnalysisPanel(proj, matchData) {
+  const wrap = document.getElementById('modal-analysis-wrap');
+  const el   = document.getElementById('modal-analysis');
+  const ctx  = proj?.context;
+  if (!proj || !ctx) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  el.style.display   = 'block';
+
+  const bat  = matchData.batting_team  || matchData.battingTeam  || '';
+  const bowl = matchData.bowling_team  || matchData.bowlingTeam  || '';
+
+  // ── Venue tags ──────────────────────────────────────────────────────────
+  const tagsEl = document.getElementById('ap-venue-tags');
+  const tags = [];
+  if (ctx.pitch_type) {
+    const pc = ctx.pitch_type.toLowerCase();
+    tags.push(`<span class="vtag ${pc}">${ctx.pitch_type}</span>`);
+  }
+  if (ctx.dew_factor && ctx.dew_factor !== 'NONE' && ctx.dew_factor !== 'LOW') {
+    const dc = ctx.dew_factor.toLowerCase().replace('_','-');
+    tags.push(`<span class="vtag high-dew">Dew: ${ctx.dew_factor}</span>`);
+  } else if (ctx.dew_factor) {
+    tags.push(`<span class="vtag">Dew: ${ctx.dew_factor}</span>`);
+  }
+  if (ctx.ground_size && ctx.ground_size !== 'STANDARD') {
+    const gc = ctx.ground_size.toLowerCase();
+    tags.push(`<span class="vtag ${gc}">${ctx.ground_size} ground</span>`);
+  }
+  tagsEl.innerHTML = tags.join('');
+
+  // ── Venue stat grid ─────────────────────────────────────────────────────
+  const vgEl = document.getElementById('ap-venue-grid');
+  const chaseCol = ctx.venue_chase_pct > 55 ? 'green' : ctx.venue_chase_pct < 45 ? 'red' : 'yellow';
+  vgEl.innerHTML = `
+    <div class="ap-stat">
+      <div class="ap-stat-label">Avg 1st Innings Score</div>
+      <div class="ap-stat-value blue">${ctx.venue_avg || '—'}</div>
+      <div class="ap-stat-sub">Range: ${ctx.venue_avg_low}–${ctx.venue_avg_high}</div>
+    </div>
+    <div class="ap-stat">
+      <div class="ap-stat-label">Chasing Team Win %</div>
+      <div class="ap-stat-value ${chaseCol}">${ctx.venue_chase_pct}%</div>
+      <div class="ap-stat-sub">${ctx.venue_chase_pct > 55 ? 'Chase-friendly' : ctx.venue_chase_pct < 45 ? 'Defend-friendly' : 'Balanced venue'}</div>
+    </div>
+    <div class="ap-stat">
+      <div class="ap-stat-label">Era Adjustment</div>
+      <div class="ap-stat-value ${ctx.era_adj > 0 ? 'green' : ctx.era_adj < 0 ? 'red' : 'yellow'}">${ctx.era_adj >= 0 ? '+' : ''}${ctx.era_adj} runs</div>
+      <div class="ap-stat-sub">Modern scoring correction</div>
+    </div>
+    <div class="ap-stat">
+      <div class="ap-stat-label">Model Uncertainty</div>
+      <div class="ap-stat-value yellow">±${ctx.proj_half_width}</div>
+      <div class="ap-stat-sub">Based on ${ctx.league_matches || '?'} league matches</div>
+    </div>`;
+
+  // ── Venue notes ─────────────────────────────────────────────────────────
+  const notesEl = document.getElementById('ap-venue-notes');
+  notesEl.textContent = ctx.venue_notes || '';
+
+  // ── Phase averages ───────────────────────────────────────────────────────
+  document.getElementById('ap-league-name').textContent = proj.league || matchData.league_detected || '';
+  const phaseEl = document.getElementById('ap-phase-row');
+  const livePP  = ctx.live_pp_runs  > 0;
+  const liveMid = ctx.live_mid_runs > 0;
+  phaseEl.innerHTML = `
+    <div class="phase-block ${livePP ? 'phase-live' : ''}">
+      <div class="phase-label">Powerplay</div>
+      <div class="phase-val">${livePP ? ctx.live_pp_runs + '<span style="font-size:10px;color:var(--muted)"> actual</span>' : ctx.phase_pp}</div>
+      <div class="phase-overs">Ov 1–6${livePP ? ' · ' + ctx.live_pp_wkts + ' wkt' + (ctx.live_pp_wkts !== 1 ? 's' : '') : ' · avg'}</div>
+    </div>
+    <div class="phase-block ${liveMid ? 'phase-live' : ''}">
+      <div class="phase-label">Middle</div>
+      <div class="phase-val">${liveMid ? ctx.live_mid_runs + '<span style="font-size:10px;color:var(--muted)"> actual</span>' : ctx.phase_middle}</div>
+      <div class="phase-overs">Ov 7–15${liveMid ? ' · ' + ctx.live_mid_wkts + ' wkt' + (ctx.live_mid_wkts !== 1 ? 's' : '') : ' · avg'}</div>
+    </div>
+    <div class="phase-block">
+      <div class="phase-label">Death</div>
+      <div class="phase-val">${ctx.phase_death}</div>
+      <div class="phase-overs">Ov 16–20 · avg</div>
+    </div>`;
+
+  // ── Home advantage comparison table ─────────────────────────────────────
+  const homeEl = document.getElementById('ap-home-section');
+  const tbody  = document.getElementById('ap-ha-body');
+  const sampleEl = document.getElementById('ap-sample-note');
+
+  if (!ctx.home_team) { homeEl.style.display = 'none'; sampleEl.textContent = ''; }
+  else {
+    homeEl.style.display = 'block';
+    const oldAdv    = `+${ctx.old_home_adv_pct}%`;
+    const rows = [];
+
+    if (ctx.batting_is_home && ctx.home_bat_g) {
+      // Home team batting first
+      const newPct   = ctx.home_bat_pct;
+      const newAdj   = newPct - 50;
+      const adjStr   = (newAdj >= 0 ? '+' : '') + newAdj + '%';
+      const adjCls   = newAdj > 0 ? 'pos' : newAdj < 0 ? 'neg' : 'neu';
+      const winProb  = Math.round(proj.win_prob * 100);
+      rows.push(`<tr>
+        <td><b>${ctx.home_team}</b> batting first at home</td>
+        <td><span class="ha-old">${oldAdv}</span></td>
+        <td class="ha-new ${adjCls}">${adjStr} &nbsp;<span style="color:var(--muted);font-weight:400;font-size:10px">(${ctx.home_bat_w}/${ctx.home_bat_g} = ${newPct}%)</span></td>
+        <td style="color:var(--accent);font-weight:700">${winProb}% win prob</td>
+      </tr>`);
+    } else if (ctx.bowling_is_home && ctx.home_chase_g) {
+      // Home team chasing
+      const newPct  = ctx.home_chase_pct;
+      const newAdj  = 50 - newPct;   // positive = batting-first away team benefits
+      const adjStr  = (newAdj >= 0 ? '+' : '') + newAdj + '% for bat-first';
+      const adjCls  = newAdj > 0 ? 'pos' : newAdj < 0 ? 'neg' : 'neu';
+      const winProb = Math.round(proj.win_prob * 100);
+      rows.push(`<tr>
+        <td><b>${ctx.home_team}</b> chasing at home</td>
+        <td><span class="ha-old">${oldAdv}</span></td>
+        <td class="ha-new ${adjCls}">${adjStr} &nbsp;<span style="color:var(--muted);font-weight:400;font-size:10px">(${ctx.home_chase_w}/${ctx.home_chase_g} = ${newPct}%)</span></td>
+        <td style="color:var(--accent);font-weight:700">${winProb}% win prob (bat-first)</td>
+      </tr>`);
+    } else if (ctx.home_overall_pct != null) {
+      // Overall home record shown
+      const newAdj = ctx.home_overall_pct - 50;
+      const adjStr = (newAdj >= 0 ? '+' : '') + newAdj.toFixed(1) + '%';
+      const adjCls = newAdj > 0 ? 'pos' : newAdj < 0 ? 'neg' : 'neu';
+      rows.push(`<tr>
+        <td><b>${ctx.home_team}</b> overall at home</td>
+        <td><span class="ha-old">${oldAdv}</span></td>
+        <td class="ha-new ${adjCls}">${adjStr} &nbsp;<span style="color:var(--muted);font-weight:400;font-size:10px">(${ctx.home_overall_pct}% home / ${ctx.away_overall_pct}% away)</span></td>
+        <td>—</td>
+      </tr>`);
+    }
+
+    // Toss note
+    if (!matchData.tossWinner && !matchData.battingFirst) {
+      rows.push(`<tr style="opacity:.6"><td colspan="4" style="font-style:italic;font-size:10px;color:var(--muted)">
+        ⚠ Toss unknown — projection assumes ${bat || 'batting team'} bats first. Will update after toss.
+      </td></tr>`);
+    }
+    tbody.innerHTML = rows.join('');
+    sampleEl.textContent = ctx.league_matches
+      ? `Based on ${ctx.league_matches} ${proj.league} matches (2023–2026)`
+      : '';
+  }
+}
+
+function goToMatch(matchData) {
+  const title = matchData.title || matchData.matchDesc || matchData.name || '';
+  window.location.href = '/match?title=' + encodeURIComponent(title);
+}
+
+// ── Clock ─────────────────────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('en-GB');
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── Helpers ───────────────────────────────────────────────────────────────
+const fmt = n => n == null ? '—' : Number(n).toLocaleString('en-IN');
+const fmtPnl = n => {
+  if (n == null) return '—';
+  const sign = n >= 0 ? '+' : '';
+  return `${sign}₹${Math.abs(n).toLocaleString('en-IN')}`;
+};
+const leagueTag = l => {
+  const map = {IPL:'tag-ipl', PSL:'tag-psl', T20_BLAST:'tag-blast',
+    THE_HUNDRED:'tag-blast', CPL:'tag-cpl', ILT20:'tag-ilt20',
+    SA20:'tag-sa20', BBL:'tag-bbl'};
+  return `<span class="league-tag ${map[l]||'tag-default'}">${l||'?'}</span>`;
+};
+const dirTag = d => {
+  const map = {YES:'dir-yes', NO:'dir-no', BACK:'dir-back', LAY:'dir-lay'};
+  return `<span class="signal-dir ${map[d]||''}">${d}</span>`;
+};
+const srClass = sr => sr >= 170 ? 'sr-high' : sr >= 140 ? 'sr-med' : '';
+
+// ── Render matches ────────────────────────────────────────────────────────
+let _liveMatchStore = {};
+
+function renderMatches(matches) {
+  const el = document.getElementById('matches-container');
+  document.getElementById('match-count').textContent = matches.length;
+  if (!matches.length) {
+    el.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">🏏</div>
+      <div class="empty-title">No live T20 matches right now</div>
+      <div class="empty-sub">IPL evening matches start ~19:30 IST.<br/>Matches will appear here automatically.</div>
+    </div>`;
+    return;
+  }
+  _liveMatchStore = {};
+  el.innerHTML = matches.map((m, i) => {
+    _liveMatchStore[i] = m;
+    const hasSig = (m.signals || []).length > 0;
+    const b1sr = m.batter1_sr || 0;
+    const b2sr = m.batter2_sr || 0;
+    const confPct = Math.round((m.confidence || 0.6) * 100);
+    const confWidth = confPct + '%';
+    return `
+    <div class="match-card ${hasSig ? 'has-signal' : ''}" onclick="openModal(_liveMatchStore[${i}])" style="margin-bottom:14px">
+      <div class="match-header">
+        <div class="match-title">${m.title || m.batting_team + ' vs ' + m.bowling_team}</div>
+        ${leagueTag(m.league)}
+      </div>
+      <div class="score-row">
+        <div class="live-score">${m.live_score || '—'}</div>
+        <div class="run-rate">RR: ${(m.run_rate||0).toFixed(2)}</div>
+      </div>
+      <div class="update-text">${m.update_text || ''}</div>
+      <div class="players-row">
+        <div class="player-box">
+          <div class="player-name">🏏 ${m.batter1_name || '—'}</div>
+          <div class="player-stat <span class="${srClass(b1sr)}">${m.batter1_runs || 0}(${m.batter1_balls || 0}) SR:<span class="${srClass(b1sr)}">${b1sr.toFixed(0)}</span></div>
+        </div>
+        <div class="player-box">
+          <div class="player-name">🏏 ${m.batter2_name || '—'}</div>
+          <div class="player-stat">${m.batter2_runs || 0}(${m.batter2_balls || 0}) SR:<span class="${srClass(b2sr)}">${b2sr.toFixed(0)}</span></div>
+        </div>
+        <div class="player-box">
+          <div class="player-name">⚡ ${m.bowler1_name || '—'}</div>
+          <div class="player-stat">${m.bowler1_overs || 0}ov ${m.bowler1_runs || 0}r ${m.bowler1_wickets || 0}w Eco:${(m.bowler1_economy||0).toFixed(1)}</div>
+        </div>
+        <div class="player-box">
+          <div class="player-name">Venue</div>
+          <div class="player-stat" style="font-size:11px;color:var(--muted)">${(m.venue_key||'').replace(/_/g,' ')}</div>
+        </div>
+      </div>
+      <div class="projection-bar">
+        <div class="proj-label">Projection Range</div>
+        <div class="proj-range">
+          <div class="proj-low">${m.projection_low || '—'}</div>
+          <div class="proj-divider">────</div>
+          <div class="proj-mid">${m.projection_mid || '—'}</div>
+          <div class="proj-divider">────</div>
+          <div class="proj-high">${m.projection_high || '—'}</div>
+        </div>
+      </div>
+      <div class="confidence-row">
+        <div class="conf-bar-bg">
+          <div class="conf-bar-fill" style="width:${confWidth}"></div>
+        </div>
+        <span class="conf-pct">${confPct}% confidence</span>
+        <span class="win-prob">Bat win: ${Math.round((m.batting_win_prob||0.5)*100)}%</span>
+      </div>
+      ${(m.weather) ? `<div style="margin-top:8px;font-size:10px;color:var(--muted)">🌤 ${m.weather}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+// ── All Matches panel ─────────────────────────────────────────────────────
+let amFilter = 'all';
+let _matchStore = {};        // idx → match data for modal
+let _prevProjection = {};    // match key → previous projection mid (for change arrows)
+
+function setAmFilter(f, btn) {
+  amFilter = f;
+  document.querySelectorAll('.am-filter').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAllMatches(_lastAllMatches);
+}
+let _lastAllMatches = [];
+
+function _classifyMatch(m) {
+  const ov = (m.overview || m.status || '').toLowerCase().trim();
+  if (ov === 'preview' || ov === 'toss' || ov === 'upcoming') return 'upcoming';
+  if (ov.includes(' won') || ov.startsWith('won') || ov === 'result' ||
+      ov === 'abandon' || ov.includes('abandon')) return 'completed';
+  if (m.liveScore) return 'live';
+  return 'upcoming';
+}
+
+function toggleGroup(group) {
+  const body = document.getElementById('gb-' + group);
+  const chev = document.getElementById('gv-' + group);
+  body.classList.toggle('hidden');
+  chev.classList.toggle('collapsed');
+}
+
+function _ballDotHtml(b) {
+  const r = b.runs !== undefined ? b.runs : '?';
+  const isWkt = b.wicket || String(b.commentary || '').toLowerCase().includes('wicket');
+  const dot = (r == 0 && !isWkt);
+  const cls = isWkt ? 'bbb-w' : r == 6 ? 'bbb-6' : r == 4 ? 'bbb-4' : dot ? 'bbb-dot' : '';
+  const lbl = isWkt ? 'W' : String(r);
+  const tip = (b.commentary || '').replace(/"/g, '&quot;').slice(0, 80);
+  return `<span class="bbb-mini ${cls}" title="${tip}">${lbl}</span>`;
+}
+
+function _buildMatchRow(m, i) {
+  const title  = m.title || m.matchDesc || m.name || '—';
+  const series = m.seriesName || m.series || '';
+  const cls    = _classifyMatch(m);
+  let status = m.cricapiStatus || m.overview || m.status || m.matchStatus || '';
+  if (!status && m.tossWinner) {
+    const ch = (m.tossChoice || '').toLowerCase() === 'bat' ? 'elected to bat' : 'elected to bowl';
+    status = `🪙 ${m.tossWinner} won toss, ${ch}`;
+  }
+  // For live matches show live score inline
+  if (m.liveScore && cls === 'live') status = m.liveScore;
+
+  const type   = (m.matchType || m.type || 'league').toLowerCase();
+  const proj   = m.projection;
+  const league = m.league_detected || '';
+  const venue  = (m.venue_detected || '').replace(/_/g, ' ');
+
+  // New-ball flash class
+  const isNewBall = cls === 'live' && proj && proj.new_ball;
+
+  // Mini ball-by-ball strip (live rows only)
+  let bbbHtml = '';
+  if (cls === 'live') {
+    const sc    = m.scorecard || {};
+    const balls = sc.ball_by_ball || [];
+    if (balls.length) {
+      const dots    = balls.slice(0, 6).map(_ballDotHtml).join('');
+      const latestOv = balls[0]?.over || '';
+      const totalB  = proj?.total_balls || '';
+      const ovLabel = latestOv
+        ? `<span class="live-ov">Ov ${latestOv}${totalB ? ' · ' + totalB + ' balls' : ''}</span>`
+        : '';
+      bbbHtml = `<div class="bbb-strip">${dots}${ovLabel}</div>`;
+    }
+  }
+
+  // Projection history line (shows "prev mid → current mid" if changed)
+  let projHistHtml = '';
+  const prevMid = _prevProjection[m.id || m.title || i];
+  if (proj && prevMid && prevMid !== proj.mid && cls === 'live') {
+    const arrow = proj.mid > prevMid ? '↑' : '↓';
+    const color = proj.mid > prevMid ? 'var(--green)' : 'var(--red)';
+    projHistHtml = `<div style="font-size:9px;color:${color};margin-top:2px">${arrow} was ${prevMid}</div>`;
+  }
+  if (proj) _prevProjection[m.id || m.title || i] = proj.mid;
+
+  const projHtml = proj
+    ? `<div class="am-proj">
+         <div class="am-proj-label">1st innings proj</div>
+         <div class="am-proj-range">${proj.low} — ${proj.mid} — ${proj.high}</div>
+         <div class="am-proj-venue">${league !== 'UNKNOWN' ? league : ''}${venue && venue !== 'unknown' ? ' · ' + venue : ''}</div>
+         ${projHistHtml}
+       </div>`
+    : `<div class="am-proj"><div class="am-proj-label" style="color:var(--muted)">tap for details</div></div>`;
+
+  const safeTitle = title.replace(/"/g, '&quot;');
+  const safeSeries = series.replace(/"/g, '&quot;');
+  return `<div class="am-row${proj ? ' has-proj' : ''}${isNewBall ? ' ball-update' : ''}" data-midx="${i}" data-cls="${cls}">
+    <div>
+      <div class="am-title" title="${safeTitle}">${title}</div>
+      <div class="am-series">${safeSeries}</div>
+      ${bbbHtml}
+    </div>
+    ${projHtml}
+    <div class="am-status">${status}</div>
+    <div class="am-type type-${type}">${type}</div>
+  </div>`;
+}
+
+// ── Delegated click handler for all match rows ────────────────────────────
+// Replaces inline onclick to avoid HTML-attribute quoting issues.
+document.addEventListener('click', function(e) {
+  const row = e.target.closest('[data-midx]');
+  if (!row) return;
+  const i   = parseInt(row.dataset.midx, 10);
+  const cls = row.dataset.cls;
+  const m   = _matchStore[i];
+  if (!m) return;
+  if (cls === 'upcoming') {
+    goToMatch(m);
+  } else {
+    openModal(m);
+  }
+});
+
+function renderAllMatches(matches) {
+  _lastAllMatches = matches || [];
+  const filtered = amFilter === 'all' ? _lastAllMatches
+    : _lastAllMatches.filter(m => (m.matchType || m.type || '').toLowerCase() === amFilter
+        || (m.seriesName || m.series || '').toLowerCase().includes(amFilter));
+
+  document.getElementById('all-match-count').textContent = filtered.length;
+
+  const groups = { live: [], upcoming: [], completed: [] };
+  _matchStore = {};
+  filtered.forEach((m, i) => {
+    _matchStore[i] = m;
+    groups[_classifyMatch(m)].push({ m, i });
+  });
+
+  ['live', 'upcoming', 'completed'].forEach(g => {
+    const body = document.getElementById('gb-' + g);
+    const count = document.getElementById('gc-' + g);
+    count.textContent = groups[g].length;
+    const grpEl = document.getElementById('group-' + g);
+    grpEl.style.display = groups[g].length ? '' : 'none';
+    if (!groups[g].length) return;
+    body.innerHTML = groups[g].map(({ m, i }) => _buildMatchRow(m, i)).join('');
+  });
+}
+
+// ── Render signals ────────────────────────────────────────────────────────
+let knownSignalIds = new Set();
+function renderSignals(signals) {
+  const el = document.getElementById('signals-container');
+  document.getElementById('signal-count').textContent = signals.length;
+  if (!signals.length) {
+    el.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">📡</div>
+      <div class="empty-title">No signals yet</div>
+      <div class="empty-sub">Signals appear when edge exceeds league threshold</div>
+    </div>`;
+    return;
+  }
+  const card = document.createElement('div');
+  card.className = 'signal-card';
+  card.innerHTML = signals.map((s, i) => {
+    const sigId = `${s.signal_type}-${s.timestamp || i}`;
+    const isNew = !knownSignalIds.has(sigId);
+    if (isNew) knownSignalIds.add(sigId);
+    const edgeColor = s.edge_pct >= 0.20 ? 'var(--green)' : s.edge_pct >= 0.10 ? 'var(--yellow)' : 'var(--muted)';
+    const triggers = (s.trigger_variables || []).slice(0, 2).join(' · ');
+    const t = s.timestamp ? new Date(s.timestamp).toLocaleTimeString('en-GB') : '';
+    return `<div class="signal-row ${isNew ? 'signal-new' : ''}">
+      <div>${dirTag(s.direction)}</div>
+      <div class="signal-body">
+        <div class="sig-match">${s.batting_team || ''} vs ${s.bowling_team || ''} · ${leagueTag(s.league || '')}</div>
+        <div class="sig-trigger">${triggers || s.recommended_action || ''}</div>
+      </div>
+      <div class="signal-meta">
+        <div class="edge-pct" style="color:${edgeColor}">${((s.edge_pct||0)*100).toFixed(1)}%</div>
+        <div class="stake-amt">${s.stake ? '₹'+Number(s.stake).toLocaleString('en-IN') : ''}</div>
+        <div class="sig-time">${t}</div>
+      </div>
+    </div>`;
+  }).join('');
+  el.innerHTML = '';
+  el.appendChild(card);
+}
+
+// ── Render trades ─────────────────────────────────────────────────────────
+function renderTrades(trades) {
+  const el = document.getElementById('trades-container');
+  if (!trades.length) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:12px;text-align:center;padding:20px;">No trades logged yet</div>';
+    return;
+  }
+  el.innerHTML = `<table class="trades-table">
+    <thead><tr>
+      <th>League</th><th>Dir</th><th>Line</th><th>Edge</th><th>Outcome</th><th>P&amp;L</th>
+    </tr></thead>
+    <tbody>${trades.map(t => `
+      <tr>
+        <td>${t.league || '—'}</td>
+        <td>${dirTag(t.direction || '—')}</td>
+        <td>${t.line ? Number(t.line).toFixed(0) : '—'}</td>
+        <td>${t.edge_pct ? ((t.edge_pct)*100).toFixed(1)+'%' : '—'}</td>
+        <td class="${t.outcome==='WIN'?'outcome-win':'outcome-loss'}">${t.outcome || 'OPEN'}</td>
+        <td class="${(t.actual_pnl||0)>=0?'pnl-pos':'pnl-neg'}">${t.actual_pnl != null ? fmtPnl(t.actual_pnl) : '—'}</td>
+      </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+// ── Update stats bar ──────────────────────────────────────────────────────
+function updateStats(s) {
+  const wr = s.win_rate || 0;
+  const pnl = s.total_pnl || 0;
+  const todayPnl = s.today_pnl || 0;
+
+  document.getElementById('stat-trades').textContent = fmt(s.total_trades);
+  const wrEl = document.getElementById('stat-wr');
+  wrEl.textContent = wr.toFixed(1) + '%';
+  wrEl.className = 'stat-value ' + (wr >= 65 ? 'green' : wr >= 50 ? 'yellow' : 'red');
+
+  const pnlEl = document.getElementById('stat-pnl');
+  pnlEl.textContent = fmtPnl(pnl);
+  pnlEl.className = 'stat-value ' + (pnl >= 0 ? 'green' : 'red');
+
+  document.getElementById('stat-sharpe').textContent = (s.sharpe || 0).toFixed(2);
+  document.getElementById('stat-today-sig').textContent = fmt(s.today_signals);
+  document.getElementById('stat-today-wins').textContent = fmt(s.today_wins);
+
+  const tpnlEl = document.getElementById('stat-today-pnl');
+  tpnlEl.textContent = fmtPnl(todayPnl);
+  tpnlEl.className = 'stat-value ' + (todayPnl >= 0 ? 'green' : 'red');
+}
+
+// ── Update model status ───────────────────────────────────────────────────
+function updateModelStatus(state) {
+  const lastUpdated = state.last_updated;
+  if (lastUpdated) {
+    const t = new Date(lastUpdated).toLocaleTimeString('en-GB');
+    document.getElementById('ms-poll').textContent = t;
+  }
+
+  const ml = state.ml_model || {};
+  const mlEl = document.getElementById('ms-ml');
+  if (ml.status === 'active') {
+    mlEl.textContent = `Active (R²=${ml.r2})`;
+    mlEl.className = 'model-value val-active';
+  } else {
+    mlEl.textContent = 'Waiting (need 500 trades)';
+    mlEl.className = 'model-value val-waiting';
+  }
+
+  const total = (state.stats || {}).total_trades || 0;
+  const recalEl = document.getElementById('ms-recal');
+  if (total >= 10) {
+    recalEl.textContent = 'Active ✓';
+    recalEl.className = 'model-value val-active';
+  } else {
+    recalEl.textContent = `Waiting (${total}/10 trades)`;
+    recalEl.className = 'model-value val-waiting';
+  }
+
+  document.getElementById('ms-patterns').textContent = state.active_patterns || 0;
+
+  // Server statuses
+  const cricketOn = state.cricket_server;
+  const traderOn = !!state.last_updated && (Date.now() - new Date(state.last_updated).getTime()) < 120000;
+
+  document.getElementById('cricket-dot').className = 'status-dot ' + (cricketOn ? 'dot-green' : 'dot-red');
+  document.getElementById('cricket-status').textContent = cricketOn ? 'Cricket server live' : 'Cricket server offline';
+  document.getElementById('cricket-status').style.color = cricketOn ? 'var(--green)' : 'var(--red)';
+
+  document.getElementById('trader-dot').className = 'status-dot ' + (traderOn ? 'dot-green' : 'dot-yellow');
+  document.getElementById('trader-status').textContent = traderOn ? 'Live trader active' : 'Live trader idle';
+  document.getElementById('trader-status').style.color = traderOn ? 'var(--green)' : 'var(--yellow)';
+}
+
+// ── SSE connection ────────────────────────────────────────────────────────
+function connect() {
+  const evtSource = new EventSource('/stream');
+
+  evtSource.onmessage = (e) => {
+    try {
+      const state = JSON.parse(e.data);
+      if (state.error) return;
+      renderMatches(state.live_matches || []);
+      renderAllMatches(state.all_matches || []);
+      renderSignals(state.signals || []);
+      renderTrades(state.recent_trades || []);
+      updateStats(state.stats || {});
+      updateModelStatus(state);
+    } catch(err) {
+      console.error('Parse error:', err);
+    }
+  };
+
+  evtSource.onerror = () => {
+    console.warn('SSE disconnected, retrying in 3s...');
+    evtSource.close();
+    setTimeout(connect, 3000);
+  };
+}
+
+// Initial load via REST, then connect SSE
+fetch('/api/state').then(r => r.json()).then(state => {
+  renderMatches(state.live_matches || []);
+  renderSignals(state.signals || []);
+  renderTrades(state.recent_trades || []);
+  updateStats(state.stats || {});
+  updateModelStatus(state);
+}).catch(() => {});
+
+connect();
+</script>
+</body>
+</html>

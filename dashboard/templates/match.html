@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Match Analysis — Dolly</title>
+<style>
+  :root {
+    --bg:      #0d1117;
+    --surface: #161b22;
+    --card:    #1c2128;
+    --border:  #30363d;
+    --text:    #e6edf3;
+    --muted:   #7d8590;
+    --accent:  #58a6ff;
+    --green:   #3fb950;
+    --yellow:  #d29922;
+    --red:     #f85149;
+    --purple:  #bc8cff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Courier New', monospace; font-size: 13px; }
+
+  /* ── Top nav ─────────────────────────────────────────────────────────── */
+  .topbar {
+    position: sticky; top: 0; z-index: 100;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px;
+  }
+  .back-btn {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 6px; padding: 4px 10px; font-family: inherit; font-size: 11px;
+    cursor: pointer; text-decoration: none; display: inline-block;
+  }
+  .back-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .topbar-title { flex: 1; font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); animation: pulse 1.4s infinite; flex-shrink: 0; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .league-chip { background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; font-size: 10px; color: var(--accent); white-space: nowrap; }
+
+  /* ── Page body ───────────────────────────────────────────────────────── */
+  .page { max-width: 900px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+
+  /* ── Cards ───────────────────────────────────────────────────────────── */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .card-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 12px; }
+
+  /* ── Status bar ──────────────────────────────────────────────────────── */
+  #status-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 11px; color: var(--text); text-align: center; }
+  .toss-won { color: var(--accent); font-weight: 700; }
+
+  /* ── Win probability ─────────────────────────────────────────────────── */
+  .wp-row { display: flex; align-items: center; gap: 12px; }
+  .wp-team { flex-shrink: 0; width: 100px; }
+  .wp-team.right { text-align: right; }
+  .wp-name { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wp-pct  { font-size: 26px; font-weight: 900; line-height: 1.1; }
+  .wp-pct.green { color: var(--green); }
+  .wp-pct.red   { color: var(--red); }
+  .wp-pct.muted { color: var(--muted); font-size: 20px; }
+  .wp-bar  { flex: 1; height: 12px; border-radius: 6px; overflow: hidden; background: var(--border); display: flex; }
+  .wp-fill-g { background: var(--green); transition: width .6s; height: 100%; }
+  .wp-fill-r { background: var(--red);   transition: width .6s; height: 100%; flex: 1; }
+  .wp-note { font-size: 10px; color: var(--muted); text-align: center; margin-top: 8px; }
+
+  /* Win probability reason pills */
+  .wp-reason {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(255,255,255,.04); border: 1px solid var(--border);
+    border-radius: 6px; padding: 7px 10px; font-size: 11px;
+  }
+  .wp-reason-icon { font-size: 13px; flex-shrink: 0; }
+  .wp-reason-text { flex: 1; color: var(--text); }
+  .wp-reason-val  { font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .wp-reason-val.pos { color: var(--green); }
+  .wp-reason-val.neg { color: var(--red); }
+  .wp-reason-val.neu { color: var(--muted); }
+
+  /* Pre-toss scenarios */
+  .pt-badge { display: inline-block; background: #f59e0b22; border: 1px solid #f59e0b; color: #f59e0b; font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 3px 10px; border-radius: 4px; text-transform: uppercase; margin: 8px auto; display: block; text-align: center; width: fit-content; }
+  .pt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .pt-cell { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; text-align: center; }
+  .pt-cell.winner { border-color: var(--green); }
+  .pt-header { font-size: 9px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin-bottom: 8px; }
+  .pt-pct  { font-size: 28px; font-weight: 900; color: var(--green); line-height: 1; }
+  .pt-sub  { font-size: 10px; color: var(--muted); margin-top: 4px; }
+  .pt-footer { font-size: 9px; color: var(--muted); text-align: center; margin-top: 8px; }
+
+  /* ── Projection ──────────────────────────────────────────────────────── */
+  .proj-big { display: flex; align-items: baseline; justify-content: center; gap: 12px; margin: 8px 0; }
+  .proj-low  { font-size: 24px; font-weight: 800; color: var(--red); }
+  .proj-mid  { font-size: 44px; font-weight: 900; color: var(--text); }
+  .proj-high { font-size: 24px; font-weight: 800; color: var(--green); }
+  .proj-dash { font-size: 20px; color: var(--muted); }
+  .proj-meta { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-top: 12px; }
+  .pm-box { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px; text-align: center; }
+  .pm-val { font-size: 18px; font-weight: 800; }
+  .pm-lbl { font-size: 9px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin-top: 3px; }
+
+  /* ── Scorecard ───────────────────────────────────────────────────────── */
+  .score-big { text-align: center; margin: 8px 0; }
+  .score-runs { font-size: 42px; font-weight: 900; color: var(--text); }
+  .score-detail { font-size: 14px; color: var(--muted); margin-top: 2px; }
+  .score-rr { font-size: 11px; color: var(--accent); margin-top: 4px; }
+  .score-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .player-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .player-row:last-child { border-bottom: none; }
+  .player-name { font-size: 11px; font-weight: 700; }
+  .player-stats { font-size: 11px; color: var(--muted); }
+  .player-sr { font-size: 10px; color: var(--accent); }
+  .section-head { font-size: 9px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin-bottom: 6px; font-weight: 700; }
+
+  /* ── Ball-by-ball ────────────────────────────────────────────────────── */
+  .bbb-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .ball {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 900; border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .ball.six  { background: #f59e0b22; border-color: #f59e0b; color: #f59e0b; }
+  .ball.four { background: #58a6ff22; border-color: var(--accent); color: var(--accent); }
+  .ball.wkt  { background: #f8514922; border-color: var(--red); color: var(--red); }
+  .ball.dot  { color: var(--muted); }
+  .ball.run  { color: var(--green); }
+  .over-label { font-size: 9px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin-right: 4px; align-self: center; }
+  .bbb-over-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+  .bbb-over-num { font-size: 9px; color: var(--muted); margin-right: 2px; min-width: 36px; }
+
+  /* ── Chase progress ──────────────────────────────────────────────────── */
+  .chase-bar-wrap { margin: 10px 0; }
+  .chase-bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
+  .chase-fill { height: 100%; background: var(--accent); transition: width .5s; }
+  .chase-meta { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  /* ── Model Intelligence ──────────────────────────────────────────────── */
+  .mi-section { margin-top: 14px; }
+  .mi-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 8px; }
+  .vtag { display: inline-block; border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; font-size: 10px; margin-right: 5px; margin-bottom: 5px; }
+  .vtag.flat    { border-color: var(--yellow); color: var(--yellow); }
+  .vtag.batting { border-color: var(--green);  color: var(--green);  }
+  .vtag.bowling { border-color: var(--accent); color: var(--accent); }
+  .vtag.high-dew { border-color: var(--red); color: var(--red); }
+  .vtag.large   { border-color: var(--purple); color: var(--purple); }
+  .vtag.small   { border-color: var(--yellow); color: var(--yellow); }
+  .stat-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; margin-top: 8px; }
+  .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
+  .stat-label { font-size: 9px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
+  .stat-val { font-size: 20px; font-weight: 900; margin: 3px 0; }
+  .stat-sub { font-size: 9px; color: var(--muted); }
+  .stat-val.blue   { color: var(--accent); }
+  .stat-val.green  { color: var(--green); }
+  .stat-val.red    { color: var(--red); }
+  .stat-val.yellow { color: var(--yellow); }
+  .venue-note { font-size: 10px; color: var(--muted); font-style: italic; margin-top: 6px; line-height: 1.5; }
+  .phase-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+  .phase-box { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px; text-align: center; }
+  .phase-box.phase-live { border-color: var(--green); }
+  .phase-label { font-size: 9px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
+  .phase-val { font-size: 22px; font-weight: 900; margin: 4px 0; }
+  .phase-overs { font-size: 9px; color: var(--muted); }
+  .ha-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 11px; }
+  .ha-table th { font-size: 9px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); padding: 6px 8px; border: 1px solid var(--border); background: rgba(255,255,255,.02); text-align: left; }
+  .ha-table td { padding: 8px; border: 1px solid var(--border); }
+  .ha-pos { color: var(--green); font-weight: 700; }
+  .ha-neg { color: var(--red); font-weight: 700; }
+  .ha-old { color: var(--muted); text-decoration: line-through; }
+  .toss-note { font-size: 10px; color: var(--muted); font-style: italic; margin-top: 8px; }
+
+  /* ── Projection breakdown ────────────────────────────────────────────── */
+  .adj-item { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 11px; }
+  .adj-item:last-child { border-bottom: none; }
+  .adj-icon { font-size: 14px; flex-shrink: 0; }
+  .adj-text { flex: 1; color: var(--text); }
+  .adj-val  { font-size: 11px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+
+  /* ── Betting signals ─────────────────────────────────────────────────── */
+  .signal-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+  .sig-box { border-radius: 8px; padding: 12px; text-align: center; border: 1px solid var(--border); }
+  .sig-box.bet  { border-color: var(--green); background: rgba(63,185,80,.08); }
+  .sig-box.pass { border-color: var(--border); background: var(--surface); }
+  .sig-box.lay  { border-color: var(--red); background: rgba(248,81,73,.08); }
+  .sig-dir { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; }
+  .sig-dir.bet  { color: var(--green); }
+  .sig-dir.lay  { color: var(--red); }
+  .sig-dir.pass { color: var(--muted); }
+  .sig-line { font-size: 18px; font-weight: 900; margin: 4px 0; }
+  .sig-sub  { font-size: 9px; color: var(--muted); }
+
+  /* ── Loading ─────────────────────────────────────────────────────────── */
+  #loading { display: flex; align-items: center; justify-content: center; height: 60vh; flex-direction: column; gap: 12px; }
+  .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Refresh indicator ────────────────────────────────────────────────── */
+  #refresh-badge { position: fixed; bottom: 16px; right: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 6px 12px; font-size: 10px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .rb-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+
+  @media (max-width: 600px) {
+    .proj-mid { font-size: 36px; }
+    .proj-low, .proj-high { font-size: 20px; }
+    .pt-pct { font-size: 22px; }
+    .signal-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Top navigation bar -->
+<div class="topbar">
+  <a href="/" class="back-btn">← Back</a>
+  <div class="topbar-title" id="nav-title">Loading...</div>
+  <div class="live-dot" id="nav-live" style="display:none"></div>
+  <span class="league-chip" id="nav-league"></span>
+</div>
+
+<!-- Loading state -->
+<div id="loading">
+  <div class="spinner"></div>
+  <div style="color:var(--muted);font-size:11px">Loading match data...</div>
+</div>
+
+<!-- Main content (hidden until loaded) -->
+<div class="page" id="main" style="display:none">
+
+  <!-- Status bar -->
+  <div id="status-bar"></div>
+
+  <!-- WIN PROBABILITY -->
+  <div class="card" id="win-card">
+    <div class="card-title">Win Probability</div>
+    <div class="wp-row">
+      <div class="wp-team">
+        <div class="wp-name" id="wp-t1">—</div>
+        <div class="wp-pct green" id="wp-p1">—</div>
+      </div>
+      <div class="wp-bar">
+        <div class="wp-fill-g" id="wp-f1" style="width:50%"></div>
+        <div class="wp-fill-r" id="wp-f2" style="width:50%"></div>
+      </div>
+      <div class="wp-team right">
+        <div class="wp-name" id="wp-t2">—</div>
+        <div class="wp-pct red" id="wp-p2">—</div>
+      </div>
+    </div>
+    <div class="wp-note" id="wp-note"></div>
+    <!-- Key reasons driving the probability -->
+    <div id="wp-reasons" style="display:none; margin-top:12px; display:flex; flex-direction:column; gap:6px;"></div>
+    <!-- Pre-toss scenarios -->
+    <div id="pt-block" style="display:none">
+      <div class="pt-badge">⏳ Toss Pending — Two Scenarios</div>
+      <div class="pt-grid">
+        <div class="pt-cell" id="pt-cell-a">
+          <div class="pt-header" id="pt-hdr-a">—</div>
+          <div class="pt-pct" id="pt-pct-a">—</div>
+          <div class="pt-sub" id="pt-sub-a">—</div>
+        </div>
+        <div class="pt-cell" id="pt-cell-b">
+          <div class="pt-header" id="pt-hdr-b">—</div>
+          <div class="pt-pct" id="pt-pct-b">—</div>
+          <div class="pt-sub" id="pt-sub-b">—</div>
+        </div>
+      </div>
+      <div class="pt-footer">Probabilities reflect venue history, home advantage &amp; dew factor for each batting order. Updates automatically when toss is decided.</div>
+    </div>
+  </div>
+
+  <!-- INNINGS PROJECTION -->
+  <div class="card" id="proj-card">
+    <div class="card-title">1st Innings Projection &nbsp;<span id="proj-venue" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)"></span></div>
+    <div class="proj-big">
+      <span class="proj-low" id="proj-low">—</span>
+      <span class="proj-dash">◂</span>
+      <span class="proj-mid" id="proj-mid">—</span>
+      <span class="proj-dash">►</span>
+      <span class="proj-high" id="proj-high">—</span>
+    </div>
+    <div class="proj-meta">
+      <div class="pm-box">
+        <div class="pm-val" id="proj-conf" style="color:var(--green)">—</div>
+        <div class="pm-lbl">Model Confidence</div>
+      </div>
+      <div class="pm-box">
+        <div class="pm-val" id="proj-err" style="color:var(--yellow)">—</div>
+        <div class="pm-lbl">Error Band</div>
+      </div>
+      <div class="pm-box">
+        <div class="pm-val" id="proj-league" style="color:var(--accent)">—</div>
+        <div class="pm-lbl">League</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE SCORECARD (shown when match is in play) -->
+  <div class="card" id="score-card" style="display:none">
+    <div class="card-title">Live Scorecard</div>
+    <div class="score-big">
+      <div class="score-runs" id="sc-score">—</div>
+      <div class="score-detail" id="sc-detail">—</div>
+      <div class="score-rr" id="sc-rr"></div>
+    </div>
+    <!-- Chase progress bar (2nd innings only) -->
+    <div id="chase-block" style="display:none">
+      <div class="chase-bar-wrap">
+        <div class="chase-bar"><div class="chase-fill" id="chase-fill" style="width:0%"></div></div>
+        <div class="chase-meta">
+          <span id="chase-need">—</span>
+          <span id="chase-rrr">—</span>
+        </div>
+      </div>
+    </div>
+    <!-- Players -->
+    <div class="score-grid">
+      <div>
+        <div class="section-head">Batting</div>
+        <div id="batters-list"></div>
+      </div>
+      <div>
+        <div class="section-head">Bowling</div>
+        <div id="bowlers-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BALL BY BALL -->
+  <div class="card" id="bbb-card" style="display:none">
+    <div class="card-title">Ball by Ball</div>
+    <div id="bbb-content"></div>
+  </div>
+
+  <!-- PROJECTION BREAKDOWN -->
+  <div class="card" id="adj-card" style="display:none">
+    <div class="card-title">Projection Breakdown</div>
+    <div id="adj-list"></div>
+  </div>
+
+  <!-- MODEL INTELLIGENCE -->
+  <div class="card">
+    <div class="card-title">🧠 Model Intelligence</div>
+
+    <div id="mi-venue-section" style="display:none">
+      <div class="mi-title">Venue Profile</div>
+      <div id="mi-tags"></div>
+      <div class="stat-grid" id="mi-stat-grid"></div>
+      <div class="venue-note" id="mi-notes"></div>
+    </div>
+
+    <div id="mi-phase-section" style="display:none" class="mi-section">
+      <div class="mi-title">Phase Averages — <span id="mi-league" style="color:var(--accent)"></span> (3-year data)</div>
+      <div class="phase-row" id="mi-phases"></div>
+    </div>
+
+    <div id="mi-ha-section" style="display:none" class="mi-section">
+      <div class="mi-title">Home Advantage Analysis</div>
+      <table class="ha-table">
+        <thead><tr><th>Scenario</th><th>Old Model</th><th>Backtest Data</th><th>Impact</th></tr></thead>
+        <tbody id="mi-ha-body"></tbody>
+      </table>
+      <div class="toss-note" id="mi-toss-note"></div>
+      <div style="font-size:9px;color:var(--muted);text-align:right;margin-top:6px" id="mi-sample"></div>
+    </div>
+
+    <div id="mi-empty" style="color:var(--muted);font-size:11px;padding:8px 0">
+      Model data not available yet. Open once a match is confirmed.
+    </div>
+  </div>
+
+  <!-- BETTING SIGNALS -->
+  <div class="card" id="bet-card" style="display:none">
+    <div class="card-title">Innings Total Signals &nbsp;<span id="bet-league" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)"></span></div>
+    <div class="signal-grid" id="bet-signals"></div>
+    <div style="font-size:10px;color:var(--muted);margin-top:10px;text-align:center" id="bet-note"></div>
+  </div>
+
+  <!-- Refresh -->
+  <div style="height:60px"></div>
+</div>
+
+<div id="refresh-badge">
+  <div class="rb-dot"></div>
+  <span id="rb-text">connecting…</span>
+</div>
+
+<script>
+const EDGE_THRESHOLDS = {
+  IPL:0.06, PSL:0.12, T20_BLAST:0.15, THE_HUNDRED:0.12,
+  CPL:0.15, ILT20:0.15, SA20:0.12, BBL:0.10, MLC:0.20, LPL:0.15, TNPL:0.25, STATE:0.30,
+};
+
+// ── URL param ────────────────────────────────────────────────────────────
+const _matchTitle = new URLSearchParams(location.search).get('title') || '';
+document.title = _matchTitle ? _matchTitle + ' — Dolly' : 'Match Analysis — Dolly';
+
+// ── Fetch + render ────────────────────────────────────────────────────────
+let _lastMid = null;
+
+async function loadMatch() {
+  try {
+    const r = await fetch('/api/match-data?title=' + encodeURIComponent(_matchTitle));
+    if (!r.ok) { showError('Match not found'); return; }
+    const m = await r.json();
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('main').style.display    = 'flex';
+    renderAll(m);
+    document.getElementById('rb-text').textContent = 'Live · ' + new Date().toLocaleTimeString();
+  } catch(e) {
+    document.getElementById('rb-text').textContent = 'error · retry…';
+  }
+}
+
+function showError(msg) {
+  document.getElementById('loading').innerHTML = `<div style="color:var(--red)">${msg}</div><a href="/" class="back-btn" style="margin-top:12px">← Back to dashboard</a>`;
+}
+
+// ── Top nav ───────────────────────────────────────────────────────────────
+function renderNav(m) {
+  const title = m.title || m.name || '—';
+  const league = m.league_detected || m.league || '';
+  const sc = m.scorecard || {};
+  const isLive = sc.score > 0 && sc.over > 0;
+  document.getElementById('nav-title').textContent = title;
+  document.getElementById('nav-league').textContent = league;
+  document.getElementById('nav-live').style.display = isLive ? 'block' : 'none';
+}
+
+// ── Completion detection ──────────────────────────────────────────────────
+function _matchResult(m) {
+  // If the match has no live data yet, treat any stale result text as noise.
+  // (Cricbuzz ID mismatch can scrape a completed match's result onto an upcoming one.)
+  const sc = m.scorecard || {};
+  const hasLiveData = sc.score > 0 || sc.over > 0;
+  const overview = (m.overview || m.status || m.matchStatus || '').toLowerCase().trim();
+  if (!hasLiveData && ['preview', 'upcoming', 'toss', ''].includes(overview)) return '';
+
+  // Also block if no live data at all and no toss yet — match clearly hasn't started.
+  if (!hasLiveData && !sc.toss_winner && !m.liveScore) return '';
+  // Only use dedicated result fields — not overview/status which can be "Preview"
+  const candidates = [m.winner ? (m.winner + ' won') : '', m.result, sc.update]
+    .filter(Boolean);
+  for (const txt of candidates) {
+    const lo = txt.toLowerCase();
+    if (lo.includes(' won') || lo.startsWith('won') || lo.includes('abandon') || lo.includes('no result')) {
+      // Strip any trailing garbage (backslashes, repeated phrases)
+      return txt.split(/[\\|]/)[0].trim();
+    }
+  }
+  return '';
+}
+
+// ── Status bar ────────────────────────────────────────────────────────────
+function renderStatus(m) {
+  const sc   = m.scorecard || {};
+  const proj = m.projection || {};
+  const result = _matchResult(m);
+  let html = '';
+
+  if (result) {
+    html = `🏆 <span style="color:var(--green);font-weight:700">${result}</span>`;
+  } else if (sc.toss_winner) {
+    const ch = (sc.toss_choice || '').toLowerCase() === 'bat' ? 'elected to bat first' : 'elected to bowl first';
+    html += `🪙 <span class="toss-won">${sc.toss_winner}</span> won the toss &amp; ${ch}`;
+  } else if (!proj.toss_known) {
+    html += `⏳ <span style="color:var(--yellow)">Awaiting toss</span> — both batting scenarios shown below`;
+  }
+
+  // Only show sc.update if it isn't stale result text (e.g. "won by 6 wkts" on an upcoming match)
+  const updateLo = (sc.update || '').toLowerCase();
+  const updateIsResult = updateLo.includes(' won') || updateLo.startsWith('won') ||
+                         updateLo.includes('wkt') || updateLo.includes('wicket') ||
+                         updateLo.includes('run') && updateLo.includes('won');
+  if (sc.update && !sc.toss_winner && !result && !updateIsResult) {
+    html = html ? html + ' &nbsp;·&nbsp; ' + sc.update : sc.update;
+  }
+  if (!html) html = `<span style="color:var(--muted)">Pre-match</span>`;
+  document.getElementById('status-bar').innerHTML = html;
+}
+
+// ── Win probability ───────────────────────────────────────────────────────
+function renderWinProb(m) {
+  const proj  = m.projection || {};
+  const parts = (m.title || m.name || '').split(' vs ');
+  const t1    = (parts[0] || '').trim();
+  const t2    = (parts[1] || '').trim();
+  const sc    = m.scorecard || {};
+
+  document.getElementById('wp-t1').textContent = t1;
+  document.getElementById('wp-t2').textContent = t2;
+
+  const f1 = document.getElementById('wp-f1');
+  const f2 = document.getElementById('wp-f2');
+  const p1El = document.getElementById('wp-p1');
+  const p2El = document.getElementById('wp-p2');
+  const ptBlock = document.getElementById('pt-block');
+
+  // ── Completed match: show actual result, not model probability ────────
+  const result = _matchResult(m);
+  if (result) {
+    document.querySelector('#win-card .card-title').textContent = 'Match Result';
+    ptBlock.style.display = 'none';
+    f2.style.flex = 'none';
+    // Determine winner from result text or m.winner field
+    const winnerName = m.winner || '';
+    const t1Won = winnerName
+      ? t1.toLowerCase().split(' ').some(w => w.length > 3 && winnerName.toLowerCase().includes(w))
+      : result.toLowerCase().includes(t1.toLowerCase().split(' ').find(w => w.length > 3) || '~~');
+    f1.style.width = t1Won ? '100%' : '0%';
+    f2.style.width = t1Won ? '0%'   : '100%';
+    p1El.className = 'wp-pct ' + (t1Won ? 'green' : 'muted');
+    p2El.className = 'wp-pct ' + (!t1Won ? 'green' : 'muted');
+    p1El.textContent = t1Won ? 'WON' : '';
+    p2El.textContent = !t1Won ? 'WON' : '';
+    document.getElementById('wp-note').textContent = result;
+    return;
+  }
+
+  const pt = proj.pre_toss;
+  if (!proj.toss_known && pt) {
+    // Pre-toss: show averaged win % across both batting scenarios
+    const avgA = (pt.if_a_bats_win + pt.if_b_bats_win) / 2;
+    const pAvg1 = Math.round(avgA * 100);
+    const pAvg2 = 100 - pAvg1;
+    f1.style.width = pAvg1 + '%';
+    f2.style.flex  = 'none';
+    f2.style.width = pAvg2 + '%';
+    p1El.className = 'wp-pct ' + (pAvg1 >= pAvg2 ? 'green' : 'red');
+    p2El.className = 'wp-pct ' + (pAvg2 > pAvg1 ? 'green' : 'red');
+    p1El.textContent = pAvg1 + '%';
+    p2El.textContent = pAvg2 + '%';
+    document.getElementById('wp-note').textContent = 'Pre-toss estimate — averaged across both batting scenarios';
+
+    // Each cell shows the batting team's own win probability in that scenario
+    const aWin = Math.round(pt.if_a_bats_win * 100);             // TeamA wins when A bats
+    const bWin = Math.round((1 - pt.if_b_bats_win) * 100);       // TeamB wins when B bats
+    const aIsOverallFav = avgA > 0.5;
+    document.getElementById('pt-hdr-a').textContent = 'If ' + pt.team_a + ' bats first';
+    document.getElementById('pt-hdr-b').textContent = 'If ' + pt.team_b + ' bats first';
+    document.getElementById('pt-pct-a').textContent = aWin + '%';
+    document.getElementById('pt-pct-b').textContent = bWin + '%';
+    document.getElementById('pt-sub-a').textContent = 'Proj: ' + pt.proj_if_a_bats + ' · ' + pt.team_a + ' bats';
+    document.getElementById('pt-sub-b').textContent = 'Proj: ' + pt.proj_if_b_bats + ' · ' + pt.team_b + ' bats';
+    document.getElementById('pt-cell-a').className = 'pt-cell' + (aIsOverallFav ? ' winner' : '');
+    document.getElementById('pt-cell-b').className = 'pt-cell' + (!aIsOverallFav ? ' winner' : '');
+    ptBlock.style.display = 'block';
+    _renderWinReasons(proj, m);
+  } else {
+    // Toss known or live
+    f2.style.flex = '';
+    ptBlock.style.display = 'none';
+    const wp1 = proj.win_prob ?? 0.5;
+    const p1  = Math.round(wp1 * 100);
+    const p2  = 100 - p1;
+    f1.style.width = p1 + '%';
+    p1El.className = 'wp-pct ' + (p1 >= p2 ? 'green' : 'red');
+    p2El.className = 'wp-pct ' + (p2 > p1 ? 'green' : 'red');
+    p1El.textContent = p1 + '%';
+    p2El.textContent = p2 + '%';
+
+    const bat = m.batting_team || '';
+    const bowl = m.bowling_team || '';
+    let note = '';
+    if (sc.toss_winner) note = sc.toss_winner + ' won toss · ';
+    if (bat) note += (p1 > p2 ? t1 : t2) + ' favoured';
+    if (proj.chase_rrr > 0) note = 'Chase: ' + proj.runs_needed + ' off ' + proj.balls_left + 'b (RRR ' + proj.chase_rrr.toFixed(1) + ')';
+    document.getElementById('wp-note').textContent = note;
+    _renderWinReasons(proj, m);
+  }
+}
+
+// ── Win probability reasons ───────────────────────────────────────────────
+function _renderWinReasons(proj, m) {
+  const el = document.getElementById('wp-reasons');
+  if (!el) return;
+
+  const adjs = proj.adjustments || [];
+  const ctx  = proj.context || {};
+  const reasons = [];
+
+  const iconMap = {
+    'home': '🏠', 'venue': '🏟', 'dew': '💧', 'chase': '🎯',
+    'wear': '🌿', 'dead rubber': '😴', 'motivation': '🔥', 'absent': '🚑', 'era': '📝'
+  };
+
+  // Pull win-prob adjustments (those with a % value)
+  for (const a of adjs) {
+    const pctMatch = a.match(/([+-]?\d+)%/);
+    if (!pctMatch) continue;
+    const pct = parseInt(pctMatch[1], 10);
+    const lo  = a.toLowerCase();
+    let icon  = '•';
+    for (const [k, v] of Object.entries(iconMap)) { if (lo.includes(k)) { icon = v; break; } }
+    // Strip the raw % value from text so we can show it separately
+    const text = a.replace(/:\s*[+-]?\d+%.*$/i, '').replace(/\(.*?%.*?\)/g, '').trim();
+    const valCls = pct > 0 ? 'pos' : pct < 0 ? 'neg' : 'neu';
+    const valTxt = (pct > 0 ? '+' : '') + pct + '%';
+    reasons.push({ icon, text, valTxt, valCls });
+  }
+
+  // Venue summary pill from context (if not already covered by adjustments)
+  const hasVenuePill = reasons.some(r => r.text.toLowerCase().includes('venue'));
+  if (!hasVenuePill && ctx.venue_avg) {
+    const chasePct = ctx.venue_chase_pct || 50;
+    const chaseDesc = chasePct > 55 ? 'Chase-friendly' : chasePct < 45 ? 'Defend-friendly' : 'Balanced venue';
+    reasons.push({ icon: '🏟', text: `Venue avg ${ctx.venue_avg} · ${chaseDesc}`, valTxt: `Chase: ${chasePct}%`, valCls: chasePct > 55 ? 'pos' : chasePct < 45 ? 'neg' : 'neu' });
+  }
+
+  if (!reasons.length) { el.style.display = 'none'; return; }
+
+  el.style.display = 'flex';
+  el.innerHTML = reasons.map(r =>
+    `<div class="wp-reason"><span class="wp-reason-icon">${r.icon}</span><span class="wp-reason-text">${r.text}</span><span class="wp-reason-val ${r.valCls}">${r.valTxt}</span></div>`
+  ).join('');
+}
+
+// ── Projection ────────────────────────────────────────────────────────────
+function renderProjection(m) {
+  const proj = m.projection;
+  if (!proj || !proj.mid) { document.getElementById('proj-card').style.display = 'none'; return; }
+  document.getElementById('proj-low').textContent  = proj.low;
+  document.getElementById('proj-mid').textContent  = proj.mid;
+  document.getElementById('proj-high').textContent = proj.high;
+  const conf = Math.round((proj.confidence || 0) * 100);
+  const confEl = document.getElementById('proj-conf');
+  confEl.textContent = conf + '%';
+  confEl.style.color = conf >= 70 ? 'var(--green)' : conf >= 55 ? 'var(--accent)' : 'var(--yellow)';
+  const ctx = proj.context || {};
+  document.getElementById('proj-err').textContent    = '±' + (ctx.proj_half_width || 20);
+  document.getElementById('proj-league').textContent = m.league_detected || '';
+  const vName = (proj.venue_name || '').replace(/_/g,' ');
+  document.getElementById('proj-venue').textContent  = vName && vName !== 'unknown' ? '· ' + vName : '';
+}
+
+// ── Live scorecard ────────────────────────────────────────────────────────
+function renderScorecard(m) {
+  const sc   = m.scorecard || {};
+  const proj = m.projection || {};
+  if (!sc.score && !sc.live_score) { document.getElementById('score-card').style.display = 'none'; return; }
+  document.getElementById('score-card').style.display = 'block';
+
+  const score   = sc.score > 0 ? sc.score : '';
+  const wkts    = sc.wickets !== undefined ? sc.wickets : '';
+  const ovs     = sc.over > 0 ? sc.over : '';
+  document.getElementById('sc-score').textContent  = score ? score + '/' + wkts : sc.live_score || '—';
+  document.getElementById('sc-detail').textContent = ovs ? '(' + ovs + ' ov)' : '';
+  document.getElementById('sc-rr').textContent     = sc.run_rate ? 'RR: ' + sc.run_rate : '';
+
+  // Chase progress
+  const chaseBlock = document.getElementById('chase-block');
+  if (proj.runs_needed > 0 && proj.balls_left > 0) {
+    chaseBlock.style.display = 'block';
+    const target = (proj.runs_needed || 0) + (sc.score || 0);
+    const pct = target > 0 ? Math.min(99, Math.round((sc.score / target) * 100)) : 0;
+    document.getElementById('chase-fill').style.width = pct + '%';
+    document.getElementById('chase-need').textContent = proj.runs_needed + ' needed off ' + proj.balls_left + ' balls';
+    document.getElementById('chase-rrr').textContent  = 'RRR: ' + (proj.chase_rrr || 0).toFixed(1);
+  } else {
+    chaseBlock.style.display = 'none';
+  }
+
+  // Batters
+  const b1 = sc.batter1 || {}; const b2 = sc.batter2 || {};
+  let batHtml = '';
+  if (b1.name) batHtml += playerRow(b1.name, b1.runs + '(' + b1.balls + ')', b1.sr ? 'SR ' + b1.sr : '', true);
+  if (b2.name) batHtml += playerRow(b2.name, b2.runs + '(' + b2.balls + ')', b2.sr ? 'SR ' + b2.sr : '');
+  document.getElementById('batters-list').innerHTML = batHtml || '<div style="color:var(--muted);font-size:10px">—</div>';
+
+  // Bowlers
+  const bw1 = sc.bowler1 || {}; const bw2 = sc.bowler2 || {};
+  let bwHtml = '';
+  if (bw1.name) bwHtml += playerRow(bw1.name, (bw1.wkts || 0) + '-' + (bw1.runs || 0) + ' (' + (bw1.overs || '') + 'ov)', bw1.eco ? 'Eco ' + bw1.eco : '', true);
+  if (bw2.name && bw2.eco) bwHtml += playerRow(bw2.name, '', 'Eco ' + bw2.eco);
+  document.getElementById('bowlers-list').innerHTML = bwHtml || '<div style="color:var(--muted);font-size:10px">—</div>';
+}
+
+function playerRow(name, stats, extra, isBold) {
+  return `<div class="player-row">
+    <div>
+      <div class="player-name" style="${isBold?'color:var(--text)':'color:var(--muted)'}">${name}</div>
+      ${extra ? '<div class="player-sr">' + extra + '</div>' : ''}
+    </div>
+    <div class="player-stats">${stats}</div>
+  </div>`;
+}
+
+// ── Ball-by-ball ──────────────────────────────────────────────────────────
+function renderBBB(m) {
+  const sc   = m.scorecard || {};
+  const balls = sc.ball_by_ball || [];
+  const bbbCard = document.getElementById('bbb-card');
+  if (!balls.length) { bbbCard.style.display = 'none'; return; }
+  bbbCard.style.display = 'block';
+
+  // Group by over
+  const overs = {};
+  balls.forEach(b => {
+    const ov = b.over || '?';
+    if (!overs[ov]) overs[ov] = [];
+    overs[ov].push(b);
+  });
+
+  let html = '';
+  Object.entries(overs).forEach(([ov, bls]) => {
+    html += `<div class="bbb-over-group">
+      <div class="bbb-over-num">Ov ${ov}</div>`;
+    bls.forEach(b => {
+      const r = b.runs !== undefined ? b.runs : '?';
+      const isWkt = b.wicket || String(b.commentary||'').toLowerCase().includes('wicket');
+      const isSix  = r == 6;
+      const isFour = r == 4;
+      const isDot  = r == 0 && !isWkt;
+      const cls = isWkt ? 'wkt' : isSix ? 'six' : isFour ? 'four' : isDot ? 'dot' : 'run';
+      const lbl = isWkt ? 'W' : String(r);
+      const tip = (b.commentary || '').replace(/"/g, '&quot;');
+      html += `<div class="ball ${cls}" title="${tip}">${lbl}</div>`;
+    });
+    html += `</div>`;
+  });
+
+  document.getElementById('bbb-content').innerHTML = html;
+}
+
+// ── Projection breakdown ──────────────────────────────────────────────────
+function renderBreakdown(m) {
+  const proj = m.projection || {};
+  const adjs = proj.adjustments || [];
+  const card = document.getElementById('adj-card');
+  if (!adjs.length) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+
+  const iconMap = {'venue':'🏟', 'era':'📝', 'home':'🏠', 'bss':'💪', 'dew':'💧', 'absent':'🚑', 'dead rubber':'😴', 'bowler':'🎳', 'wicket':'🏏', 'pace':'⚡', 'chase':'🎯'};
+  const html = adjs.map(a => {
+    const lower = a.toLowerCase();
+    let icon = '•';
+    for (const [k, v] of Object.entries(iconMap)) { if (lower.includes(k)) { icon = v; break; } }
+    const match = a.match(/([+-]\d+)/);
+    const val   = match ? `<span class="adj-val">${match[1]} runs</span>` : '';
+    const text  = a.replace(/[+-]\d+\s*runs?/i, '').trim();
+    return `<div class="adj-item"><div class="adj-icon">${icon}</div><div class="adj-text">${text}</div>${val}</div>`;
+  }).join('');
+  document.getElementById('adj-list').innerHTML = html;
+}
+
+// ── Model Intelligence ────────────────────────────────────────────────────
+function renderModelIntelligence(m) {
+  const proj = m.projection || {};
+  const ctx  = proj.context;
+  const emptyEl = document.getElementById('mi-empty');
+
+  if (!ctx || Object.keys(ctx).length === 0) { emptyEl.style.display = 'block'; return; }
+  emptyEl.style.display = 'none';
+
+  // Venue profile
+  const venueSection = document.getElementById('mi-venue-section');
+  venueSection.style.display = 'block';
+  const tags = [];
+  if (ctx.pitch_type) tags.push(`<span class="vtag ${ctx.pitch_type.toLowerCase()}">${ctx.pitch_type}</span>`);
+  if (ctx.dew_factor && ctx.dew_factor !== 'NONE') {
+    const cls = ctx.dew_factor === 'HIGH' ? 'high-dew' : '';
+    tags.push(`<span class="vtag ${cls}">Dew: ${ctx.dew_factor}</span>`);
+  }
+  if (ctx.ground_size && ctx.ground_size !== 'STANDARD') {
+    tags.push(`<span class="vtag ${ctx.ground_size.toLowerCase()}">${ctx.ground_size} ground</span>`);
+  }
+  document.getElementById('mi-tags').innerHTML = tags.join('');
+
+  const chaseCol = ctx.venue_chase_pct > 55 ? 'green' : ctx.venue_chase_pct < 45 ? 'red' : 'yellow';
+  document.getElementById('mi-stat-grid').innerHTML = `
+    <div class="stat-box">
+      <div class="stat-label">Avg 1st Innings Score</div>
+      <div class="stat-val blue">${ctx.venue_avg || '—'}</div>
+      <div class="stat-sub">Range: ${ctx.venue_avg_low}–${ctx.venue_avg_high}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Chasing Win %</div>
+      <div class="stat-val ${chaseCol}">${ctx.venue_chase_pct}%</div>
+      <div class="stat-sub">${ctx.venue_chase_pct > 55 ? 'Chase-friendly' : ctx.venue_chase_pct < 45 ? 'Defend-friendly' : 'Balanced'}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Era Adjustment</div>
+      <div class="stat-val ${ctx.era_adj > 0 ? 'green' : ctx.era_adj < 0 ? 'red' : 'yellow'}">${ctx.era_adj >= 0 ? '+' : ''}${ctx.era_adj} runs</div>
+      <div class="stat-sub">Modern scoring offset</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Model Uncertainty</div>
+      <div class="stat-val yellow">±${ctx.proj_half_width}</div>
+      <div class="stat-sub">${ctx.league_matches || '?'} league matches</div>
+    </div>`;
+  document.getElementById('mi-notes').textContent = ctx.venue_notes || '';
+
+  // Phase averages
+  const phaseSection = document.getElementById('mi-phase-section');
+  phaseSection.style.display = 'block';
+  document.getElementById('mi-league').textContent = proj.league || m.league_detected || '';
+  const livePP  = ctx.live_pp_runs  > 0;
+  const liveMid = ctx.live_mid_runs > 0;
+  document.getElementById('mi-phases').innerHTML = `
+    <div class="phase-box ${livePP ? 'phase-live' : ''}">
+      <div class="phase-label">Powerplay</div>
+      <div class="phase-val">${livePP ? ctx.live_pp_runs : ctx.phase_pp}</div>
+      <div class="phase-overs">Ov 1–6${livePP ? ' · ' + ctx.live_pp_wkts + ' wkt' + (ctx.live_pp_wkts !== 1 ? 's' : '') + ' actual' : ' · league avg'}</div>
+    </div>
+    <div class="phase-box ${liveMid ? 'phase-live' : ''}">
+      <div class="phase-label">Middle</div>
+      <div class="phase-val">${liveMid ? ctx.live_mid_runs : ctx.phase_middle}</div>
+      <div class="phase-overs">Ov 7–15${liveMid ? ' · ' + ctx.live_mid_wkts + ' wkt' + (ctx.live_mid_wkts !== 1 ? 's' : '') + ' actual' : ' · league avg'}</div>
+    </div>
+    <div class="phase-box">
+      <div class="phase-label">Death</div>
+      <div class="phase-val">${ctx.phase_death}</div>
+      <div class="phase-overs">Ov 16–20 · league avg</div>
+    </div>`;
+
+  // Home advantage
+  const haSection = document.getElementById('mi-ha-section');
+  if (!ctx.home_team) { haSection.style.display = 'none'; return; }
+  haSection.style.display = 'block';
+
+  const rows = [];
+  if (ctx.batting_is_home && ctx.home_bat_g) {
+    const adj = ctx.home_bat_pct - 50;
+    const cls = adj > 0 ? 'ha-pos' : adj < 0 ? 'ha-neg' : '';
+    rows.push(`<tr>
+      <td><b>${ctx.home_team}</b> batting first at home</td>
+      <td><span class="ha-old">+${ctx.old_home_adv_pct}%</span></td>
+      <td class="${cls}">${adj >= 0 ? '+' : ''}${adj}% <span style="color:var(--muted);font-size:10px">(${ctx.home_bat_w}/${ctx.home_bat_g} = ${ctx.home_bat_pct}%)</span></td>
+      <td style="color:var(--accent);font-weight:700">${Math.round((proj.win_prob||0.5)*100)}% win prob</td>
+    </tr>`);
+  } else if (ctx.bowling_is_home && ctx.home_chase_g) {
+    const adj = 50 - ctx.home_chase_pct;
+    const cls = adj > 0 ? 'ha-pos' : adj < 0 ? 'ha-neg' : '';
+    rows.push(`<tr>
+      <td><b>${ctx.home_team}</b> chasing at home</td>
+      <td><span class="ha-old">+${ctx.old_home_adv_pct}%</span></td>
+      <td class="${cls}">${adj >= 0 ? '+' : ''}${adj}% bat-first <span style="color:var(--muted);font-size:10px">(${ctx.home_chase_w}/${ctx.home_chase_g} = ${ctx.home_chase_pct}%)</span></td>
+      <td style="color:var(--accent);font-weight:700">${Math.round((proj.win_prob||0.5)*100)}% win prob</td>
+    </tr>`);
+  } else if (ctx.home_overall_pct != null) {
+    const adj = ctx.home_overall_pct - 50;
+    const cls = adj > 0 ? 'ha-pos' : adj < 0 ? 'ha-neg' : '';
+    rows.push(`<tr>
+      <td><b>${ctx.home_team}</b> overall at home</td>
+      <td><span class="ha-old">+${ctx.old_home_adv_pct}%</span></td>
+      <td class="${cls}">${adj >= 0 ? '+' : ''}${adj.toFixed(1)}% <span style="color:var(--muted);font-size:10px">(${ctx.home_overall_pct}% home)</span></td>
+      <td>—</td>
+    </tr>`);
+  }
+
+  // Pre-toss: show both scenarios in the table
+  if (!proj.toss_known && proj.pre_toss) {
+    const pt = proj.pre_toss;
+    const a = Math.round(pt.if_a_bats_win * 100);
+    const b = Math.round(pt.if_b_bats_win * 100);
+    rows.push(`<tr style="background:rgba(88,166,255,.04)">
+      <td colspan="4" style="font-size:10px;color:var(--muted);font-style:italic;text-align:center;padding:8px">
+        ⏳ Toss pending — If ${pt.team_a} bats: <b style="color:var(--green)">${a}%</b> win · If ${pt.team_b} bats: <b style="color:var(--green)">${b}%</b> win
+      </td>
+    </tr>`);
+  }
+
+  document.getElementById('mi-ha-body').innerHTML = rows.join('');
+  document.getElementById('mi-toss-note').textContent = (!m.tossWinner && !m.battingFirst) ? '⚠ Toss unknown — projection assumes ' + (m.batting_team || 'Team A') + ' bats first.' : '';
+  document.getElementById('mi-sample').textContent = ctx.league_matches ? 'Based on ' + ctx.league_matches + ' ' + (m.league_detected || '') + ' matches (2023–2026)' : '';
+}
+
+// ── Betting signals ───────────────────────────────────────────────────────
+function renderBetting(m) {
+  const proj = m.projection || {};
+  if (!proj.mid) { document.getElementById('bet-card').style.display = 'none'; return; }
+  document.getElementById('bet-card').style.display = 'block';
+  document.getElementById('bet-league').textContent = '· ' + (m.league_detected || '');
+
+  const thresh = EDGE_THRESHOLDS[m.league_detected || ''] || 0.10;
+  const over   = Math.floor(proj.mid / (1 + thresh));
+  const under  = Math.ceil(proj.mid / (1 - thresh));
+  const noZone = over + ' — ' + under;
+
+  document.getElementById('bet-signals').innerHTML = `
+    <div class="sig-box bet">
+      <div class="sig-dir bet">Bet Over ↑</div>
+      <div class="sig-line">≤ ${over}</div>
+      <div class="sig-sub">Line at or below this</div>
+    </div>
+    <div class="sig-box pass">
+      <div class="sig-dir pass">No Edge</div>
+      <div class="sig-line" style="font-size:14px;color:var(--muted)">${noZone}</div>
+      <div class="sig-sub">Skip this range</div>
+    </div>
+    <div class="sig-box lay">
+      <div class="sig-dir lay">Bet Under ↓</div>
+      <div class="sig-line">≥ ${under}</div>
+      <div class="sig-sub">Line at or above this</div>
+    </div>`;
+
+  document.getElementById('bet-note').textContent = `Edge threshold: ${Math.round(thresh * 100)}% for ${m.league_detected || 'this league'}. Model mid: ${proj.mid}. Enter your exchange line to calculate exact stake.`;
+}
+
+// ── Master render ─────────────────────────────────────────────────────────
+function renderAll(m) {
+  renderNav(m);
+  renderStatus(m);
+  renderWinProb(m);
+  renderProjection(m);
+  renderScorecard(m);
+  renderBBB(m);
+  renderBreakdown(m);
+  renderModelIntelligence(m);
+  renderBetting(m);
+}
+
+// ── Auto-refresh via polling ──────────────────────────────────────────────
+loadMatch();
+setInterval(loadMatch, 8000);
+</script>
+</body>
+</html>

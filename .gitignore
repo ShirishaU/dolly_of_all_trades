@@ -1,0 +1,55 @@
+# ── Python ────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+*.so
+
+# ── Virtual environments ──────────────────────────────────────────────────
+venv/
+env/
+.venv/
+.env/
+
+# ── Environment / secrets ─────────────────────────────────────────────────
+.env
+*.env
+secrets.py
+.secrets/
+
+# ── Logs ──────────────────────────────────────────────────────────────────
+logs/*.log
+logs/
+
+# ── Database / local state ────────────────────────────────────────────────
+database/trades.db            # personal trade history — never commit
+database/live_state.json      # ephemeral live state
+database/seen_matches.json    # ephemeral match tracker
+database/cricsheet_cache/     # 30MB zip files — too large for git
+
+# ── OS / IDE ──────────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ── Claude / tool artefacts ───────────────────────────────────────────────
+.claude/
+
+# ── Word docs / binaries ─────────────────────────────────────────────────
+*.docx
+*.pdf
+*.xlsx
+
+# ── Jupyter ───────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb

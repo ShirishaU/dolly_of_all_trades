@@ -1,0 +1,415 @@
+"""
+Cricket live data client — connects to the local cricbuzz-live-master server.
+Fetches live scores, match lists, and populates MatchData for the prediction engine.
+
+Start the server first:
+    cd ~/PyCharmMiscProject/cricbuzz-live-master && npm start
+
+Then run the prediction loop:
+    python3 live_trader.py
+"""
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Optional, List
+
+import requests
+
+SERVER_URL = "http://localhost:8000"
+REQUEST_TIMEOUT = 5
+
+# Poll interval in seconds — every 30s is one ball every ~2 deliveries, fine for in-play
+POLL_INTERVAL = 30
+
+# Leagues we trade — mapped from Cricbuzz series name keywords
+LEAGUE_KEYWORDS = {
+    "IPL":         ["indian premier league", "ipl"],
+    "PSL":         ["pakistan super league", "psl"],
+    "T20_BLAST":   ["vitality blast", "t20 blast"],
+    "THE_HUNDRED": ["the hundred"],
+    "CPL":         ["caribbean premier league", "cpl"],
+    "ILT20":       ["ilt20", "international league t20"],
+    "SA20":        ["sa20"],
+    "BBL":         ["big bash league", "bbl"],
+    "MLC":         ["major league cricket", "mlc"],
+    "TNPL":        ["tnpl", "tamil nadu premier league"],
+}
+
+# Venue name fragments → venue_key in our database
+VENUE_KEYWORD_MAP = {
+    "chinnaswamy":     "chinnaswamy",
+    "m. chinnaswamy":  "chinnaswamy",
+    "arun jaitley":    "arun_jaitley",
+    "wankhede":        "wankhede",
+    "eden gardens":    "eden_gardens",
+    "ekana":           "ekana",
+    "sawai mansingh":  "sawai_mansingh",
+    "narendra modi":   "narendra_modi",
+    "chidambaram":     "ma_chidambaram",
+    "chepauk":         "ma_chidambaram",
+    "mullanpur":       "mullanpur",
+    "himachal":        "himachal",
+    "dharamsala":      "himachal",
+    "barsapara":       "barsapara",
+    "rajiv gandhi":    "rajiv_gandhi",
+    "uppal":           "rajiv_gandhi",
+    "national stadium": "national_stadium_karachi",
+    "gaddafi":         "gaddafi_lahore",
+    "rawalpindi":      "rawalpindi",
+    "multan":          "multan_stadium",
+    "edgbaston":       "edgbaston",
+    "old trafford":    "old_trafford",
+    "the oval":        "the_oval",
+    "lord's":          "lords",
+    "lords":           "lords",
+    "headingley":      "headingley",
+    "trent bridge":    "trent_bridge",
+    "sophia gardens":  "sophia_gardens",
+    "utilita":         "utilita_bowl",
+    "grace road":      "grace_road",
+    "brian lara":      "brian_lara",
+    "kensington":      "kensington_oval",
+    "providence":      "providence",
+    "sabina":          "sabina_park",
+    "darren sammy":    "darren_sammy",
+    "dubai":           "dubai_international",
+    "sharjah":         "sharjah",
+    "abu dhabi":       "zayed_abu_dhabi",
+    "zayed":           "zayed_abu_dhabi",
+    "newlands":        "newlands",
+    "wanderers":       "wanderers",
+    "kingsmead":       "kingsmead",
+    "st george":       "st_georges",
+    "supersport":      "supersport_park",
+    "diamond oval":    "diamond_oval",
+    "mcg":             "mcg",
+    "scg":             "scg",
+    "gabba":           "gabba",
+    "perth":           "perth_stadium",
+    "adelaide":        "adelaide_oval",
+    "manuka":          "manuka_oval",
+    "marvel":          "marvel_stadium",
+    "metricon":        "metricon_stadium",
+    "grand prairie":   "grand_prairie",
+    "church street":   "church_street_park",
+    "broward":         "central_broward",
+}
+
+# Team name (lowercase substring) → home venue_key
+# Used as fallback when the API doesn't return a venue field
+TEAM_HOME_VENUE = {
+    # IPL
+    "mumbai indians":               "wankhede",
+    "sunrisers hyderabad":          "rajiv_gandhi",
+    "chennai super kings":          "chepauk",
+    "royal challengers":            "chinnaswamy",
+    "kolkata knight riders":        "eden_gardens",
+    "delhi capitals":               "feroz_shah_kotla",
+    "rajasthan royals":             "sawai_mansingh",
+    "punjab kings":                 "mullanpur",
+    "lucknow super giants":         "ekana",
+    "gujarat titans":               "narendra_modi",
+    # PSL
+    "multan sultans":               "multan",
+    "lahore qalandars":             "gaddafi",
+    "karachi kings":                "karachi_nsc",
+    "quetta gladiators":            "rawalpindi",
+    "peshawar zalmi":               "rawalpindi",
+    "islamabad united":             "rawalpindi",
+    # BBL
+    "sydney sixers":                "scg",
+    "sydney thunder":               "sydney_showground",
+    "melbourne stars":              "mcg",
+    "melbourne renegades":          "docklands",
+    "brisbane heat":                "gabba",
+    "perth scorchers":              "optus_perth",
+    "hobart hurricanes":            "bellerive",
+    "adelaide strikers":            "adelaide_oval",
+    # SA20
+    "mi cape town":                 "newlands",
+    "paarl royals":                 "boland_park",
+    "durban":                       "kingsmead",
+    "johannesburg super kings":     "wanderers",
+    "pretoria capitals":            "supersport_centurion",
+    "sunrisers eastern cape":       "st_georges",
+    # ILT20
+    "desert vipers":                "dubai_international",
+    "mi emirates":                  "dubai_international",
+    "gulf giants":                  "dubai_international",
+    "sharjah warriors":             "sharjah",
+    "abu dhabi knight riders":      "zayed_abu_dhabi",
+    # CPL
+    "trinbago knight riders":       "queens_park_oval",
+    "guyana amazon warriors":       "providence",
+    "barbados royals":              "kensington_oval",
+    "jamaica tallawahs":            "sabina_park",
+    "st kitts":                     "warner_park",
+    "st lucia kings":               "darren_sammy",
+    "antigua":                      "sir_vivian_richards",
+    # MLC
+    "texas super kings":            "grand_prairie",
+    "los angeles knight riders":    "grand_prairie",
+    "mi new york":                  "central_broward",
+    "washington freedom":           "church_street_park",
+    "san francisco unicorns":       "oakland_coliseum",
+    "seattle orcas":                "central_broward",
+}
+
+
+def _detect_home_venue(batting_team: str, bowling_team: str) -> str:
+    """Look up the home team's venue when the API returns no venue field."""
+    bt = batting_team.lower()
+    bl = bowling_team.lower()
+    for name, key in TEAM_HOME_VENUE.items():
+        if name in bt:
+            return key
+    for name, key in TEAM_HOME_VENUE.items():
+        if name in bl:
+            return key
+    return "unknown"
+
+
+@dataclass
+class LiveMatchInfo:
+    """Structured live match data from cricbuzz-live-master."""
+    match_id: str
+    title: str
+    league: str
+    venue_key: str
+    team1: str
+    team2: str
+    batting_team: str
+    bowling_team: str
+    live_score: str          # e.g. "SRH 145/3 (14.2)"
+    current_score: int
+    current_wickets: int
+    current_over: float
+    run_rate: float
+    update_text: str         # e.g. "SRH need 45 runs in 34 balls"
+    batter1_name: str
+    batter1_runs: int
+    batter1_balls: int
+    batter1_sr: float
+    batter2_name: str
+    batter2_runs: int
+    batter2_balls: int
+    batter2_sr: float
+    bowler1_name: str
+    bowler1_overs: float
+    bowler1_runs: int
+    bowler1_wickets: int
+    bowler1_economy: float
+    bowler2_name: str
+    bowler2_economy: float
+    is_live: bool = True
+    raw: dict = field(default_factory=dict)
+
+
+def _get(endpoint: str) -> Optional[dict]:
+    try:
+        r = requests.get(f"{SERVER_URL}{endpoint}", timeout=REQUEST_TIMEOUT)
+        if r.status_code == 200:
+            return r.json()
+    except requests.exceptions.ConnectionError:
+        print(f"  [cricket] Cannot connect to local server at {SERVER_URL}")
+        print(f"  [cricket] Start it with: cd ~/PyCharmMiscProject/cricbuzz-live-master && npm start")
+    except Exception as e:
+        print(f"  [cricket] Error calling {endpoint}: {e}")
+    return None
+
+
+def _detect_league(title: str) -> str:
+    title_lower = title.lower()
+    for league, keywords in LEAGUE_KEYWORDS.items():
+        if any(kw in title_lower for kw in keywords):
+            return league
+    return "UNKNOWN"
+
+
+def _detect_venue(title: str) -> str:
+    title_lower = title.lower()
+    for fragment, key in VENUE_KEYWORD_MAP.items():
+        if fragment in title_lower:
+            return key
+    return "unknown"
+
+
+def _parse_score(score_str: str) -> tuple[int, int, float]:
+    """Parse '145/3 (14.2)' → (145, 3, 14.2)"""
+    try:
+        score_str = score_str.strip()
+        # e.g. "SRH 145/3 (14.2)" or "145/3 (14.2)"
+        m = re.search(r'(\d+)/(\d+)\s*\((\d+\.?\d*)\)', score_str)
+        if m:
+            return int(m.group(1)), int(m.group(2)), float(m.group(3))
+        # All out: "145 (18.4)"
+        m2 = re.search(r'(\d+)\s*\((\d+\.?\d*)\)', score_str)
+        if m2:
+            return int(m2.group(1)), 10, float(m2.group(2))
+    except Exception:
+        pass
+    return 0, 0, 0.0
+
+
+def _safe_float(val) -> float:
+    try:
+        return float(str(val).replace("*", "").strip())
+    except (ValueError, TypeError):
+        return 0.0
+
+
+def _safe_int(val) -> int:
+    try:
+        cleaned = re.sub(r'[^\d]', '', str(val))
+        return int(cleaned) if cleaned else 0
+    except (ValueError, TypeError):
+        return 0
+
+
+def _extract_teams_from_title(title: str) -> tuple[str, str]:
+    """'SRH vs MI - IPL 2026' → ('SRH', 'MI')"""
+    m = re.match(r'^(.+?)\s+vs\s+(.+?)[\s,\-]', title, re.IGNORECASE)
+    if m:
+        return m.group(1).strip(), m.group(2).strip()
+    return "Team1", "Team2"
+
+
+def _determine_batting_team(score_str: str, team1: str, team2: str) -> tuple[str, str]:
+    """Determine which team is currently batting from score string."""
+    score_lower = score_str.lower()
+    if team1.lower() in score_lower:
+        return team1, team2
+    if team2.lower() in score_lower:
+        return team2, team1
+    return team1, team2
+
+
+def parse_match_score(match_id: str, raw: dict) -> Optional[LiveMatchInfo]:
+    """Convert raw API response into a structured LiveMatchInfo."""
+    data = raw.get("data", {})
+    if not data:
+        return None
+
+    title = data.get("title", "")
+    live_score = data.get("liveScore", "")
+    update = data.get("update", "")
+    run_rate = _safe_float(data.get("runRate", 0))
+
+    league = _detect_league(title)
+    venue_key = _detect_venue(title)
+    team1, team2 = _extract_teams_from_title(title)
+    batting_team, bowling_team = _determine_batting_team(live_score, team1, team2)
+
+    runs, wickets, overs = _parse_score(live_score)
+
+    # Batters
+    b1_name = data.get("batsmanOne", "")
+    b1_runs = _safe_int(data.get("batsmanOneRun", 0))
+    b1_balls_str = str(data.get("batsmanOneBall", "0")).replace("(","").replace(")","")
+    b1_balls = _safe_int(b1_balls_str)
+    b1_sr = _safe_float(data.get("batsmanOneSR", 0))
+
+    b2_name = data.get("batsmanTwo", "")
+    b2_runs = _safe_int(data.get("batsmanTwoRun", 0))
+    b2_balls_str = str(data.get("batsmanTwoBall", "0")).replace("(","").replace(")","")
+    b2_balls = _safe_int(b2_balls_str)
+    b2_sr = _safe_float(data.get("batsmanTwoSR", 0))
+
+    # Bowlers
+    bl1_name = data.get("bowlerOne", "")
+    bl1_overs = _safe_float(data.get("bowlerOneOver", 0))
+    bl1_runs = _safe_int(data.get("bowlerOneRun", 0))
+    bl1_wkts = _safe_int(data.get("bowlerOneWickets", 0))
+    bl1_eco = _safe_float(data.get("bowlerOneEconomy", 0))
+    bl2_name = data.get("bowlerTwo", "")
+    bl2_eco = _safe_float(data.get("bowlerTwoEconomy", 0))
+
+    return LiveMatchInfo(
+        match_id=match_id,
+        title=title,
+        league=league,
+        venue_key=venue_key,
+        team1=team1,
+        team2=team2,
+        batting_team=batting_team,
+        bowling_team=bowling_team,
+        live_score=live_score,
+        current_score=runs,
+        current_wickets=wickets,
+        current_over=overs,
+        run_rate=run_rate,
+        update_text=update,
+        batter1_name=b1_name, batter1_runs=b1_runs, batter1_balls=b1_balls, batter1_sr=b1_sr,
+        batter2_name=b2_name, batter2_runs=b2_runs, batter2_balls=b2_balls, batter2_sr=b2_sr,
+        bowler1_name=bl1_name, bowler1_overs=bl1_overs, bowler1_runs=bl1_runs,
+        bowler1_wickets=bl1_wkts, bowler1_economy=bl1_eco,
+        bowler2_name=bl2_name, bowler2_economy=bl2_eco,
+        raw=raw,
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Public API
+# ─────────────────────────────────────────────────────────────────────────────
+
+def get_live_matches() -> List[dict]:
+    """Returns list of live match stubs from the local server."""
+    resp = _get("/v1/matches/live")
+    if resp:
+        return resp.get("data", {}).get("matches", [])
+    return []
+
+
+def get_recent_matches() -> List[dict]:
+    resp = _get("/v1/matches/recent")
+    if resp:
+        return resp.get("data", {}).get("matches", [])
+    return []
+
+
+def get_upcoming_matches() -> List[dict]:
+    resp = _get("/v1/matches/upcoming")
+    if resp:
+        return resp.get("data", {}).get("matches", [])
+    return []
+
+
+def get_match_score(match_id: str) -> Optional[LiveMatchInfo]:
+    """Fetch full live score for a specific match and parse it."""
+    resp = _get(f"/v1/score/{match_id}")
+    if resp and resp.get("code") == 200:
+        return parse_match_score(match_id, resp)
+    return None
+
+
+def is_server_running() -> bool:
+    try:
+        r = requests.get(f"{SERVER_URL}/health", timeout=2)
+        return r.status_code == 200
+    except Exception:
+        return False
+
+
+def to_match_data(info: LiveMatchInfo):
+    """Convert a LiveMatchInfo into a MatchData object for the projection engine."""
+    from models.projection_engine import MatchData
+    # Pick highest SR batter at crease for live projection
+    batter_sr = max(info.batter1_sr, info.batter2_sr)
+    bowler_eco = info.bowler1_economy if info.bowler1_economy > 0 else info.bowler2_economy
+
+    return MatchData(
+        league=info.league,
+        venue_key=info.venue_key,
+        batting_team=info.batting_team,
+        bowling_team=info.bowling_team,
+        batting_xi=[info.batter1_name, info.batter2_name],
+        bowling_xi=[info.bowler1_name, info.bowler2_name],
+        absent_players=[],
+        is_night_game=True,   # can be refined with match time
+        batting_team_bss="AVERAGE",
+        current_score=info.current_score,
+        current_wickets=info.current_wickets,
+        current_over=info.current_over,
+        current_batter_sr=batter_sr,
+        current_bowler_economy=bowler_eco,
+    )

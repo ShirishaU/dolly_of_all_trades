@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Backtest — Dolly Analytics</title>
+<style>
+  :root {
+    --bg:#0d0d0f; --surface:#141417; --card-bg:#18181c; --border:#2a2a30;
+    --fg:#e8e8ec; --muted:#555; --green:#00d464; --red:#ff4757;
+    --yellow:#ffd32a; --accent:#00d464; --blue:#7b8cde; --orange:#ff9f43;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--fg); font-family:'SF Mono','Fira Code',monospace; font-size:13px; }
+
+  .nav { display:flex; align-items:center; gap:20px; padding:12px 24px; border-bottom:1px solid var(--border); background:var(--surface); }
+  .nav-brand { font-size:15px; font-weight:700; color:var(--accent); letter-spacing:1px; margin-right:8px; }
+  .nav-brand span { color:var(--fg); }
+  .nav a { color:var(--muted); text-decoration:none; font-size:12px; letter-spacing:.5px; padding:4px 10px; border-radius:5px; }
+  .nav a:hover { color:var(--fg); }
+  .nav a.active { color:var(--accent); background:rgba(0,212,100,.1); }
+
+  .controls { display:flex; align-items:center; gap:14px; padding:16px 24px; border-bottom:1px solid var(--border); background:var(--surface); }
+  .controls h1 { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--muted); flex:1; }
+  .btn { padding:7px 18px; border-radius:6px; border:none; cursor:pointer; font-family:inherit; font-size:12px; font-weight:700; letter-spacing:.5px; }
+  .btn-run { background:var(--accent); color:#000; }
+  .btn-run:hover { opacity:.85; }
+  .btn-run:disabled { opacity:.4; cursor:default; }
+  .max-input { background:var(--card-bg); border:1px solid var(--border); color:var(--fg); padding:6px 10px; border-radius:6px; font-family:inherit; font-size:12px; width:70px; }
+  .status-msg { font-size:11px; color:var(--yellow); }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .7s linear infinite; vertical-align:middle; margin-right:6px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* GRID LAYOUT */
+  .page { padding:20px 24px; display:flex; flex-direction:column; gap:20px; }
+  .row { display:grid; gap:16px; }
+  .row-5 { grid-template-columns:repeat(5,1fr); }
+  .row-3 { grid-template-columns:repeat(3,1fr); }
+  .row-2 { grid-template-columns:1fr 1fr; }
+  .row-2-1 { grid-template-columns:2fr 1fr; }
+
+  /* CARDS */
+  .card { background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:18px; }
+  .card-title { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+  .card-title .badge { font-size:9px; padding:2px 7px; border-radius:10px; background:rgba(0,212,100,.12); color:var(--accent); }
+
+  /* STAT CARDS */
+  .stat-label { font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:6px; }
+  .stat-value { font-size:28px; font-weight:700; line-height:1; }
+  .stat-sub { font-size:10px; color:var(--muted); margin-top:6px; }
+  .green { color:var(--green); } .red { color:var(--red); }
+  .yellow { color:var(--yellow); } .blue { color:var(--blue); } .orange { color:var(--orange); }
+
+  /* VERDICT BANNER */
+  .verdict { border-radius:10px; padding:16px 20px; display:flex; align-items:flex-start; gap:14px; }
+  .verdict.warn { background:rgba(255,211,42,.06); border:1px solid rgba(255,211,42,.2); }
+  .verdict.good { background:rgba(0,212,100,.06); border:1px solid rgba(0,212,100,.2); }
+  .verdict.info { background:rgba(123,140,222,.06); border:1px solid rgba(123,140,222,.2); }
+  .verdict-icon { font-size:24px; flex-shrink:0; }
+  .verdict-title { font-size:13px; font-weight:700; margin-bottom:4px; }
+  .verdict-body { font-size:11px; color:var(--muted); line-height:1.7; }
+  .verdict-body strong { color:var(--fg); }
+
+  /* ACCURACY BANDS */
+  .bands-grid { display:flex; flex-direction:column; gap:10px; }
+  .band-row { display:grid; grid-template-columns:100px 1fr 50px; align-items:center; gap:10px; }
+  .band-label { font-size:11px; color:var(--muted); }
+  .band-track { height:22px; background:rgba(255,255,255,.04); border-radius:4px; overflow:hidden; }
+  .band-fill { height:100%; border-radius:4px; display:flex; align-items:center; padding-left:8px; font-size:10px; font-weight:700; color:#000; transition:width .6s ease; }
+  .band-pct { font-size:12px; font-weight:700; text-align:right; }
+
+  /* VENUE TABLE */
+  .vtable { width:100%; border-collapse:collapse; }
+  .vtable th { font-size:10px; text-transform:uppercase; letter-spacing:.8px; color:var(--muted); padding:6px 10px; text-align:left; border-bottom:1px solid var(--border); }
+  .vtable td { padding:9px 10px; border-bottom:1px solid rgba(42,42,48,.5); font-size:12px; }
+  .vtable tr:hover td { background:rgba(255,255,255,.02); }
+  .pill { display:inline-block; padding:2px 8px; border-radius:3px; font-size:10px; font-weight:700; }
+  .pill-ipl { background:#1e2412; color:#a3d44e; }
+  .pill-psl { background:#121e2a; color:#4eaad4; }
+  .pill-t20 { background:#1e1e2a; color:#7b8cde; }
+  .pill-def { background:#1e1e1e; color:#888; }
+  .verdict-pill { padding:3px 8px; border-radius:3px; font-size:10px; font-weight:700; }
+  .vp-over { background:rgba(255,211,42,.12); color:var(--yellow); }
+  .vp-under { background:rgba(123,140,222,.12); color:var(--blue); }
+  .vp-ok { background:rgba(0,212,100,.12); color:var(--green); }
+
+  /* ERROR CHART */
+  .echart { display:flex; flex-direction:column; gap:7px; }
+  .ebar { display:grid; grid-template-columns:150px 1fr 55px; align-items:center; gap:10px; }
+  .ebar-label { font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ebar-track { height:20px; background:rgba(255,255,255,.04); border-radius:3px; overflow:hidden; display:flex; }
+  .ebar-neg { background:var(--blue); height:100%; border-radius:3px; margin-left:auto; }
+  .ebar-pos { background:var(--yellow); height:100%; border-radius:3px; }
+  .ebar-val { font-size:11px; font-weight:700; text-align:right; }
+
+  /* RECOMMENDATIONS */
+  .recs { display:flex; flex-direction:column; gap:10px; }
+  .rec { display:grid; grid-template-columns:28px 1fr; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:7px; background:rgba(255,255,255,.025); border:1px solid var(--border); }
+  .rec-num { width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; flex-shrink:0; }
+  .rec-num.urgent { background:rgba(255,71,87,.2); color:var(--red); border:1px solid rgba(255,71,87,.3); }
+  .rec-num.warn { background:rgba(255,211,42,.2); color:var(--yellow); border:1px solid rgba(255,211,42,.3); }
+  .rec-num.ok { background:rgba(0,212,100,.2); color:var(--green); border:1px solid rgba(0,212,100,.3); }
+  .rec-title { font-size:12px; font-weight:700; margin-bottom:3px; }
+  .rec-body { font-size:11px; color:var(--muted); line-height:1.6; }
+
+  /* RESULTS TABLE */
+  .rtable { width:100%; border-collapse:collapse; }
+  .rtable th { font-size:10px; text-transform:uppercase; letter-spacing:.8px; color:var(--muted); padding:7px 10px; text-align:left; border-bottom:1px solid var(--border); white-space:nowrap; }
+  .rtable td { padding:10px 10px; border-bottom:1px solid rgba(42,42,48,.5); }
+  .rtable tr:hover td { background:rgba(255,255,255,.02); }
+  .tradeable-yes { color:var(--green); font-weight:700; }
+  .tradeable-no  { color:var(--red); }
+  .tradeable-warn { color:var(--yellow); }
+
+  /* MARKET SIM */
+  .sim-row { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid rgba(42,42,48,.5); }
+  .sim-row:last-child { border-bottom:none; }
+  .sim-label { font-size:11px; color:var(--muted); }
+  .sim-val { font-size:13px; font-weight:700; }
+
+  .empty { text-align:center; color:var(--muted); padding:80px; font-size:13px; line-height:2; }
+  @media (max-width:1200px) { .row-5{grid-template-columns:repeat(3,1fr);} .row-3{grid-template-columns:1fr 1fr;} .row-2,.row-2-1{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-brand">DOLLY span>ANALYTICS</span></div>
+  <a href="/">Dashboard</a>
+  <a href="/backtest" class="active">Backtest</a>
+</div>
+
+<div class="controls">
+  <h1>Projection Engine Backtest — Cricsheet Historical Data</h1>
+  <label style="font-size:11px;color:var(--muted)">Years</label>
+  <select id="years-input" class="max-input" style="width:70px">
+    <option value="1">1 yr</option>
+    <option value="2">2 yrs</option>
+    <option value="3" selected>3 yrs</option>
+    <option value="5">5 yrs</option>
+  </select>
+  <label style="font-size:11px;color:var(--muted)">League</label>
+  <select id="league-input" class="max-input" style="width:110px">
+    <option value="">All</option>
+    <option value="IPL">IPL</option>
+    <option value="PSL">PSL</option>
+    <option value="T20_BLAST">T20 Blast</option>
+    <option value="BBL">BBL</option>
+    <option value="CPL">CPL</option>
+    <option value="ILT20">ILT20</option>
+    <option value="SA20">SA20</option>
+  </select>
+  <label style="font-size:11px;color:var(--muted)">Max</label>
+  <input id="max-input" class="max-input" type="number" value="500" min="50" max="2000"/>
+  <button class="btn" style="background:var(--border);color:var(--muted)" onclick="downloadData()">⬇ Refresh Data</button>
+  <button class="btn btn-run" id="run-btn" onclick="runBacktest()">▶ Run Backtest</button>
+  <span class="status-msg" id="status-msg"></span>
+</div>
+
+<div id="results-page" style="display:none">
+<div class="page">
+
+  <!-- ROW 1: KPI cards -->
+  <div class="row row-5" id="kpi-row"></div>
+
+  <!-- ROW 2: Verdict + Accuracy Bands -->
+  <div class="row row-2">
+    <div id="verdict-panel"></div>
+    <div class="card">
+      <div class="card-title">Accuracy Bands <span class="badge">How close was the model?</span></div>
+      <div class="bands-grid" id="bands-grid"></div>
+    </div>
+  </div>
+
+  <!-- ROW 3: Error chart + Market simulation -->
+  <div class="row row-2">
+    <div class="card">
+      <div class="card-title">Error Per Match <span class="badge">+ = model underestimated</span></div>
+      <div class="echart" id="error-chart"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Market Simulation <span class="badge">If proj_mid = market line</span></div>
+      <div id="market-sim"></div>
+    </div>
+  </div>
+
+  <!-- ROW 4: League breakdown + Recommendations -->
+  <div class="row row-2">
+    <div class="card">
+      <div class="card-title">By League <span class="badge">1297 matches</span></div>
+      <div style="overflow-x:auto"><table class="vtable" id="league-table">
+        <thead><tr><th>League</th><th>Matches</th><th>MAE</th><th>Bias</th><th>In Band</th><th>±20 runs</th></tr></thead>
+        <tbody id="league-body"></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Actionable Recommendations</div>
+      <div class="recs" id="recs"></div>
+    </div>
+  </div>
+
+  <!-- ROW 5: Full results table -->
+  <div class="card">
+    <div class="card-title">Full Match Results</div>
+    <div style="overflow-x:auto"><table class="rtable" id="results-table">
+      <thead><tr>
+        <th>#</th><th>Match</th><th>League</th><th>Venue</th>
+        <th>Actual</th><th>Proj Range</th><th>Error</th><th>In Range</th><th>Tradeable?</th>
+      </tr></thead>
+      <tbody id="results-body"></tbody>
+    </table></div>
+  </div>
+
+</div>
+</div>
+
+<div id="empty-state" class="empty">
+  Configure the number of matches above and click <strong style="color:var(--fg)">Run Backtest</strong>.<br/>
+  The engine scrapes recent completed T20 matches from Cricbuzz,<br/>
+  runs pre-match projections, and shows calibration insights.<br/><br/>
+  <span style="color:var(--muted);font-size:11px">More matches accumulate automatically as the live trader runs.</span>
+</div>
+
+<script>
+const fmt = n => n == null ? '—' : Number(n).toLocaleString();
+
+function leaguePill(l) {
+  const map = {IPL:'pill-ipl', PSL:'pill-psl', T20_BLAST:'pill-t20', T20:'pill-t20'};
+  return `<span class="pill ${map[l]||'pill-def'}">${l}</span>`;
+}
+
+function downloadData() {
+  const years  = document.getElementById('years-input').value;
+  const league = document.getElementById('league-input').value;
+  const msg    = document.getElementById('status-msg');
+  msg.innerHTML = '<span class="spinner"></span>Downloading from cricsheet.org (runs in background)...';
+  fetch(`/api/backtest/download?years=${years}${league?'&league='+league:''}`)
+    .then(() => { msg.textContent = 'Download started — click Run Backtest in ~30s when done'; })
+    .catch(e  => { msg.textContent = 'Download error: ' + e.message; });
+}
+
+function runBacktest() {
+  const max    = document.getElementById('max-input').value;
+  const years  = document.getElementById('years-input').value;
+  const league = document.getElementById('league-input').value;
+  const btn    = document.getElementById('run-btn');
+  const msg    = document.getElementById('status-msg');
+  btn.disabled = true;
+  msg.innerHTML = '<span class="spinner"></span>Loading cricsheet data & running projections...';
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('results-page').style.display = 'none';
+
+  fetch(`/api/backtest/run?max=${max}&years=${years}${league?'&league='+league:''}`)
+    .then(r => r.json())
+    .then(data => {
+      renderAll(data);
+      btn.disabled = false;
+      const n = (data.results||[]).length;
+      msg.textContent = `Done — ${n} match${n!==1?'es':''} tested`;
+    })
+    .catch(err => { msg.textContent = 'Error: ' + err.message; btn.disabled = false; });
+}
+
+function renderAll(data) {
+  const s = data.summary || {};
+  const results = data.results || [];
+  if (!results.length) {
+    document.getElementById('empty-state').style.display = 'block';
+    document.getElementById('empty-state').innerHTML = 'No completed T20 matches found yet.<br/>Run the live trader during an IPL/PSL evening to accumulate match data.';
+    return;
+  }
+  document.getElementById('results-page').style.display = 'block';
+
+  renderKPIs(s, results);
+  renderVerdict(s, results);
+  renderBands(results);
+  renderErrorChart(results);
+  renderMarketSim(results);
+  renderLeagueTable(s);
+  renderRecs(s, results);
+  renderResultsTable(results);
+}
+
+// ── KPI cards ──
+function renderKPIs(s, results) {
+  const inRangeColor = s.in_range_pct >= 70 ? 'green' : s.in_range_pct >= 50 ? 'yellow' : 'red';
+  const maeColor     = s.mae <= 12 ? 'green' : s.mae <= 22 ? 'yellow' : 'red';
+  const biasAbs      = Math.abs(s.bias || 0);
+  const biasColor    = biasAbs <= 5 ? 'green' : biasAbs <= 15 ? 'yellow' : 'red';
+  const within15     = results.filter(r => Math.abs(r.error) <= 15).length;
+  const w15pct       = Math.round(within15 / results.length * 100);
+  document.getElementById('kpi-row').innerHTML = `
+    <div class="card"><div class="stat-label">Matches Tested</div><div class="stat-value blue">${s.total||0}</div><div class="stat-sub">completed T20s</div></div>
+    <div class="card"><div class="stat-label">In Proj Band</div><div class="stat-value ${inRangeColor}">${s.in_range_pct||0}%</div><div class="stat-sub">within ±15 run range</div></div>
+    <div class="card"><div class="stat-label">Mean Abs Error</div><div class="stat-value ${maeColor}">${s.mae||0} runs</div><div class="stat-sub">vs projection midpoint</div></div>
+    <div class="card"><div class="stat-label">Model Bias</div><div class="stat-value ${biasColor}">${(s.bias||0)>=0?'+':''}${s.bias||0} runs</div><div class="stat-sub">${(s.bias||0)>0?'underestimates':'overestimates'} scoring</div></div>
+    <div class="card"><div class="stat-label">Within ±15 Runs</div><div class="stat-value ${w15pct>=60?'green':w15pct>=40?'yellow':'red'}">${w15pct}%</div><div class="stat-sub">${within15}/${results.length} matches</div></div>
+  `;
+}
+
+// ── Verdict ──
+function renderVerdict(s, results) {
+  const bias = s.bias || 0;
+  const mae  = s.mae  || 0;
+  const absBias = Math.abs(bias);
+  let cls, icon, title, body;
+
+  if (absBias > 25) {
+    cls='warn'; icon='⚠️'; title=`Model is consistently ${bias>0?'under':'over'}-projecting by ~${absBias} runs`;
+    body=`Every match is off by a large margin. The venue averages in <strong>data/venues.py</strong> are likely out of date for current conditions.<br/>
+    <strong>Fix:</strong> Add +${Math.round(absBias)} runs to the base average for ${Object.keys(s.league_mae||{}).join(', ')} venues, or let <strong>drift_tracker.py</strong> auto-correct after 10+ live trades.`;
+  } else if (absBias > 10) {
+    cls='warn'; icon='📊'; title=`Systematic ${bias>0?'under':'over'}-estimation of ~${absBias} runs`;
+    body=`The model is directionally biased — it consistently ${bias>0?'misses high':'misses low'}. Modern T20 scoring trends may have shifted above historical averages.<br/>
+    <strong>Fix:</strong> Increase <strong>batting_team_bss</strong> defaults or add a +${Math.round(absBias/2)} run era adjustment in <strong>config.py</strong>.`;
+  } else if (mae > 20) {
+    cls='warn'; icon='🎯'; title=`High variance — MAE is ${mae} runs`;
+    body=`The model's average error is too high for tight market trading. Projections are not reliable enough to confidently trade YES/NO lines within 5 runs.<br/>
+    <strong>Fix:</strong> Collect more live trade data so drift_tracker and recalibrator can tune venue-specific weights.`;
+  } else {
+    cls='good'; icon='✅'; title=`Model is well-calibrated (MAE: ${mae} runs, Bias: ${bias>0?'+':''}${bias})`;
+    body=`The projection engine is performing within acceptable bounds. MAE under 15 runs is sufficient for trading confidence at edges &gt;15%.<br/>
+    Continue accumulating live trade data to further refine the ML layer and pattern discovery.`;
+  }
+
+  document.getElementById('verdict-panel').innerHTML = `
+    <div class="verdict ${cls}" style="height:100%">
+      <div class="verdict-icon">${icon}</div>
+      <div>
+        <div class="verdict-title" style="color:${cls==='good'?'var(--green)':'var(--yellow)'}">${title}</div>
+        <div class="verdict-body">${body}</div>
+      </div>
+    </div>`;
+}
+
+// ── Accuracy Bands ──
+function renderBands(results) {
+  const n = results.length;
+  const bands = [5,10,15,20,25,30].map(t => ({
+    label: `± ${t} runs`, pct: Math.round(results.filter(r=>Math.abs(r.error)<=t).length/n*100)
+  }));
+  const colors = ['#00d464','#00d464','#ffd32a','#ffd32a','#ff9f43','#ff4757'];
+  document.getElementById('bands-grid').innerHTML = bands.map((b,i)=>`
+    <div class="band-row">
+      <div class="band-label">${b.label}</div>
+      <div class="band-track"><div class="band-fill" style="width:${b.pct}%;background:${colors[i]}">${b.pct>=20?b.pct+'%':''}</div></div>
+      <div class="band-pct" style="color:${colors[i]}">${b.pct}%</div>
+    </div>`).join('');
+}
+
+// ── Error chart ──
+function renderErrorChart(results) {
+  const sorted = [...results].sort((a,b)=>a.error-b.error);
+  const maxE = Math.max(...results.map(r=>Math.abs(r.error)),1);
+  document.getElementById('error-chart').innerHTML = sorted.map(r=>{
+    const pct = Math.min(Math.abs(r.error)/maxE*100,100);
+    const isPos = r.error >= 0;
+    const bar = isPos
+      ? `<div class="ebar-track"><div class="ebar-pos" style="width:${pct}%"></div></div>`
+      : `<div class="ebar-track"><div class="ebar-neg" style="width:${pct}%;margin-left:auto"></div></div>`;
+    return `<div class="ebar">
+      <div class="ebar-label" title="${r.title}">${r.title.split('—')[0].trim()}</div>
+      ${bar}
+      <div class="ebar-val ${isPos?'yellow':'blue'}">${r.error>=0?'+':''}${r.error}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Market simulation ──
+function renderMarketSim(results) {
+  // Simulate: if we set YES line = proj_mid, how many times would YES/NO win?
+  const yesWins  = results.filter(r => r.actual_score > r.proj_mid).length;
+  const noWins   = results.filter(r => r.actual_score < r.proj_mid).length;
+  const pushes   = results.filter(r => r.actual_score === r.proj_mid).length;
+  const n = results.length;
+  const yesRate  = Math.round(yesWins/n*100);
+  const noRate   = Math.round(noWins/n*100);
+  const avgOver  = results.filter(r=>r.error>0).length ? Math.round(results.filter(r=>r.error>0).reduce((a,r)=>a+r.error,0)/results.filter(r=>r.error>0).length) : 0;
+  const avgUnder = results.filter(r=>r.error<0).length ? Math.round(results.filter(r=>r.error<0).reduce((a,r)=>a+r.error,0)/results.filter(r=>r.error<0).length) : 0;
+  const bestLine = Math.round(results.reduce((a,r)=>a+r.actual_score,0)/n);
+
+  const suggestedAdj = Math.round((results.reduce((a,r)=>a+r.error,0)/n));
+
+  document.getElementById('market-sim').innerHTML = `
+    <div class="sim-row"><span class="sim-label">If proj_mid = market line → YES wins</span><span class="sim-val yellow">${yesRate}% of time</span></div>
+    <div class="sim-row"><span class="sim-label">If proj_mid = market line → NO wins</span><span class="sim-val blue">${noRate}% of time</span></div>
+    <div class="sim-row"><span class="sim-label">Push (exact)</span><span class="sim-val" style="color:var(--muted)">${pushes} match${pushes!==1?'es':''}</span></div>
+    <div class="sim-row"><span class="sim-label">When over: avg overshoot</span><span class="sim-val yellow">+${avgOver} runs</span></div>
+    <div class="sim-row"><span class="sim-label">When under: avg undershoot</span><span class="sim-val blue">${avgUnder} runs</span></div>
+    <div class="sim-row"><span class="sim-label">Avg actual first innings</span><span class="sim-val" style="color:var(--fg)">${bestLine} runs</span></div>
+    <div style="margin-top:14px;padding:12px;border-radius:7px;background:rgba(${suggestedAdj>0?'255,211,42':'123,140,222'},.08);border:1px solid rgba(${suggestedAdj>0?'255,211,42':'123,140,222'},.2)">
+      <div style="font-size:10px;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.8px">Suggested Adjustment</div>
+      <div style="font-size:13px;font-weight:700;color:${suggestedAdj>0?'var(--yellow)':'var(--blue)'}">
+        ${suggestedAdj>0?'+':''}${suggestedAdj} runs to all pre-match projections
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-top:4px">Apply in config.py → ERA_ADJUSTMENT or via drift_tracker</div>
+    </div>`;
+}
+
+// ── League table ──
+function renderLeagueTable(s) {
+  const byLeague = s.by_league || {};
+  const rows = Object.entries(byLeague).sort((a,b) => a[1].mae - b[1].mae);
+  document.getElementById('league-body').innerHTML = rows.map(([lg, v]) => {
+    const biasColor = Math.abs(v.bias) <= 3 ? 'green' : Math.abs(v.bias) <= 10 ? 'yellow' : 'red';
+    const maeColor  = v.mae <= 22 ? 'green' : v.mae <= 30 ? 'yellow' : 'red';
+    const irColor   = v.in_range_pct >= 40 ? 'green' : v.in_range_pct >= 30 ? 'yellow' : 'red';
+    return `<tr>
+      <td>${leaguePill(lg)}</td>
+      <td style="color:var(--muted)">${v.count}</td>
+      <td class="${maeColor}" style="font-weight:700">${v.mae}</td>
+      <td class="${biasColor}" style="font-weight:700">${v.bias >= 0 ? '+' : ''}${v.bias}</td>
+      <td class="${irColor}">${v.in_range_pct}%</td>
+      <td style="color:var(--blue)">${v.in_range_20_pct}%</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Recommendations ──
+function renderRecs(s, results) {
+  const bias = s.bias || 0;
+  const mae  = s.mae  || 0;
+  const inRange = s.in_range_pct || 0;
+  const recs = [];
+
+  if (Math.abs(bias) > 10) {
+    const dir = bias > 0 ? 'higher' : 'lower';
+    recs.push({
+      level:'urgent', num:1,
+      title:`Add ${bias>0?'+':''}${Math.round(bias)} run era adjustment`,
+      body:`Current T20 scoring is running ${dir} than venue historical averages. Open <strong>config.py</strong> and add an <code>ERA_ADJUSTMENT = ${Math.round(bias)}</code> constant, then apply it in <strong>projection_engine.py</strong> before returning the result.`
+    });
+  }
+
+  if (inRange < 50) {
+    recs.push({
+      level:'urgent', num:2,
+      title:'Widen projection bands',
+      body:`Only ${inRange}% of matches fall in the ±15 run range. In <strong>projection_engine.py</strong>, change the band from ±15 to ±20 until more venue calibration data is collected. This reduces false NO signals on high-scoring matches.`
+    });
+  }
+
+  const unknownVenues = results.filter(r => r.venue_key === 'unknown').length;
+  if (unknownVenues > 0) {
+    recs.push({
+      level:'warn', num:3,
+      title:`${unknownVenues} venue(s) not detected`,
+      body:`${unknownVenues} match${unknownVenues>1?'es':''} used the default "unknown" venue (165 avg). Add the missing venue names to <strong>VENUE_KEYWORD_MAP</strong> in <strong>data/cricket_client.py</strong> and add their stats to <strong>data/venues.py</strong>.`
+    });
+  }
+
+  recs.push({
+    level:'ok', num:4,
+    title:'Drift tracker will auto-correct over time',
+    body:`After 10+ live trades at each venue, <strong>drift_tracker.py</strong> automatically adjusts venue averages by 50% of the observed drift. Keep the live trader running during IPL/PSL games.`
+  });
+
+  if (mae > 15) {
+    recs.push({
+      level:'warn', num:5,
+      title:'Collect more live data to activate ML layer',
+      body:`The ML projection layer (GradientBoosting) activates after 500 trades and typically cuts MAE by 30–40%. Currently at ${s.total||0} backtest matches — keep logging real trades to reach the threshold.`
+    });
+  }
+
+  document.getElementById('recs').innerHTML = recs.map(r => `
+    <div class="rec">
+      <div class="rec-num ${r.level}">${r.num}</div>
+      <div>
+        <div class="rec-title">${r.title}</div>
+        <div class="rec-body">${r.body}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ── Results table ──
+function renderResultsTable(results) {
+  document.getElementById('results-body').innerHTML = results.map((r,i)=>{
+    const absErr = Math.abs(r.error);
+    const errClass = r.error>0?'yellow':'blue';
+    const tradeable = absErr<=10 ? `<span class="tradeable-yes">✓ Tight</span>` :
+                      absErr<=20 ? `<span class="tradeable-warn">~ Usable</span>` :
+                                   `<span class="tradeable-no">✗ Too wide</span>`;
+    return `<tr>
+      <td style="color:var(--muted)">${i+1}</td>
+      <td>${r.title}</td>
+      <td>${leaguePill(r.league)}</td>
+      <td style="color:var(--muted);font-size:11px">${(r.venue_key||'').replace(/_/g,' ')}</td>
+      <td style="font-weight:700">${r.actual_score}</td>
+      <td style="color:var(--muted);font-size:11px;font-family:monospace">${r.proj_low}–${r.proj_high}</td>
+      <td class="${errClass}" style="font-weight:700">${r.error>=0?'+':''}${r.error}</td>
+      <td>${r.in_range ? `<span class="tradeable-yes">✓</span>` : `<span style="color:var(--muted)">—</span>`}</td>
+      <td>${tradeable}</td>
+    </tr>`;
+  }).join('');
+}
+
+// Auto-load saved results
+fetch('/api/backtest/saved')
+  .then(r=>r.json())
+  .then(data=>{
+    if ((data.results||[]).length) {
+      renderAll(data);
+      const d = data.generated ? new Date(data.generated) : null;
+      document.getElementById('status-msg').textContent = d ? `Last run: ${d.toLocaleString()}` : 'Saved results loaded';
+    }
+  })
+  .catch(()=>{});
+</script>
+</body>
+</html>

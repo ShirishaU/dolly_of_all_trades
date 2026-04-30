@@ -1,0 +1,682 @@
+"""
+Dolly Analytics — Real-time prediction dashboard.
+Flask app with SSE for live push to browser.
+
+Run with:
+    python3 dashboard/app.py
+Then open: http://localhost:5050
+"""
+import json
+import time
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+from typing import Optional
+
+import sys
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from flask import Flask, render_template, Response, request
+from dashboard.state import get as get_state
+from learning.trade_logger import get_trades, get_total_trade_count, get_all_completed_trades
+
+app = Flask(__name__, template_folder="templates")
+
+
+# ── REST endpoints (polled by JS as fallback) ──────────────────────────────
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/api/state")
+def api_state():
+    state = get_state()
+    # Enrich with fresh DB stats
+    state["stats"] = _build_stats()
+    state["recent_trades"] = _recent_trades()
+    return jsonify(state)
+
+
+@app.route("/api/stats")
+def api_stats():
+    return jsonify(_build_stats())
+
+
+@app.route("/api/trades")
+def api_trades():
+    return jsonify(_recent_trades())
+
+
+@app.route("/api/all_matches")
+def api_all_matches():
+    return jsonify(_fetch_all_matches())
+
+
+@app.route("/backtest")
+def backtest_page():
+    return render_template("backtest.html")
+
+
+@app.route("/api/backtest/run")
+def api_backtest_run():
+    from learning.backtester import run_backtest, summarise
+    max_m  = int(request.args.get("max", 500))
+    years  = int(request.args.get("years", 3))
+    league = request.args.get("league", None)
+    leagues = [league.upper()] if league else None
+    results = run_backtest(max_matches=max_m, years=years, leagues=leagues, verbose=False)
+    summary = summarise(results)
+    # Save automatically
+    data = {"generated": datetime.now().isoformat(), "summary": summary,
+            "results": [vars(r) for r in results]}
+    _save_backtest(data)
+    return jsonify(data)
+
+
+def _save_backtest(data: dict):
+    p = Path(__file__).parent.parent / "database" / "backtest.json"
+    p.parent.mkdir(exist_ok=True)
+    import json as _j
+    p.write_text(_j.dumps(data, default=str))
+
+
+@app.route("/api/backtest/download")
+def api_backtest_download():
+    """Trigger a fresh cricsheet download in the background."""
+    import threading
+    from learning.historical_loader import download_all
+    years  = int(request.args.get("years", 3))
+    league = request.args.get("league", None)
+    leagues = [league.upper()] if league else None
+    def _dl():
+        download_all(years=years, leagues=leagues)
+    threading.Thread(target=_dl, daemon=True).start()
+    return jsonify({"status": "downloading", "years": years})
+
+
+@app.route("/api/backtest/saved")
+def api_backtest_saved():
+    from pathlib import Path as P
+    p = P(__file__).parent.parent / "database" / "backtest.json"
+    if p.exists():
+        import json as _json
+        return jsonify(_json.loads(p.read_text()))
+    return jsonify({"summary": {}, "results": []})
+
+
+# ── SSE stream — pushes full state every 2 seconds ────────────────────────
+
+@app.route("/match")
+def match_page():
+    return render_template("match.html")
+
+
+@app.route("/api/match-data")
+def api_match_data():
+    from flask import request as req
+    title = req.args.get("title", "").strip()
+    matches = _fetch_all_matches()
+    for m in matches:
+        if (m.get("title") or m.get("matchDesc") or m.get("name") or "") == title:
+            return jsonify(m)
+    return jsonify({"error": "not found"}), 404
+
+
+@app.route("/stream")
+def stream():
+    def event_stream():
+        while True:
+            try:
+                state = get_state()
+                state["stats"] = _build_stats()
+                state["recent_trades"] = _recent_trades()
+                state["all_matches"] = _fetch_all_matches()
+                data = json.dumps(state, default=str)
+                yield f"data: {data}\n\n"
+            except Exception as e:
+                yield f"data: {json.dumps({'error': str(e)})}\n\n"
+            time.sleep(2)
+
+    return Response(event_stream(), mimetype="text/event-stream",
+                    headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# ── Helpers ────────────────────────────────────────────────────────────────
+
+def _fetch_all_matches() -> list:
+    try:
+        with urllib.request.urlopen("http://localhost:8000/v1/matches/live", timeout=3) as r:
+            data = json.loads(r.read())
+        matches = data.get("data", {}).get("matches", [])
+        enriched = []
+        for m in matches:
+            m = _attach_live_score(m)     # pull cricbuzz score data
+            m = _attach_cricapi_data(m)   # enrich with CricAPI toss + ball-by-ball
+            m = _attach_projection(m)     # run projection engine
+            enriched.append(m)
+        return enriched
+    except Exception:
+        return []
+
+
+def _attach_live_score(m: dict) -> dict:
+    """Scrape live score from Cricbuzz directly (Python scraper, no Node.js)."""
+    import re as _re
+    match_id = str(m.get("id") or m.get("matchId") or "")
+    if not match_id:
+        return m
+    try:
+        from data.cricbuzz_scraper import get_live_score, get_slug
+        slug = get_slug(match_id) or m.get("slug", "")
+        d = get_live_score(match_id, slug)
+
+        # Validate scraped data belongs to this match — Cricbuzz IDs differ from our API IDs,
+        # so when no slug is found the fallback URL can land on a completely different match.
+        # If the returned liveScore doesn't mention either team, discard everything.
+        title = m.get("title", "") or m.get("name", "")
+        scraped_live = d.get("liveScore", "")
+        if scraped_live and title:
+            parts = title.lower().split(" vs ")
+            a_words = [w for w in parts[0].split() if len(w) > 3]
+            b_words = [w for w in (parts[1] if len(parts) > 1 else "").split() if len(w) > 3]
+            live_lo = scraped_live.lower()
+            if not any(w in live_lo for w in a_words + b_words):
+                d = {}   # wrong match page — discard all scraped fields
+
+        m["liveScore"]        = d.get("liveScore", "")
+        m["runRate"]          = d.get("runRate", "")
+        m["update"]           = d.get("update", "")
+        m["result"]           = d.get("result", "")
+
+        # Toss (only set if not already populated by CricAPI)
+        if d.get("tossWinner") and not m.get("tossWinner"):
+            m["tossWinner"] = d["tossWinner"]
+        if d.get("tossChoice") and not m.get("tossChoice"):
+            m["tossChoice"] = d["tossChoice"]
+        if d.get("winner"):
+            m["winner"] = d["winner"]
+
+        # Batters
+        b1 = d.get("batter1", {})
+        b2 = d.get("batter2", {})
+        m["batsmanOne"]       = b1.get("name", "")
+        m["batsmanOneRun"]    = b1.get("runs", "")
+        m["batsmanOneBall"]   = b1.get("balls", "")
+        m["batsmanOneSR"]     = b1.get("sr", "")
+        m["batsmanTwo"]       = b2.get("name", "")
+        m["batsmanTwoRun"]    = b2.get("runs", "")
+        m["batsmanTwoBall"]   = b2.get("balls", "")
+        m["batsmanTwoSR"]     = b2.get("sr", "")
+
+        # Bowlers
+        w1 = d.get("bowler1", {})
+        w2 = d.get("bowler2", {})
+        m["bowlerOne"]        = w1.get("name", "")
+        m["bowlerOneOver"]    = w1.get("overs", "")
+        m["bowlerOneRun"]     = w1.get("runs", "")
+        m["bowlerOneWickets"] = w1.get("wkts", "")
+        m["bowlerOneEconomy"] = w1.get("eco", "")
+        m["bowlerTwo"]        = w2.get("name", "")
+        m["bowlerTwoEconomy"] = w2.get("eco", "")
+
+        # Ball-by-ball from Cricbuzz (overridden by CricAPI if available)
+        if d.get("ballByBall") and not m.get("ballByBall"):
+            m["ballByBall"] = d["ballByBall"]
+
+        # Innings breakdown (for multi-innings score display)
+        if d.get("innings"):
+            m["innings"] = d["innings"]
+
+        # Phase stats from ball accumulator
+        m["pp_runs"]     = d.get("pp_runs", 0)
+        m["pp_wickets"]  = d.get("pp_wickets", 0)
+        m["mid_runs"]    = d.get("mid_runs", 0)
+        m["mid_wickets"] = d.get("mid_wickets", 0)
+        m["total_balls"] = d.get("total_balls_seen", 0)
+        m["new_ball"]    = d.get("new_ball", False)
+
+        m["isLive"] = bool(m["liveScore"])
+
+    except Exception:
+        pass
+
+    # Chase detection from Cricbuzz overview text (comes from match list endpoint)
+    if not m.get("liveScore"):
+        overview = m.get("overview", "") or m.get("status", "")
+        ch = _re.search(r'Need\s+(\d+)\s+off\s+(\d+)b', overview)
+        if ch:
+            runs_needed = int(ch.group(1))
+            balls_left  = int(ch.group(2))
+            overs_left  = balls_left / 6
+            rrr         = runs_needed / overs_left if overs_left else 99
+            m["chase_runs_needed"] = runs_needed
+            m["chase_balls_left"]  = balls_left
+            m["chase_rrr"]         = round(rrr, 2)
+            m["liveScore"] = f"Need {runs_needed} off {balls_left} balls (RRR {rrr:.1f})"
+            m["isLive"] = True
+
+    return m
+
+
+# ── CricAPI enrichment cache ───────────────────────────────────────────────
+# 100 hits/day budget → enrich conservatively.
+# _cricapi_store is refreshed at most once every 20 min.
+# It maps match title → enrichment dict (toss, venue, status, bbb).
+_cricapi_store: dict = {}          # title → enrichment fields
+_cricapi_last_refresh: float = 0   # epoch seconds of last full refresh
+_CRICAPI_TTL = 1200                # 20 minutes between full refreshes
+
+
+def _refresh_cricapi_store():
+    """
+    Call CricAPI once to get all live matches, then for each IPL/PSL match
+    fetch toss info. Total hits per refresh cycle: 1 (matches list) + N (match_info).
+    Budget: 100 hits/day. At 20-min TTL → 72 refresh cycles/day → fine for ≤1 match.
+    For 2-3 concurrent T20 matches: 3 hits/cycle × 72 = 216/day → switch to 30 min TTL.
+    """
+    global _cricapi_last_refresh
+    try:
+        from data.cricapi_client import get_live_matches, get_toss_info, get_ball_by_ball, is_configured
+        if not is_configured():
+            return
+
+        cricapi_matches = get_live_matches()   # cached 20 min in cricapi_client
+        if not cricapi_matches:
+            return
+
+        for cm in cricapi_matches:
+            if cm.get("matchEnded"):
+                continue
+            if cm.get("matchType") != "t20":
+                continue
+            name = cm.get("name", "")
+            cid  = cm.get("id", "")
+            if not cid:
+                continue
+
+            # Fetch toss / status for this match
+            toss = get_toss_info(cid)   # cached 10 min in cricapi_client
+            if not toss:
+                continue
+
+            # Map to our title format (try to find Cricbuzz title match)
+            # We key by CricAPI name — openModal will look this up
+            bbb = []
+            if toss.get("bbb_enabled") and toss.get("match_started") and not toss.get("match_ended"):
+                raw_bbb = get_ball_by_ball(cid)  # cached 2 min
+                bbb = list(reversed(raw_bbb[-12:])) if raw_bbb else []
+
+            _cricapi_store[name] = {
+                "cricapi_id":    cid,
+                "tossWinner":    toss.get("toss_winner", ""),
+                "tossChoice":    toss.get("toss_choice", ""),
+                "battingFirst":  toss.get("batting_first", ""),
+                "bowlingFirst":  toss.get("bowling_first", ""),
+                "cricapiVenue":  toss.get("venue", ""),
+                "cricapiStatus": toss.get("status", ""),
+                "score":         toss.get("score", []),
+                "ballByBall":    bbb,
+            }
+
+        _cricapi_last_refresh = time.time()
+    except Exception:
+        pass
+
+
+def _get_cricapi_enrichment(title: str) -> dict:
+    """
+    Return CricAPI enrichment for a Cricbuzz match title.
+    Triggers a refresh if cache is stale (>20 min).
+    Fuzzy-matches Cricbuzz title to CricAPI match name.
+    """
+    now = time.time()
+    if now - _cricapi_last_refresh > _CRICAPI_TTL:
+        _refresh_cricapi_store()
+
+    if not _cricapi_store:
+        return {}
+
+    # Exact match first
+    if title in _cricapi_store:
+        return _cricapi_store[title]
+
+    # Fuzzy: check if team words from title appear in any stored key
+    title_lower = title.lower()
+    parts = title_lower.split(" vs ")
+    team_a = parts[0].strip() if parts else ""
+    team_b = parts[1].strip() if len(parts) > 1 else ""
+    stop = {"the", "vs", "fc", "cc", "xi", "a", "an", "of", "super", "kings"}
+
+    def words(t):
+        return [w for w in t.split() if len(w) > 3 and w not in stop]
+
+    wa, wb = words(team_a), words(team_b)
+
+    best_key, best_score = None, 0
+    for stored_name in _cricapi_store:
+        sn = stored_name.lower()
+        score = sum(1 for w in wa if w in sn) + sum(1 for w in wb if w in sn)
+        if score > best_score:
+            best_score = score
+            best_key   = stored_name
+
+    return _cricapi_store[best_key] if best_key and best_score >= 2 else {}
+
+
+def _attach_cricapi_data(m: dict) -> dict:
+    """Apply cached CricAPI enrichment to a match dict (no live API calls here)."""
+    try:
+        title = m.get("title", "")
+        enrichment = _get_cricapi_enrichment(title)
+        if not enrichment:
+            return m
+
+        for k in ("tossWinner", "tossChoice", "battingFirst", "bowlingFirst",
+                  "cricapiVenue", "cricapiStatus", "ballByBall"):
+            if enrichment.get(k):
+                m[k] = enrichment[k]
+
+        # Enrich liveScore from CricAPI score array when Cricbuzz hasn't populated yet
+        score_arr = enrichment.get("score", [])
+        if score_arr and not m.get("liveScore"):
+            parts = []
+            for s in score_arr:
+                inn = s.get("inning", "")
+                r   = s.get("r", "")
+                wkts= s.get("w", "")
+                ov  = s.get("o", "")
+                if r:
+                    parts.append(f"{inn}: {r}/{wkts} ({ov} ov)")
+            if parts:
+                m["liveScore"] = "  |  ".join(parts)
+    except Exception:
+        pass
+    return m
+
+
+def _attach_projection(m: dict) -> dict:
+    """Run the projection engine on a raw Cricbuzz match dict and attach results."""
+    try:
+        from models.projection_engine import calculate_projection, MatchData
+        from data.cricket_client import LEAGUE_KEYWORDS, VENUE_KEYWORD_MAP, _detect_home_venue
+
+        slug   = m.get("slug", "")
+        series = m.get("seriesName", "")
+        title  = m.get("title", "")
+        place  = (m.get("timeAndPlace") or {}).get("place", "")
+
+        # Detect league
+        text = (slug + " " + series).lower()
+        league = "UNKNOWN"
+        for lg, kws in LEAGUE_KEYWORDS.items():
+            if any(k in text for k in kws):
+                league = lg
+                break
+
+        # Detect venue — try place field, CricAPI venue, title/slug keywords, then team home lookup
+        cricapi_venue = m.get("cricapiVenue", "")
+        search_str = (place + " " + cricapi_venue + " " + title + " " + slug).lower()
+        venue_key = "unknown"
+        for frag, key in VENUE_KEYWORD_MAP.items():
+            if frag in search_str:
+                venue_key = key
+                break
+
+        # Parse team names
+        parts = title.split(" vs ") if " vs " in title else [title, ""]
+        team_a = parts[0].strip()
+        team_b = parts[1].strip() if len(parts) > 1 else ""
+
+        # Determine batting team: use CricAPI toss (most reliable) → live score → default
+        batting_first_cric = m.get("battingFirst", "")
+        live_score_str = m.get("liveScore", "")
+        toss_known = bool(batting_first_cric or live_score_str or m.get("tossWinner"))
+        if batting_first_cric:
+            # Match toss info to team names (case-insensitive partial match)
+            bf = batting_first_cric.lower()
+            if any(w in bf for w in team_b.lower().split() if len(w) > 3):
+                batting_team, bowling_team = team_b, team_a
+            else:
+                batting_team, bowling_team = team_a, team_b
+        elif live_score_str:
+            if team_b.lower() in live_score_str.lower():
+                batting_team, bowling_team = team_b, team_a
+            else:
+                batting_team, bowling_team = team_a, team_b
+        else:
+            batting_team, bowling_team = team_a, team_b
+
+        # Last resort: look up home venue from team name
+        if venue_key == "unknown":
+            venue_key = _detect_home_venue(batting_team, bowling_team)
+
+        is_night = league in ("IPL", "PSL", "ILT20", "SA20", "BBL", "CPL", "T20_BLAST", "THE_HUNDRED", "MLC")
+
+        # Parse live in-play state
+        import re as _re
+        current_score, current_wickets, current_over = 0, 0, 0.0
+        if live_score_str:
+            _m = _re.search(r'(\d+)/(\d+)\s*\((\d+\.?\d*)\)', live_score_str)
+            if _m:
+                current_score   = int(_m.group(1))
+                current_wickets = int(_m.group(2))
+                current_over    = float(_m.group(3))
+
+        # Auto-fetch playing XI from Cricbuzz — fills BSS, player lists
+        batting_xi_players: list = []
+        bowling_xi_players: list = []
+        absent_list:        list = []
+        bss_auto = "AVERAGE"
+        match_id = str(m.get("id", ""))
+        if match_id and slug:
+            try:
+                from data.xi_scraper import get_playing_xi
+                is_live_match = bool(live_score_str or current_over > 0)
+                xi = get_playing_xi(
+                    match_id, slug,
+                    batting_team, bowling_team,
+                    is_live=is_live_match,
+                )
+                batting_xi_players = [p.name for p in xi.get("batting_xi", [])]
+                bowling_xi_players = [p.name for p in xi.get("bowling_xi", [])]
+                bss_auto = xi.get("batting_bss", "AVERAGE")
+            except Exception:
+                pass   # XI scrape failed — fall through to defaults
+
+        md = MatchData(
+            league=league,
+            venue_key=venue_key,
+            batting_team=batting_team,
+            bowling_team=bowling_team,
+            batting_xi=batting_xi_players,
+            bowling_xi=bowling_xi_players,
+            absent_players=absent_list,
+            batting_team_bss=bss_auto,
+            is_night_game=is_night,
+            current_score=current_score,
+            current_wickets=current_wickets,
+            current_over=current_over,
+            powerplay_runs=m.get("pp_runs", 0),
+            powerplay_wickets=m.get("pp_wickets", 0),
+            middle_runs=m.get("mid_runs", 0),
+            middle_wickets=m.get("mid_wickets", 0),
+        )
+        proj = calculate_projection(md)
+
+        # Pre-toss: compute reverse batting order scenario too
+        pre_toss_scenarios = None
+        if not toss_known:
+            import dataclasses as _dc
+            md_rev = _dc.replace(md, batting_team=bowling_team, bowling_team=batting_team)
+            proj_rev = calculate_projection(md_rev)
+            # win_prob_a_bats = prob team_a wins when batting first
+            # win_prob_b_bats = prob team_a wins when team_b bats first = 1 - proj_rev.batting_team_win_prob
+            pre_toss_scenarios = {
+                "team_a":        team_a,
+                "team_b":        team_b,
+                "if_a_bats_win": round(proj.batting_team_win_prob, 3),
+                "if_b_bats_win": round(1.0 - proj_rev.batting_team_win_prob, 3),
+                "proj_if_a_bats": proj.midpoint,
+                "proj_if_b_bats": proj_rev.midpoint,
+            }
+
+        # Override win probability for live chase situations
+        win_prob = proj.batting_team_win_prob
+        chase_note = ""
+        runs_needed = m.get("chase_runs_needed", 0)
+        balls_left  = m.get("chase_balls_left", 0)
+        rrr         = m.get("chase_rrr", 0.0)
+        if runs_needed > 0 and balls_left > 0:
+            # Chasing team's win probability based on required run rate vs typical scoring
+            # Average T20 scoring in death overs: ~9-10 rpo
+            # RRR <= 7: chaser dominant (75%+), RRR 8: 65%, RRR 9: 55%, RRR 10: 45%, RRR 12+: 25%
+            if rrr <= 6:
+                chaser_win = 0.82
+            elif rrr <= 7:
+                chaser_win = 0.72
+            elif rrr <= 8:
+                chaser_win = 0.60
+            elif rrr <= 9:
+                chaser_win = 0.50
+            elif rrr <= 10:
+                chaser_win = 0.42
+            elif rrr <= 11:
+                chaser_win = 0.32
+            elif rrr <= 13:
+                chaser_win = 0.22
+            else:
+                chaser_win = 0.12
+            # batting_team is the first innings team (defending) — chaser is bowling_team in proj terms
+            # win_prob is for batting_team (bat first = defending team here)
+            win_prob = 1.0 - chaser_win
+            chase_note = f"Chase: {runs_needed} off {balls_left}b (RRR {rrr:.1f}) → {bowling_team} win prob {chaser_win:.0%}"
+            if chase_note:
+                proj.adjustments.append(chase_note)
+
+        m["projection"] = {
+            "low":         proj.low,
+            "mid":         proj.midpoint,
+            "high":        proj.high,
+            "confidence":  round(proj.confidence, 3),
+            "win_prob":    round(win_prob, 3),
+            "venue_name":  proj.venue,
+            "adjustments": proj.adjustments,
+            "context":     proj.context,
+            "chase_rrr":   rrr,
+            "runs_needed": runs_needed,
+            "balls_left":  balls_left,
+            "chasing_team": bowling_team if runs_needed else "",
+            "new_ball":    m.get("new_ball", False),
+            "total_balls": m.get("total_balls", 0),
+            "toss_known":  toss_known,
+            "pre_toss":    pre_toss_scenarios,
+        }
+        m["league_detected"] = league
+        m["venue_detected"]  = venue_key
+        m["batting_team"]    = batting_team
+        m["bowling_team"]    = bowling_team
+        # Try to fetch live Betfair market line (requires credentials)
+        m["betfair_line"] = _fetch_betfair_line(title)
+        # Structured live scorecard for the dashboard
+        m["scorecard"] = {
+            "live_score":   live_score_str,
+            "run_rate":     m.get("runRate", ""),
+            "update":       m.get("update", "") or m.get("result", "") or m.get("cricapiStatus", ""),
+            "over":         current_over,
+            "score":        current_score,
+            "wickets":      current_wickets,
+            "toss_winner":  m.get("tossWinner", ""),
+            "toss_choice":  m.get("tossChoice", ""),
+            "batting_first":m.get("battingFirst", batting_team),
+            "innings":      m.get("innings", []),
+            "batter1":    {"name": m.get("batsmanOne",""),  "runs": m.get("batsmanOneRun",""),  "balls": m.get("batsmanOneBall",""),  "sr": m.get("batsmanOneSR","")},
+            "batter2":    {"name": m.get("batsmanTwo",""),  "runs": m.get("batsmanTwoRun",""),  "balls": m.get("batsmanTwoBall",""),  "sr": m.get("batsmanTwoSR","")},
+            "bowler1":    {"name": m.get("bowlerOne",""),   "overs": m.get("bowlerOneOver",""),  "runs": m.get("bowlerOneRun",""),   "wkts": m.get("bowlerOneWickets",""), "eco": m.get("bowlerOneEconomy","")},
+            "bowler2":    {"name": m.get("bowlerTwo",""),   "eco": m.get("bowlerTwoEconomy","")},
+            "ball_by_ball": m.get("ballByBall", []),
+        }
+    except Exception:
+        m["projection"] = None
+        m["league_detected"] = "UNKNOWN"
+        m["venue_detected"] = "unknown"
+    return m
+
+
+_betfair_cache: dict = {}   # title → {"line": float, "ts": float}
+
+def _fetch_betfair_line(title: str) -> Optional[float]:
+    """Return Betfair innings total line if credentials are set. Cached 60s."""
+    try:
+        from data.betfair_client import get_innings_total_line, is_configured
+        if not is_configured():
+            return None
+        now = time.time()
+        cached = _betfair_cache.get(title)
+        if cached and now - cached["ts"] < 60:
+            return cached["line"]
+        line = get_innings_total_line(title)
+        _betfair_cache[title] = {"line": line, "ts": now}
+        return line
+    except Exception:
+        return None
+
+
+def _build_stats() -> dict:
+    try:
+        all_trades = get_all_completed_trades()
+        today_trades = get_trades(days=1)
+        total = len(all_trades)
+        wins = sum(1 for t in all_trades if t.get("outcome") == "WIN")
+        total_pnl = sum(t.get("actual_pnl", 0) or 0 for t in all_trades)
+        today_wins = sum(1 for t in today_trades if t.get("outcome") == "WIN")
+        today_pnl = sum(t.get("actual_pnl", 0) or 0 for t in today_trades)
+        sharpe = _sharpe(all_trades)
+        return {
+            "total_trades": total,
+            "win_rate": round(wins / total * 100, 1) if total else 0,
+            "total_pnl": round(total_pnl, 0),
+            "sharpe": round(sharpe, 2),
+            "today_signals": len(today_trades),
+            "today_wins": today_wins,
+            "today_pnl": round(today_pnl, 0),
+        }
+    except Exception:
+        return {"total_trades": 0, "win_rate": 0, "total_pnl": 0,
+                "sharpe": 0, "today_signals": 0, "today_wins": 0, "today_pnl": 0}
+
+
+def _recent_trades() -> list:
+    try:
+        trades = get_all_completed_trades()
+        trades_sorted = sorted(trades, key=lambda t: t.get("timestamp",""), reverse=True)
+        return trades_sorted[:10]
+    except Exception:
+        return []
+
+
+def _sharpe(trades: list) -> float:
+    if len(trades) < 5:
+        return 0.0
+    import statistics
+    daily: dict = {}
+    for t in trades:
+        day = str(t.get("timestamp", ""))[:10]
+        daily[day] = daily.get(day, 0.0) + (t.get("actual_pnl") or 0.0)
+    pnls = list(daily.values())
+    if len(pnls) < 2:
+        return 0.0
+    std = statistics.stdev(pnls)
+    return (statistics.mean(pnls) / std * (252 ** 0.5)) if std else 0.0
+
+
+def jsonify(data):
+    from flask import Response as R
+    return R(json.dumps(data, default=str), mimetype="application/json")
+
+
+if __name__ == "__main__":
+    print("\n  Dolly Analytics Dashboard")
+    print("  Open: http://localhost:5050\n")
+    app.run(host="0.0.0.0", port=5050, debug=False, threaded=True)
