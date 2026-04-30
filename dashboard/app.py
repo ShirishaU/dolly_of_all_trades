@@ -772,7 +772,7 @@ def _attach_projection(m: dict) -> dict:
             league = _infer_league_from_teams(title)
 
         # Detect venue — try place field, CricAPI venue, title/slug keywords, then team home lookup
-        cricapi_venue = m.get("cricapiVenue", "")
+        cricapi_venue = m.get("cricapiVenue", "") or m.get("venue", "")
         search_str = (place + " " + cricapi_venue + " " + title + " " + slug).lower()
         venue_key = "unknown"
         for frag, key in VENUE_KEYWORD_MAP.items():
