@@ -407,6 +407,130 @@ def get_live_score(match_id: str, slug: str = "", innings_id: int = 0) -> dict:
     return result
 
 
+def get_miniscore(match_id: str) -> dict:
+    """
+    Fast live-score from Cricbuzz's own miniscore JSON API:
+      GET /api/mcenter/livescore/{matchId}
+    Returns same schema as get_live_score() so callers are interchangeable.
+    Cached 8s during live play — one call per poll, no HTML parsing.
+    """
+    cache_key = f"mini_{match_id}"
+    cached = _score_cache.get(cache_key)
+    now = time.time()
+    if cached and now - cached["ts"] < _SCORE_TTL_LIVE:
+        return cached["data"]
+
+    result: dict = {
+        "liveScore": "", "runRate": "", "update": "",
+        "result": "", "tossWinner": "", "tossChoice": "",
+        "batter1": {}, "batter2": {},
+        "bowler1": {}, "bowler2": {},
+        "ballByBall": [],
+        "pp_runs": 0, "pp_wickets": 0,
+        "mid_runs": 0, "mid_wickets": 0,
+        "new_ball": False,
+    }
+    try:
+        url = f"{BASE}/api/mcenter/livescore/{match_id}"
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
+            data = json.loads(r.read())
+
+        ms = data.get("miniscore", {})
+        if not ms:
+            return result
+
+        bat = ms.get("batTeam", {})
+        score   = bat.get("teamScore", 0)
+        wickets = bat.get("teamWkts", 0)
+        overs   = ms.get("overs", 0.0)
+        rr      = ms.get("currentRunRate", 0.0)
+
+        # Score details from inningsScoreList
+        msd = ms.get("matchScoreDetails", {})
+        inn_list = msd.get("inningsScoreList", [])
+        bat_team_name = ""
+        if inn_list:
+            latest_inn = max(inn_list, key=lambda x: x.get("inningsId", 0))
+            bat_team_name = latest_inn.get("batTeamName", "")
+            score   = latest_inn.get("score", score)
+            wickets = latest_inn.get("wickets", wickets)
+            overs   = latest_inn.get("overs", overs)
+
+        ov_str = f"{overs:.1f}" if overs else "0.0"
+        if bat_team_name:
+            result["liveScore"] = f"{bat_team_name}: {score}/{wickets} ({ov_str} ov)"
+
+        result["runRate"] = str(rr)
+        result["update"]  = ms.get("status", "") or msd.get("customStatus", "")
+
+        # Toss
+        toss = msd.get("tossResults", {})
+        result["tossWinner"] = toss.get("tossWinnerName", "")
+        decision = toss.get("decision", "").lower()
+        result["tossChoice"] = "bat" if "bat" in decision else "bowl" if "bowl" in decision else ""
+
+        # Current batters
+        def _bat(b: dict) -> dict:
+            return {
+                "name":  b.get("batName", ""),
+                "runs":  b.get("batRuns", 0),
+                "balls": b.get("batBalls", 0),
+                "sr":    str(round(b.get("batStrikeRate", 0.0), 1)),
+            }
+        result["batter1"] = _bat(ms.get("batsmanStriker", {}))
+        result["batter2"] = _bat(ms.get("batsmanNonStriker", {}))
+
+        # Current bowlers
+        def _bowl(b: dict) -> dict:
+            return {
+                "name":  b.get("bowlName", ""),
+                "overs": str(b.get("bowlOvs", "")),
+                "runs":  str(b.get("bowlRuns", 0)),
+                "wkts":  str(b.get("bowlWkts", 0)),
+                "eco":   str(b.get("bowlEcon", 0)),
+            }
+        result["bowler1"] = _bowl(ms.get("bowlerStriker", {}))
+        result["bowler2"] = _bowl(ms.get("bowlerNonStriker", {}))
+
+        # Powerplay
+        pp1 = ms.get("ppData", {}).get("pp_1", {})
+        result["pp_runs"]    = pp1.get("runsScored", 0) or 0
+        result["pp_wickets"] = pp1.get("wickets", 0) or 0
+
+        # Recent balls from recentOvsStats e.g. "0 6 0 6 1 W"
+        recent = ms.get("recentOvsStats", "")
+        if recent:
+            balls = []
+            for token in recent.strip().split():
+                t = token.upper()
+                if t == "W":
+                    balls.append({"type": "W", "label": "W", "runs": 0})
+                elif t in ("WD", "NB"):
+                    balls.append({"type": t, "label": t, "runs": 1})
+                else:
+                    try:
+                        r_int = int(t)
+                        btype = "6" if r_int == 6 else "4" if r_int == 4 else "normal"
+                        balls.append({"type": btype, "label": str(r_int), "runs": r_int})
+                    except ValueError:
+                        balls.append({"type": "normal", "label": t, "runs": 0})
+            result["ballByBall"] = balls
+            result["new_ball"] = bool(balls and balls[-1]["type"] == "W")
+
+        # Middle overs estimate
+        total_balls = int(overs) * 6 + round((overs % 1) * 10)
+        if total_balls > 36:   # past powerplay
+            result["mid_runs"]    = max(0, score - result["pp_runs"])
+            result["mid_wickets"] = max(0, wickets - result["pp_wickets"])
+
+    except Exception:
+        pass
+
+    _score_cache[cache_key] = {"data": result, "ts": now}
+    return result
+
+
 def get_match_slugs(html_list_page: str) -> dict:
     """Parse match list page and return {match_id: slug} mapping."""
     slugs = {}

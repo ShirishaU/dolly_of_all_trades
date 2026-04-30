@@ -502,15 +502,24 @@ def _attach_rapidapi_data(m: dict) -> dict:
 
 
 def _attach_live_score(m: dict) -> dict:
-    """Scrape live score from Cricbuzz directly (Python scraper, no Node.js)."""
+    """Scrape live score from Cricbuzz directly (Python scraper, no Node.js).
+    Primary: /api/mcenter/livescore/{id} — fast JSON, no HTML parsing, 8s cache.
+    Fallback: OBO scraper (HTML + over-by-over API) for fuller ball-by-ball data.
+    """
     import re as _re
     match_id = str(m.get("id") or m.get("matchId") or "")
     if not match_id:
         return m
     try:
-        from data.cricbuzz_scraper import get_live_score, get_slug
-        slug = get_slug(match_id) or m.get("slug", "")
-        d = get_live_score(match_id, slug)
+        from data.cricbuzz_scraper import get_miniscore, get_live_score, get_slug
+
+        # ── Primary: fast miniscore JSON API ──────────────────────────────
+        d = get_miniscore(match_id)
+
+        # If miniscore returned nothing (pre-match / wrong ID), fall back to OBO scraper
+        if not d.get("liveScore") and not d.get("update"):
+            slug = get_slug(match_id) or m.get("slug", "")
+            d = get_live_score(match_id, slug)
 
         # Validate scraped data belongs to this match — Cricbuzz IDs differ from our API IDs,
         # so when no slug is found the fallback URL can land on a completely different match.
