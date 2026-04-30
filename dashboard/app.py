@@ -332,23 +332,7 @@ def _is_tradeable_match(m: dict) -> bool:
 
 
 def _fetch_all_matches() -> list:
-    # ── Primary: local Cricbuzz Node.js server ─────────────────────────────
-    try:
-        with urllib.request.urlopen("http://localhost:8000/v1/matches/live", timeout=3) as r:
-            data = json.loads(r.read())
-        matches = data.get("data", {}).get("matches", [])
-        if matches:
-            enriched = []
-            for m in matches:
-                m = _attach_live_score(m)
-                m = _attach_cricapi_data(m)
-                m = _attach_projection(m)
-                enriched.append(m)
-            return enriched
-    except Exception:
-        pass
-
-    # ── Primary cloud source: RapidAPI Cricbuzz (1,000 req/hr) ───────────────
+    # ── Primary: RapidAPI Cricbuzz (1,000 req/hr) — used on all environments ──
     try:
         from data.rapidapi_cricbuzz_client import get_live_and_upcoming, is_configured as rap_ok
         if rap_ok():
