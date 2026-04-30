@@ -19,7 +19,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from flask import (Flask, render_template, Response, request,
-                   redirect, url_for, session, flash)
+                   redirect, url_for, session, flash, make_response)
 from dashboard.state import get as get_state
 from learning.trade_logger import get_trades, get_total_trade_count, get_all_completed_trades
 
@@ -41,6 +41,14 @@ def login_required(f):
     return decorated
 
 
+def no_cache(resp):
+    """Add headers that prevent browser caching — forces fresh HTML/JS on every load."""
+    resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
+    resp.headers["Pragma"]        = "no-cache"
+    resp.headers["Expires"]       = "0"
+    return resp
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     error = None
@@ -54,7 +62,7 @@ def login():
             next_page = request.args.get("next") or url_for("index")
             return redirect(next_page)
         error = "Invalid username or password."
-    return render_template("login.html", error=error)
+    return no_cache(make_response(render_template("login.html", error=error)))
 
 
 @app.route("/logout")
@@ -68,7 +76,7 @@ def logout():
 @app.route("/")
 @login_required
 def index():
-    return render_template("index.html")
+    return no_cache(make_response(render_template("index.html")))
 
 
 @app.route("/api/state")
@@ -102,7 +110,7 @@ def api_all_matches():
 @app.route("/backtest")
 @login_required
 def backtest_page():
-    return render_template("backtest.html")
+    return no_cache(make_response(render_template("backtest.html")))
 
 
 @app.route("/api/backtest/run")
@@ -160,7 +168,7 @@ def api_backtest_saved():
 @app.route("/match")
 @login_required
 def match_page():
-    return render_template("match.html")
+    return no_cache(make_response(render_template("match.html")))
 
 
 @app.route("/api/match-data")
