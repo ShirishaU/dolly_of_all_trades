@@ -181,7 +181,10 @@ def match_page():
 @app.route("/api/set-lotus7-cookies", methods=["POST"])
 @login_required
 def set_lotus7_cookies():
-    """Accept browser cookies from the user to authenticate lotus7book requests."""
+    """
+    Accept browser cookies from the user to authenticate lotus7book requests.
+    Persisted to disk — survives restarts, shared across all users on this server.
+    """
     from data.lotus7book_client import set_session_cookies
     data = request.get_json(silent=True) or {}
     cookies = data.get("cookies", "").strip()
@@ -189,6 +192,13 @@ def set_lotus7_cookies():
         return jsonify({"ok": False, "error": "no cookies provided"}), 400
     set_session_cookies(cookies)
     return jsonify({"ok": True})
+
+
+@app.route("/api/lotus7-status")
+@login_required
+def lotus7_status():
+    from data.lotus7book_client import has_cookies
+    return jsonify({"connected": has_cookies()})
 
 
 @app.route("/api/exchange-odds")

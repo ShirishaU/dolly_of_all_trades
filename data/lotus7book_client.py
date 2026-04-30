@@ -25,22 +25,46 @@ except ImportError:
     _cf_requests = None
     _CURL_OK = False
 
-_BASE_URL = os.environ.get("LOTUS7BOOK_URL", "https://lotus7book.com")
-_TIMEOUT = 8
-_CACHE_TTL = 15   # seconds
+_BASE_URL   = os.environ.get("LOTUS7BOOK_URL", "https://lotus7book.com")
+_TIMEOUT    = 8
+_CACHE_TTL  = 15   # seconds
+_COOKIE_FILE = os.path.join(os.path.dirname(__file__), ".lotus7book_cookies")
 
 _cache: dict = {}   # key → (timestamp, data)
 
-# Session cookies injected at runtime via /api/set-lotus7-cookies
-# Format: raw Cookie header string e.g. "cf_clearance=xxx; session=yyy"
-_session_cookies: str = os.environ.get("LOTUS7BOOK_COOKIES", "")
+
+def _load_cookies() -> str:
+    """Load persisted cookies: env var > cookie file > empty."""
+    env = os.environ.get("LOTUS7BOOK_COOKIES", "").strip()
+    if env:
+        return env
+    try:
+        with open(_COOKIE_FILE) as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return ""
+
+
+_session_cookies: str = _load_cookies()
 
 
 def set_session_cookies(cookie_str: str) -> None:
-    """Store cookies captured from the user's browser (called via dashboard API)."""
+    """
+    Persist cookies to disk so they survive server restarts and work for
+    all users — one admin sets them once, everyone gets live odds.
+    """
     global _session_cookies
     _session_cookies = cookie_str.strip()
-    _cache.clear()   # invalidate cache so next fetch uses new cookies
+    _cache.clear()
+    try:
+        with open(_COOKIE_FILE, "w") as f:
+            f.write(_session_cookies)
+    except OSError:
+        pass   # read-only filesystem (e.g. Lambda) — in-memory only
+
+
+def has_cookies() -> bool:
+    return bool(_session_cookies)
 
 
 def _fetch_raw() -> Optional[list]:

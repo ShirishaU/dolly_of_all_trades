@@ -476,9 +476,28 @@ const _matchTitle = new URLSearchParams(location.search).get('title') || '';
 document.title = _matchTitle ? _matchTitle + ' — Dolly' : 'Match Analysis — Dolly';
 
 // ── Lotus7book cookie connect ─────────────────────────────────────────────
+// Check server cookie status on load — show connect button only if not set
+fetch('/api/lotus7-status').then(r=>r.json()).then(d => {
+  if (!d.connected) _showExchConnectBtn();
+});
+
+function _showExchConnectBtn() {
+  const body = document.getElementById('exch-body');
+  if (!body) return;
+  body.innerHTML = `
+    <div style="text-align:center;padding:10px 0">
+      <div style="color:var(--muted);font-size:11px;margin-bottom:10px">
+        Exchange not connected — needs one-time admin setup
+      </div>
+      <button onclick="showExchConnect()" style="background:rgba(248,130,52,.15);border:1px solid #f88234;color:#f88234;border-radius:6px;padding:6px 16px;font-size:11px;font-weight:700;font-family:inherit;cursor:pointer;letter-spacing:.5px">
+        🔗 Connect Exchange (admin only)
+      </button>
+    </div>`;
+}
+
 function showExchConnect() {
   const cookies = prompt(
-    'To get live exchange odds:\n\n' +
+    'One-time admin setup — everyone on this server will get live odds.\n\n' +
     '1. Open lotus7book.com in this browser and log in\n' +
     '2. Press F12 → Network tab → click any request to lotus7book.com\n' +
     '3. Scroll to Request Headers → find the "cookie:" line\n' +
@@ -492,7 +511,7 @@ function showExchConnect() {
   }).then(r => r.json()).then(d => {
     if (d.ok) {
       document.getElementById('exch-body').innerHTML =
-        '<div style="color:var(--green);font-size:11px;text-align:center;padding:8px 0">✓ Cookies set — odds will appear within 15s</div>';
+        '<div style="color:var(--green);font-size:11px;text-align:center;padding:8px 0">✓ Connected — live odds will appear within 15s</div>';
     }
   });
 }
