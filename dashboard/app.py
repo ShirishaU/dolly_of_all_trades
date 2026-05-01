@@ -534,8 +534,19 @@ def _attach_rapidapi_data(m: dict) -> dict:
             m["team_a_momentum"] = form_a.get("momentum", "neutral")
             m["team_b_momentum"] = form_b.get("momentum", "neutral")
 
-        # Live scorecard (cached 30 s — skip pre-match)
-        if m.get("matchStarted") and not m.get("matchEnded"):
+        # Live scorecard (cached 30 s)
+        # Fallback: if scheduled start time has passed, try scorecard even if matchStarted flag is stale
+        import datetime as _dt
+        _now_utc = _dt.datetime.utcnow()
+        _start_str = m.get("dateTimeGMT", "") or m.get("startTime", "")
+        _time_passed = False
+        if _start_str:
+            try:
+                _start_dt = _dt.datetime.strptime(_start_str[:19], "%Y-%m-%dT%H:%M:%S")
+                _time_passed = (_now_utc - _start_dt).total_seconds() > 0
+            except Exception:
+                pass
+        if (m.get("matchStarted") or _time_passed) and not m.get("matchEnded"):
             scard = get_match_scorecard(match_id)
             if scard:
                 m["runRate"]     = str(scard.get("run_rate", ""))
