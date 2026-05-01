@@ -635,8 +635,11 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
                             f"{raw_chs:.0%} chase rate, {-tv_chs_adj:+.0%} for bat-first team"
                         )
 
-    # Team strength — historical bat-first and chase win rates (data-driven signal)
-    team_win_raw, team_win_note = get_team_win_adj(match.batting_team, match.bowling_team, match.league)
+    # Team strength — bat-first and chase win rates, weighted by venue tendency
+    _venue_chs_pct = venue.chase_win_pct if venue else 0.50
+    team_win_raw, team_win_note = get_team_win_adj(
+        match.batting_team, match.bowling_team, match.league, _venue_chs_pct
+    )
     batting_win_prob += team_win_raw
     if team_win_note:
         adjustments.append(team_win_note)

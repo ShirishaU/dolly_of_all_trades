@@ -232,15 +232,31 @@ def get_team_score_adj(batting_team: str, league: str) -> tuple[float, str]:
     return adj, note
 
 
-def get_team_win_adj(batting_team: str, bowling_team: str, league: str) -> tuple[float, str]:
+def get_team_win_adj(batting_team: str, bowling_team: str, league: str,
+                     venue_chase_pct: float = 0.50) -> tuple[float, str]:
     """
     Returns (probability_adjustment, note).
     Positive → batting-first team more likely to win.
     Caps at ±MAX_WIN_ADJ.
-    Uses current-season win rates primarily; falls back to historical.
+
+    venue_chase_pct: historical chase win % at this venue (0–1).
+    When venue strongly favors chasing (>0.55), chs_w gets amplified weight.
+    When venue strongly favors batting first (<0.45), bat_w gets amplified weight.
+    This ensures team-specific chasing/batting ability is properly valued in context.
     """
     bat_s,  bat_cur  = _resolve_stats(batting_team)
     bowl_s, bowl_cur = _resolve_stats(bowling_team)
+
+    # Venue tilt: how much does this venue lean away from neutral?
+    # Scale: +0.12 (62% chase venue) → chs_w weight ×1.48, bat_w weight ×0.76
+    venue_tilt = venue_chase_pct - 0.50
+    bat_weight_mult = max(0.5, min(2.0, 1.0 - venue_tilt * 2.0))
+    chs_weight_mult = max(0.5, min(2.0, 1.0 + venue_tilt * 2.0))
+
+    # Use lower confidence denominator for current-season data — recent games are
+    # more predictive than sample size alone suggests
+    _CONF_DENOM_CUR = 15   # vs 25 for historical
+    _CONF_DENOM_HIST = 25
 
     adj = 0.0
     parts = []
@@ -250,7 +266,6 @@ def get_team_win_adj(batting_team: str, bowling_team: str, league: str) -> tuple
 
     min_g = _MIN_CURRENT_GAMES if bat_cur else _MIN_GAMES
     if bat_s and bat_s["n_bat"] >= min_g:
-        # Batting team's win rate vs 50% baseline — blend with history if current season
         bat_w = bat_s["bat_w"]
         if bat_cur:
             hist = _fuzzy_lookup(TEAM_STATS, batting_team)
@@ -258,8 +273,9 @@ def get_team_win_adj(batting_team: str, bowling_team: str, league: str) -> tuple
                 n = bat_s["n_bat"]
                 w = 0.50 + (_CURRENT_SEASON_WEIGHT - 0.50) * min(1.0, max(0, n - 5) / 7.0)
                 bat_w = bat_w * w + hist["bat_w"] * (1.0 - w)
-        raw_edge = (bat_w - 0.50) * _WIN_WEIGHT
-        conf = min(1.0, bat_s["n_bat"] / 25.0)
+        raw_edge = (bat_w - 0.50) * _WIN_WEIGHT * bat_weight_mult
+        denom = _CONF_DENOM_CUR if bat_cur else _CONF_DENOM_HIST
+        conf = min(1.0, bat_s["n_bat"] / denom)
         bat_edge = raw_edge * conf
         adj += bat_edge
         if abs(bat_edge) >= 0.02:
@@ -267,7 +283,6 @@ def get_team_win_adj(batting_team: str, bowling_team: str, league: str) -> tuple
 
     min_g = _MIN_CURRENT_GAMES if bowl_cur else _MIN_GAMES
     if bowl_s and bowl_s["n_chs"] >= min_g:
-        # Bowling team's historical chase win rate vs 50%
         chs_w = bowl_s["chs_w"]
         if bowl_cur:
             hist = _fuzzy_lookup(TEAM_STATS, bowling_team)
@@ -275,8 +290,9 @@ def get_team_win_adj(batting_team: str, bowling_team: str, league: str) -> tuple
                 n = bowl_s["n_chs"]
                 w = 0.50 + (_CURRENT_SEASON_WEIGHT - 0.50) * min(1.0, max(0, n - 5) / 7.0)
                 chs_w = chs_w * w + hist["chs_w"] * (1.0 - w)
-        raw_edge = (chs_w - 0.50) * _WIN_WEIGHT
-        conf = min(1.0, bowl_s["n_chs"] / 25.0)
+        raw_edge = (chs_w - 0.50) * _WIN_WEIGHT * chs_weight_mult
+        denom = _CONF_DENOM_CUR if bowl_cur else _CONF_DENOM_HIST
+        conf = min(1.0, bowl_s["n_chs"] / denom)
         chase_edge = raw_edge * conf
         adj -= chase_edge  # good chasers hurt batting-first team's probability
         if abs(chase_edge) >= 0.02:
@@ -284,7 +300,6 @@ def get_team_win_adj(batting_team: str, bowling_team: str, league: str) -> tuple
 
     adj = max(-_MAX_WIN_ADJ, min(_MAX_WIN_ADJ, adj))
 
-    # Always emit a signal if we have data — even a small edge is real
     if not parts:
         return 0.0, ""
 
