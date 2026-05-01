@@ -72,6 +72,7 @@
   }
   /* override accent bar colour per card type */
   #win-card  .card-title::before { background: var(--green); }
+  #ctx-card  .card-title::before { background: var(--yellow); }
   #exch-card .card-title::before { background: #f59e0b; }
   #bet-card  .card-title::before { background: var(--accent); }
   #proj-card .card-title::before { background: var(--purple); }
@@ -290,10 +291,10 @@
   <!-- Status bar — full width -->
   <div id="status-bar"></div>
 
-  <!-- LEFT COLUMN: Trading decisions -->
+  <!-- LEFT COLUMN: Signals & model output -->
   <div class="col-left">
 
-    <!-- WIN PROBABILITY -->
+    <!-- WIN PROBABILITY (compact bar only) -->
     <div class="card" id="win-card">
       <div class="card-title">Win Probability</div>
       <div class="wp-row">
@@ -311,23 +312,6 @@
         </div>
       </div>
       <div class="wp-note" id="wp-note"></div>
-      <div id="wp-reasons" style="display:none; margin-top:12px; display:flex; flex-direction:column; gap:6px;"></div>
-      <div id="pt-block" style="display:none">
-        <div class="pt-badge">⏳ Toss Pending — Two Scenarios</div>
-        <div class="pt-grid">
-          <div class="pt-cell" id="pt-cell-a">
-            <div class="pt-header" id="pt-hdr-a">—</div>
-            <div class="pt-pct" id="pt-pct-a">—</div>
-            <div class="pt-sub" id="pt-sub-a">—</div>
-          </div>
-          <div class="pt-cell" id="pt-cell-b">
-            <div class="pt-header" id="pt-hdr-b">—</div>
-            <div class="pt-pct" id="pt-pct-b">—</div>
-            <div class="pt-sub" id="pt-sub-b">—</div>
-          </div>
-        </div>
-        <div class="pt-footer">Probabilities reflect venue history, home advantage &amp; dew factor for each batting order. Updates automatically when toss is decided.</div>
-      </div>
     </div>
 
     <!-- MODEL FAIR ODDS -->
@@ -354,8 +338,32 @@
 
   </div>
 
-  <!-- RIGHT COLUMN: Live match data -->
+  <!-- RIGHT COLUMN: Live data + match context -->
   <div class="col-right">
+
+    <!-- MATCH CONTEXT: pre-toss scenarios OR post-toss win prob reasons — always visible -->
+    <div class="card" id="ctx-card">
+      <div class="card-title" id="ctx-title">Match Context</div>
+      <!-- Pre-toss two-scenario block -->
+      <div id="pt-block" style="display:none">
+        <div class="pt-badge">⏳ Toss Pending — Two Scenarios</div>
+        <div class="pt-grid">
+          <div class="pt-cell" id="pt-cell-a">
+            <div class="pt-header" id="pt-hdr-a">—</div>
+            <div class="pt-pct" id="pt-pct-a">—</div>
+            <div class="pt-sub" id="pt-sub-a">—</div>
+          </div>
+          <div class="pt-cell" id="pt-cell-b">
+            <div class="pt-header" id="pt-hdr-b">—</div>
+            <div class="pt-pct" id="pt-pct-b">—</div>
+            <div class="pt-sub" id="pt-sub-b">—</div>
+          </div>
+        </div>
+        <div class="pt-footer">Probabilities reflect venue history, home advantage &amp; dew factor for each batting order. Updates automatically when toss is decided.</div>
+      </div>
+      <!-- Post-toss / live win prob reasons -->
+      <div id="wp-reasons" style="display:none;flex-direction:column;gap:6px;"></div>
+    </div>
 
     <!-- INNINGS PROJECTION -->
     <div class="card" id="proj-card">
@@ -581,7 +589,11 @@ function renderWinProb(m) {
   const result = _matchResult(m);
   if (result) {
     document.querySelector('#win-card .card-title').textContent = 'Match Result';
+    document.getElementById('ctx-title').textContent = 'Result';
     ptBlock.style.display = 'none';
+    const wpR = document.getElementById('wp-reasons');
+    wpR.style.display = 'flex';
+    wpR.innerHTML = `<div style="color:var(--green);font-size:13px;font-weight:700;padding:6px 0">${result}</div>`;
     f2.style.flex = 'none';
     // Determine winner from result text or m.winner field
     const winnerName = m.winner || '';
@@ -600,6 +612,7 @@ function renderWinProb(m) {
 
   const pt = proj.pre_toss;
   if (!proj.toss_known && pt) {
+    document.getElementById('ctx-title').textContent = 'Pre-Match Scenarios';
     // Pre-toss: show averaged win % across both batting scenarios
     const avgA = (pt.if_a_bats_win + pt.if_b_bats_win) / 2;
     const pAvg1 = Math.round(avgA * 100);
@@ -637,6 +650,7 @@ function renderWinProb(m) {
     _renderWinReasons(proj, m);
   } else {
     // Toss known or live
+    document.getElementById('ctx-title').textContent = 'Match Factors';
     f2.style.flex = '';
     ptBlock.style.display = 'none';
     const wp1 = proj.win_prob ?? 0.5;
