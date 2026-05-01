@@ -735,14 +735,19 @@ function renderProjection(m) {
   const vName = (proj.venue_name || '').replace(/_/g,' ');
   document.getElementById('proj-venue').textContent  = vName && vName !== 'unknown' ? '· ' + vName : '';
 
-  // Update projection card title: 2nd innings = chase context
+  // Update projection card title based on match state
   const projTitle = document.querySelector('#proj-card .card-title');
   if (projTitle) {
+    const venueSpan = `<span style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)">${vName && vName !== 'unknown' ? '· ' + vName : ''}</span>`;
     if (proj.runs_needed > 0) {
       const target = proj.runs_needed + (m.scorecard && m.scorecard.score ? m.scorecard.score : 0);
-      projTitle.innerHTML = '2nd Innings &nbsp;<span style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--accent)">Chasing ' + target + '</span> &nbsp;<span id="proj-venue" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)">· ' + (vName || '') + '</span>';
+      projTitle.innerHTML = '2nd Innings &nbsp;<span style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--accent)">Chasing ' + target + '</span> &nbsp;' + venueSpan;
+    } else if (proj.innings_complete && !proj.is_second_innings) {
+      projTitle.innerHTML = 'Innings Break &nbsp;<span style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--yellow)">1st innings done</span> &nbsp;' + venueSpan;
+    } else if (!proj.toss_known) {
+      projTitle.innerHTML = 'Pre-Match Projection &nbsp;' + venueSpan;
     } else {
-      projTitle.innerHTML = '1st Innings Projection &nbsp;<span id="proj-venue" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)">' + (vName && vName !== 'unknown' ? '· ' + vName : '') + '</span>';
+      projTitle.innerHTML = '1st Innings Projection &nbsp;' + venueSpan;
     }
   }
 }
@@ -1289,7 +1294,7 @@ function renderAll(m) {
 
 // ── Auto-refresh via polling ──────────────────────────────────────────────
 loadMatch();
-setInterval(loadMatch, 8000);
+setInterval(loadMatch, 3000);
 </script>
 </body>
 </html>

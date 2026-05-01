@@ -896,9 +896,9 @@ def _attach_projection(m: dict) -> dict:
         live_score_str = m.get("liveScore", "")
         toss_known = bool(batting_first_cric or live_score_str or m.get("tossWinner"))
         if batting_first_cric:
-            # Match toss info to team names (case-insensitive partial match)
+            # Match toss info to team names (words ≥3 chars to handle short codes like RCB/CSK)
             bf = batting_first_cric.lower()
-            if any(w in bf for w in team_b.lower().split() if len(w) > 3):
+            if any(w in bf for w in team_b.lower().split() if len(w) >= 3):
                 batting_team, bowling_team = team_b, team_a
             else:
                 batting_team, bowling_team = team_a, team_b
@@ -1064,29 +1064,33 @@ def _attach_projection(m: dict) -> dict:
         # status e.g. "Sunrisers Hyderabad won by 5 wickets" or "Mumbai Indians won by 12 runs"
         if m.get("matchEnded"):
             status_text = (m.get("status") or "").lower()
-            if "won" in status_text:
-                bowl_words = [w for w in bowling_team.lower().split() if len(w) > 3]
+            if "no result" in status_text or "abandoned" in status_text or "tied" in status_text:
+                win_prob = 0.5   # draw/no result
+            elif "won" in status_text:
+                bowl_words = [w for w in bowling_team.lower().split() if len(w) >= 3]
                 if any(w in status_text for w in bowl_words):
                     win_prob = 0.0   # bowling_team won → batting_team lost
                 else:
-                    win_prob = 1.0   # batting_team won (or can't determine → default to bat team)
+                    win_prob = 1.0   # batting_team won
 
         m["projection"] = {
-            "low":         proj.low,
-            "mid":         proj.midpoint,
-            "high":        proj.high,
-            "confidence":  round(proj.confidence, 3),
-            "win_prob":    round(win_prob, 3),
-            "venue_name":  proj.venue,
-            "adjustments": proj.adjustments,
-            "context":     proj.context,
-            "chase_rrr":   rrr,
-            "runs_needed": runs_needed,
-            "balls_left":  balls_left,
-            "chasing_team": bowling_team if runs_needed else "",
-            "new_ball":    m.get("new_ball", False),
-            "total_balls": m.get("total_balls", 0),
-            "toss_known":  toss_known,
+            "low":              proj.low,
+            "mid":              proj.midpoint,
+            "high":             proj.high,
+            "confidence":       round(proj.confidence, 3),
+            "win_prob":         round(win_prob, 3),
+            "venue_name":       proj.venue,
+            "adjustments":      proj.adjustments,
+            "context":          proj.context,
+            "chase_rrr":        rrr,
+            "runs_needed":      runs_needed,
+            "balls_left":       balls_left,
+            "chasing_team":     bowling_team if runs_needed else "",
+            "new_ball":         m.get("new_ball", False),
+            "total_balls":      m.get("total_balls", 0),
+            "toss_known":       toss_known,
+            "innings_complete": innings_complete,
+            "is_second_innings": is_2nd,
             "pre_toss":    pre_toss_scenarios,
         }
         m["league_detected"] = league
