@@ -265,6 +265,18 @@ def relay_exchange_raw():
         return jsonify({"ok": False, "error": str(e)}), 400
 
 
+@app.route("/api/refresh-match/<match_id>", methods=["POST"])
+@login_required
+def api_refresh_match(match_id):
+    """Force-expire all cached data for a match — use after toss or to unstick a stale state."""
+    try:
+        from data.rapidapi_cricbuzz_client import bust_match_cache
+        bust_match_cache(match_id)
+        return jsonify({"ok": True, "busted": match_id})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
 @app.route("/api/match-data")
 @login_required
 def api_match_data():

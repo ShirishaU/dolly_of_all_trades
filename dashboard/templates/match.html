@@ -501,6 +501,19 @@ async function loadMatch() {
   }
 }
 
+async function forceRefresh() {
+  // Bust server-side cache for this match then immediately reload
+  try {
+    const r = await fetch('/api/match-data?title=' + encodeURIComponent(_matchTitle));
+    const m = await r.json();
+    const matchId = m.id || m.matchId || '';
+    if (matchId) {
+      await fetch(`/api/refresh-match/${matchId}`, { method: 'POST' });
+    }
+  } catch(_) {}
+  loadMatch();
+}
+
 function showError(msg) {
   document.getElementById('loading').innerHTML = `<div style="color:var(--red)">${msg}</div><a href="/" class="back-btn" style="margin-top:12px">← Back to dashboard</a>`;
 }
@@ -554,6 +567,7 @@ function renderStatus(m) {
     html += `🪙 <span class="toss-won">${sc.toss_winner}</span> won the toss &amp; ${ch}`;
   } else if (!proj.toss_known) {
     html += `⏳ <span style="color:var(--yellow)">Awaiting toss</span> — both batting scenarios shown below`;
+    html += `&nbsp;&nbsp;<button onclick="forceRefresh()" style="font-size:11px;padding:2px 10px;border-radius:10px;border:1px solid var(--yellow);background:transparent;color:var(--yellow);cursor:pointer;">↺ Toss happened? Refresh</button>`;
   }
 
   // Only show sc.update if it isn't stale result text (e.g. "won by 6 wkts" on an upcoming match)

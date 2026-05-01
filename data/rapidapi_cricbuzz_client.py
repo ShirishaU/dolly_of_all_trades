@@ -53,6 +53,13 @@ def _cached(key: str, ttl: int, fetch_fn):
     return result
 
 
+def bust_match_cache(match_id: str):
+    """Force-expire all cache entries for a specific match (call after toss/key event)."""
+    for key in list(_cache.keys()):
+        if match_id in key:
+            del _cache[key]
+
+
 def _get(path: str) -> Optional[dict]:
     if not RAPIDAPI_KEY:
         return None
@@ -207,7 +214,7 @@ def _classify_pitch(report: str) -> str:
 def get_match_info(match_id: str) -> dict:
     """
     Fetch match details from /mcenter/v1/{matchId}.
-    Returns toss info, venue, state. Cached 30 min (toss never changes mid-match).
+    TTL: 90s before toss (poll frequently), 1800s once toss is known (never changes).
     Keys returned:
       toss_winner      str   e.g. "Mumbai Indians"
       toss_choice      str   "bat" | "bowl"
@@ -216,6 +223,14 @@ def get_match_info(match_id: str) -> dict:
       state            str
       pitch_condition  str   "batting_friendly" | "bowling_friendly" | "neutral" | "unknown"
     """
+    cache_key = f"info_{match_id}"
+
+    # If we already have a confirmed toss, serve from long-lived cache
+    existing = _cache.get(cache_key)
+    if existing and existing["data"].get("toss_winner"):
+        if time.time() - existing["ts"] < 1800:
+            return existing["data"]
+
     def _fetch():
         data = _get(f"mcenter/v1/{match_id}")
         if not data:
@@ -223,7 +238,6 @@ def get_match_info(match_id: str) -> dict:
         toss_status = data.get("tossstatus", "")
         toss_winner, toss_choice = _parse_toss(toss_status)
         venue = data.get("venueinfo", {})
-        # Pitch report — field name varies across API versions
         pitch_raw = (data.get("pitch_report") or data.get("pitchCondition") or
                      data.get("pitch") or data.get("ground_pitch") or "")
         if isinstance(pitch_raw, dict):
@@ -240,7 +254,9 @@ def get_match_info(match_id: str) -> dict:
             "pitch_condition": _classify_pitch(str(pitch_raw)),
             "pitch_raw":       str(pitch_raw)[:200] if pitch_raw else "",
         }
-    return _cached(f"info_{match_id}", 1800, _fetch) or {}
+
+    # Pre-toss: poll every 90s so toss shows up within 1.5 minutes of happening
+    return _cached(cache_key, 90, _fetch) or {}
 
 
 def get_team_recent_form(team_name: str, n: int = 5) -> dict:
