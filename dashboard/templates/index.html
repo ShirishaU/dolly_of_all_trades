@@ -2003,47 +2003,63 @@ function renderMatches(matches) {
   el.innerHTML = matches.map((m, i) => {
     _liveMatchStore[i] = m;
     const hasSig = (m.signals || []).length > 0;
-    const b1sr = m.batter1_sr || 0;
-    const b2sr = m.batter2_sr || 0;
-    const confPct = Math.round((m.confidence || 0.6) * 100);
+    const sc   = m.scorecard || {};
+    const proj = m.projection || {};
+    const b1   = sc.batter1 || {};
+    const b2   = sc.batter2 || {};
+    const bl1  = sc.bowler1 || {};
+    const b1sr  = parseFloat(b1.sr  || 0);
+    const b2sr  = parseFloat(b2.sr  || 0);
+    const confPct  = Math.round((proj.confidence || 0.6) * 100);
     const confWidth = confPct + '%';
+    const winProb   = proj.win_prob != null ? proj.win_prob : 0.5;
+    const liveScore = sc.live_score || m.liveScore || '';
+    const runRate   = parseFloat(sc.run_rate || m.runRate || 0);
+    const venueDisp = (m.venue_detected || m.venue_key || '').replace(/_/g,' ');
+    const league    = m.league_detected || m.league || '';
+    const batTeam   = m.batting_team || '';
+    const bowlTeam  = m.bowling_team || '';
+    const tossKnown = proj.toss_known;
+    const winLabel  = tossKnown
+      ? `${batTeam.split(' ').pop()}: ${Math.round(winProb*100)}%`
+      : `Bat win: ${Math.round(winProb*100)}%`;
     return `
     <div class="match-card ${hasSig ? 'has-signal' : ''}" onclick="openModal(_liveMatchStore[${i}])" style="margin-bottom:14px">
       <div class="match-header">
-        <div class="match-title">${m.title || m.batting_team + ' vs ' + m.bowling_team}</div>
-        ${leagueTag(m.league)}
+        <div class="match-title">${m.title || batTeam + ' vs ' + bowlTeam}</div>
+        ${leagueTag(league)}
       </div>
       <div class="score-row">
-        <div class="live-score">${m.live_score || '—'}</div>
-        <div class="run-rate">RR: ${(m.run_rate||0).toFixed(2)}</div>
+        <div class="live-score">${liveScore || '—'}</div>
+        <div class="run-rate">RR: ${runRate.toFixed(2)}</div>
       </div>
-      <div class="update-text">${m.update_text || ''}</div>
+      <div class="update-text">${sc.update || ''}</div>
       <div class="players-row">
         <div class="player-box">
-          <div class="player-name">🏏 ${m.batter1_name || '—'}</div>
-          <div class="player-stat <span class="${srClass(b1sr)}">${m.batter1_runs || 0}(${m.batter1_balls || 0}) SR:<span class="${srClass(b1sr)}">${b1sr.toFixed(0)}</span></div>
+          <div class="player-name">🏏 ${b1.name || '—'}</div>
+          <div class="player-stat"><span class="${srClass(b1sr)}">${b1.runs || 0}(${b1.balls || 0}) SR:${b1sr.toFixed(0)}</span></div>
         </div>
         <div class="player-box">
-          <div class="player-name">🏏 ${m.batter2_name || '—'}</div>
-          <div class="player-stat">${m.batter2_runs || 0}(${m.batter2_balls || 0}) SR:<span class="${srClass(b2sr)}">${b2sr.toFixed(0)}</span></div>
+          <div class="player-name">🏏 ${b2.name || '—'}</div>
+          <div class="player-stat"><span class="${srClass(b2sr)}">${b2.runs || 0}(${b2.balls || 0}) SR:${b2sr.toFixed(0)}</span></div>
         </div>
         <div class="player-box">
-          <div class="player-name">⚡ ${m.bowler1_name || '—'}</div>
-          <div class="player-stat">${m.bowler1_overs || 0}ov ${m.bowler1_runs || 0}r ${m.bowler1_wickets || 0}w Eco:${(m.bowler1_economy||0).toFixed(1)}</div>
+          <div class="player-name">⚡ ${bl1.name || '—'}</div>
+          <div class="player-stat">${bl1.overs||0}ov ${bl1.runs||0}r ${bl1.wkts||0}w Eco:${parseFloat(bl1.eco||0).toFixed(1)}</div>
         </div>
         <div class="player-box">
           <div class="player-name">Venue</div>
-          <div class="player-stat" style="font-size:11px;color:var(--muted)">${(m.venue_key||'').replace(/_/g,' ')}</div>
+          <div class="player-stat" style="font-size:11px;color:var(--muted)">${venueDisp}</div>
         </div>
       </div>
       <div class="projection-bar">
-        <div class="proj-label">Projection Range</div>
+        <div class="proj-label">PROJECTION RANGE</div>
         <div class="proj-range">
-          <div class="proj-low">${m.projection_low || '—'}</div>
+          <div class="proj-low">${proj.low || '—'}</div>
           <div class="proj-divider">────</div>
-          <div class="proj-mid">${m.projection_mid || '—'}</div>
+          <div class="proj-mid">${proj.mid || '—'}</div>
           <div class="proj-divider">────</div>
-          <div class="proj-high">${m.projection_high || '—'}</div>
+          <div class="proj-high">${proj.high || '—'}</div>
         </div>
       </div>
       <div class="confidence-row">
@@ -2051,7 +2067,7 @@ function renderMatches(matches) {
           <div class="conf-bar-fill" style="width:${confWidth}"></div>
         </div>
         <span class="conf-pct">${confPct}% confidence</span>
-        <span class="win-prob">Bat win: ${Math.round((m.batting_win_prob||0.5)*100)}%</span>
+        <span class="win-prob">${winLabel}</span>
       </div>
       ${(m.weather) ? `<div style="margin-top:8px;font-size:10px;color:var(--muted)">🌤 ${m.weather}</div>` : ''}
     </div>`;
