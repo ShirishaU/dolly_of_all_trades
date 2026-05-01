@@ -100,6 +100,11 @@ VENUE_MAP = {
     "canberra":              "manuka_oval",
     "heritage bank":         "heritage_bank",
     "metricon":              "heritage_bank",
+    "gmhba":                 "kardinia_park",
+    "south geelong":         "kardinia_park",
+    "carrara":               "carrara_oval",
+    "coffs harbour":         "coffs_harbour",
+    "launceston":            "launceston",
     # ── T20 Blast / England ──────────────────────────────────────────────────
     "edgbaston":             "edgbaston",
     "headingley":            "headingley",

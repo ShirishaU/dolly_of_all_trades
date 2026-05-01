@@ -9,7 +9,7 @@ import math
 from config import (
     BSS_ADJUSTMENT, FORMAT_MULTIPLIER, DEW_CHASE_BOOST,
     HOME_ADVANTAGE, HIGH_CONFIDENCE_THRESHOLD, MED_CONFIDENCE_THRESHOLD,
-    LEAGUE_PHASE_AVERAGES, CURRENT_SEASON_PHASE_AVGS, PROJ_HALF_WIDTH,
+    LEAGUE_PHASE_AVERAGES, CURRENT_SEASON_PHASE_AVGS, PROJ_HALF_WIDTH, HIGH_VAR_TEAMS,
 )
 from data.venues import get_venue, Venue
 from data.players import get_player
@@ -47,6 +47,9 @@ class MatchData:
     middle_runs: int = 0               # actual overs 7-15 runs (0 if not yet done)
     middle_wickets: int = 0
     innings_complete: bool = False     # True when 1st innings is fully done (all out / 20 ovs)
+    # Enrichment fields (auto-populated, not required by callers)
+    match_id: str = ""                 # Cricbuzz match ID for live API lookups
+    pitch_condition: str = "unknown"   # "batting_friendly" | "bowling_friendly" | "neutral" | "unknown"
 
 
 @dataclass
@@ -395,6 +398,33 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     if team_score_note:
         adjustments.append(team_score_note)
 
+    # Step 3c — team recent form / momentum (last 5 completed matches, zero extra API calls)
+    momentum_score_adj = 0
+    momentum_prob_adj  = 0.0
+    try:
+        from data.rapidapi_cricbuzz_client import get_team_recent_form
+        form = get_team_recent_form(match.batting_team)
+        if form["matches"] >= 3:
+            m_str = f"{form['wins']}/{form['matches']}"
+            if form["momentum"] == "hot":
+                momentum_score_adj = 6
+                momentum_prob_adj  = 0.04
+                adjustments.append(f"Team form ({match.batting_team}): hot — {m_str} recent wins +6 runs")
+            elif form["momentum"] == "warm":
+                momentum_score_adj = 3
+                momentum_prob_adj  = 0.02
+                adjustments.append(f"Team form ({match.batting_team}): good momentum — {m_str} recent wins +3 runs")
+            elif form["momentum"] == "cold":
+                momentum_score_adj = -6
+                momentum_prob_adj  = -0.04
+                adjustments.append(f"Team form ({match.batting_team}): poor form — {m_str} recent wins -6 runs")
+            elif form["momentum"] == "neutral" and form["wins"] <= 1:
+                momentum_score_adj = -3
+                momentum_prob_adj  = -0.02
+                adjustments.append(f"Team form ({match.batting_team}): struggling — {m_str} recent wins -3 runs")
+    except Exception:
+        pass
+
     # Step 4 — player flags
     player_adj, player_prob_adj, player_notes = scan_player_flags(match)
     for n in player_notes:
@@ -439,6 +469,47 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     if wear_note:
         adjustments.append(wear_note)
 
+    # Step 3d — bowling team quality (opposition attack strength)
+    # Weak bowling attack → batting team scores more; strong attack → scores less.
+    # Uses the bowling team's historical avg conceded (proxy for attack quality).
+    bowl_quality_adj  = 0
+    bowl_quality_prob = 0.0
+    try:
+        from data.team_stats import get_team_score_adj as _get_bowl_adj
+        bowl_raw, _ = _get_bowl_adj(match.bowling_team, match.league)
+        # bowl_raw > 0 means bowling team is a strong batting side — likely also strong fielding unit
+        # Stronger batting team ≈ stronger franchise overall → better bowling attack → suppress scoring
+        # Cap influence at ±8 runs (bowling quality is noisier signal than batting quality)
+        bowl_quality_adj  = int(round(max(-8, min(8, -bowl_raw * 0.5))))
+        bowl_quality_prob = round(max(-0.04, min(0.04, bowl_raw * 0.002)), 4)
+        if abs(bowl_quality_adj) >= 3:
+            direction = "strong attack" if bowl_quality_adj < 0 else "weak attack"
+            adjustments.append(
+                f"Bowling team ({match.bowling_team}): {direction} {bowl_quality_adj:+d} runs"
+            )
+    except Exception:
+        pass
+
+    # Step 7b — pitch condition (from live match info or pre-populated)
+    pitch_score_adj = 0
+    pitch_prob_adj  = 0.0
+    cond = match.pitch_condition
+    if cond == "unknown" and match.match_id:
+        try:
+            from data.rapidapi_cricbuzz_client import get_match_info
+            info = get_match_info(match.match_id)
+            cond = info.get("pitch_condition", "unknown")
+        except Exception:
+            pass
+    if cond == "batting_friendly":
+        pitch_score_adj = 8
+        pitch_prob_adj  = -0.03   # batting-friendly → chaser also benefits → bat-first slightly lower win
+        adjustments.append("Pitch report: batting-friendly surface +8 runs")
+    elif cond == "bowling_friendly":
+        pitch_score_adj = -8
+        pitch_prob_adj  = 0.03    # bowling-friendly → bat-first win% slightly higher (lower target)
+        adjustments.append("Pitch report: bowling-friendly surface -8 runs")
+
     # Step 8 — motivation
     motiv_prob, motiv_note = get_motivation_adjustment(match)
     if motiv_note:
@@ -452,9 +523,15 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     # Step 10 — compute final range
     from config import ERA_ADJUSTMENT
     era_adj = ERA_ADJUSTMENT.get(match.league, ERA_ADJUSTMENT.get("UNKNOWN", 0))
-    base = (venue_avg + bss_adj + team_score_adj + player_adj + weather_adj + wear_adj) * fmt_mult + era_adj
+    base = (venue_avg + bss_adj + team_score_adj + bowl_quality_adj + player_adj + weather_adj + wear_adj + momentum_score_adj + pitch_score_adj) * fmt_mult + era_adj
     adjustments.append(f"Era adjustment ({match.league}): +{era_adj} runs")
     half_w = PROJ_HALF_WIDTH.get(match.league, 25)
+    # Widen further for known high-variance teams (erratic batting sides)
+    bat_lower = (match.batting_team or "").lower()
+    for team_kw, bonus in HIGH_VAR_TEAMS.items():
+        if team_kw in bat_lower or bat_lower in team_kw:
+            half_w += bonus
+            break
     # Live data narrows the range: at 0 overs full width, at 20 overs width = 6
     if match.current_over > 0:
         live_narrow = 1.0 - min(0.7, live.certainty * 0.75)
@@ -472,10 +549,15 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     batting_win_prob -= venue_chase_adj
     # Dew on top of venue base
     batting_win_prob -= dew_prob_adj
+    # Team momentum: bat-first team in form → higher win prob
+    batting_win_prob += momentum_prob_adj
+    # Pitch condition: batting-friendly → chaser also benefits, so net effect is small
+    batting_win_prob += pitch_prob_adj
+    # Bowling quality: strong bowling attack → lower target → bat-first team more likely to win
+    batting_win_prob -= bowl_quality_prob
     # Home advantage — team-specific where data available, league fallback otherwise
     from config import HOME_ADVANTAGE, VENUE_HOME_TEAM, TEAM_HOME_EDGE
     home_team_kw = VENUE_HOME_TEAM.get(match.venue_key, "")
-    bat_lower    = (match.batting_team or "").lower()
     bowl_lower   = (match.bowling_team or "").lower()
     batting_is_home  = bool(home_team_kw and home_team_kw in bat_lower)
     bowling_is_home  = bool(home_team_kw and home_team_kw in bowl_lower)

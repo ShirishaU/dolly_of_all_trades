@@ -501,15 +501,26 @@ def _attach_rapidapi_data(m: dict) -> dict:
     if not match_id:
         return m
     try:
-        from data.rapidapi_cricbuzz_client import get_match_info, get_match_scorecard
+        from data.rapidapi_cricbuzz_client import get_match_info, get_match_scorecard, get_team_recent_form
 
-        # Toss info (cached 30 min)
+        # Toss info + pitch condition (cached 30 min)
         info = get_match_info(match_id)
         if info:
             if info.get("toss_winner"):
                 m["tossWinner"] = info["toss_winner"]
             if info.get("toss_choice"):
                 m["tossChoice"] = info["toss_choice"]
+            if info.get("pitch_condition"):
+                m["pitch_condition"] = info["pitch_condition"]
+
+        # Team recent form momentum (uses cached match data — zero extra API calls)
+        title = m.get("title", "")
+        parts = title.split(" vs ")
+        if len(parts) == 2:
+            form_a = get_team_recent_form(parts[0].strip())
+            form_b = get_team_recent_form(parts[1].strip())
+            m["team_a_momentum"] = form_a.get("momentum", "neutral")
+            m["team_b_momentum"] = form_b.get("momentum", "neutral")
 
         # Live scorecard (cached 30 s — skip pre-match)
         if m.get("matchStarted") and not m.get("matchEnded"):
@@ -1006,6 +1017,8 @@ def _attach_projection(m: dict) -> dict:
             middle_runs=m.get("mid_runs", 0),
             middle_wickets=m.get("mid_wickets", 0),
             innings_complete=innings_complete,
+            match_id=match_id,
+            pitch_condition=m.get("pitch_condition", "unknown"),
         )
         proj = calculate_projection(md)
 

@@ -261,16 +261,33 @@ LEAGUE_PHASE_AVERAGES: Dict[str, Dict[str, int]] = {
 # Based on backtest in_range_pct: ±20 gives ~47% coverage across all leagues.
 # Widen slightly for high-variance leagues. Used as base before live narrowing.
 PROJ_HALF_WIDTH: Dict[str, int] = {
-    "IPL":        28,  # widened May 2026: actual range 75-264 in IPL 2026 (was 20)
-    "PSL":        22,   # higher variance (Karachi extremes)
-    "T20_BLAST":  22,   # weather makes scores volatile
+    "IPL":        30,  # widened May 2026: actual range 75-264 in IPL 2026
+    "PSL":        24,  # higher variance (Karachi extremes + Hyderabad Kingsmen)
+    "T20_BLAST":  22,  # weather makes scores volatile
     "THE_HUNDRED":20,
     "CPL":        22,
     "ILT20":      20,
-    "SA20":       24,   # Newlands/Wanderers huge variance
-    "BBL":        22,
-    "MLC":        25,   # sparse data, higher uncertainty
+    "SA20":       26,  # Newlands/Wanderers huge variance
+    "BBL":        24,  # Melbourne Renegades high variance
+    "MLC":        25,  # sparse data, higher uncertainty
     "UNKNOWN":    25,
+}
+
+# ── Per-team variance bonus — added to PROJ_HALF_WIDTH for known explosive/erratic teams ──
+# Derived from IPL/PSL 2026 backtest: these teams have >35 run std dev first innings.
+# Extra half-width keeps in-range % high without inflating all-league bands.
+HIGH_VAR_TEAMS: Dict[str, int] = {
+    # IPL — explosive batting lineups with high floor AND ceiling
+    "sunrisers hyderabad":         6,
+    "royal challengers bengaluru": 6,
+    "royal challengers bangalore": 6,
+    "punjab kings":                5,
+    "delhi capitals":              8,   # most erratic — scored 75 AND 264 in same season
+    # PSL — new/unproven franchises
+    "hyderabad kingsmen":          8,   # brand-new PSL franchise, high data uncertainty
+    "rawalpindiz":                 6,
+    # BBL — Renegades historically low but occasionally explode
+    "melbourne renegades":         6,
 }
 
 # ── Stake sizing limits ───────────────────────────────────────────────────────

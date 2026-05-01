@@ -192,35 +192,128 @@ def get_live_and_upcoming(t20_only: bool = True) -> list[dict]:
     return _cached("live_upcoming_combined", 15, _fetch) or []
 
 
+def _classify_pitch(report: str) -> str:
+    """Classify a free-text pitch report into a model-usable category."""
+    if not report:
+        return "unknown"
+    lo = report.lower()
+    if any(x in lo for x in ("batting", "flat", "good batting", "excellent", "pacey pitch", "true")):
+        return "batting_friendly"
+    if any(x in lo for x in ("bowling", "seam", "swing", "turning", "spin", "slow", "two-paced", "difficult")):
+        return "bowling_friendly"
+    return "neutral"
+
+
 def get_match_info(match_id: str) -> dict:
     """
     Fetch match details from /mcenter/v1/{matchId}.
     Returns toss info, venue, state. Cached 30 min (toss never changes mid-match).
     Keys returned:
-      toss_winner  str   e.g. "Mumbai Indians"
-      toss_choice  str   "bat" | "bowl"
-      venue        str
-      city         str
-      state        str
+      toss_winner      str   e.g. "Mumbai Indians"
+      toss_choice      str   "bat" | "bowl"
+      venue            str
+      city             str
+      state            str
+      pitch_condition  str   "batting_friendly" | "bowling_friendly" | "neutral" | "unknown"
     """
     def _fetch():
         data = _get(f"mcenter/v1/{match_id}")
         if not data:
             return {}
-        toss_status = data.get("tossstatus", "")  # "England opt to bat"
+        toss_status = data.get("tossstatus", "")
         toss_winner, toss_choice = _parse_toss(toss_status)
         venue = data.get("venueinfo", {})
+        # Pitch report — field name varies across API versions
+        pitch_raw = (data.get("pitch_report") or data.get("pitchCondition") or
+                     data.get("pitch") or data.get("ground_pitch") or "")
+        if isinstance(pitch_raw, dict):
+            pitch_raw = pitch_raw.get("description", "") or pitch_raw.get("condition", "")
         return {
-            "toss_winner":  toss_winner,
-            "toss_choice":  toss_choice,
-            "toss_raw":     toss_status,
-            "venue":        venue.get("ground", ""),
-            "city":         venue.get("city", ""),
-            "state":        data.get("state", ""),
-            "status":       data.get("status", ""),
-            "day_night":    data.get("daynight", False),
+            "toss_winner":     toss_winner,
+            "toss_choice":     toss_choice,
+            "toss_raw":        toss_status,
+            "venue":           venue.get("ground", ""),
+            "city":            venue.get("city", ""),
+            "state":           data.get("state", ""),
+            "status":          data.get("status", ""),
+            "day_night":       data.get("daynight", False),
+            "pitch_condition": _classify_pitch(str(pitch_raw)),
+            "pitch_raw":       str(pitch_raw)[:200] if pitch_raw else "",
         }
     return _cached(f"info_{match_id}", 1800, _fetch) or {}
+
+
+def get_team_recent_form(team_name: str, n: int = 5) -> dict:
+    """
+    Compute recent form metrics from already-cached match data (zero extra API calls).
+
+    Returns:
+        wins        int
+        losses      int
+        matches     int   (number of completed matches found, may be < n)
+        win_rate    float
+        streak      int   positive = win streak, negative = loss streak
+        momentum    str   "hot" | "warm" | "neutral" | "cold" | "unknown"
+    """
+    empty = {"wins": 0, "losses": 0, "matches": 0,
+             "win_rate": 0.5, "streak": 0, "momentum": "unknown"}
+
+    # Pull from combined cache (populated by get_live_and_upcoming)
+    entry = _cache.get("live_upcoming_combined")
+    all_matches: list[dict] = entry["data"] if entry else []
+
+    # Fallback: try raw recent endpoint cache
+    if not all_matches:
+        raw_entry = _cache.get("raw_matches/v1/recent")
+        if raw_entry and raw_entry.get("data"):
+            all_matches = _extract_matches(raw_entry["data"])
+
+    if not all_matches:
+        return empty
+
+    team_lower = team_name.lower().strip()
+    team_words = [w for w in team_lower.split() if len(w) >= 3]
+    if not team_words:
+        return empty
+
+    results: list[bool] = []   # True = win, in chronological order
+    for m in all_matches:
+        if not m.get("matchEnded"):
+            continue
+        t1 = (m.get("team1", {}).get("teamName") or "").lower()
+        t2 = (m.get("team2", {}).get("teamName") or "").lower()
+        if not any(w in t1 or w in t2 for w in team_words):
+            continue
+        status = m.get("status", "").lower()
+        won = "won" in status and any(w in status for w in team_words)
+        results.append(won)
+
+    # Most recent n matches
+    recent = list(reversed(results))[:n]
+    if len(recent) < 2:
+        return empty
+
+    wins = sum(recent)
+    total = len(recent)
+    win_rate = wins / total
+
+    # Consecutive streak from latest result
+    streak = 0
+    for res in recent:
+        if res and streak >= 0:
+            streak += 1
+        elif not res and streak <= 0:
+            streak -= 1
+        else:
+            break
+
+    momentum = ("hot"     if win_rate >= 0.70 else
+                "warm"    if win_rate >= 0.55 else
+                "cold"    if win_rate <= 0.30 else
+                "neutral")
+
+    return {"wins": wins, "losses": total - wins, "matches": total,
+            "win_rate": round(win_rate, 3), "streak": streak, "momentum": momentum}
 
 
 def get_match_scorecard(match_id: str) -> dict:
