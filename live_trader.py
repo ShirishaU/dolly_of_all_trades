@@ -26,6 +26,7 @@ from learning.trade_logger import init_db, log_trade
 from learning.drift_tracker import load_venue_calibrations
 from dashboard.state import update as state_update, push_match, push_signal
 from learning.backtester import record_match
+from live_hedger import process_hedge_for_match
 
 BANKROLL = 100_000   # set your real bankroll in INR here
 TRADEABLE_LEAGUES = {"IPL", "PSL", "T20_BLAST", "THE_HUNDRED", "CPL", "ILT20", "SA20", "BBL"}
@@ -66,6 +67,13 @@ def process_match(info: LiveMatchInfo):
     # Run projection
     projection = calculate_projection(match)
     print(f"\n  {projection}")
+
+    # Run live hedger — YES/NO calls on the innings total line
+    if not info.innings_complete and info.current_over < 20.0:
+        try:
+            process_hedge_for_match(info, projection)
+        except Exception as _he:
+            print(f"  [HEDGE ERR] {_he}")
 
     # Fetch live exchange odds (falls back to neutral defaults if unavailable)
     live_odds = odds_for_match(info.title, info.batting_team)

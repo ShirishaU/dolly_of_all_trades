@@ -81,6 +81,7 @@ def login_with_credentials(username: str, password: str) -> dict:
         return {"ok": False, "error": "curl_cffi not installed. Run: pip install curl-cffi"}
 
     login_endpoints = [
+        "/api/auth/login",
         "/api/v2/login",
         "/api/login",
         "/member/login",
@@ -97,6 +98,16 @@ def login_with_credentials(username: str, password: str) -> dict:
         "sec-ch-ua-platform": '"macOS"',
     }
     payload_variants = [
+        # Exact payload format observed from lotus7book.com login
+        {
+            "username": username,
+            "password": password,
+            "token": "",
+            "answer": "",
+            "twoFacCode": "",
+            "reCaptchaToken": "",
+            "reCaptchaVersion": None,
+        },
         {"username": username, "password": password},
         {"loginId":  username, "password": password},
         {"userId":   username, "password": password},
