@@ -13,6 +13,13 @@ import urllib.request
 from datetime import datetime
 from functools import wraps
 from pathlib import Path
+
+# Load .env from project root before anything else
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).parent.parent / ".env")
+except ImportError:
+    pass
 from typing import Optional
 
 import sys

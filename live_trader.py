@@ -12,6 +12,14 @@ Usage:
 import re
 import time
 from datetime import datetime
+from pathlib import Path
+
+# Load .env from project root
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).parent / ".env")
+except ImportError:
+    pass
 
 from data.cricket_client import (
     get_live_matches, get_match_score, is_server_running,
