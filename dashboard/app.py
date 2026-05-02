@@ -507,7 +507,60 @@ def _is_tradeable_match(m: dict) -> bool:
 
 
 def _fetch_all_matches() -> list:
-    # ── Primary: RapidAPI Cricbuzz (1,000 req/hr) — used on all environments ──
+    # ── Primary: Cricbuzz scraper (free, no API key needed) ──────────────────
+    try:
+        from data.cricbuzz_scraper import get_live_matches_list, get_miniscore, refresh_slug_cache
+        refresh_slug_cache()
+        raw = get_live_matches_list()
+        if raw:
+            enriched = []
+            for m in raw:
+                try:
+                    # Attach live score from scraper
+                    score = get_miniscore(m["matchId"])
+                    if score:
+                        m["liveScore"]    = score.get("liveScore", "")
+                        m["runRate"]      = score.get("runRate", 0)
+                        m["update_text"]  = score.get("update", "")
+                        m["tossWinner"]   = score.get("tossWinner", "")
+                        m["tossChoice"]   = score.get("tossChoice", "")
+                        m["matchEnded"]   = bool(score.get("result", ""))
+                        m["matchStarted"] = bool(score.get("liveScore", ""))
+                        m["scorecard"]    = {
+                            "batter1": score.get("batter1", {}),
+                            "batter2": score.get("batter2", {}),
+                            "bowler1": score.get("bowler1", {}),
+                            "live_score": score.get("liveScore", ""),
+                            "run_rate":   score.get("runRate", 0),
+                            "update":     score.get("update", ""),
+                            "ball_by_ball": score.get("ballByBall", []),
+                            "pp_runs":    score.get("pp_runs", 0),
+                            "pp_wickets": score.get("pp_wickets", 0),
+                        }
+                        # Parse score/wickets/overs from liveScore string e.g. "MI: 143/6 (18.2 ov)"
+                        import re as _re
+                        ls = score.get("liveScore", "")
+                        sm = _re.search(r'(\d+)/(\d+)\s*\((\d+\.?\d*)\s*ov', ls)
+                        if sm:
+                            m["scorecard"]["score"]   = int(sm.group(1))
+                            m["scorecard"]["wickets"] = int(sm.group(2))
+                            m["scorecard"]["over"]    = float(sm.group(3))
+                            # Batting team is the one mentioned before the colon
+                            tm = _re.match(r'^([^:]+):', ls)
+                            if tm:
+                                m["batting_team"]  = tm.group(1).strip()
+                    m = _attach_cricbuzz_scraper_meta(m)
+                    m = _attach_projection(m)
+                    enriched.append(m)
+                except Exception:
+                    continue
+            if enriched:
+                _fetch_all_matches_cache[:] = enriched
+                return enriched
+    except Exception as _e:
+        pass
+
+    # ── Secondary: RapidAPI Cricbuzz (if quota available) ────────────────────
     try:
         from data.rapidapi_cricbuzz_client import get_live_and_upcoming, is_configured as rap_ok
         if rap_ok():
@@ -578,6 +631,49 @@ def _fetch_all_matches() -> list:
         return enriched if enriched else _fetch_all_matches_cache[:]
     except Exception:
         return _fetch_all_matches_cache[:]
+
+
+def _attach_cricbuzz_scraper_meta(m: dict) -> dict:
+    """Derive league, venue, teams from slug for scraper-sourced matches."""
+    slug = m.get("slug", "").lower()
+    # Detect league
+    league = "UNKNOWN"
+    if "indian-premier-league" in slug or "-ipl-" in slug:
+        league = "IPL"
+    elif "pakistan-super-league" in slug or "-psl-" in slug:
+        league = "PSL"
+    elif "t20-blast" in slug or "vitality-blast" in slug:
+        league = "T20_BLAST"
+    elif "the-hundred" in slug:
+        league = "THE_HUNDRED"
+    elif "caribbean-premier" in slug or "-cpl-" in slug:
+        league = "CPL"
+    elif "international-league-t20" in slug or "ilt20" in slug:
+        league = "ILT20"
+    elif "sa20" in slug:
+        league = "SA20"
+    elif "big-bash" in slug or "-bbl-" in slug:
+        league = "BBL"
+    elif "t20i" in slug:
+        league = "T20I"
+
+    # Teams from slug: "mi-vs-csk-..." → ["MI", "CSK"]
+    import re as _re
+    tm = _re.match(r'^([a-z]+)-vs-([a-z]+)-', slug)
+    team1 = tm.group(1).upper() if tm else ""
+    team2 = tm.group(2).upper() if tm else ""
+
+    m["league_detected"] = league
+    m["ms"] = "live" if m.get("matchStarted") and not m.get("matchEnded") else (
+        "result" if m.get("matchEnded") else "preview"
+    )
+    if not m.get("batting_team") and team1:
+        m["batting_team"]  = team1
+        m["bowling_team"]  = team2
+    m["team1"] = {"teamName": team1, "teamSName": team1}
+    m["team2"] = {"teamName": team2, "teamSName": team2}
+    m["seriesName"] = league
+    return m
 
 
 def _attach_rapidapi_data(m: dict) -> dict:

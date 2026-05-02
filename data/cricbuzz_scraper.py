@@ -579,3 +579,48 @@ def get_slug(match_id: str) -> str:
     if time.time() - _slug_cache_ts > 120:  # refresh every 2 min
         refresh_slug_cache()
     return _slug_cache.get(str(match_id), "")
+
+
+# ── Live matches list ─────────────────────────────────────────────────────
+
+_TRADEABLE = {"ipl", "psl", "t20 blast", "the hundred", "cpl", "ilt20", "sa20", "bbl", "mlc", "t20i", "t20"}
+
+_T20_KEYWORDS = ("t20", "ipl", "indian-premier", "psl", "pakistan-super", "bbl", "big-bash",
+                  "ilt20", "international-league", "sa20", "cpl", "caribbean-premier",
+                  "blast", "vitality", "hundred", "mlc", "major-league")
+
+def get_live_matches_list() -> list:
+    """
+    Returns list of live/upcoming T20 matches scraped from Cricbuzz.
+    Each entry: {matchId, title, slug, ms, matchType}
+    """
+    try:
+        if time.time() - _slug_cache_ts > 120:
+            refresh_slug_cache()
+
+        matches = []
+        seen = set()
+
+        for mid, slug in _slug_cache.items():
+            if mid in seen:
+                continue
+            seen.add(mid)
+            slug_lower = slug.lower()
+            if not any(k in slug_lower for k in _T20_KEYWORDS):
+                continue
+            # Build human-readable title from slug
+            # slug: "mi-vs-csk-44th-match-indian-premier-league-2026"
+            # title: "Mi Vs Csk 44Th Match Indian Premier League 2026"
+            title = slug.replace("-", " ").title()
+            matches.append({
+                "matchId":   mid,
+                "id":        mid,
+                "title":     title,
+                "slug":      slug,
+                "ms":        "live",
+                "matchType": "t20",
+            })
+
+        return matches
+    except Exception:
+        return []
