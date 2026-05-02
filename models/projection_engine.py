@@ -425,6 +425,26 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     except Exception:
         pass
 
+    # Step 3d — bowling team form (cold opponent = slightly easier attack for batting team)
+    try:
+        bowl_form = get_team_recent_form(match.bowling_team)
+        if bowl_form["matches"] >= 3:
+            bm_str = f"{bowl_form['wins']}/{bowl_form['matches']}"
+            if bowl_form["momentum"] == "cold":
+                momentum_score_adj += 4
+                momentum_prob_adj  += 0.03
+                adjustments.append(f"Opp form ({match.bowling_team}): cold — {bm_str} wins, demoralised attack +4 runs")
+            elif bowl_form["momentum"] == "neutral" and bowl_form["wins"] <= 1:
+                momentum_score_adj += 2
+                momentum_prob_adj  += 0.01
+                adjustments.append(f"Opp form ({match.bowling_team}): struggling — {bm_str} wins +2 runs")
+            elif bowl_form["momentum"] == "hot":
+                momentum_score_adj -= 3
+                momentum_prob_adj  -= 0.02
+                adjustments.append(f"Opp form ({match.bowling_team}): hot — {bm_str} wins, sharp attack -3 runs")
+    except Exception:
+        pass
+
     # Step 4 — player flags
     player_adj, player_prob_adj, player_notes = scan_player_flags(match)
     for n in player_notes:
@@ -469,7 +489,7 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     if wear_note:
         adjustments.append(wear_note)
 
-    # Step 3d — bowling team quality (opposition attack strength)
+    # Step 3e — bowling team quality (opposition attack strength)
     # Weak bowling attack → batting team scores more; strong attack → scores less.
     # Uses the bowling team's historical avg conceded (proxy for attack quality).
     bowl_quality_adj  = 0

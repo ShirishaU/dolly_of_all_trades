@@ -36,7 +36,7 @@ CURRENT_SEASON_STATS: dict[str, dict] = {
     "gujarat titans":              dict(avg=192.0, bat_w=0.571, chs_w=0.500, n_bat=7,  n_chs=7),
     "kolkata knight riders":       dict(avg=191.0, bat_w=0.500, chs_w=0.556, n_bat=8,  n_chs=9),
     "lucknow super giants":        dict(avg=180.0, bat_w=0.375, chs_w=0.444, n_bat=8,  n_chs=9),
-    "mumbai indians":              dict(avg=185.0, bat_w=0.556, chs_w=0.375, n_bat=9,  n_chs=8),
+    "mumbai indians":              dict(avg=200.0, bat_w=0.250, chs_w=0.250, n_bat=4,  n_chs=4),
     "punjab kings":                dict(avg=203.0, bat_w=0.444, chs_w=0.625, n_bat=9,  n_chs=8),
     "rajasthan royals":            dict(avg=175.0, bat_w=0.375, chs_w=0.571, n_bat=8,  n_chs=7),
     "royal challengers bengaluru": dict(avg=205.0, bat_w=0.556, chs_w=0.750, n_bat=9,  n_chs=8),
