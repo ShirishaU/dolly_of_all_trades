@@ -178,6 +178,27 @@ def match_page():
     return no_cache(make_response(render_template("match.html")))
 
 
+@app.route("/api/lotus7-login", methods=["POST"])
+@login_required
+def lotus7_login():
+    """
+    Log in to Lotus7Book with username + password.
+    Automatically captures session cookies and persists them — no manual browser step needed.
+
+    POST body: {"username": "yourId", "password": "yourPassword"}
+    """
+    from data.lotus7book_client import login_with_credentials
+    data = request.get_json(silent=True) or {}
+    username = data.get("username", "").strip()
+    password = data.get("password", "").strip()
+    if not username or not password:
+        return jsonify({"ok": False, "error": "username and password required"}), 400
+    result = login_with_credentials(username, password)
+    if result["ok"]:
+        return jsonify({"ok": True, "message": "Logged in — cookies saved. Exchange odds are now live."})
+    return jsonify(result), 400
+
+
 @app.route("/api/set-lotus7-cookies", methods=["POST"])
 @login_required
 def set_lotus7_cookies():
@@ -263,6 +284,58 @@ def relay_exchange_raw():
         return jsonify({"ok": True, "markets": len(markets)})
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 400
+
+
+@app.route("/api/hedge/set-line/<match_id>", methods=["POST"])
+@login_required
+def api_hedge_set_line(match_id):
+    """
+    Manually set the bookie's innings-total line for a match.
+    Called from the dashboard when no exchange API is configured.
+
+    POST body: {"line": 192, "yes_price": 1.90, "no_price": 1.90}
+    """
+    try:
+        from dashboard.state import set_hedge_line
+        body = request.get_json(force=True) or {}
+        line = float(body.get("line", 0))
+        if line <= 0:
+            return jsonify({"ok": False, "error": "line must be > 0"}), 400
+        yes_price = float(body.get("yes_price", 1.90))
+        no_price  = float(body.get("no_price",  1.90))
+        set_hedge_line(match_id, line, yes_price, no_price)
+        return jsonify({"ok": True, "match_id": match_id, "line": line,
+                        "yes_price": yes_price, "no_price": no_price})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/api/hedge/book/<match_id>")
+@login_required
+def api_hedge_book(match_id):
+    """Return the current hedge book state for a match (bets placed + P&L profile)."""
+    try:
+        from dashboard.state import get as state_get
+        books = state_get().get("hedge_books", {})
+        book  = books.get(match_id)
+        if not book:
+            return jsonify({"ok": False, "error": "No hedge session for this match"}), 404
+        return jsonify({"ok": True, "book": book})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/api/hedge/all")
+@login_required
+def api_hedge_all():
+    """Return hedge book summaries for all active matches."""
+    try:
+        from dashboard.state import get as state_get
+        s = state_get()
+        return jsonify({"ok": True, "books": s.get("hedge_books", {}),
+                        "lines": s.get("hedge_lines", {})})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
 
 
 @app.route("/api/refresh-match/<match_id>", methods=["POST"])

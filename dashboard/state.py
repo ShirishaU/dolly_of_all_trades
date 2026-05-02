@@ -17,6 +17,8 @@ _DEFAULT = {
     "live_matches": [],       # list of match dicts currently being tracked
     "signals": [],            # last 20 signals generated
     "recent_trades": [],      # last 10 trades from DB
+    "hedge_lines": {},        # match_id → manually entered bookie line
+    "hedge_books": {},        # match_id → serialised hedge book summary + bets
     "stats": {
         "total_trades": 0,
         "win_rate": 0.0,
@@ -82,6 +84,35 @@ def push_signal(signal_dict: dict):
         signals = state.get("signals", [])
         signals.insert(0, signal_dict)
         state["signals"] = signals[:20]   # keep last 20
+        state["last_updated"] = datetime.now().isoformat()
+        _write(state)
+
+
+def set_hedge_line(match_id: str, line: float, yes_price: float = 1.90, no_price: float = 1.90):
+    """Store a manually entered bookie line for a match."""
+    with _lock:
+        state = _read()
+        state.setdefault("hedge_lines", {})[match_id] = {
+            "line": line,
+            "yes_price": yes_price,
+            "no_price": no_price,
+            "set_at": datetime.now().isoformat(),
+        }
+        state["last_updated"] = datetime.now().isoformat()
+        _write(state)
+
+
+def get_hedge_line(match_id: str) -> dict | None:
+    """Retrieve a manually entered bookie line."""
+    with _lock:
+        return _read().get("hedge_lines", {}).get(match_id)
+
+
+def push_hedge_book(match_id: str, book_data: dict):
+    """Update the serialised hedge book for a match (for dashboard display)."""
+    with _lock:
+        state = _read()
+        state.setdefault("hedge_books", {})[match_id] = book_data
         state["last_updated"] = datetime.now().isoformat()
         _write(state)
 
