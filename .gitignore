@@ -23,6 +23,10 @@ env/
 secrets.py
 .secrets/
 
+# ── Lotus7Book credentials / cookies (never commit — personal login data) ─
+data/.lotus7book_creds
+data/.lotus7book_cookies
+
 # ── Logs ──────────────────────────────────────────────────────────────────
 logs/*.log
 logs/
