@@ -2300,7 +2300,7 @@ function _buildMatchRow(m, i) {
     </div>
     ${projHtml}
     <div class="am-status">${status}</div>
-    <div class="am-type type-${type}">${type}</div>
+    <div class="am-type type-${type}">${league && league !== 'UNKNOWN' ? league.replace('_', ' ') : type.toUpperCase()}</div>
   </div>`;
 }
 
