@@ -185,26 +185,6 @@ def match_page():
     return no_cache(make_response(render_template("match.html")))
 
 
-@app.route("/api/lotus7-login", methods=["POST"])
-@login_required
-def lotus7_login():
-    """
-    Log in to Lotus7Book with username + password.
-    Automatically captures session cookies and persists them — no manual browser step needed.
-
-    POST body: {"username": "yourId", "password": "yourPassword"}
-    """
-    from data.lotus7book_client import login_with_credentials
-    data = request.get_json(silent=True) or {}
-    username = data.get("username", "").strip()
-    password = data.get("password", "").strip()
-    if not username or not password:
-        return jsonify({"ok": False, "error": "username and password required"}), 400
-    result = login_with_credentials(username, password)
-    if result["ok"]:
-        return jsonify({"ok": True, "message": "Logged in — cookies saved. Exchange odds are now live."})
-    return jsonify(result), 400
-
 
 @app.route("/api/set-lotus7-cookies", methods=["POST"])
 @login_required

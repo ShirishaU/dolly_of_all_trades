@@ -29,11 +29,8 @@ _BASE_URL    = os.environ.get("LOTUS7BOOK_URL", "https://lotus7book.com")
 _TIMEOUT     = 8
 _CACHE_TTL   = 15   # seconds
 _COOKIE_FILE = os.path.join(os.path.dirname(__file__), ".lotus7book_cookies")
-_CRED_FILE   = os.path.join(os.path.dirname(__file__), ".lotus7book_creds")
 
-_cache: dict = {}        # key → (timestamp, data)
-_last_login_attempt: float = 0
-_LOGIN_RETRY_INTERVAL = 3600  # re-try auto-login at most once per hour
+_cache: dict = {}
 
 
 def _load_cookies() -> str:
@@ -46,58 +43,6 @@ def _load_cookies() -> str:
             return f.read().strip()
     except FileNotFoundError:
         return ""
-
-
-def _load_credentials() -> tuple[str, str]:
-    """Load saved credentials: env vars > creds file > empty."""
-    u = os.environ.get("LOTUS7BOOK_USERNAME", "").strip()
-    p = os.environ.get("LOTUS7BOOK_PASSWORD", "").strip()
-    if u and p:
-        return u, p
-    try:
-        with open(_CRED_FILE) as f:
-            parts = f.read().strip().split("\n", 1)
-            if len(parts) == 2:
-                return parts[0].strip(), parts[1].strip()
-    except FileNotFoundError:
-        pass
-    return "", ""
-
-
-def _save_credentials(username: str, password: str) -> None:
-    """Persist credentials to disk for auto-refresh."""
-    try:
-        with open(_CRED_FILE, "w") as f:
-            f.write(f"{username}\n{password}")
-        os.chmod(_CRED_FILE, 0o600)  # owner-read only
-    except OSError:
-        pass
-
-
-def _auto_login() -> bool:
-    """
-    Try to log in automatically using saved credentials.
-    Returns True if login succeeded and new cookies are ready.
-    Throttled to once per hour to avoid hammering the server.
-    """
-    global _last_login_attempt
-    if not _CURL_OK:
-        return False
-    if time.time() - _last_login_attempt < _LOGIN_RETRY_INTERVAL:
-        return False
-
-    username, password = _load_credentials()
-    if not username or not password:
-        return False
-
-    _last_login_attempt = time.time()
-    print("  [Lotus7Book] Cookies expired — auto-logging in...")
-    result = login_with_credentials(username, password)
-    if result.get("ok"):
-        print("  [Lotus7Book] ✅ Auto-login successful, cookies refreshed.")
-        return True
-    print(f"  [Lotus7Book] ⚠️  Auto-login failed: {result.get('error', '')}")
-    return False
 
 
 _session_cookies: str = _load_cookies()
@@ -121,116 +66,6 @@ def set_session_cookies(cookie_str: str) -> None:
 def has_cookies() -> bool:
     return bool(_session_cookies)
 
-
-def login_with_credentials(username: str, password: str) -> dict:
-    """
-    Log in to Lotus7Book with username + password, capture the session cookies
-    and persist them automatically. No manual browser/DevTools step needed.
-
-    Returns {"ok": True, "cookies": str} on success or {"ok": False, "error": str}.
-
-    The cookies are stored to disk and used for all subsequent API calls.
-    Call this once; cookies typically last 24h before needing a refresh.
-    """
-    if not _CURL_OK:
-        return {"ok": False, "error": "curl_cffi not installed. Run: pip install curl-cffi"}
-
-    login_endpoints = [
-        "/api/auth/login",
-        "/api/v2/login",
-        "/api/login",
-        "/member/login",
-        "/api/user/login",
-    ]
-    common_headers = {
-        "Accept": "application/json, text/plain, */*",
-        "Accept-Language": "en-GB,en;q=0.9",
-        "Content-Type": "application/json",
-        "Origin":  _BASE_URL,
-        "Referer": f"{_BASE_URL}/login",
-        "sec-ch-ua": '"Chromium";v="124","Google Chrome";v="124","Not-A.Brand";v="99"',
-        "sec-ch-ua-mobile": "?0",
-        "sec-ch-ua-platform": '"macOS"',
-    }
-    payload_variants = [
-        # Exact payload format observed from lotus7book.com login
-        {
-            "username": username,
-            "password": password,
-            "token": "",
-            "answer": "",
-            "twoFacCode": "",
-            "reCaptchaToken": "",
-            "reCaptchaVersion": None,
-        },
-        {"username": username, "password": password},
-        {"loginId":  username, "password": password},
-        {"userId":   username, "password": password},
-        {"user":     username, "pass":     password},
-    ]
-
-    for endpoint in login_endpoints:
-        for payload in payload_variants:
-            try:
-                r = _cf_requests.post(
-                    f"{_BASE_URL}{endpoint}",
-                    json=payload,
-                    headers=common_headers,
-                    impersonate="chrome124",
-                    timeout=_TIMEOUT,
-                )
-                # Accept any 2xx response that looks like a login success
-                if r.status_code in (200, 201):
-                    try:
-                        body = r.json()
-                    except Exception:
-                        body = {}
-                    # Success signals differ across platforms — check common patterns
-                    is_success = (
-                        body.get("status") in ("SUCCESS", "success", True, 1, "ok", "OK")
-                        or body.get("success") in (True, 1, "true")
-                        or body.get("code") in (0, 200, "0", "200")
-                        or "token" in body
-                        or "sessionToken" in body
-                        or r.cookies
-                    )
-                    if not is_success:
-                        continue
-
-                    # Extract cookies from response
-                    cookie_parts = []
-                    for name, value in r.cookies.items():
-                        cookie_parts.append(f"{name}={value}")
-
-                    # Some platforms return the token in the body — add as a header cookie too
-                    for key in ("token", "sessionToken", "access_token", "authToken"):
-                        if key in body:
-                            cookie_parts.append(f"{key}={body[key]}")
-
-                    if not cookie_parts:
-                        # Some platforms set cookies via Set-Cookie header directly
-                        raw_sc = r.headers.get("Set-Cookie", "")
-                        if raw_sc:
-                            cookie_parts = [raw_sc.split(";")[0]]
-
-                    if cookie_parts:
-                        cookie_str = "; ".join(cookie_parts)
-                        set_session_cookies(cookie_str)
-                        # Save credentials so future auto-refresh works
-                        _save_credentials(username, password)
-                        return {"ok": True, "cookies": cookie_str, "endpoint": endpoint}
-            except Exception:
-                continue
-
-    return {
-        "ok": False,
-        "error": (
-            "Could not log in automatically. "
-            "Try the manual approach: log in via your browser, open DevTools → "
-            "Application → Cookies → copy all cookies for lotus7book.com, then POST them to "
-            "/api/set-lotus7-cookies as {\"cookies\": \"<paste here>\"}."
-        ),
-    }
 
 
 def _fetch_raw() -> Optional[list]:
@@ -267,9 +102,6 @@ def _fetch_raw() -> Optional[list]:
 
         body = r.json()
         if not body.get("success"):
-            # Cookies may have expired — try auto-login once then retry
-            if _auto_login():
-                return _fetch_raw()
             return None
 
         compressed_b64 = body.get("result", "")
