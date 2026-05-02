@@ -149,6 +149,72 @@
   .empty-sub   { font-size: 12px; line-height: 1.5; }
 
   /* ── SIGNALS TABLE ── */
+  /* ── Live Hedge Panel ── */
+  .hedge-book-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .hedge-book-header {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #1a2030;
+  }
+  .hedge-book-title { font-size: 12px; font-weight: 700; color: var(--text); }
+  .hedge-book-meta  { font-size: 10px; color: var(--muted); }
+  .hedge-last-rec {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .5px;
+  }
+  .hedge-last-rec.YES  { background: rgba(0,200,100,.15); color: #00c864; border: 1px solid #00c864; }
+  .hedge-last-rec.NO   { background: rgba(248,113,113,.15); color: #f87171; border: 1px solid #f87171; }
+  .hedge-last-rec.PASS { background: rgba(100,100,100,.15); color: #888; border: 1px solid #444; }
+  .hedge-stats {
+    padding: 10px 14px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .hedge-stat-box { text-align: center; }
+  .hedge-stat-val { font-size: 14px; font-weight: 700; color: var(--text); }
+  .hedge-stat-val.green { color: #00c864; }
+  .hedge-stat-val.red   { color: #f87171; }
+  .hedge-stat-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-top: 2px; }
+  .hedge-bets-list { padding: 8px 14px; }
+  .hedge-bet-row {
+    display: grid;
+    grid-template-columns: 32px 36px 52px 1fr 56px;
+    gap: 6px;
+    align-items: center;
+    padding: 4px 0;
+    border-bottom: 1px solid #1a1f28;
+    font-size: 10px;
+  }
+  .hedge-bet-row:last-child { border-bottom: none; }
+  .hb-over  { color: var(--muted); }
+  .hb-dir.YES  { color: #00c864; font-weight: 700; }
+  .hb-dir.NO   { color: #f87171; font-weight: 700; }
+  .hb-line  { color: var(--text); }
+  .hb-proj  { color: var(--muted); font-size: 9px; }
+  .hb-stake { text-align: right; color: var(--text); font-weight: 600; }
+  .hedge-no-bets { padding: 10px 14px; font-size: 11px; color: var(--muted); text-align: center; }
+  .hedge-source-badge {
+    font-size: 9px; padding: 1px 5px; border-radius: 3px;
+    background: #1a3040; color: #4aa8d8; border: 1px solid #2a4a60;
+    text-transform: uppercase; letter-spacing: .4px;
+  }
+  .hedge-source-badge.manual { background: #2a2010; color: #d4a020; border-color: #4a3820; }
+
   .signal-card {
     background: var(--card-bg);
     border: 1px solid var(--border);
@@ -942,6 +1008,21 @@
 
   <!-- RIGHT: Trades + Model Status -->
   <div class="right-panel">
+
+    <!-- Live Hedge Books -->
+    <div>
+      <div class="section-header">
+        <span class="section-title">Live Hedge</span>
+        <span class="count-badge" id="hedge-count">0</span>
+      </div>
+      <div id="hedge-container">
+        <div class="empty-state">
+          <div class="empty-icon">🛡</div>
+          <div class="empty-title">No active hedge sessions</div>
+          <div class="empty-sub">Sessions appear once a 1st-innings is live and live_hedger.py is running.</div>
+        </div>
+      </div>
+    </div>
 
     <!-- Recent Trades -->
     <div>
@@ -2443,6 +2524,84 @@ function dismissAllAlerts() {
 }
 
 let _lastAlerts = [];
+
+// ── Hedge book rendering ──────────────────────────────────────────────────
+function renderHedgeBooks(books) {
+  const el = document.getElementById('hedge-container');
+  const entries = Object.entries(books || {});
+  document.getElementById('hedge-count').textContent = entries.length;
+
+  if (!entries.length) {
+    el.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">🛡</div>
+      <div class="empty-title">No active hedge sessions</div>
+      <div class="empty-sub">Sessions appear once a 1st-innings is live and live_hedger.py is running.</div>
+    </div>`;
+    return;
+  }
+
+  el.innerHTML = entries.map(([matchId, b]) => {
+    const s       = b.summary || {};
+    const bets    = b.bets || [];
+    const lastRec = b.last_rec || 'PASS';
+    const src     = b.line_source || 'unknown';
+    const srcCls  = src === 'manual' ? 'manual' : '';
+    const floorPnl = s.worst_pnl || 0;
+    const floorCls = floorPnl >= 0 ? 'green' : 'red';
+    const bestPnl  = s.best_pnl  || 0;
+    const bestCls  = bestPnl  >= 0 ? 'green' : 'red';
+
+    const betsHtml = bets.length ? bets.map(bt => `
+      <div class="hedge-bet-row">
+        <span class="hb-over">Ov ${bt.over}</span>
+        <span class="hb-dir ${bt.direction}">${bt.direction}</span>
+        <span class="hb-line">@ ${bt.line}</span>
+        <span class="hb-proj">proj ${bt.proj}</span>
+        <span class="hb-stake">₹${Number(bt.stake).toLocaleString('en-IN',{maximumFractionDigits:0})}</span>
+      </div>`).join('') :
+      `<div class="hedge-no-bets">No bets placed yet this innings</div>`;
+
+    const updatedAt = b.last_rec_at ? new Date(b.last_rec_at).toLocaleTimeString('en-GB') : '';
+
+    return `<div class="hedge-book-card">
+      <div class="hedge-book-header">
+        <div>
+          <div class="hedge-book-title">${b.match_title || matchId}</div>
+          <div class="hedge-book-meta">${b.league || ''} · Ov ${b.current_over || 0} · ${b.current_score || 0} runs · Line ${b.line || '—'} <span class="hedge-source-badge ${srcCls}">${src}</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+          <span class="hedge-last-rec ${lastRec}">▶ ${lastRec}</span>
+          <span style="font-size:9px;color:var(--muted)">${updatedAt}</span>
+        </div>
+      </div>
+      <div class="hedge-stats">
+        <div class="hedge-stat-box">
+          <div class="hedge-stat-val">${s.bets || 0}</div>
+          <div class="hedge-stat-lbl">Bets</div>
+        </div>
+        <div class="hedge-stat-box">
+          <div class="hedge-stat-val ${floorCls}">₹${Number(floorPnl).toLocaleString('en-IN',{maximumFractionDigits:0})}</div>
+          <div class="hedge-stat-lbl">Worst P&L @ ${s.worst_score || '—'}</div>
+        </div>
+        <div class="hedge-stat-box">
+          <div class="hedge-stat-val green">${s.profit_range || '—'}</div>
+          <div class="hedge-stat-lbl">Profit Band</div>
+        </div>
+      </div>
+      <div class="hedge-bets-list">${betsHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+// Poll hedge books every 15 seconds (separate from SSE — hedge state is in DB not SSE stream)
+function pollHedgeBooks() {
+  fetch('/api/hedge/all')
+    .then(r => r.json())
+    .then(d => { if (d.ok) renderHedgeBooks(d.books); })
+    .catch(() => {});
+}
+pollHedgeBooks();
+setInterval(pollHedgeBooks, 15000);
 
 // ── SSE connection ────────────────────────────────────────────────────────
 function connect() {
