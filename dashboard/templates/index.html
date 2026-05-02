@@ -2124,16 +2124,22 @@ function renderMatches(matches) {
     const b2sr  = parseFloat(b2.sr  || 0);
     const confPct  = Math.round((proj.confidence || 0.6) * 100);
     const confWidth = confPct + '%';
-    const winProb   = proj.win_prob != null ? proj.win_prob : 0.5;
+    const winProb    = proj.win_prob != null ? proj.win_prob : 0.5;
+    const lockedTeam = proj.locked_team || '';
+    const lockedProb = proj.locked_prob != null ? proj.locked_prob : winProb;
+    const comebackNote = proj.comeback_note || '';
     const liveScore = sc.live_score || m.liveScore || '';
     const runRate   = parseFloat(sc.run_rate || m.runRate || 0);
     const venueDisp = (m.venue_detected || m.venue_key || '').replace(/_/g,' ');
     const league    = m.league_detected || m.league || '';
     const batTeam   = m.batting_team || '';
     const bowlTeam  = m.bowling_team || '';
-    const tossKnown = proj.toss_known;
-    const winLabel  = tossKnown
-      ? `${batTeam.split(' ').pop()}: ${Math.round(winProb*100)}%`
+    // Always show locked team — never flip mid-match
+    const lockedShort = lockedTeam.split(' ').pop();
+    const lockedPct   = Math.round(lockedProb * 100);
+    const probColor   = lockedProb >= 0.55 ? 'var(--green)' : lockedProb >= 0.40 ? 'var(--yellow)' : 'var(--red)';
+    const winLabel    = lockedTeam
+      ? `<span style="color:${probColor};font-weight:700">▶ ${lockedShort}: ${lockedPct}%</span>`
       : `Bat win: ${Math.round(winProb*100)}%`;
     return `
     <div class="match-card ${hasSig ? 'has-signal' : ''}" onclick="openModal(_liveMatchStore[${i}])" style="margin-bottom:14px">
@@ -2181,6 +2187,7 @@ function renderMatches(matches) {
         <span class="conf-pct">${confPct}% confidence</span>
         <span class="win-prob">${winLabel}</span>
       </div>
+      ${comebackNote ? `<div style="margin-top:6px;font-size:11px;color:var(--yellow);padding:4px 8px;background:rgba(245,158,11,.08);border-radius:4px;border-left:3px solid var(--yellow)">⚠ ${comebackNote}</div>` : ''}
       ${(m.weather) ? `<div style="margin-top:8px;font-size:10px;color:var(--muted)">🌤 ${m.weather}</div>` : ''}
     </div>`;
   }).join('');

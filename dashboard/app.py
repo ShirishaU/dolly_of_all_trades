@@ -390,6 +390,10 @@ def stream():
 
 _fetch_all_matches_cache: list = []   # stale-data guard: never flash empty on transient errors
 
+# Locked early-innings predictions — set once before over 3, never flipped mid-match
+# match_id → {"team": str, "prob": float, "locked_at_over": float, "innings": int}
+_locked_predictions: dict = {}
+
 # Team keyword → league — used when CricAPI match title has no explicit league name
 _TEAM_LEAGUE_MAP: list[tuple[str, str]] = [
     # IPL
@@ -1177,12 +1181,53 @@ def _attach_projection(m: dict) -> dict:
                 else:
                     win_prob = 1.0   # batting_team won
 
+        # ── Lock prediction early — commit to a team before over 3 ──────────
+        match_id  = m.get("id") or m.get("matchId") or m.get("title", "")
+        sc_over   = (m.get("scorecard") or {}).get("over", 0.0)
+        sc_wkts   = (m.get("scorecard") or {}).get("wickets", 0)
+        innings_n = 2 if (runs_needed or 0) > 0 else 1
+
+        lock = _locked_predictions.get(match_id)
+        if not m.get("matchEnded"):
+            if lock is None or lock.get("innings") != innings_n:
+                # First time we see this innings — lock immediately
+                locked_team = batting_team if win_prob >= 0.5 else bowling_team
+                _locked_predictions[match_id] = {
+                    "team":           locked_team,
+                    "prob":           round(win_prob, 3),
+                    "locked_at_over": sc_over,
+                    "innings":        innings_n,
+                }
+                lock = _locked_predictions[match_id]
+            # Current probability of our locked team winning
+            locked_team   = lock["team"]
+            locked_is_bat = locked_team.lower() == batting_team.lower()
+            locked_prob   = win_prob if locked_is_bat else (1.0 - win_prob)
+            # Comeback context when our team is behind
+            comeback_note = ""
+            if locked_prob < 0.45 and sc_over > 3 and sc_wkts < 8:
+                comeback_note = (
+                    f"{locked_team} behind but {sc_wkts} wickets left — "
+                    f"still {round(locked_prob*100)}% to recover"
+                )
+            elif locked_prob < 0.30:
+                comeback_note = f"{locked_team} struggling — {round(locked_prob*100)}% chance of comeback"
+        else:
+            locked_team   = (lock or {}).get("team", batting_team)
+            locked_is_bat = locked_team.lower() == batting_team.lower()
+            locked_prob   = win_prob if locked_is_bat else (1.0 - win_prob)
+            comeback_note = ""
+
         m["projection"] = {
             "low":              proj.low,
             "mid":              proj.midpoint,
             "high":             proj.high,
             "confidence":       round(proj.confidence, 3),
             "win_prob":         round(win_prob, 3),
+            "locked_team":      locked_team,
+            "locked_prob":      round(locked_prob, 3),
+            "locked_at_over":   (lock or {}).get("locked_at_over", 0),
+            "comeback_note":    comeback_note,
             "venue_name":       proj.venue,
             "adjustments":      proj.adjustments,
             "context":          proj.context,
