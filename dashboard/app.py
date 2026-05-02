@@ -379,6 +379,12 @@ def stream():
                 state["stats"] = _build_stats()
                 state["recent_trades"] = _recent_trades()
                 state["all_matches"] = _fetch_all_matches()
+                # Lotus7Book connection status
+                try:
+                    from data.lotus7book_client import has_cookies
+                    state["lb_connected"] = has_cookies()
+                except Exception:
+                    state["lb_connected"] = False
                 # Top panel: use trader's rich data if available, else derive from API
                 if not state.get("live_matches"):
                     state["live_matches"] = [

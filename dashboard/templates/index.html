@@ -875,6 +875,10 @@
       <span class="status-dot" id="trader-dot"></span>
       <span id="trader-status" style="color:var(--muted)">Live trader...</span>
     </div>
+    <div style="font-size:11px;">
+      <span class="status-dot" id="lb-dot"></span>
+      <span id="lb-status" style="color:var(--muted)">LB odds...</span>
+    </div>
   </div>
   <div class="header-right">
     <nav style="display:flex;gap:6px;margin-right:16px;">
@@ -2443,6 +2447,17 @@ function updateModelStatus(state) {
   document.getElementById('trader-dot').className = 'status-dot ' + (traderOn ? 'dot-green' : 'dot-yellow');
   document.getElementById('trader-status').textContent = traderOn ? 'Live trader active' : 'Live trader idle';
   document.getElementById('trader-status').style.color = traderOn ? 'var(--green)' : 'var(--yellow)';
+
+  // Lotus7Book odds status — green if any active hedge book has source=lotus7book, amber if connected but no data yet
+  const books = Object.values(state.hedge_books || {});
+  const lbActive = books.some(b => b.line_source === 'lotus7book');
+  const lbConnected = state.lb_connected;
+  const lbDot = lbActive ? 'dot-green' : (lbConnected ? 'dot-yellow' : 'dot-red');
+  const lbText = lbActive ? 'LB odds live' : (lbConnected ? 'LB connected' : 'LB not connected');
+  const lbColor = lbActive ? 'var(--green)' : (lbConnected ? 'var(--yellow)' : 'var(--red)');
+  document.getElementById('lb-dot').className = 'status-dot ' + lbDot;
+  document.getElementById('lb-status').textContent = lbText;
+  document.getElementById('lb-status').style.color = lbColor;
 }
 
 // ── Entry alert system ────────────────────────────────────────────────────
