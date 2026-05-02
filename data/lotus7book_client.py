@@ -25,12 +25,15 @@ except ImportError:
     _cf_requests = None
     _CURL_OK = False
 
-_BASE_URL   = os.environ.get("LOTUS7BOOK_URL", "https://lotus7book.com")
-_TIMEOUT    = 8
-_CACHE_TTL  = 15   # seconds
+_BASE_URL    = os.environ.get("LOTUS7BOOK_URL", "https://lotus7book.com")
+_TIMEOUT     = 8
+_CACHE_TTL   = 15   # seconds
 _COOKIE_FILE = os.path.join(os.path.dirname(__file__), ".lotus7book_cookies")
+_CRED_FILE   = os.path.join(os.path.dirname(__file__), ".lotus7book_creds")
 
-_cache: dict = {}   # key → (timestamp, data)
+_cache: dict = {}        # key → (timestamp, data)
+_last_login_attempt: float = 0
+_LOGIN_RETRY_INTERVAL = 3600  # re-try auto-login at most once per hour
 
 
 def _load_cookies() -> str:
@@ -43,6 +46,58 @@ def _load_cookies() -> str:
             return f.read().strip()
     except FileNotFoundError:
         return ""
+
+
+def _load_credentials() -> tuple[str, str]:
+    """Load saved credentials: env vars > creds file > empty."""
+    u = os.environ.get("LOTUS7BOOK_USERNAME", "").strip()
+    p = os.environ.get("LOTUS7BOOK_PASSWORD", "").strip()
+    if u and p:
+        return u, p
+    try:
+        with open(_CRED_FILE) as f:
+            parts = f.read().strip().split("\n", 1)
+            if len(parts) == 2:
+                return parts[0].strip(), parts[1].strip()
+    except FileNotFoundError:
+        pass
+    return "", ""
+
+
+def _save_credentials(username: str, password: str) -> None:
+    """Persist credentials to disk for auto-refresh."""
+    try:
+        with open(_CRED_FILE, "w") as f:
+            f.write(f"{username}\n{password}")
+        os.chmod(_CRED_FILE, 0o600)  # owner-read only
+    except OSError:
+        pass
+
+
+def _auto_login() -> bool:
+    """
+    Try to log in automatically using saved credentials.
+    Returns True if login succeeded and new cookies are ready.
+    Throttled to once per hour to avoid hammering the server.
+    """
+    global _last_login_attempt
+    if not _CURL_OK:
+        return False
+    if time.time() - _last_login_attempt < _LOGIN_RETRY_INTERVAL:
+        return False
+
+    username, password = _load_credentials()
+    if not username or not password:
+        return False
+
+    _last_login_attempt = time.time()
+    print("  [Lotus7Book] Cookies expired — auto-logging in...")
+    result = login_with_credentials(username, password)
+    if result.get("ok"):
+        print("  [Lotus7Book] ✅ Auto-login successful, cookies refreshed.")
+        return True
+    print(f"  [Lotus7Book] ⚠️  Auto-login failed: {result.get('error', '')}")
+    return False
 
 
 _session_cookies: str = _load_cookies()
@@ -161,6 +216,8 @@ def login_with_credentials(username: str, password: str) -> dict:
                     if cookie_parts:
                         cookie_str = "; ".join(cookie_parts)
                         set_session_cookies(cookie_str)
+                        # Save credentials so future auto-refresh works
+                        _save_credentials(username, password)
                         return {"ok": True, "cookies": cookie_str, "endpoint": endpoint}
             except Exception:
                 continue
@@ -210,6 +267,9 @@ def _fetch_raw() -> Optional[list]:
 
         body = r.json()
         if not body.get("success"):
+            # Cookies may have expired — try auto-login once then retry
+            if _auto_login():
+                return _fetch_raw()
             return None
 
         compressed_b64 = body.get("result", "")
