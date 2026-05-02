@@ -1297,11 +1297,14 @@ def _fetch_lotus7_odds(title: str) -> Optional[dict]:
 
 
 def _generate_all_alerts(matches: list) -> list:
-    """Run entry alerter across all matches and return flat list sorted by urgency."""
+    """Run entry alerter across live matches only and return flat list sorted by urgency."""
     try:
         from models.entry_alerter import generate_alerts, alerts_to_dict
         all_alerts = []
         for m in matches:
+            # Only alert on live matches — skip upcoming/pre-match
+            if m.get("ms") != "live" and not (m.get("matchStarted") and not m.get("matchEnded")):
+                continue
             try:
                 alerts = generate_alerts(m)
                 all_alerts.extend(alerts_to_dict(alerts))
