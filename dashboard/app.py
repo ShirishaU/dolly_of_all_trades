@@ -550,6 +550,8 @@ def _fetch_all_matches() -> list:
                             if tm:
                                 m["batting_team"]  = tm.group(1).strip()
                     m = _attach_cricbuzz_scraper_meta(m)
+                    if m.get("league_detected", "UNKNOWN") == "UNKNOWN":
+                        continue
                     m = _attach_projection(m)
                     enriched.append(m)
                 except Exception:

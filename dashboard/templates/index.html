@@ -2192,6 +2192,17 @@ function renderMatches(matches) {
         <span class="win-prob">${winLabel}</span>
       </div>
       ${comebackNote ? `<div style="margin-top:6px;font-size:11px;color:var(--yellow);padding:4px 8px;background:rgba(245,158,11,.08);border-radius:4px;border-left:3px solid var(--yellow)">⚠ ${comebackNote}</div>` : ''}
+      ${(() => {
+        const exo = m.exchange_odds || {};
+        const ta = exo.team_a || {}, tb = exo.team_b || {};
+        if (!ta.back && !tb.back) return '';
+        return `<div style="margin-top:8px;display:flex;gap:8px;font-size:11px;align-items:center;">
+          <span style="color:var(--muted);font-size:10px;">LB ODDS</span>
+          <span style="background:rgba(0,200,100,.1);border:1px solid #00c864;border-radius:4px;padding:2px 7px;color:#00c864;font-weight:700;">${ta.name||'Team A'} ${ta.back||'—'}</span>
+          <span style="color:var(--muted)">vs</span>
+          <span style="background:rgba(0,200,100,.1);border:1px solid #00c864;border-radius:4px;padding:2px 7px;color:#00c864;font-weight:700;">${tb.name||'Team B'} ${tb.back||'—'}</span>
+        </div>`;
+      })()}
       ${(m.weather) ? `<div style="margin-top:8px;font-size:10px;color:var(--muted)">🌤 ${m.weather}</div>` : ''}
     </div>`;
   }).join('');
