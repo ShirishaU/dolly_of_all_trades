@@ -9,30 +9,62 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 MODEL_PATH = Path(__file__).parent.parent / "database" / "ml_model.pkl"
-MIN_TRADES = 500
+MIN_TRADES = 100
+
+
+_BSS_SCORE = {"ELITE": 2, "STRONG": 1, "AVERAGE": 0, "WEAK": -1, "DEPLETED": -2}
+
+# Per-league expected MAE from backtest (May 2026) — gives the model a calibration signal.
+_LEAGUE_MAE = {
+    "IPL": 29.6, "PSL": 29.9, "BBL": 27.0, "SA20": 28.8, "ILT20": 22.5,
+    "CPL": 21.9, "T20_BLAST": 26.3, "THE_HUNDRED": 24.7, "MLC": 29.2,
+}
+
+FEATURE_NAMES = [
+    "projection_mid", "current_score", "current_wickets", "current_over",
+    "weather_cloud_cover", "is_night_game", "edge_pct", "confidence",
+    "league_mae",
+    "lg_IPL", "lg_PSL", "lg_T20_BLAST", "lg_THE_HUNDRED",
+    "lg_CPL", "lg_ILT20", "lg_SA20", "lg_BBL", "lg_MLC",
+    "bat_bss_score", "bowl_bss_score",
+    "absent_count", "trigger_count",
+    "powerplay_runs", "powerplay_wickets",
+]
 
 
 def _build_feature_vector(trade: dict) -> list:
     """Convert a trade dict to a numeric feature vector."""
+    league = trade.get("league", "")
+    bat_bss = trade.get("batting_team_bss", "AVERAGE")
+    bowl_bss = trade.get("bowling_team_bss", "AVERAGE")
     return [
         trade.get("projection_mid", 175),
         trade.get("current_score", 0),
         trade.get("current_wickets", 0),
         trade.get("current_over", 0.0),
         trade.get("weather_cloud_cover", 0.0),
-        trade.get("is_night_game", 1),
+        int(trade.get("is_night_game", 1)),
         trade.get("edge_pct", 0.0),
         trade.get("confidence", 0.6),
-        1 if trade.get("league") == "IPL" else 0,
-        1 if trade.get("league") == "PSL" else 0,
-        1 if trade.get("league") == "T20_BLAST" else 0,
-        1 if trade.get("league") == "CPL" else 0,
-        1 if trade.get("league") == "ILT20" else 0,
-        1 if trade.get("batting_team_bss") == "ELITE" else 0,
-        1 if trade.get("batting_team_bss") == "STRONG" else 0,
-        1 if trade.get("batting_team_bss") == "WEAK" else 0,
+        _LEAGUE_MAE.get(league, 27.0),
+        # League one-hot (all major leagues now covered)
+        1 if league == "IPL" else 0,
+        1 if league == "PSL" else 0,
+        1 if league == "T20_BLAST" else 0,
+        1 if league == "THE_HUNDRED" else 0,
+        1 if league == "CPL" else 0,
+        1 if league == "ILT20" else 0,
+        1 if league == "SA20" else 0,
+        1 if league == "BBL" else 0,
+        1 if league == "MLC" else 0,
+        # Team strength as ordinal score instead of sparse dummies
+        _BSS_SCORE.get(bat_bss, 0),
+        _BSS_SCORE.get(bowl_bss, 0),
         len(trade.get("absent_players") or []),
         len(trade.get("trigger_variables") or []),
+        # Phase data — 0 when not yet bowled (pre-match or still in PP)
+        trade.get("powerplay_runs", 0) or 0,
+        trade.get("powerplay_wickets", 0) or 0,
     ]
 
 
@@ -81,9 +113,18 @@ def train_ml_model() -> dict:
     cv_scores = cross_val_score(model, X, y, cv=5, scoring="r2")
     r2 = cv_scores.mean()
 
+    # Feature importances for diagnostics
+    importances = dict(zip(FEATURE_NAMES, model.feature_importances_.tolist()))
+    top_features = sorted(importances.items(), key=lambda x: x[1], reverse=True)[:5]
+
     MODEL_PATH.parent.mkdir(exist_ok=True)
     with open(MODEL_PATH, "wb") as f:
-        pickle.dump({"model": model, "trained_at": datetime.utcnow().isoformat(), "r2": r2}, f)
+        pickle.dump({
+            "model": model,
+            "trained_at": datetime.utcnow().isoformat(),
+            "r2": r2,
+            "feature_importances": importances,
+        }, f)
 
     return {
         "status": "success",
@@ -91,6 +132,7 @@ def train_ml_model() -> dict:
         "r2": round(r2, 4),
         "trained_at": datetime.utcnow().isoformat(),
         "model_version": f"v{datetime.now().strftime('%Y%m%d')}",
+        "top_features": top_features,
     }
 
 
@@ -118,10 +160,13 @@ def get_model_info() -> dict:
     try:
         with open(MODEL_PATH, "rb") as f:
             bundle = pickle.load(f)
+        importances = bundle.get("feature_importances", {})
+        top = sorted(importances.items(), key=lambda x: x[1], reverse=True)[:5] if importances else []
         return {
             "status": "active",
             "trained_at": bundle.get("trained_at"),
             "r2": bundle.get("r2"),
+            "top_features": top,
         }
     except Exception as e:
         return {"status": "error", "message": str(e)}

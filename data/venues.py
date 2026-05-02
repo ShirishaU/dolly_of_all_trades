@@ -180,9 +180,9 @@ BLAST_VENUES = {
     ),
     "old_trafford": Venue(
         "old_trafford", "Emirates Old Trafford", "Manchester", "England", "T20_BLAST",
-        avg_first_innings=160, avg_low=140, avg_high=180,
-        pitch_type="Variable", dew_factor="NONE", swing_risk="HIGH",
-        notes="Recalibrated Apr 2026: true avg 160 (was 170). Manchester conditions lower scoring.",
+        avg_first_innings=190, avg_low=165, avg_high=215,
+        pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
+        notes="Recalibrated May 2026: true avg 190 (was 160). Backtest bias +30 — modern pitch plays much flatter.",
     ),
     "kia_oval": Venue(
         "kia_oval", "Kennington Oval", "London", "England", "T20_BLAST",
@@ -198,9 +198,9 @@ BLAST_VENUES = {
     ),
     "headingley": Venue(
         "headingley", "Headingley", "Leeds", "England", "T20_BLAST",
-        avg_first_innings=178, avg_low=158, avg_high=198,
-        pitch_type="Swing", dew_factor="NONE", swing_risk="HIGH",
-        notes="Recalibrated Apr 2026: true avg 178 (was 193). Leeds scoring lower than reputation.",
+        avg_first_innings=211, avg_low=185, avg_high=237,
+        pitch_type="Flat", dew_factor="NONE", swing_risk="MEDIUM",
+        notes="Recalibrated May 2026: true avg 211 (was 178). Backtest bias +33 — small flat ground, high-scoring.",
     ),
     "trent_bridge": Venue(
         "trent_bridge", "Trent Bridge", "Nottingham", "England", "T20_BLAST",
@@ -216,9 +216,9 @@ BLAST_VENUES = {
     ),
     "sophia_gardens": Venue(
         "sophia_gardens", "Sophia Gardens", "Cardiff", "Wales", "T20_BLAST",
-        avg_first_innings=161, avg_low=141, avg_high=181,
-        pitch_type="Swing", dew_factor="NONE", swing_risk="HIGH",
-        notes="Recalibrated Apr 2026: true avg 161 (was 182). Swing-heavy Cardiff suppresses scoring.",
+        avg_first_innings=179, avg_low=159, avg_high=199,
+        pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
+        notes="Recalibrated May 2026: true avg 179 (was 161). Backtest bias +18 — Cardiff scores higher than swing reputation suggests.",
     ),
     "rose_bowl": Venue(
         "rose_bowl", "Utilita Bowl", "Southampton", "England", "T20_BLAST",

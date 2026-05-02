@@ -23,13 +23,16 @@ def _get_all_variables_from_trades(trades: List[dict]) -> set:
     return variables
 
 
-def recalibrate(days: int = 7) -> Dict[str, dict]:
+def recalibrate(days: int = 21) -> Dict[str, dict]:
     """
     For each trigger variable seen in recent trades, compute win rate
     and adjust its weight. Returns a report dict.
     """
     init_db()
     trades = get_trades(days=days)
+    if not trades:
+        # Fall back to 90 days if recent window is empty (e.g. off-season)
+        trades = get_trades(days=90)
     if not trades:
         return {"status": "no_trades", "message": f"No completed trades in last {days} days"}
 

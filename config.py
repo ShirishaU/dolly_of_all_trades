@@ -6,17 +6,17 @@ from typing import Dict
 #    Applied per-league; update after every 20+ match backtest run.
 ERA_ADJUSTMENT: Dict[str, int] = {
     # Residual bias after full venue recalibration from 1284-match dataset (Apr 2026).
-    # Computed analytically: set ERA = -residual_bias_with_ERA_0.
-    # These values are intentionally small — venue avgs now carry the main signal.
-    "IPL":          0,   # bias near 0 after mullanpur/rajiv_gandhi/feroz_shah_kotla fixes
-    "PSL":         -2,   # slight over-prediction residual after karachi/gaddafi fixes
-    "T20_BLAST":    4,   # English grounds score ~4r above calibrated venue avgs
-    "THE_HUNDRED":  8,   # 100-ball format scaling leaves ~8r residual above venue*0.833
-    "CPL":          0,   # well-calibrated
-    "ILT20":        0,   # well-calibrated
-    "SA20":         0,   # well-calibrated
-    "BBL":         -2,   # slight over-prediction after gabba/optus/mcg fixes
-    "MLC":          0,   # well-calibrated
+    # Updated May 2026 from 500-match backtest: ERA += observed_bias per league.
+    # Formula: new_ERA = old_ERA + round(observed_bias). Rerun after every 100+ match backtest.
+    "IPL":          0,   # bias +0.1 — well-calibrated
+    "PSL":          0,   # was -2, bias +2.3 → corrected to 0
+    "T20_BLAST":    4,   # venue-level fixes (headingley/old_trafford/sophia_gardens) cover the bias
+    "THE_HUNDRED":  8,   # same venues used — venue fixes apply via 0.833 format multiplier
+    "CPL":         -4,   # bias -3.7 → Caribbean pitches over-predicted
+    "ILT20":        0,   # bias +0.4 — well-calibrated
+    "SA20":         0,   # bias -0.9 — near zero, leave unchanged
+    "BBL":         -2,   # bias +0.3 with ERA=-2 → effectively near zero, keep
+    "MLC":          8,   # bias +7.8 → USA pitches significantly underestimated
     "UNKNOWN":      0,
 }
 
@@ -261,15 +261,17 @@ LEAGUE_PHASE_AVERAGES: Dict[str, Dict[str, int]] = {
 # Based on backtest in_range_pct: ±20 gives ~47% coverage across all leagues.
 # Widen slightly for high-variance leagues. Used as base before live narrowing.
 PROJ_HALF_WIDTH: Dict[str, int] = {
-    "IPL":        30,  # widened May 2026: actual range 75-264 in IPL 2026
-    "PSL":        24,  # higher variance (Karachi extremes + Hyderabad Kingsmen)
-    "T20_BLAST":  22,  # weather makes scores volatile
+    # Calibrated May 2026: target ~55% in_range_pct. Formula: widen when in_range_pct < 50%.
+    # IPL in_range was 44.9% at hw=30 → widen to 35. PSL was 45.2% at hw=24 → widen to 30.
+    "IPL":        35,  # MAE=29.6, in_range 44.9% → widened for high-variance era
+    "PSL":        30,  # MAE=29.9, in_range 45.2% → widened (Karachi extremes + new franchises)
+    "T20_BLAST":  22,  # MAE=26.3, in_range 47.0% — bias fix should improve, keep width
     "THE_HUNDRED":20,
     "CPL":        22,
-    "ILT20":      20,
+    "ILT20":      20,  # MAE=22.5, in_range 58.8% — well calibrated, no change
     "SA20":       26,  # Newlands/Wanderers huge variance
     "BBL":        24,  # Melbourne Renegades high variance
-    "MLC":        25,  # sparse data, higher uncertainty
+    "MLC":        28,  # MAE=29.2, bias +7.8 fixed via ERA — also widen slightly for sparse data
     "UNKNOWN":    25,
 }
 
@@ -301,7 +303,7 @@ MED_CONFIDENCE_THRESHOLD   = 0.65
 LOW_CONFIDENCE_THRESHOLD   = 0.55
 
 # ── Self-learning thresholds ──────────────────────────────────────────────────
-MIN_TRADES_FOR_RECALIBRATION = 10
+MIN_TRADES_FOR_RECALIBRATION = 5
 WEIGHT_BOOST_HIGH   = 1.05   # accuracy > 75%
 WEIGHT_BOOST_MED    = 1.00   # accuracy 65-75%
 WEIGHT_CUT_MILD     = 0.95   # accuracy 55-65%
@@ -310,7 +312,7 @@ WEIGHT_CUT_HARD     = 0.85   # accuracy < 55%
 DRIFT_CORRECTION_THRESHOLD = 8    # auto-correct if projection drifts >8 runs
 DRIFT_CORRECTION_FACTOR    = 0.5  # correct 50% of observed drift
 
-MIN_TRADES_FOR_ML        = 500
+MIN_TRADES_FOR_ML        = 100
 MIN_TRADES_FOR_PATTERNS  = 1000
 PATTERN_MIN_SAMPLE       = 20
 PATTERN_WIN_RATE_THRESHOLD = 0.80
