@@ -210,22 +210,21 @@ def run():
     print_header()
     print(f"\n  Bankroll: ₹{BANKROLL:,.0f}  |  Poll interval: {POLL_INTERVAL}s")
 
-    # Check server is running
-    if not is_server_running():
-        print("\n  ❌ Cricket data server is NOT running.")
-        print("  Start it with:")
-        print("    cd ~/PyCharmMiscProject/cricbuzz-live-master && npm start")
-        print("\n  Then re-run: python3 live_trader.py")
-        return
-
-    print("  ✅ Cricket data server is running")
     init_db()
     load_venue_calibrations()
 
-    state_update({"cricket_server": True, "live_trader": True})
-
     seen_match_ids = set()
     poll_count = 0
+
+    # Wait for cricket server — keep retrying so the container stays alive
+    print("  Waiting for cricket data server...")
+    while not is_server_running():
+        print(f"  Cricket server not ready — retrying in {POLL_INTERVAL}s...")
+        state_update({"cricket_server": False})
+        time.sleep(POLL_INTERVAL)
+
+    print("  ✅ Cricket data server is running")
+    state_update({"cricket_server": True, "live_trader": True})
 
     while True:
         poll_count += 1

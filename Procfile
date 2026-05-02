@@ -1,1 +1,1 @@
-web: python3 dashboard/app.py
+web: bash entrypoint.sh

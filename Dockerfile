@@ -17,8 +17,11 @@ COPY . .
 # Create runtime directories
 RUN mkdir -p logs database
 
+COPY entrypoint.sh .
+RUN chmod +x entrypoint.sh
+
 # PORT is injected by Railway/Render/App Runner at runtime — default 5050 locally
 ENV PORT=5050
 EXPOSE $PORT
 
-CMD ["python3", "dashboard/app.py"]
+CMD ["./entrypoint.sh"]
