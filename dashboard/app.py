@@ -359,12 +359,14 @@ def stream():
                 state["stats"] = _build_stats()
                 state["recent_trades"] = _recent_trades()
                 state["all_matches"] = _fetch_all_matches()
-                # Lotus7Book connection status
+                # Lotus7Book connection status + expiry
                 try:
-                    from data.lotus7book_client import has_cookies
+                    from data.lotus7book_client import has_cookies, cookie_expiry_info
                     state["lb_connected"] = has_cookies()
+                    state["lb_expiry"] = cookie_expiry_info()
                 except Exception:
                     state["lb_connected"] = False
+                    state["lb_expiry"] = {"has_cookies": False, "expired": True}
                 # Top panel: use trader's rich data if available, else derive from API
                 if not state.get("live_matches"):
                     state["live_matches"] = [

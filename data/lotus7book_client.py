@@ -16,6 +16,7 @@ import os
 import re
 import time
 import zlib
+from datetime import datetime, timedelta
 from typing import Optional
 
 try:
@@ -28,9 +29,12 @@ except ImportError:
 _BASE_URL    = os.environ.get("LOTUS7BOOK_URL", "https://lotus7book.com")
 _TIMEOUT     = 8
 _CACHE_TTL   = 15   # seconds
-_COOKIE_FILE = os.path.join(os.path.dirname(__file__), ".lotus7book_cookies")
+_COOKIE_FILE    = os.path.join(os.path.dirname(__file__), ".lotus7book_cookies")
+_COOKIE_META    = os.path.join(os.path.dirname(__file__), ".lotus7book_cookie_meta")
+_COOKIE_TTL_HRS = 24  # Lotus7Book cookies last ~24 hours
 
 _cache: dict = {}
+_cookie_set_at: Optional[datetime] = None
 
 
 def _load_cookies() -> str:
@@ -45,26 +49,52 @@ def _load_cookies() -> str:
         return ""
 
 
+def _load_cookie_set_at() -> Optional[datetime]:
+    try:
+        with open(_COOKIE_META) as f:
+            return datetime.fromisoformat(f.read().strip())
+    except Exception:
+        return None
+
+
 _session_cookies: str = _load_cookies()
+_cookie_set_at: Optional[datetime] = _load_cookie_set_at()
 
 
 def set_session_cookies(cookie_str: str) -> None:
-    """
-    Persist cookies to disk so they survive server restarts and work for
-    all users — one admin sets them once, everyone gets live odds.
-    """
-    global _session_cookies
+    """Persist cookies to disk. Records the set time for expiry display."""
+    global _session_cookies, _cookie_set_at
     _session_cookies = cookie_str.strip()
+    _cookie_set_at = datetime.now()
     _cache.clear()
     try:
         with open(_COOKIE_FILE, "w") as f:
             f.write(_session_cookies)
+        with open(_COOKIE_META, "w") as f:
+            f.write(_cookie_set_at.isoformat())
     except OSError:
-        pass   # read-only filesystem (e.g. Lambda) — in-memory only
+        pass
 
 
 def has_cookies() -> bool:
     return bool(_session_cookies)
+
+
+def cookie_expiry_info() -> dict:
+    """Returns expiry status for dashboard display."""
+    if not _session_cookies:
+        return {"has_cookies": False, "expires_at": None, "expires_in_hrs": None, "expired": True}
+    if not _cookie_set_at:
+        return {"has_cookies": True, "expires_at": None, "expires_in_hrs": None, "expired": False}
+    expires_at = _cookie_set_at + timedelta(hours=_COOKIE_TTL_HRS)
+    hours_left = (expires_at - datetime.now()).total_seconds() / 3600
+    return {
+        "has_cookies": True,
+        "expires_at": expires_at.strftime("%d %b %H:%M"),
+        "expires_in_hrs": round(hours_left, 1),
+        "expired": hours_left <= 0,
+        "warning": hours_left < 4,  # warn when < 4 hours left
+    }
 
 
 

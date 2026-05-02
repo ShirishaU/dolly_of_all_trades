@@ -2475,13 +2475,29 @@ function updateModelStatus(state) {
   document.getElementById('trader-status').textContent = traderOn ? 'Live trader active' : 'Live trader idle';
   document.getElementById('trader-status').style.color = traderOn ? 'var(--green)' : 'var(--yellow)';
 
-  // Lotus7Book odds status — green if any active hedge book has source=lotus7book, amber if connected but no data yet
+  // Lotus7Book odds status — green if active, amber if connected, red if not set
   const books = Object.values(state.hedge_books || {});
   const lbActive = books.some(b => b.line_source === 'lotus7book');
-  const lbConnected = state.lb_connected;
+  const lbExp = state.lb_expiry || {};
+  const lbConnected = state.lb_connected && !lbExp.expired;
   const lbDot = lbActive ? 'dot-green' : (lbConnected ? 'dot-yellow' : 'dot-red');
-  const lbText = lbActive ? 'LB odds live' : (lbConnected ? 'LB connected' : 'LB not connected');
-  const lbColor = lbActive ? 'var(--green)' : (lbConnected ? 'var(--yellow)' : 'var(--red)');
+  let lbText = lbActive ? 'LB odds live' : (lbConnected ? 'LB connected' : 'LB not connected');
+  let lbColor = lbActive ? 'var(--green)' : (lbConnected ? 'var(--yellow)' : 'var(--red)');
+
+  // Show expiry info
+  if (lbConnected && lbExp.expires_at) {
+    if (lbExp.warning) {
+      lbText += ` · expires ${lbExp.expires_at} ⚠️`;
+      lbColor = '#f59e0b';
+      document.getElementById('lb-dot').className = 'status-dot dot-yellow';
+    } else {
+      lbText += ` · expires ${lbExp.expires_at}`;
+    }
+  } else if (lbExp.expired && lbExp.has_cookies) {
+    lbText = 'LB cookies expired — update now';
+    lbColor = 'var(--red)';
+  }
+
   document.getElementById('lb-dot').className = 'status-dot ' + lbDot;
   document.getElementById('lb-status').textContent = lbText;
   document.getElementById('lb-status').style.color = lbColor;
