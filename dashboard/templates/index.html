@@ -887,12 +887,16 @@
 
   <!-- LB Cookie Modal -->
   <div id="lb-cookie-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;align-items:center;justify-content:center;">
-    <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px;width:480px;max-width:95vw;">
-      <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Set Lotus7Book Cookies</div>
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px;width:520px;max-width:95vw;">
+      <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Set Lotus7Book Auth</div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:12px;">
-        Open lotus7book.com → DevTools → Application → Cookies → copy all values and paste below.
+        DevTools → Network → any exchange request → Headers → copy <b>authorization</b> value and <b>cookie</b> value below.
       </div>
-      <textarea id="lb-cookie-input" placeholder="Paste cookies here..." rows="5"
+      <div style="font-size:11px;color:var(--accent);margin-bottom:4px;font-weight:600;">Authorization token (required — expires every 4hrs)</div>
+      <textarea id="lb-auth-input" placeholder="Paste authorization header value here (the long eyJ... token)..." rows="3"
+        style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text);font-size:11px;resize:vertical;box-sizing:border-box;margin-bottom:10px;"></textarea>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Cookie string (optional)</div>
+      <textarea id="lb-cookie-input" placeholder="Paste cookie header value here (optional)..." rows="2"
         style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text);font-size:11px;resize:vertical;box-sizing:border-box;"></textarea>
       <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end;">
         <button onclick="document.getElementById('lb-cookie-modal').style.display='none'"
@@ -2669,13 +2673,14 @@ pollHedgeBooks();
 setInterval(pollHedgeBooks, 15000);
 
 function submitLBCookies() {
-  const cookies = document.getElementById('lb-cookie-input').value.trim();
+  const cookies    = document.getElementById('lb-cookie-input').value.trim();
+  const auth_token = document.getElementById('lb-auth-input').value.trim();
   const msg = document.getElementById('lb-cookie-msg');
-  if (!cookies) { msg.style.color='#f87171'; msg.textContent='Paste your cookies first.'; return; }
+  if (!cookies && !auth_token) { msg.style.color='#f87171'; msg.textContent='Paste the authorization token first.'; return; }
   fetch('/api/set-lotus7-cookies', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({cookies})
+    body: JSON.stringify({cookies, auth_token})
   })
   .then(r => r.json())
   .then(d => {

@@ -26,19 +26,19 @@ except ImportError:
     _cf_requests = None
     _CURL_OK = False
 
-_BASE_URL    = os.environ.get("LOTUS7BOOK_URL", "https://lotus7book.com")
-_TIMEOUT     = 8
-_CACHE_TTL   = 15   # seconds
+_BASE_URL       = os.environ.get("LOTUS7BOOK_URL", "https://www.lotus7book.com")
+_TIMEOUT        = 8
+_CACHE_TTL      = 15
 _COOKIE_FILE    = os.path.join(os.path.dirname(__file__), ".lotus7book_cookies")
-_COOKIE_META    = os.path.join(os.path.dirname(__file__), ".lotus7book_cookie_meta")
-_COOKIE_TTL_HRS = 24  # Lotus7Book cookies last ~24 hours
+_AUTH_FILE      = os.path.join(os.path.dirname(__file__), ".lotus7book_auth")
+_META_FILE      = os.path.join(os.path.dirname(__file__), ".lotus7book_cookie_meta")
+_TOKEN_TTL_HRS  = 4   # JWT expires every ~4 hours
 
 _cache: dict = {}
-_cookie_set_at: Optional[datetime] = None
+_token_set_at: Optional[datetime] = None
 
 
 def _load_cookies() -> str:
-    """Load persisted cookies: env var > cookie file > empty."""
     env = os.environ.get("LOTUS7BOOK_COOKIES", "").strip()
     if env:
         return env
@@ -49,51 +49,67 @@ def _load_cookies() -> str:
         return ""
 
 
-def _load_cookie_set_at() -> Optional[datetime]:
+def _load_auth_token() -> str:
+    env = os.environ.get("LOTUS7BOOK_AUTH_TOKEN", "").strip()
+    if env:
+        return env
     try:
-        with open(_COOKIE_META) as f:
+        with open(_AUTH_FILE) as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return ""
+
+
+def _load_token_set_at() -> Optional[datetime]:
+    try:
+        with open(_META_FILE) as f:
             return datetime.fromisoformat(f.read().strip())
     except Exception:
         return None
 
 
 _session_cookies: str = _load_cookies()
-_cookie_set_at: Optional[datetime] = _load_cookie_set_at()
+_auth_token: str = _load_auth_token()
+_token_set_at: Optional[datetime] = _load_token_set_at()
 
 
-def set_session_cookies(cookie_str: str) -> None:
-    """Persist cookies to disk. Records the set time for expiry display."""
-    global _session_cookies, _cookie_set_at
+def set_session_cookies(cookie_str: str, auth_token: str = "") -> None:
+    """Persist cookies + auth token. Both needed for API calls."""
+    global _session_cookies, _auth_token, _token_set_at
     _session_cookies = cookie_str.strip()
-    _cookie_set_at = datetime.now()
+    if auth_token:
+        _auth_token = auth_token.strip().lstrip("Bearer").strip()
+    _token_set_at = datetime.now()
     _cache.clear()
     try:
         with open(_COOKIE_FILE, "w") as f:
             f.write(_session_cookies)
-        with open(_COOKIE_META, "w") as f:
-            f.write(_cookie_set_at.isoformat())
+        if _auth_token:
+            with open(_AUTH_FILE, "w") as f:
+                f.write(_auth_token)
+        with open(_META_FILE, "w") as f:
+            f.write(_token_set_at.isoformat())
     except OSError:
         pass
 
 
 def has_cookies() -> bool:
-    return bool(_session_cookies)
+    return bool(_auth_token or _session_cookies)
 
 
 def cookie_expiry_info() -> dict:
-    """Returns expiry status for dashboard display."""
-    if not _session_cookies:
+    if not has_cookies():
         return {"has_cookies": False, "expires_at": None, "expires_in_hrs": None, "expired": True}
-    if not _cookie_set_at:
+    if not _token_set_at:
         return {"has_cookies": True, "expires_at": None, "expires_in_hrs": None, "expired": False}
-    expires_at = _cookie_set_at + timedelta(hours=_COOKIE_TTL_HRS)
+    expires_at = _token_set_at + timedelta(hours=_TOKEN_TTL_HRS)
     hours_left = (expires_at - datetime.now()).total_seconds() / 3600
     return {
         "has_cookies": True,
         "expires_at": expires_at.strftime("%d %b %H:%M"),
         "expires_in_hrs": round(hours_left, 1),
         "expired": hours_left <= 0,
-        "warning": hours_left < 4,  # warn when < 4 hours left
+        "warning": hours_left < 1,
     }
 
 
@@ -112,14 +128,18 @@ def _fetch_raw() -> Optional[list]:
         url = f"{_BASE_URL}/api/exchange/odds/eventType/4?includeOutrights=true"
         headers = {
             "Accept": "application/json, text/plain, */*",
-            "Accept-Language": "en-GB,en;q=0.9",
-            "Referer": f"{_BASE_URL}/exchange/cricket",
-            "sec-ch-ua": '"Chromium";v="124","Google Chrome";v="124","Not-A.Brand";v="99"',
+            "Accept-Language": "en-GB,en-US;q=0.9,en;q=0.8",
+            "Referer": f"{_BASE_URL}/",
+            "sec-ch-ua": '"Chromium";v="146","Not-A.Brand";v="24","Google Chrome";v="146"',
             "sec-ch-ua-mobile": "?0",
             "sec-ch-ua-platform": '"macOS"',
+            "x-app-version": "4.105.1",
+            "x-client": "mobile",
         }
         if _session_cookies:
             headers["Cookie"] = _session_cookies
+        if _auth_token:
+            headers["Authorization"] = _auth_token
 
         r = _cf_requests.get(
             url,

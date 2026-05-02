@@ -195,10 +195,11 @@ def set_lotus7_cookies():
     """
     from data.lotus7book_client import set_session_cookies
     data = request.get_json(silent=True) or {}
-    cookies = data.get("cookies", "").strip()
-    if not cookies:
-        return jsonify({"ok": False, "error": "no cookies provided"}), 400
-    set_session_cookies(cookies)
+    cookies    = data.get("cookies", "").strip()
+    auth_token = data.get("auth_token", "").strip()
+    if not cookies and not auth_token:
+        return jsonify({"ok": False, "error": "provide cookies and/or auth token"}), 400
+    set_session_cookies(cookies, auth_token)
     return jsonify({"ok": True})
 
 
