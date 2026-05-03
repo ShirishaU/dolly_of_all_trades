@@ -2130,7 +2130,7 @@ async function modalSwitchCall(matchId, team) {
           _liveMatchStore[k] = updated;
         }
       });
-      openModal(updated);
+      goToMatch(updated);
     }
   } catch(e) { alert('Switch failed: ' + e); }
 }
@@ -2486,7 +2486,7 @@ function renderMatches(matches) {
         ? `<div style="font-size:15px;font-weight:700;color:var(--text)">${inningsRaw[0].trim()}</div>`
         : `<div style="font-size:13px;color:var(--muted)">Scores not available</div>`;
       return `
-      <div class="match-card" onclick="openModal(_liveMatchStore[${i}])" style="margin-bottom:14px;opacity:0.85">
+      <div class="match-card" onclick="window.location.href='/match?title='+encodeURIComponent(_liveMatchStore[${i}].title||'')" style="margin-bottom:14px;opacity:0.85;cursor:pointer">
         <div class="match-header">
           <div class="match-title">${m.title || batTeam + ' vs ' + bowlTeam}</div>
           ${leagueTag(league)}
@@ -2503,7 +2503,7 @@ function renderMatches(matches) {
     }
 
     return `
-    <div class="match-card ${hasSig ? 'has-signal' : ''}" onclick="openModal(_liveMatchStore[${i}])" style="margin-bottom:14px">
+    <div class="match-card ${hasSig ? 'has-signal' : ''}" onclick="window.location.href='/match?title='+encodeURIComponent(_liveMatchStore[${i}].title||'')" style="margin-bottom:14px;cursor:pointer">
       <div class="match-header">
         <div class="match-title">${m.title || batTeam + ' vs ' + bowlTeam}</div>
         ${leagueTag(league)}
@@ -2763,11 +2763,7 @@ document.addEventListener('click', function(e) {
   const cls = row.dataset.cls;
   const m   = _matchStore[i];
   if (!m) return;
-  if (cls === 'upcoming') {
-    goToMatch(m);
-  } else {
-    openModal(m);
-  }
+  goToMatch(m);
 });
 
 function renderAllMatches(matches) {
