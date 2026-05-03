@@ -1622,16 +1622,31 @@ def _attach_projection(m: dict) -> dict:
         sc_wkts  = (m.get("scorecard") or {}).get("wickets", 0)
 
         lock = _locked_predictions.get(match_id)
-        if lock is None and not m.get("matchEnded"):
-            # Pick the favoured team based on pre-toss model (no RRR bias yet)
+
+        # Only lock AFTER the toss is known so we don't freeze a pre-toss
+        # default batting assumption as the "call" (would be wrong if the
+        # actual batting team differs from our default team_a ordering).
+        # Also re-lock if an existing lock was set pre-toss (toss_known=False)
+        # but now the toss has been confirmed — clears the stale default.
+        lock_is_pretoss = lock is not None and not lock.get("toss_known", False)
+        should_lock = (
+            toss_known
+            and not m.get("matchEnded")
+            and not (lock or {}).get("manual")      # never override manual locks
+            and (lock is None or lock_is_pretoss)   # lock missing OR stale pre-toss lock
+        )
+
+        if should_lock:
+            # Pick the favoured team based on actual (post-toss) scenario
             initial_team = batting_team if win_prob >= 0.5 else bowling_team
             initial_is_bat = initial_team.lower() == batting_team.lower()
             initial_prob = win_prob if initial_is_bat else (1.0 - win_prob)
             lock = {
-                "team":           initial_team,
-                "prob":           round(initial_prob, 3),  # frozen forever
-                "locked_at_over": sc_over,
+                "team":              initial_team,
+                "prob":              round(initial_prob, 3),  # frozen forever
+                "locked_at_over":    sc_over,
                 "locked_at_innings": 1 if not is_2nd else 2,
+                "toss_known":        True,
             }
             _locked_predictions[match_id] = lock
             _save_locked_predictions()
