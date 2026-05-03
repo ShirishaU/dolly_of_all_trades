@@ -2463,10 +2463,12 @@ let _lastAllMatches = [];
 function _classifyMatch(m) {
   if (m.matchEnded) return 'completed';
   const ov = (m.overview || m.status || '').toLowerCase().trim();
-  if (ov === 'preview' || ov === 'toss' || ov === 'upcoming') return 'upcoming';
   if (ov === 'complete' || ov.includes(' won') || ov.startsWith('won') ||
       ov === 'result' || ov === 'abandon' || ov.includes('abandon')) return 'completed';
-  if (m.matchStarted && m.liveScore) return 'live';
+  // Live: explicit ms flag, or state is "in progress", or match started, or has a live score
+  if (m.ms === 'live') return 'live';
+  if (ov === 'in progress' || ov === 'innings break') return 'live';
+  if (m.matchStarted || m.isLive || m.liveScore) return 'live';
   return 'upcoming';
 }
 

@@ -48,6 +48,19 @@ def login_required(f):
     return decorated
 
 
+def _is_live_match(m: dict) -> bool:
+    """True if the match is currently in progress (handles stale API states)."""
+    if m.get("matchEnded"):
+        return False
+    return (
+        m.get("ms") == "live"
+        or m.get("matchStarted")
+        or m.get("isLive")
+        or bool(m.get("liveScore"))
+        or m.get("overview", "") in ("in progress", "innings break")
+    )
+
+
 def no_cache(resp):
     """Add headers that prevent browser caching — forces fresh HTML/JS on every load."""
     resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
@@ -94,11 +107,7 @@ def api_state():
     state["recent_trades"] = _recent_trades()
     state["all_matches"] = _fetch_all_matches()
     if not state.get("live_matches"):
-        state["live_matches"] = [
-            m for m in state["all_matches"]
-            if m.get("ms") == "live"
-            or (m.get("matchStarted") and not m.get("matchEnded"))
-        ]
+        state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
     state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
     return jsonify(state)
 
@@ -397,8 +406,7 @@ def stream():
                 if not state.get("live_matches"):
                     state["live_matches"] = [
                         m for m in state["all_matches"]
-                        if m.get("ms") == "live"
-                        or (m.get("matchStarted") and not m.get("matchEnded"))
+                        if _is_live_match(m)
                     ]
                 # Generate entry alerts across all matches
                 state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
@@ -722,9 +730,18 @@ def _attach_cricbuzz_scraper_meta(m: dict) -> dict:
     team2 = tm.group(2).upper() if tm else ""
 
     m["league_detected"] = league
-    m["ms"] = "live" if m.get("matchStarted") and not m.get("matchEnded") else (
-        "result" if m.get("matchEnded") else "preview"
+    # Determine live status: prefer explicit RapidAPI state, then fallback to time/score signals
+    _is_live = (
+        m.get("ms") == "live"                         # RapidAPI already flagged it
+        or (m.get("matchStarted") and not m.get("matchEnded"))
+        or m.get("isLive")                            # scard confirmed live
+        or bool(m.get("liveScore"))                   # has a score string
+        or (m.get("overview", "") in ("in progress", "innings break"))
     )
+    m["matchStarted"] = m.get("matchStarted") or _is_live
+    m["ms"] = ("live"      if _is_live and not m.get("matchEnded")
+               else "result"  if m.get("matchEnded")
+               else "preview")
     if team1 and team2:
         # Clean title — strips year/league suffix that causes "2026: 54%" in UI
         m["title"] = f"{team1} vs {team2}"

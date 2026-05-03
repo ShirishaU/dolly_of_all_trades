@@ -111,9 +111,11 @@ def _normalise(info: dict, score: dict, series_name: str) -> dict:
 
     start_ms = info.get("startDate", "")
     date_str = ""
+    start_epoch = 0
     if start_ms:
         try:
-            date_str = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(int(start_ms) / 1000))
+            start_epoch = int(start_ms) / 1000
+            date_str = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(start_epoch))
         except Exception:
             pass
 
@@ -138,8 +140,20 @@ def _normalise(info: dict, score: dict, series_name: str) -> dict:
         "venue":        venue.get("ground", ""),
         "city":         venue.get("city", ""),
         "dateTimeGMT":  date_str,
-        "matchStarted": state not in ("", "Preview") or match_ended,
+        # is_in_progress: state says "In Progress" OR start time has passed by 5+ min
+        # (handles stale upcoming cache — a match T+5min still showing "Preview" is live)
+        "matchStarted": (
+            state not in ("", "Preview")
+            or match_ended
+            or (start_epoch > 0 and time.time() > start_epoch + 300)
+        ),
         "matchEnded":   match_ended,
+        "ms":           ("completed" if match_ended
+                         else "live" if (
+                             state == "In Progress"
+                             or (start_epoch > 0 and time.time() > start_epoch + 300)
+                         )
+                         else "upcoming"),
         "status":       status,
         "overview":     state.lower(),
         "liveScore":    live_score,
@@ -179,7 +193,7 @@ def get_live_and_upcoming(t20_only: bool = True) -> list[dict]:
         seen: set[str] = set()
         for path, ttl in (
             ("matches/v1/live",      30),    # 30s — detect new live matches fast
-            ("matches/v1/upcoming",  120),   # 2 min — schedule rarely changes
+            ("matches/v1/upcoming",  30),    # 30s — same as live so we catch match-start instantly
             ("matches/v1/recent",    300),   # 5 min — completed results
         ):
             data = _cached(f"raw_{path}", ttl, lambda p=path: _get(p))
