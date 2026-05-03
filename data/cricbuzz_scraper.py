@@ -483,6 +483,17 @@ def get_miniscore(match_id: str) -> dict:
         result["runRate"] = str(rr)
         result["update"]  = ms.get("status", "") or msd.get("customStatus", "")
 
+        # Match start time (epoch ms) — used by dashboard for date/time display
+        epoch_ms = (msd.get("matchStartTimestamp") or msd.get("startDate")
+                    or ms.get("matchStartTimestamp") or 0)
+        if epoch_ms:
+            try:
+                from datetime import datetime, timezone as _tz
+                _dt = datetime.fromtimestamp(int(epoch_ms) / 1000, tz=_tz.utc)
+                result["startTimeISO"] = _dt.strftime("%Y-%m-%dT%H:%M:%S")
+            except Exception:
+                pass
+
         # Toss
         toss = msd.get("tossResults", {})
         result["tossWinner"] = toss.get("tossWinnerName", "")
@@ -588,6 +599,41 @@ _TRADEABLE = {"ipl", "psl", "t20 blast", "the hundred", "cpl", "ilt20", "sa20", 
 _T20_KEYWORDS = ("t20", "ipl", "indian-premier", "psl", "pakistan-super", "bbl", "big-bash",
                   "ilt20", "international-league", "sa20", "cpl", "caribbean-premier",
                   "blast", "vitality", "hundred", "mlc", "major-league")
+
+_match_info_cache: dict = {}  # match_id → {"startTimeEpoch": int, "ts": float}
+_MATCH_INFO_TTL = 3600  # 1 hour — start times don't change
+
+
+def get_match_start_time(match_id: str) -> Optional[str]:
+    """
+    Returns ISO UTC datetime string for match start, or None.
+    Calls Cricbuzz's matchinfo API (cached 1 hour).
+    """
+    match_id = str(match_id)
+    cached = _match_info_cache.get(match_id)
+    if cached and (time.time() - cached["ts"]) < _MATCH_INFO_TTL:
+        return cached.get("startTimeISO")
+    try:
+        url = f"{BASE}/api/mcenter/matchinfo/{match_id}"
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
+            data = json.loads(r.read())
+        mi = data.get("matchInfo", {}) or data.get("matchHeader", {}) or {}
+        # Cricbuzz returns epoch ms in startDate or matchStartTimestamp
+        epoch_ms = (mi.get("startDate") or mi.get("matchStartTimestamp")
+                    or mi.get("startTimestamp") or 0)
+        if epoch_ms:
+            epoch_ms = int(epoch_ms)
+            from datetime import datetime, timezone
+            dt = datetime.fromtimestamp(epoch_ms / 1000, tz=timezone.utc)
+            iso = dt.strftime("%Y-%m-%dT%H:%M:%S")
+            _match_info_cache[match_id] = {"startTimeISO": iso, "ts": time.time()}
+            return iso
+    except Exception:
+        pass
+    _match_info_cache[match_id] = {"startTimeISO": None, "ts": time.time()}
+    return None
+
 
 def get_live_matches_list() -> list:
     """

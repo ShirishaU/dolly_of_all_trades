@@ -79,6 +79,7 @@
   #score-card .card-title::before { background: var(--accent); }
   #bbb-card  .card-title::before { background: var(--muted); }
   #adj-card  .card-title::before { background: var(--yellow); }
+  #lb-card   .card-title::before { background: #3fb950; }
 
   /* ── Status bar ──────────────────────────────────────────────────────── */
   #status-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 11px; color: var(--text); text-align: center; }
@@ -318,6 +319,15 @@
     <div class="card" id="exch-card">
       <div class="card-title">Model Fair Odds</div>
       <div id="exch-body"></div>
+    </div>
+
+    <!-- LOTUS7BOOK EXCHANGE ODDS -->
+    <div class="card" id="lb-card">
+      <div class="card-title">
+        Exchange Odds
+        <span id="lb-src-badge" style="margin-left:6px;font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;background:rgba(63,185,80,.15);color:#3fb950;text-transform:uppercase;letter-spacing:.5px;font-family:inherit"></span>
+      </div>
+      <div id="lb-body"></div>
     </div>
 
     <!-- BETTING SIGNALS -->
@@ -1188,6 +1198,139 @@ function _deriveMatchAlerts(m) {
   return Object.values(seen).sort((a,b) => b.edge_pct - a.edge_pct);
 }
 
+// ── LB status (fetched once, refreshed every 30s) ────────────────────────
+let _lbStatus = {};
+async function _fetchLBStatus() {
+  try {
+    const r = await fetch('/api/lotus7-status');
+    _lbStatus = await r.json();
+  } catch(_) {}
+}
+_fetchLBStatus();
+setInterval(_fetchLBStatus, 30000);
+
+// ── Lotus7Book exchange odds card ─────────────────────────────────────────
+function renderLBOdds(m) {
+  const body  = document.getElementById('lb-body');
+  const badge = document.getElementById('lb-src-badge');
+  const exo   = m.exchange_odds || {};
+  const ta    = exo.team_a || {};
+  const tb    = exo.team_b || {};
+  const hasOdds = !!(ta.back || tb.back || exo.innings_line);
+
+  const parts  = (m.title || '').split(' vs ');
+  const team1  = parts[0]?.trim() || m.batting_team  || 'Team 1';
+  const team2  = parts[1]?.trim() || m.bowling_team  || 'Team 2';
+  const taName = ta.name || team1;
+  const tbName = tb.name || team2;
+
+  if (hasOdds) {
+    const src    = (exo.source || 'lotus7book').toUpperCase();
+    const lbExp2 = _lbStatus.lb_expiry || {};
+    const warn   = lbExp2.warning;
+    const expAt  = lbExp2.expires_at || '';
+    badge.textContent = warn && expAt ? `${src} · expires ${expAt} ⚠️` : src;
+    badge.style.background = src.includes('BETFAIR') ? 'rgba(88,166,255,.15)' : (warn ? 'rgba(245,158,11,.15)' : 'rgba(63,185,80,.15)');
+    badge.style.color       = src.includes('BETFAIR') ? 'var(--accent)' : (warn ? '#f59e0b' : '#3fb950');
+
+    const taBack = ta.back ? Number(ta.back).toFixed(2) : '—';
+    const taLay  = ta.lay  ? Number(ta.lay).toFixed(2)  : '—';
+    const tbBack = tb.back ? Number(tb.back).toFixed(2) : '—';
+    const tbLay  = tb.lay  ? Number(tb.lay).toFixed(2)  : '—';
+    const itLine  = exo.innings_line ? Number(exo.innings_line).toFixed(1) : null;
+    const yesP    = exo.yes_price ? Number(exo.yes_price).toFixed(2) : null;
+    const noP     = exo.no_price  ? Number(exo.no_price).toFixed(2)  : null;
+
+    body.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr auto auto 1fr;gap:6px 12px;align-items:center">
+        <div>
+          <div style="font-size:12px;font-weight:700;color:var(--text)">${taName}</div>
+          <div style="font-size:9px;color:var(--muted);margin-top:2px">batting first</div>
+        </div>
+        <div style="text-align:center;min-width:60px">
+          <div style="font-size:9px;color:var(--muted);letter-spacing:.5px;margin-bottom:3px">BACK</div>
+          <div style="font-size:26px;font-weight:900;color:#3fb950;line-height:1">${taBack}</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">lay ${taLay}</div>
+        </div>
+        <div style="text-align:center;min-width:60px">
+          <div style="font-size:9px;color:var(--muted);letter-spacing:.5px;margin-bottom:3px">BACK</div>
+          <div style="font-size:26px;font-weight:900;color:#3fb950;line-height:1">${tbBack}</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">lay ${tbLay}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:12px;font-weight:700;color:var(--text)">${tbName}</div>
+          <div style="font-size:9px;color:var(--muted);margin-top:2px">bowling first</div>
+        </div>
+      </div>
+      ${itLine ? `
+      <div style="margin-top:12px;padding:10px 14px;background:rgba(88,166,255,.07);border-radius:8px;border:1px solid rgba(88,166,255,.2)">
+        <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:3px">Innings Total Line</div>
+            <div style="font-size:28px;font-weight:900;color:var(--accent);line-height:1">${itLine}</div>
+          </div>
+          ${yesP ? `<div style="text-align:center">
+            <div style="font-size:9px;color:var(--muted);letter-spacing:.5px;margin-bottom:3px">YES</div>
+            <div style="font-size:20px;font-weight:800;color:#3fb950">${yesP}</div>
+          </div>` : ''}
+          ${noP ? `<div style="text-align:center">
+            <div style="font-size:9px;color:var(--muted);letter-spacing:.5px;margin-bottom:3px">NO</div>
+            <div style="font-size:20px;font-weight:800;color:var(--red)">${noP}</div>
+          </div>` : ''}
+          <div style="margin-left:auto;font-size:10px;color:var(--muted)">
+            Model mid: <b style="color:var(--text)">${m.projection?.mid || '—'}</b>
+          </div>
+        </div>
+      </div>` : ''}`;
+
+  } else {
+    // No odds — show state based on LB connection
+    const lbExp     = _lbStatus.lb_expiry || {};
+    const connected = _lbStatus.connected;
+    const expired   = lbExp.has_cookies && lbExp.expired;
+    const missing   = !lbExp.has_cookies;
+
+    badge.textContent       = expired ? 'EXPIRED' : missing ? 'NOT SET' : 'NO MARKET';
+    badge.style.background  = (expired || missing) ? 'rgba(248,81,73,.15)' : 'rgba(245,158,11,.15)';
+    badge.style.color       = (expired || missing) ? 'var(--red)' : '#f59e0b';
+
+    if (expired) {
+      body.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:rgba(248,81,73,.07);border-radius:8px;border:1px solid rgba(248,81,73,.2)">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="font-size:20px">🔑</span>
+            <div>
+              <div style="font-size:12px;font-weight:700;color:var(--red)">Token expired</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px">Paste a fresh token from DevTools to see live LB odds</div>
+            </div>
+          </div>
+          <a href="/" style="padding:6px 14px;font-size:11px;font-weight:700;border-radius:5px;border:none;cursor:pointer;background:var(--red);color:#000;text-decoration:none;white-space:nowrap">Go to Dashboard</a>
+        </div>`;
+    } else if (missing) {
+      body.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:rgba(88,166,255,.05);border-radius:8px;border:1px solid var(--border)">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="font-size:20px">🔌</span>
+            <div>
+              <div style="font-size:12px;font-weight:600;color:var(--text)">Lotus7Book not configured</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px">Set token on the dashboard to see live exchange odds</div>
+            </div>
+          </div>
+          <a href="/" style="padding:6px 14px;font-size:11px;font-weight:700;border-radius:5px;border:none;cursor:pointer;background:var(--accent);color:#000;text-decoration:none;white-space:nowrap">Set Token</a>
+        </div>`;
+    } else {
+      body.innerHTML = `
+        <div style="padding:10px 12px;background:rgba(245,158,11,.06);border-radius:8px;border:1px solid rgba(245,158,11,.2);display:flex;align-items:center;gap:10px">
+          <span style="font-size:18px">🔍</span>
+          <div>
+            <div style="font-size:12px;font-weight:600;color:#f59e0b">No market found for this match</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px">LB is connected — market may open closer to start time</div>
+          </div>
+        </div>`;
+    }
+  }
+}
+
 // ── Model fair odds card ──────────────────────────────────────────────────
 function renderExchangeOdds(m) {
   const body = document.getElementById('exch-body');
@@ -1303,6 +1446,7 @@ function renderAll(m) {
   renderBreakdown(m);
   renderModelIntelligence(m);
   renderExchangeOdds(m);
+  renderLBOdds(m);
   renderBetting(m);
 }
 

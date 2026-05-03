@@ -27,11 +27,13 @@ except ImportError:
     _CURL_OK = False
 
 _BASE_URL       = os.environ.get("LOTUS7BOOK_URL", "https://www.lotus7book.com")
+_PROXY          = os.environ.get("LOTUS7BOOK_PROXY", "").strip()  # e.g. "socks5://127.0.0.1:1080"
 _TIMEOUT        = 8
 _CACHE_TTL      = 15
 _COOKIE_FILE    = os.path.join(os.path.dirname(__file__), ".lotus7book_cookies")
 _AUTH_FILE      = os.path.join(os.path.dirname(__file__), ".lotus7book_auth")
 _META_FILE      = os.path.join(os.path.dirname(__file__), ".lotus7book_cookie_meta")
+_PROXY_FILE     = os.path.join(os.path.dirname(__file__), ".lotus7book_proxy")
 _TOKEN_TTL_HRS  = 4   # JWT expires every ~4 hours
 
 _cache: dict = {}
@@ -68,17 +70,31 @@ def _load_token_set_at() -> Optional[datetime]:
         return None
 
 
+def _load_proxy() -> str:
+    if _PROXY:
+        return _PROXY
+    try:
+        with open(_PROXY_FILE) as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return ""
+
+
 _session_cookies: str = _load_cookies()
 _auth_token: str = _load_auth_token()
 _token_set_at: Optional[datetime] = _load_token_set_at()
+_proxy: str = _load_proxy()
 
 
-def set_session_cookies(cookie_str: str, auth_token: str = "") -> None:
-    """Persist cookies + auth token. Both needed for API calls."""
-    global _session_cookies, _auth_token, _token_set_at
+def set_session_cookies(cookie_str: str, auth_token: str = "", proxy: str = "") -> None:
+    """Persist cookies + auth token + optional proxy. All needed for API calls."""
+    global _session_cookies, _auth_token, _token_set_at, _proxy
     _session_cookies = cookie_str.strip()
     if auth_token:
-        _auth_token = auth_token.strip().lstrip("Bearer").strip()
+        raw = auth_token.strip()
+        _auth_token = re.sub(r'^Bearer\s+', '', raw, flags=re.IGNORECASE)
+    if proxy:
+        _proxy = proxy.strip()
     _token_set_at = datetime.now()
     _cache.clear()
     try:
@@ -89,6 +105,9 @@ def set_session_cookies(cookie_str: str, auth_token: str = "") -> None:
                 f.write(_auth_token)
         with open(_META_FILE, "w") as f:
             f.write(_token_set_at.isoformat())
+        if _proxy:
+            with open(_PROXY_FILE, "w") as f:
+                f.write(_proxy)
     except OSError:
         pass
 
@@ -112,6 +131,58 @@ def cookie_expiry_info() -> dict:
         "warning": hours_left < 1,
     }
 
+
+
+def auto_login(username: str, password: str) -> bool:
+    """
+    Login to Lotus7Book from this machine, storing the resulting JWT + cookies.
+    The JWT loginIP will match this server's outbound IP — no manual token copy needed.
+    Returns True on success.
+    """
+    if not _CURL_OK:
+        return False
+    try:
+        sess = _cf_requests.Session()
+        # Step 1: hit main page to get initial cookies + anon JWT
+        r0 = sess.get(
+            f"{_BASE_URL}/index.html",
+            headers={
+                "Accept": "text/html,application/xhtml+xml,*/*",
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            },
+            impersonate="chrome124", timeout=_TIMEOUT,
+        )
+        init_cookies = "; ".join(f"{k}={v}" for k, v in sess.cookies.items())
+
+        # Step 2: POST login
+        r1 = sess.post(
+            f"{_BASE_URL}/api/player/login",
+            json={"loginName": username, "password": password, "loginDevice": "WEB"},
+            headers={
+                "Accept": "application/json, text/plain, */*",
+                "Content-Type": "application/json",
+                "Referer": f"{_BASE_URL}/",
+                "x-app-version": "4.105.1",
+                "x-client": "mobile",
+            },
+            impersonate="chrome124", timeout=_TIMEOUT,
+        )
+        if r1.status_code != 200:
+            return False
+        body = r1.json()
+        if not body.get("success"):
+            return False
+
+        token = body.get("result", {}).get("token") or body.get("token", "")
+        if not token:
+            return False
+
+        # Collect all session cookies after login
+        cookie_str = "; ".join(f"{k}={v}" for k, v in sess.cookies.items())
+        set_session_cookies(cookie_str, token)
+        return True
+    except Exception:
+        return False
 
 
 def _fetch_raw() -> Optional[list]:
@@ -141,12 +212,10 @@ def _fetch_raw() -> Optional[list]:
         if _auth_token:
             headers["Authorization"] = _auth_token
 
-        r = _cf_requests.get(
-            url,
-            headers=headers,
-            impersonate="chrome124",
-            timeout=_TIMEOUT,
-        )
+        kwargs = dict(headers=headers, impersonate="chrome124", timeout=_TIMEOUT)
+        if _proxy:
+            kwargs["proxies"] = {"https": _proxy, "http": _proxy}
+        r = _cf_requests.get(url, **kwargs)
         if r.status_code != 200:
             return None
 

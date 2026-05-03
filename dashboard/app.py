@@ -197,10 +197,25 @@ def set_lotus7_cookies():
     data = request.get_json(silent=True) or {}
     cookies    = data.get("cookies", "").strip()
     auth_token = data.get("auth_token", "").strip()
-    if not cookies and not auth_token:
-        return jsonify({"ok": False, "error": "provide cookies and/or auth token"}), 400
-    set_session_cookies(cookies, auth_token)
+    proxy      = data.get("proxy", "").strip()
+    if not cookies and not auth_token and not proxy:
+        return jsonify({"ok": False, "error": "provide cookies, auth_token, and/or proxy"}), 400
+    set_session_cookies(cookies, auth_token, proxy)
     return jsonify({"ok": True})
+
+
+@app.route("/api/lotus7-login", methods=["POST"])
+@login_required
+def lotus7_auto_login():
+    """Login to Lotus7Book directly from this server — JWT loginIP will match server IP."""
+    from data.lotus7book_client import auto_login
+    data = request.get_json(silent=True) or {}
+    username = data.get("username", "").strip()
+    password = data.get("password", "").strip()
+    if not username or not password:
+        return jsonify({"ok": False, "error": "username and password required"}), 400
+    ok = auto_login(username, password)
+    return jsonify({"ok": ok, "error": "" if ok else "Login failed — check credentials or try again"})
 
 
 @app.route("/api/lotus7-status")
@@ -209,15 +224,23 @@ def lotus7_status():
     try:
         from data.betfair_client import is_configured as bf_ok
         if bf_ok():
-            return jsonify({"connected": True, "source": "betfair"})
+            return jsonify({"connected": True, "source": "betfair",
+                            "lb_expiry": {"has_cookies": True, "expired": False}})
     except Exception:
         pass
     try:
-        from data.lotus7book_client import has_cookies
+        from data.lotus7book_client import has_cookies, cookie_expiry_info, _proxy
         connected = has_cookies()
-        return jsonify({"connected": connected, "source": "lotus7book" if connected else "none"})
+        expiry    = cookie_expiry_info()
+        return jsonify({
+            "connected": connected and not expiry.get("expired"),
+            "source":    "lotus7book" if connected else "none",
+            "lb_expiry": expiry,
+            "proxy":     _proxy or "",
+        })
     except Exception:
-        return jsonify({"connected": False, "source": "none"})
+        return jsonify({"connected": False, "source": "none",
+                        "lb_expiry": {"has_cookies": False, "expired": True}})
 
 
 @app.route("/api/exchange-odds")
@@ -362,12 +385,14 @@ def stream():
                 state["all_matches"] = _fetch_all_matches()
                 # Lotus7Book connection status + expiry
                 try:
-                    from data.lotus7book_client import has_cookies, cookie_expiry_info
+                    from data.lotus7book_client import has_cookies, cookie_expiry_info, _proxy
                     state["lb_connected"] = has_cookies()
-                    state["lb_expiry"] = cookie_expiry_info()
+                    state["lb_expiry"]    = cookie_expiry_info()
+                    state["lb_proxy"]     = _proxy or ""
                 except Exception:
                     state["lb_connected"] = False
-                    state["lb_expiry"] = {"has_cookies": False, "expired": True}
+                    state["lb_expiry"]    = {"has_cookies": False, "expired": True}
+                    state["lb_proxy"]     = ""
                 # Top panel: use trader's rich data if available, else derive from API
                 if not state.get("live_matches"):
                     state["live_matches"] = [
@@ -522,9 +547,14 @@ def _fetch_all_matches() -> list:
                         m["liveScore"]    = score.get("liveScore", "")
                         m["runRate"]      = score.get("runRate", 0)
                         m["update_text"]  = score.get("update", "")
+                        if score.get("startTimeISO") and not m.get("dateTimeGMT"):
+                            m["dateTimeGMT"] = score["startTimeISO"]
                         m["tossWinner"]   = score.get("tossWinner", "")
                         m["tossChoice"]   = score.get("tossChoice", "")
-                        m["matchEnded"]   = bool(score.get("result", ""))
+                        _upd = score.get("update", "")
+                        m["matchEnded"]   = bool(score.get("result", "")) or any(
+                            w in _upd.lower() for w in ("won by", "tied", "no result", "abandoned")
+                        )
                         m["matchStarted"] = bool(score.get("liveScore", ""))
                         m["scorecard"]    = {
                             "batter1": score.get("batter1", {}),
@@ -549,6 +579,32 @@ def _fetch_all_matches() -> list:
                             tm = _re.match(r'^([^:]+):', ls)
                             if tm:
                                 m["batting_team"]  = tm.group(1).strip()
+                        # Flat batter/bowler fields for _attach_projection
+                        _b1 = score.get("batter1", {})
+                        _b2 = score.get("batter2", {})
+                        _w1 = score.get("bowler1", {})
+                        m["batsmanOne"]       = _b1.get("name", "")
+                        m["batsmanOneRun"]    = _b1.get("runs", "")
+                        m["batsmanOneBall"]   = _b1.get("balls", "")
+                        m["batsmanOneSR"]     = _b1.get("sr", "")
+                        m["batsmanTwo"]       = _b2.get("name", "")
+                        m["batsmanTwoRun"]    = _b2.get("runs", "")
+                        m["batsmanTwoBall"]   = _b2.get("balls", "")
+                        m["batsmanTwoSR"]     = _b2.get("sr", "")
+                        m["bowlerOne"]        = _w1.get("name", "")
+                        m["bowlerOneOver"]    = _w1.get("overs", "")
+                        m["bowlerOneRun"]     = _w1.get("runs", "")
+                        m["bowlerOneWickets"] = _w1.get("wickets", "") or _w1.get("wkts", "")
+                        m["bowlerOneEconomy"] = _w1.get("economy", "") or _w1.get("eco", "")
+                    # Fetch match start time (cached 1hr — cheap extra call)
+                    if not m.get("dateTimeGMT"):
+                        try:
+                            from data.cricbuzz_scraper import get_match_start_time
+                            st = get_match_start_time(m["matchId"])
+                            if st:
+                                m["dateTimeGMT"] = st
+                        except Exception:
+                            pass
                     m = _attach_cricbuzz_scraper_meta(m)
                     if m.get("league_detected", "UNKNOWN") == "UNKNOWN":
                         continue
@@ -669,9 +725,14 @@ def _attach_cricbuzz_scraper_meta(m: dict) -> dict:
     m["ms"] = "live" if m.get("matchStarted") and not m.get("matchEnded") else (
         "result" if m.get("matchEnded") else "preview"
     )
-    if not m.get("batting_team") and team1:
-        m["batting_team"]  = team1
-        m["bowling_team"]  = team2
+    if team1 and team2:
+        # Clean title — strips year/league suffix that causes "2026: 54%" in UI
+        m["title"] = f"{team1} vs {team2}"
+        if not m.get("batting_team"):
+            m["batting_team"] = team1
+        # Infer bowling team as the slug team that isn't batting
+        bat_up = (m.get("batting_team") or "").upper()
+        m["bowling_team"] = team2 if bat_up == team1.upper() else team1
     m["team1"] = {"teamName": team1, "teamSName": team1}
     m["team2"] = {"teamName": team2, "teamSName": team2}
     m["seriesName"] = league
