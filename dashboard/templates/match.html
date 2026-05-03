@@ -765,28 +765,9 @@ function renderWinProb(m) {
 }
 
 function _renderSwitchCallBtn(lockedTeam, opponentTeam) {
-  let el = document.getElementById('switch-call-btn');
-  if (!el) {
-    const winCard = document.getElementById('win-card');
-    if (!winCard) return;
-    el = document.createElement('div');
-    el.id = 'switch-call-btn';
-    el.style.cssText = 'margin-top:8px';
-    winCard.parentNode.insertBefore(el, winCard.nextSibling);
-  }
-  if (!opponentTeam) { el.innerHTML = ''; return; }
-  el.innerHTML = `
-    <div style="display:flex;align-items:center;gap:10px;padding:7px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px">
-      <span style="font-size:11px;color:var(--muted);flex:1">
-        Supporting <b style="color:var(--text)">${lockedTeam}</b>
-      </span>
-      <button onclick="switchCall('${opponentTeam}')"
-        style="padding:4px 14px;background:transparent;border:1px solid var(--accent);border-radius:6px;
-               color:var(--accent);font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap"
-        title="Switch your call to ${opponentTeam} based on current match state">
-        Switch to ${opponentTeam} →
-      </button>
-    </div>`;
+  // Removed — model conviction card handles team selection now
+  const el = document.getElementById('switch-call-btn');
+  if (el) el.innerHTML = '';
 }
 
 // ── Comeback / monitoring panel ──────────────────────────────────────────
