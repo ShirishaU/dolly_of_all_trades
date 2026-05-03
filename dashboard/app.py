@@ -360,6 +360,52 @@ def api_hedge_all():
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+@app.route("/api/switch-lock/<match_id>", methods=["POST"])
+@login_required
+def api_switch_lock(match_id):
+    """
+    Manually override the locked prediction for a match.
+    Body: {"team": "Kolkata Knight Riders", "reason": "switching after over 10"}
+    The new lock stays until the match ends or another override is made.
+    """
+    try:
+        body = request.get_json(force=True) or {}
+        team = body.get("team", "").strip()
+        if not team:
+            return jsonify({"ok": False, "error": "team is required"}), 400
+
+        # Find current match to get probability for this team
+        matches = _fetch_all_matches_cache or []
+        current_prob = 0.5
+        sc_over = 0.0
+        for m in matches:
+            mid = str(m.get("id") or m.get("matchId") or "")
+            if mid == str(match_id):
+                proj = m.get("projection") or {}
+                bat_team = (m.get("batting_team") or "").lower()
+                team_lo  = team.lower()
+                # Is the requested team the batting team?
+                is_bat = any(w in bat_team for w in team_lo.split() if len(w) > 3)
+                raw_wp = proj.get("win_prob", 0.5)
+                current_prob = raw_wp if is_bat else (1.0 - raw_wp)
+                sc_over = (m.get("scorecard") or {}).get("over", 0.0)
+                break
+
+        _locked_predictions[str(match_id)] = {
+            "team":              team,
+            "prob":              round(current_prob, 3),
+            "locked_at_over":    sc_over,
+            "locked_at_innings": 2,    # manual override always treated as 2nd innings context
+            "manual":            True,
+            "reason":            body.get("reason", "manual switch"),
+        }
+        _save_locked_predictions()
+        return jsonify({"ok": True, "match_id": match_id, "team": team,
+                        "prob": round(current_prob, 3), "at_over": sc_over})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
 @app.route("/api/refresh-match/<match_id>", methods=["POST"])
 @login_required
 def api_refresh_match(match_id):

@@ -512,7 +512,6 @@ async function loadMatch() {
 }
 
 async function forceRefresh() {
-  // Bust server-side cache for this match then immediately reload
   try {
     const r = await fetch('/api/match-data?title=' + encodeURIComponent(_matchTitle));
     const m = await r.json();
@@ -522,6 +521,24 @@ async function forceRefresh() {
     }
   } catch(_) {}
   loadMatch();
+}
+
+async function switchCall(team) {
+  // Override locked prediction to a different team — stays locked until match ends
+  try {
+    const r  = await fetch('/api/match-data?title=' + encodeURIComponent(_matchTitle));
+    const m  = await r.json();
+    const matchId = m.id || m.matchId || '';
+    if (!matchId) return;
+    const sc = m.scorecard || {};
+    const over = sc.over || 0;
+    await fetch(`/api/switch-lock/${matchId}`, {
+      method:  'POST',
+      headers: {'Content-Type': 'application/json'},
+      body:    JSON.stringify({ team, reason: 'manual switch at over ' + over }),
+    });
+    loadMatch();
+  } catch(e) { alert('Switch failed: ' + e); }
 }
 
 function showError(msg) {
@@ -729,9 +746,37 @@ function renderWinProb(m) {
   }
   document.getElementById('wp-note').textContent = note;
 
+  // Switch Call button — always show so trader can flip at any point
+  _renderSwitchCallBtn(lockedTeam, opponentTeam);
+
   // Comeback / monitoring panel
   _renderComebackPanel(proj);
   _renderWinReasons(proj, m);
+}
+
+function _renderSwitchCallBtn(lockedTeam, opponentTeam) {
+  let el = document.getElementById('switch-call-btn');
+  if (!el) {
+    const winCard = document.getElementById('win-card');
+    if (!winCard) return;
+    el = document.createElement('div');
+    el.id = 'switch-call-btn';
+    el.style.cssText = 'margin-top:8px';
+    winCard.parentNode.insertBefore(el, winCard.nextSibling);
+  }
+  if (!opponentTeam) { el.innerHTML = ''; return; }
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;padding:7px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px">
+      <span style="font-size:11px;color:var(--muted);flex:1">
+        Supporting <b style="color:var(--text)">${lockedTeam}</b>
+      </span>
+      <button onclick="switchCall('${opponentTeam}')"
+        style="padding:4px 14px;background:transparent;border:1px solid var(--accent);border-radius:6px;
+               color:var(--accent);font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap"
+        title="Switch your call to ${opponentTeam} based on current match state">
+        Switch to ${opponentTeam} →
+      </button>
+    </div>`;
 }
 
 // ── Comeback / monitoring panel ──────────────────────────────────────────
@@ -773,9 +818,9 @@ function _renderComebackPanel(proj) {
           <span style="color:var(--muted);font-size:11px">${wkts}${wkts && overs ? ' · ' : ''}${overs}</span>
         </div>
         <div style="color:var(--text);font-size:12px;margin-bottom:4px">${label}</div>
-        <div style="background:#2a1515;border-radius:4px;padding:6px 10px;margin-top:6px">
-          <span style="color:var(--yellow);font-weight:700;font-size:11px">ACTION: </span>
-          <span style="color:var(--text);font-size:11px">${action}</span>
+        <div style="background:#2a1515;border-radius:4px;padding:6px 10px;margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span><span style="color:var(--yellow);font-weight:700;font-size:11px">ACTION: </span>
+          <span style="color:var(--text);font-size:11px">${action}</span></span>
         </div>
         <div style="display:flex;gap:16px;margin-top:8px;font-size:11px;color:var(--muted)">
           <span>Called at: <b style="color:var(--text)">${locPct}%</b></span>
