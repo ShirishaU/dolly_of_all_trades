@@ -426,9 +426,34 @@ def stream():
 
 _fetch_all_matches_cache: list = []   # stale-data guard: never flash empty on transient errors
 
-# Locked early-innings predictions — set once before over 3, never flipped mid-match
-# match_id → {"team": str, "prob": float, "locked_at_over": float, "innings": int}
+# Locked predictions — set ONCE at match start, never changed during the match.
+# Persisted to disk so a server restart doesn't wipe existing calls mid-game.
+# match_id → {"team": str, "prob": float, "locked_at_over": float, "locked_at_innings": int}
 _locked_predictions: dict = {}
+_LOCKS_FILE = Path(__file__).parent.parent / "database" / "locked_predictions.json"
+
+
+def _load_locked_predictions():
+    """Load persisted locks from disk on startup."""
+    global _locked_predictions
+    try:
+        if _LOCKS_FILE.exists():
+            _locked_predictions = json.loads(_LOCKS_FILE.read_text())
+    except Exception:
+        pass
+
+
+def _save_locked_predictions():
+    """Persist current locks to disk after each new lock is created."""
+    try:
+        _LOCKS_FILE.parent.mkdir(exist_ok=True)
+        _LOCKS_FILE.write_text(json.dumps(_locked_predictions, default=str))
+    except Exception:
+        pass
+
+
+# Load on import
+_load_locked_predictions()
 
 # Team keyword → league — used when CricAPI match title has no explicit league name
 _TEAM_LEAGUE_MAP: list[tuple[str, str]] = [
@@ -1385,46 +1410,119 @@ def _attach_projection(m: dict) -> dict:
                 else:
                     win_prob = 1.0   # batting_team won
 
-        # ── Lock prediction for the whole match — set once, never reset ────
+        # ── Lock prediction for the whole match ────────────────────────────
+        # CRITICAL: locked_team and locked_prob are set ONCE at the first
+        # sighting of the match (toss / over 0) and NEVER change after that.
+        # current_prob updates live and is used for monitoring only — it must
+        # never override the original call or flip the recommended team.
         match_id = m.get("id") or m.get("matchId") or m.get("title", "")
         sc_over  = (m.get("scorecard") or {}).get("over", 0.0)
         sc_wkts  = (m.get("scorecard") or {}).get("wickets", 0)
 
         lock = _locked_predictions.get(match_id)
         if lock is None and not m.get("matchEnded"):
-            # Lock once at first sight — never changes for the rest of the match
-            locked_team = batting_team if win_prob >= 0.5 else bowling_team
-            _locked_predictions[match_id] = {
-                "team":           locked_team,
+            # Pick the favoured team based on pre-toss model (no RRR bias yet)
+            initial_team = batting_team if win_prob >= 0.5 else bowling_team
+            initial_is_bat = initial_team.lower() == batting_team.lower()
+            initial_prob = win_prob if initial_is_bat else (1.0 - win_prob)
+            lock = {
+                "team":           initial_team,
+                "prob":           round(initial_prob, 3),  # frozen forever
                 "locked_at_over": sc_over,
+                "locked_at_innings": 1 if not is_2nd else 2,
             }
-            lock = _locked_predictions[match_id]
+            _locked_predictions[match_id] = lock
+            _save_locked_predictions()
 
-        locked_team   = (lock or {}).get("team", batting_team)
-        locked_is_bat = locked_team.lower() == batting_team.lower()
-        locked_prob   = win_prob if locked_is_bat else (1.0 - win_prob)
+        locked_team = (lock or {}).get("team", batting_team)
+        # locked_prob = the probability we had when we first called this team — NEVER changes
+        locked_prob = (lock or {}).get("prob", 0.5)
 
-        # Comeback note when our team is behind
+        # current_prob = live probability for the locked team (updates each tick)
+        # used for monitoring trend and comeback analysis, NOT for changing the call
+        locked_is_bat   = locked_team.lower() == batting_team.lower()
+        current_prob    = win_prob if locked_is_bat else (1.0 - win_prob)
+        prob_delta      = round(current_prob - locked_prob, 3)   # +ve = improving, -ve = behind
+
+        # ── Comeback analysis ──────────────────────────────────────────────
+        # When current_prob < locked_prob the locked team is behind.
+        # Give the trader a realistic recovery assessment so they can decide
+        # whether to hold/add — never tell them to switch teams.
         comeback_note = ""
+        comeback_detail: dict = {}
         if not m.get("matchEnded"):
-            if locked_prob < 0.40 and sc_wkts < 8:
-                comeback_note = (
-                    f"{locked_team} behind but {sc_wkts} wickets left — "
-                    f"still {round(locked_prob*100)}% to recover"
-                )
-            elif locked_prob < 0.25:
-                comeback_note = f"{locked_team} struggling — {round(locked_prob*100)}% chance of comeback"
+            behind = current_prob < 0.40
+
+            if behind:
+                # Wickets-in-hand recovery table (T20 context)
+                # Each wicket pair = ~20 extra potential runs at death
+                wkts_left = max(0, 10 - sc_wkts)
+                overs_left = max(0.0, 20.0 - float(sc_over))
+
+                if locked_is_bat and runs_needed > 0:
+                    # Locked team is bowling (defending) — chaser has good RRR
+                    # Recovery = bowlers need wickets + squeeze boundaries
+                    if wkts_left >= 6:
+                        recovery_label = "Recovery likely — batters still to fall"
+                        recovery_action = "Hold / consider BACK more on defender"
+                    elif wkts_left >= 3:
+                        recovery_label = "Recovery possible — needs quick wickets"
+                        recovery_action = "Hold position — wait for next wicket"
+                    else:
+                        recovery_label = "Difficult — chaser has tail protection"
+                        recovery_action = "Reduce stake / partial hedge"
+                elif not locked_is_bat:
+                    # Locked team is chasing but behind on RRR
+                    if wkts_left >= 7 and overs_left >= 5:
+                        recovery_label = "Comeback very possible — wickets & overs left"
+                        recovery_action = "Hold / add at better price"
+                    elif wkts_left >= 5 and overs_left >= 3:
+                        recovery_label = "Tough but possible — big over needed"
+                        recovery_action = "Hold current stake"
+                    else:
+                        recovery_label = "Very hard — running out of resources"
+                        recovery_action = "Consider partial hedge to lock profit/loss"
+                else:
+                    # Batting 1st, behind model projection (low score)
+                    wkts_left_bat = max(0, 10 - sc_wkts)
+                    if wkts_left_bat >= 5 and overs_left >= 4:
+                        recovery_label = "Can accelerate — wickets in hand"
+                        recovery_action = "Hold — expect acceleration in death overs"
+                    else:
+                        recovery_label = f"Needs big finish — {wkts_left_bat} wickets, {overs_left:.0f} overs left"
+                        recovery_action = "Monitor for death-over acceleration"
+
+                comeback_note = recovery_label
+                comeback_detail = {
+                    "label":          recovery_label,
+                    "action":         recovery_action,
+                    "current_pct":    round(current_prob * 100),
+                    "locked_pct":     round(locked_prob * 100),
+                    "wkts_left":      wkts_left,
+                    "overs_left":     round(overs_left, 1),
+                    "behind_by_pct":  round((locked_prob - current_prob) * 100),
+                }
+            elif prob_delta > 0.08:
+                comeback_note = f"{locked_team} ahead of original call — +{round(prob_delta*100)}% swing"
 
         m["projection"] = {
             "low":              proj.low,
             "mid":              proj.midpoint,
             "high":             proj.high,
             "confidence":       round(proj.confidence, 3),
-            "win_prob":         round(win_prob, 3),
+            "win_prob":         round(win_prob, 3),   # raw model (batting_team perspective)
+            # ── Locked call — set once at match start, NEVER changes ──────
             "locked_team":      locked_team,
-            "locked_prob":      round(locked_prob, 3),
+            "locked_prob":      locked_prob,          # original probability — frozen
             "locked_at_over":   (lock or {}).get("locked_at_over", 0),
+            "locked_at_innings":(lock or {}).get("locked_at_innings", 1),
+            # ── Live monitoring — updates every tick ──────────────────────
+            "current_prob":     round(current_prob, 3),  # current for locked team
+            "prob_delta":       prob_delta,               # +ve = improving vs call
+            # ── Comeback analysis (populated when locked team is behind) ──
             "comeback_note":    comeback_note,
+            "comeback":         comeback_detail,
+            # ── Other fields ──────────────────────────────────────────────
             "venue_name":       proj.venue,
             "adjustments":      proj.adjustments,
             "context":          proj.context,
@@ -1437,7 +1535,7 @@ def _attach_projection(m: dict) -> dict:
             "toss_known":       toss_known,
             "innings_complete": innings_complete,
             "is_second_innings": is_2nd,
-            "pre_toss":    pre_toss_scenarios,
+            "pre_toss":         pre_toss_scenarios,
         }
         m["league_detected"] = league
         m["venue_detected"]  = venue_key

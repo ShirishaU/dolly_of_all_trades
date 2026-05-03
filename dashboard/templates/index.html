@@ -2338,22 +2338,27 @@ function renderMatches(matches) {
     const b2sr  = parseFloat(b2.sr  || 0);
     const confPct  = Math.round((proj.confidence || 0.6) * 100);
     const confWidth = confPct + '%';
-    const winProb    = proj.win_prob != null ? proj.win_prob : 0.5;
-    const lockedTeam = proj.locked_team || '';
-    const lockedProb = proj.locked_prob != null ? proj.locked_prob : winProb;
+    const winProb     = proj.win_prob != null ? proj.win_prob : 0.5;
+    const lockedTeam  = proj.locked_team || '';
+    const lockedProb  = proj.locked_prob  != null ? proj.locked_prob  : winProb;  // frozen at call time
+    const currentProb = proj.current_prob != null ? proj.current_prob : winProb;  // live updates
+    const probDelta   = proj.prob_delta   != null ? proj.prob_delta   : 0;
     const comebackNote = proj.comeback_note || '';
+    const comebackDetail = proj.comeback || {};
     const liveScore = sc.live_score || m.liveScore || '';
     const runRate   = parseFloat(sc.run_rate || m.runRate || 0);
     const venueDisp = (m.venue_detected || m.venue_key || '').replace(/_/g,' ');
     const league    = m.league_detected || m.league || '';
     const batTeam   = m.batting_team || '';
     const bowlTeam  = m.bowling_team || '';
-    // Always show locked team — never flip mid-match
+    // Always show locked team — current probability, never flip
     const lockedShort = lockedTeam.split(' ').pop();
-    const lockedPct   = Math.round(lockedProb * 100);
-    const probColor   = lockedProb >= 0.55 ? 'var(--green)' : lockedProb >= 0.40 ? 'var(--yellow)' : 'var(--red)';
+    const currentPct  = Math.round(currentProb * 100);
+    const lockedPct   = Math.round(lockedProb  * 100);
+    const deltaStr    = probDelta > 0.04 ? ' ▲' : probDelta < -0.04 ? ' ▼' : '';
+    const probColor   = currentProb >= 0.55 ? 'var(--green)' : currentProb >= 0.40 ? 'var(--yellow)' : 'var(--red)';
     const winLabel    = lockedTeam
-      ? `<span style="color:${probColor};font-weight:700">▶ ${lockedShort}: ${lockedPct}%</span>`
+      ? `<span style="color:${probColor};font-weight:700">🔒 ${lockedShort}: ${currentPct}%${deltaStr}</span>`
       : `Bat win: ${Math.round(winProb*100)}%`;
     // ── Completed match card — show scores + result, hide live content ──────
     if (m.matchEnded) {
@@ -2430,7 +2435,14 @@ function renderMatches(matches) {
         <span class="conf-pct">${confPct}% confidence</span>
         <span class="win-prob">${winLabel}</span>
       </div>
-      ${comebackNote ? `<div style="margin-top:6px;font-size:11px;color:var(--yellow);padding:4px 8px;background:rgba(245,158,11,.08);border-radius:4px;border-left:3px solid var(--yellow)">⚠ ${comebackNote}</div>` : ''}
+      ${currentProb < 0.40 && lockedTeam ? `
+        <div style="margin-top:6px;padding:7px 10px;background:#1a0e0e;border-radius:5px;border-left:3px solid var(--red)">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span style="color:var(--red);font-weight:700;font-size:11px">📉 ${lockedShort} BEHIND — ${currentPct}%</span>
+            <span style="color:var(--muted);font-size:10px">Called at ${lockedPct}%</span>
+          </div>
+          ${comebackDetail.action ? `<div style="color:var(--yellow);font-size:10px;margin-top:3px">→ ${comebackDetail.action}</div>` : ''}
+        </div>` : comebackNote ? `<div style="margin-top:6px;font-size:11px;color:var(--yellow);padding:4px 8px;background:rgba(245,158,11,.08);border-radius:4px;border-left:3px solid var(--yellow)">⚠ ${comebackNote}</div>` : ''}
       ${(() => {
         const exo = m.exchange_odds || {};
         const ta = exo.team_a || {}, tb = exo.team_b || {};

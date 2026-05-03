@@ -609,7 +609,7 @@ function renderWinProb(m) {
   const p2El = document.getElementById('wp-p2');
   const ptBlock = document.getElementById('pt-block');
 
-  // ── Completed match: show actual result, not model probability ────────
+  // ── Completed match ────────────────────────────────────────────────────
   const result = _matchResult(m);
   if (result) {
     document.querySelector('#win-card .card-title').textContent = 'Match Result';
@@ -619,28 +619,42 @@ function renderWinProb(m) {
     wpR.style.display = 'flex';
     wpR.innerHTML = `<div style="color:var(--green);font-size:13px;font-weight:700;padding:6px 0">${result}</div>`;
     f2.style.flex = 'none';
-    // Determine winner from result text or m.winner field
     const winnerName = m.winner || '';
     const t1Won = winnerName
       ? t1.toLowerCase().split(' ').some(w => w.length > 3 && winnerName.toLowerCase().includes(w))
       : result.toLowerCase().includes(t1.toLowerCase().split(' ').find(w => w.length > 3) || '~~');
+
+    // Show locked call verdict
+    const lockedTeam = proj.locked_team || '';
+    const lockedPct  = Math.round((proj.locked_prob || 0.5) * 100);
+    const lockedWon  = winnerName
+      ? lockedTeam.toLowerCase().split(' ').some(w => w.length > 3 && winnerName.toLowerCase().includes(w))
+      : false;
+    _renderComebackPanel(null);  // clear comeback
+    if (lockedTeam) {
+      const verdict = lockedWon ? '✅ CORRECT CALL' : '❌ WRONG CALL';
+      const vCol    = lockedWon ? 'var(--green)' : 'var(--red)';
+      wpR.innerHTML += `<div style="margin-top:6px;font-size:11px;color:${vCol};font-weight:700">
+        ${verdict}: We called ${lockedTeam} (${lockedPct}%) at lock-in</div>`;
+    }
+
     f1.style.width = t1Won ? '100%' : '0%';
     f2.style.width = t1Won ? '0%'   : '100%';
     p1El.className = 'wp-pct ' + (t1Won ? 'green' : 'muted');
     p2El.className = 'wp-pct ' + (!t1Won ? 'green' : 'muted');
-    p1El.textContent = t1Won ? 'WON' : '';
-    p2El.textContent = !t1Won ? 'WON' : '';
+    p1El.textContent = t1Won ? 'WON' : 'LOST';
+    p2El.textContent = !t1Won ? 'WON' : 'LOST';
     document.getElementById('wp-note').textContent = result;
     return;
   }
 
+  // ── Pre-toss ───────────────────────────────────────────────────────────
   const pt = proj.pre_toss;
   if (!proj.toss_known && pt) {
     document.getElementById('ctx-title').textContent = 'Pre-Match Scenarios';
-    // Pre-toss: show averaged win % across both batting scenarios
-    const avgA = (pt.if_a_bats_win + pt.if_b_bats_win) / 2;
-    const pAvg1 = Math.round(avgA * 100);
-    const pAvg2 = 100 - pAvg1;
+    const avgA   = (pt.if_a_bats_win + pt.if_b_bats_win) / 2;
+    const pAvg1  = Math.round(avgA * 100);
+    const pAvg2  = 100 - pAvg1;
     f1.style.width = pAvg1 + '%';
     f2.style.flex  = 'none';
     f2.style.width = pAvg2 + '%';
@@ -648,19 +662,16 @@ function renderWinProb(m) {
     p2El.className = 'wp-pct ' + (pAvg2 > pAvg1 ? 'green' : 'red');
     p1El.textContent = pAvg1 + '%';
     p2El.textContent = pAvg2 + '%';
-    const aWin       = Math.round(pt.if_a_bats_win * 100);
-    const bWin       = Math.round((1 - pt.if_b_bats_win) * 100);
-    const aChaserWin = 100 - aWin;
-    const bChaserWin = 100 - bWin;
+    const aWin = Math.round(pt.if_a_bats_win * 100);
+    const bWin = Math.round((1 - pt.if_b_bats_win) * 100);
+    const aChaserWin = 100 - aWin, bChaserWin = 100 - bWin;
     const avgChasePct = Math.round((aChaserWin + bChaserWin) / 2);
-
     const tossNote = avgChasePct >= 58
       ? 'Chase-friendly venue — toss winner should field (chaser wins ~' + avgChasePct + '% here)'
       : avgChasePct <= 42
-      ? 'Bat-first venue — toss winner should bat (batting first wins ~' + (100 - avgChasePct) + '% here)'
-      : 'Balanced venue — toss less decisive, team strength dominates';
+      ? 'Bat-first venue — toss winner should bat (batting first wins ~' + (100-avgChasePct) + '% here)'
+      : 'Balanced venue — toss less decisive';
     document.getElementById('wp-note').textContent = tossNote;
-
     const aIsOverallFav = avgA > 0.5;
     document.getElementById('pt-hdr-a').textContent = 'If ' + pt.team_a + ' bats first';
     document.getElementById('pt-hdr-b').textContent = 'If ' + pt.team_b + ' bats first';
@@ -671,29 +682,125 @@ function renderWinProb(m) {
     document.getElementById('pt-cell-a').className = 'pt-cell' + (aIsOverallFav ? ' winner' : '');
     document.getElementById('pt-cell-b').className = 'pt-cell' + (!aIsOverallFav ? ' winner' : '');
     ptBlock.style.display = 'block';
+    _renderComebackPanel(null);
     _renderWinReasons(proj, m);
-  } else {
-    // Toss known or live
-    document.getElementById('ctx-title').textContent = 'Match Factors';
-    f2.style.flex = '';
-    ptBlock.style.display = 'none';
-    const wp1 = proj.win_prob ?? 0.5;
-    const p1  = Math.round(wp1 * 100);
-    const p2  = 100 - p1;
-    f1.style.width = p1 + '%';
-    p1El.className = 'wp-pct ' + (p1 >= p2 ? 'green' : 'red');
-    p2El.className = 'wp-pct ' + (p2 > p1 ? 'green' : 'red');
-    p1El.textContent = p1 + '%';
-    p2El.textContent = p2 + '%';
+    return;
+  }
 
-    const bat = m.batting_team || '';
-    const bowl = m.bowling_team || '';
-    let note = '';
-    if (sc.toss_winner) note = sc.toss_winner + ' won toss · ';
-    if (bat) note += (p1 > p2 ? t1 : t2) + ' favoured';
-    if (proj.chase_rrr > 0) note = 'Chase: ' + proj.runs_needed + ' off ' + proj.balls_left + 'b (RRR ' + proj.chase_rrr.toFixed(1) + ')';
-    document.getElementById('wp-note').textContent = note;
-    _renderWinReasons(proj, m);
+  // ── LIVE / toss known ─────────────────────────────────────────────────
+  // The win-prob BAR shows the LOCKED team's current probability.
+  // We NEVER flip the bar to show the other team ahead —
+  // instead the bar goes red when our team is behind (comeback mode).
+  document.getElementById('ctx-title').textContent = 'Our Call';
+  f2.style.flex = '';
+  ptBlock.style.display = 'none';
+
+  const lockedTeam  = proj.locked_team || m.batting_team || t1;
+  const lockedPct   = Math.round((proj.locked_prob   ?? 0.5) * 100);  // FROZEN
+  const currentPct  = Math.round((proj.current_prob  ?? proj.win_prob ?? 0.5) * 100);
+  const delta       = (proj.prob_delta ?? 0);
+  const isAhead     = currentPct >= 50;
+  const isLocked    = !!proj.locked_team;
+
+  // Bar always represents our locked team — red when behind, green when ahead
+  f1.style.width    = currentPct + '%';
+  p1El.className    = 'wp-pct ' + (isAhead ? 'green' : 'red');
+  p2El.className    = 'wp-pct muted';
+
+  // p1 shows current%, not locked% — so trader sees live movement
+  const deltaStr = delta > 0.005 ? ' ▲' : delta < -0.005 ? ' ▼' : '';
+  p1El.textContent  = currentPct + '%' + deltaStr;
+  p2El.textContent  = (100 - currentPct) + '%';
+
+  // wp-t1 = locked team name (not necessarily the title team1)
+  document.getElementById('wp-t1').textContent = lockedTeam + ' 🔒';
+  // wp-t2 = opponent
+  const opponentTeam = lockedTeam === t1 ? t2 : t1;
+  document.getElementById('wp-t2').textContent = opponentTeam;
+
+  // wp-note: always frame from locked team's perspective
+  let note = '';
+  if (isLocked) {
+    note = 'Called ' + lockedTeam + ' at ' + lockedPct + '%';
+    if (proj.locked_at_over > 0) note += ' (over ' + proj.locked_at_over + ')';
+  }
+  if (proj.chase_rrr > 0) {
+    note += '  ·  Chase: ' + proj.runs_needed + ' off ' + proj.balls_left + 'b (RRR ' + proj.chase_rrr.toFixed(1) + ')';
+  }
+  document.getElementById('wp-note').textContent = note;
+
+  // Comeback / monitoring panel
+  _renderComebackPanel(proj);
+  _renderWinReasons(proj, m);
+}
+
+// ── Comeback / monitoring panel ──────────────────────────────────────────
+function _renderComebackPanel(proj) {
+  let el = document.getElementById('comeback-panel');
+  if (!el) {
+    // Insert after #win-card if not present
+    const winCard = document.getElementById('win-card');
+    if (!winCard) return;
+    el = document.createElement('div');
+    el.id = 'comeback-panel';
+    el.style.cssText = 'margin-top:8px;border-radius:8px;overflow:hidden;transition:all .3s';
+    winCard.parentNode.insertBefore(el, winCard.nextSibling);
+  }
+  if (!proj) { el.innerHTML = ''; return; }
+
+  const cb      = proj.comeback || {};
+  const locked  = proj.locked_team || '';
+  const locPct  = Math.round((proj.locked_prob  ?? 0.5) * 100);
+  const curPct  = Math.round((proj.current_prob ?? proj.win_prob ?? 0.5) * 100);
+  const delta   = proj.prob_delta ?? 0;
+  const behind  = curPct < 50;
+  const improving = delta > 0.03;
+  const slipping  = delta < -0.03;
+
+  if (!locked) { el.innerHTML = ''; return; }
+
+  if (behind) {
+    const bgCol  = '#1a0e0e';
+    const bdCol  = 'var(--red)';
+    const label  = cb.label  || (locked + ' behind');
+    const action = cb.action || 'Monitor position';
+    const wkts   = cb.wkts_left  != null ? cb.wkts_left + ' wkts left' : '';
+    const overs  = cb.overs_left != null ? cb.overs_left + ' ov left'  : '';
+    el.innerHTML = `
+      <div style="background:${bgCol};border:1px solid ${bdCol};border-radius:8px;padding:10px 14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span style="color:var(--red);font-weight:700;font-size:12px">📉 ${locked} BEHIND</span>
+          <span style="color:var(--muted);font-size:11px">${wkts}${wkts && overs ? ' · ' : ''}${overs}</span>
+        </div>
+        <div style="color:var(--text);font-size:12px;margin-bottom:4px">${label}</div>
+        <div style="background:#2a1515;border-radius:4px;padding:6px 10px;margin-top:6px">
+          <span style="color:var(--yellow);font-weight:700;font-size:11px">ACTION: </span>
+          <span style="color:var(--text);font-size:11px">${action}</span>
+        </div>
+        <div style="display:flex;gap:16px;margin-top:8px;font-size:11px;color:var(--muted)">
+          <span>Called at: <b style="color:var(--text)">${locPct}%</b></span>
+          <span>Current: <b style="color:var(--red)">${curPct}%</b></span>
+          <span>Swing: <b style="color:var(--red)">-${locPct - curPct}%</b></span>
+        </div>
+      </div>`;
+  } else if (improving && curPct > locPct + 5) {
+    el.innerHTML = `
+      <div style="background:#0e1a0e;border:1px solid var(--green);border-radius:8px;padding:10px 14px">
+        <div style="color:var(--green);font-weight:700;font-size:12px;margin-bottom:4px">
+          📈 ${locked} ahead of original call
+        </div>
+        <div style="display:flex;gap:16px;font-size:11px;color:var(--muted)">
+          <span>Called at: <b style="color:var(--text)">${locPct}%</b></span>
+          <span>Current: <b style="color:var(--green)">${curPct}%</b></span>
+          <span>Swing: <b style="color:var(--green)">+${curPct - locPct}%</b></span>
+        </div>
+      </div>`;
+  } else {
+    el.innerHTML = `
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center">
+        <span style="color:var(--muted);font-size:11px">🔒 Holding call on <b style="color:var(--text)">${locked}</b> · Called at ${locPct}%</span>
+        <span style="color:var(--accent);font-size:12px;font-weight:700">${curPct}% now</span>
+      </div>`;
   }
 }
 
