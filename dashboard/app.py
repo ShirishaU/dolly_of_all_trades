@@ -1428,22 +1428,69 @@ def _attach_projection(m: dict) -> dict:
         team_a = parts[0].strip()
         team_b = parts[1].strip() if len(parts) > 1 else ""
 
-        # Determine batting team: use CricAPI toss (most reliable) → live score → default
+        # Determine batting team — priority order:
+        #   1. battingFirst field (explicit from API)
+        #   2. tossWinner + tossChoice  (very reliable once toss is announced)
+        #   3. live score abbreviation  (e.g. "PBKS: 0/0")
+        #   4. default team_a bats
         batting_first_cric = m.get("battingFirst", "")
-        live_score_str = m.get("liveScore", "")
-        toss_known = bool(batting_first_cric or live_score_str or m.get("tossWinner"))
+        live_score_str     = m.get("liveScore", "")
+        toss_winner_raw    = m.get("tossWinner", "")
+        toss_choice_raw    = m.get("tossChoice", "").lower()
+        toss_known = bool(batting_first_cric or toss_winner_raw or live_score_str)
+
+        def _team_matches(name: str, candidate: str) -> bool:
+            """True if any significant word (≥3 chars) of `name` appears in `candidate`."""
+            return any(w in candidate for w in name.lower().split() if len(w) >= 3)
+
         if batting_first_cric:
-            # Match toss info to team names (words ≥3 chars to handle short codes like RCB/CSK)
+            # API explicitly tells us who bats first
             bf = batting_first_cric.lower()
-            if any(w in bf for w in team_b.lower().split() if len(w) >= 3):
+            if _team_matches(team_b, bf):
                 batting_team, bowling_team = team_b, team_a
             else:
                 batting_team, bowling_team = team_a, team_b
+
+        elif toss_winner_raw and toss_choice_raw:
+            # Use toss winner + choice to derive batting team
+            # e.g. "Gujarat Titans won toss, elected to bowl" → PBKS bats
+            tw = toss_winner_raw.lower()
+            toss_winner_is_a = _team_matches(team_a, tw)
+            chose_bat = "bat" in toss_choice_raw
+            if toss_winner_is_a:
+                batting_team, bowling_team = (team_a, team_b) if chose_bat else (team_b, team_a)
+            else:
+                batting_team, bowling_team = (team_b, team_a) if chose_bat else (team_a, team_b)
+
         elif live_score_str:
-            if team_b.lower() in live_score_str.lower():
+            # Live score uses abbreviations (e.g. "PBKS: 0/0", "GT: 12/1", "RCB: 45/2").
+            # Strategy: full-name match first, then initials match, then first-letter (2-char tokens).
+            import re as _re_ls
+            ls = live_score_str.lower()
+            # Extract token before ":" (e.g. "pbks" from "PBKS: 0/0 (0.0 ov)")
+            _tok_m = _re_ls.match(r'^([a-z]+)', ls)
+            live_tok = _tok_m.group(1) if _tok_m else ""
+
+            def _initials(name: str) -> str:
+                """First letter of every word ≥2 chars (RCB, KKR, CSK, MI, GT …)."""
+                return "".join(w[0].lower() for w in name.split() if len(w) >= 2)
+
+            ini_a, ini_b = _initials(team_a), _initials(team_b)
+
+            match_b = (_team_matches(team_b, ls)
+                       or (live_tok and ini_b == live_tok)
+                       or (len(live_tok) == 2 and live_tok[0] == team_b[0].lower()))
+            match_a = (_team_matches(team_a, ls)
+                       or (live_tok and ini_a == live_tok)
+                       or (len(live_tok) == 2 and live_tok[0] == team_a[0].lower()))
+
+            if match_b and not match_a:
                 batting_team, bowling_team = team_b, team_a
+            elif match_a:
+                batting_team, bowling_team = team_a, team_b
             else:
                 batting_team, bowling_team = team_a, team_b
+
         else:
             batting_team, bowling_team = team_a, team_b
 
