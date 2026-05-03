@@ -2123,9 +2123,13 @@ async function modalSwitchCall(matchId, team) {
     const matches = await r.json();
     const updated = matches.find(m => String(m.id || m.matchId) === String(matchId));
     if (updated) {
-      // Update store and re-open
-      const idx = _liveMatchStore.findIndex(m => String(m.id||m.matchId) === String(matchId));
-      if (idx >= 0) _liveMatchStore[idx] = updated;
+      // _liveMatchStore is a plain object keyed by index — update all keys
+      Object.keys(_liveMatchStore).forEach(k => {
+        const m = _liveMatchStore[k];
+        if (String(m.id || m.matchId) === String(matchId)) {
+          _liveMatchStore[k] = updated;
+        }
+      });
       openModal(updated);
     }
   } catch(e) { alert('Switch failed: ' + e); }
