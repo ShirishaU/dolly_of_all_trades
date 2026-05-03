@@ -1437,7 +1437,10 @@ def _attach_projection(m: dict) -> dict:
         live_score_str     = m.get("liveScore", "")
         toss_winner_raw    = m.get("tossWinner", "")
         toss_choice_raw    = m.get("tossChoice", "").lower()
-        toss_known = bool(batting_first_cric or toss_winner_raw or live_score_str)
+        # Only trust toss_known when we have explicit toss data or a real score (not a pre-match string)
+        import re as _re_toss
+        _has_real_score = bool(_re_toss.search(r'\d+/\d+', live_score_str))
+        toss_known = bool(batting_first_cric or toss_winner_raw or _has_real_score)
 
         def _team_matches(name: str, candidate: str) -> bool:
             """True if any significant word (≥3 chars) of `name` appears in `candidate`."""
@@ -1500,9 +1503,15 @@ def _attach_projection(m: dict) -> dict:
         is_2nd = bool(m.get("is_second_innings"))
         if not is_2nd and live_score_str and batting_first_cric:
             # Check if live score team ≠ batting-first team → must be 2nd innings
+            # Use ≥2 char threshold so short-named teams (MI, GT) still match
             live_lo = live_score_str.lower()
-            bat_first_words = [w for w in batting_team.lower().split() if len(w) > 3]
+            bat_first_words = [w for w in batting_team.lower().split() if len(w) >= 2]
             live_shows_bat_first = any(w in live_lo for w in bat_first_words)
+            # Also check abbreviation (first letter of each significant word)
+            if not live_shows_bat_first:
+                _abbrev_bat = "".join(w[0] for w in batting_team.split() if len(w) >= 2).lower()
+                if _abbrev_bat and _abbrev_bat in live_lo:
+                    live_shows_bat_first = True
             if not live_shows_bat_first:
                 is_2nd = True
         if is_2nd:
@@ -1517,7 +1526,8 @@ def _attach_projection(m: dict) -> dict:
                 _cs = _re2.search(r'(\d+)/(\d+)\s*\((\d+\.?\d*)\)', live_score_str)
                 if _cs:
                     chase_score = int(_cs.group(1))
-                    chase_balls_done = round(float(_cs.group(3))) * 6
+                    _ov = float(_cs.group(3))
+                    chase_balls_done = int(_ov) * 6 + round((_ov % 1) * 10)
                     balls_left = max(0, 120 - chase_balls_done)
                     runs_needed = max(0, chase_target - chase_score)
                     rrr = (runs_needed / (balls_left / 6)) if balls_left > 0 else 99.0
@@ -1664,7 +1674,7 @@ def _attach_projection(m: dict) -> dict:
         # sighting of the match (toss / over 0) and NEVER change after that.
         # current_prob updates live and is used for monitoring only — it must
         # never override the original call or flip the recommended team.
-        match_id = m.get("id") or m.get("matchId") or m.get("title", "")
+        match_id = str(m.get("id") or m.get("matchId") or m.get("title", ""))
         sc_over  = (m.get("scorecard") or {}).get("over", 0.0)
         sc_wkts  = (m.get("scorecard") or {}).get("wickets", 0)
 

@@ -1256,7 +1256,7 @@
           <div class="sc-player-row" id="sc-bl2"><span id="sc-bl2-name">—</span><span id="sc-bl2-o">—</span><span id="sc-bl2-r">—</span><span id="sc-bl2-w">—</span></div>
         </div>
         <!-- Ball-by-ball ticker -->
-        <div id="sc-bbb" style="display:none; margin-top:8px; display:flex; align-items:center; gap:4px; flex-wrap:wrap"></div>
+        <div id="sc-bbb" style="display:none; margin-top:8px; align-items:center; gap:4px; flex-wrap:wrap"></div>
       </div>
 
       <!-- EXCHANGE ODDS (Lotus7Book / Betfair) -->
@@ -1816,6 +1816,7 @@ function openModal(matchData) {
   }
   document.getElementById('modal-signal-banner').className = 'signal-banner pass';
   document.getElementById('sb-dir').className   = 'sb-dir pass';
+  const autoSrc = (matchData.exchange_odds?.source || 'Exchange').toUpperCase();
   document.getElementById('sb-dir').textContent = autoLine
     ? `${autoSrc} line loaded: ${autoLine} — calculating…`
     : 'Enter the exchange line above';

@@ -648,8 +648,8 @@ function renderWinProb(m) {
     f2.style.flex = 'none';
     const winnerName = m.winner || '';
     const t1Won = winnerName
-      ? t1.toLowerCase().split(' ').some(w => w.length > 3 && winnerName.toLowerCase().includes(w))
-      : result.toLowerCase().includes(t1.toLowerCase().split(' ').find(w => w.length > 3) || '~~');
+      ? t1.toLowerCase().split(' ').some(w => w.length >= 2 && winnerName.toLowerCase().includes(w))
+      : t1.toLowerCase().split(' ').some(w => w.length >= 2 && result.toLowerCase().includes(w));
 
     // Show locked call verdict
     const lockedTeam = proj.locked_team || '';
@@ -1504,8 +1504,8 @@ function renderExchangeOdds(m) {
 
   // Innings total fair line from projection
   const mid = proj.mid || 0;
-  const lo  = proj.lo  || 0;
-  const hi  = proj.hi  || 0;
+  const lo  = proj.low  || 0;
+  const hi  = proj.high || 0;
   const itRow = mid ? `
     <tr style="border-top:1px solid var(--border)">
       <td style="padding:7px 0;color:var(--muted);font-size:11px" colspan="3">Innings total (model)</td>
@@ -1674,12 +1674,17 @@ function renderConviction(m) {
   if (tossKnown) {
     // ── POST-TOSS: determine actual favoured team from the real batting scenario ──
     const battingTeam  = (m.batting_team || '').toLowerCase();
-    const teamAKey     = (cv.team_a || '').toLowerCase().split(' ')[0];
-    const teamBKey     = (cv.team_b || '').toLowerCase().split(' ')[0];
-    // Match batting team against stored team_a / team_b (fuzzy first-word match)
-    const teamABats    = battingTeam.length > 0
-                           ? (battingTeam.includes(teamAKey) || teamAKey.includes(battingTeam.split(' ')[0]))
-                           : true; // default to team_a if unknown
+    // Match batting_team (full name from server) against cv.team_a / cv.team_b.
+    // Uses significant-word overlap (≥2 chars) so "Mumbai Indians" matches "mi" etc.
+    const _wordMatch = (fullName, candidate) => {
+      const words = fullName.toLowerCase().split(' ').filter(w => w.length >= 2);
+      return words.some(w => candidate.includes(w)) || candidate.split(' ').some(w => w.length >= 2 && fullName.toLowerCase().includes(w));
+    };
+    const _initials  = name => name.split(' ').filter(w => w.length >= 2).map(w => w[0]).join('').toLowerCase();
+    const matchesA   = battingTeam.length > 0 && (_wordMatch(cv.team_a || '', battingTeam) || _initials(cv.team_a||'') === battingTeam);
+    const matchesB   = battingTeam.length > 0 && (_wordMatch(cv.team_b || '', battingTeam) || _initials(cv.team_b||'') === battingTeam);
+    // If both or neither match (ambiguous), default to team_a bats
+    const teamABats  = battingTeam.length === 0 ? true : (matchesA && !matchesB) ? true : (!matchesA && matchesB) ? false : true;
 
     // bat_first_win_pct  = % team_a wins when team_a bats first
     // chase_win_pct      = % team_a wins when team_b bats first (team_a chases)
