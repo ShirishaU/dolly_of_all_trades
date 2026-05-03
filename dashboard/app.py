@@ -590,6 +590,7 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         md_a = MatchData(
             league=league, venue_key=venue_key,
             batting_team=team_a, bowling_team=team_b,
+            batting_xi=[], bowling_xi=[], absent_players=[],
             is_night_game=is_night,
             current_score=0, current_wickets=0, current_over=0.0,
             powerplay_runs=0, powerplay_wickets=0,
