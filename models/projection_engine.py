@@ -402,7 +402,7 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     momentum_score_adj = 0
     momentum_prob_adj  = 0.0
     try:
-        from data.rapidapi_cricbuzz_client import get_team_recent_form
+        from data.cricapi_client import get_team_recent_form
         form = get_team_recent_form(match.batting_team)
         if form["matches"] >= 3:
             m_str = f"{form['wins']}/{form['matches']}"
@@ -510,13 +510,33 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     except Exception:
         pass
 
+    # Step 3f — squad bowling strength (pre-match only, when XI is unknown)
+    # When bowling_xi is empty (conviction / pre-toss), player-level bowling_adj gives zero.
+    # Use a squad-level lookup so elite attacks (Rashid + Rabada, Bumrah, Shaheen) are
+    # never invisible. Skipped once an actual XI is provided (live path handles it).
+    squad_bowl_score_adj = 0
+    squad_bowl_prob_adj  = 0.0
+    if not match.bowling_xi:
+        from config import TEAM_BOWLING_STRENGTH, TEAM_BOWLING_WIN_ADJ
+        bowl_key = (match.bowling_team or "").lower()
+        for team_kw, runs_adj in TEAM_BOWLING_STRENGTH.items():
+            if team_kw in bowl_key or bowl_key.startswith(team_kw[:7]):
+                squad_bowl_score_adj = runs_adj
+                squad_bowl_prob_adj  = TEAM_BOWLING_WIN_ADJ.get(team_kw, 0.0)
+                if runs_adj != 0:
+                    adjustments.append(
+                        f"Squad bowling ({match.bowling_team}): {runs_adj:+d} runs, "
+                        f"{squad_bowl_prob_adj:+.0%} prob [pre-match estimate]"
+                    )
+                break
+
     # Step 7b — pitch condition (from live match info or pre-populated)
     pitch_score_adj = 0
     pitch_prob_adj  = 0.0
     cond = match.pitch_condition
     if cond == "unknown" and match.match_id:
         try:
-            from data.rapidapi_cricbuzz_client import get_match_info
+            from data.cricapi_client import get_match_info
             info = get_match_info(match.match_id)
             cond = info.get("pitch_condition", "unknown")
         except Exception:
@@ -543,7 +563,7 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     # Step 10 — compute final range
     from config import ERA_ADJUSTMENT
     era_adj = ERA_ADJUSTMENT.get(match.league, ERA_ADJUSTMENT.get("UNKNOWN", 0))
-    base = (venue_avg + bss_adj + team_score_adj + bowl_quality_adj + player_adj + weather_adj + wear_adj + momentum_score_adj + pitch_score_adj) * fmt_mult + era_adj
+    base = (venue_avg + bss_adj + team_score_adj + bowl_quality_adj + squad_bowl_score_adj + player_adj + weather_adj + wear_adj + momentum_score_adj + pitch_score_adj) * fmt_mult + era_adj
     adjustments.append(f"Era adjustment ({match.league}): +{era_adj} runs")
     half_w = PROJ_HALF_WIDTH.get(match.league, 25)
     # Widen further for known high-variance teams (erratic batting sides)
@@ -575,6 +595,8 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     batting_win_prob += pitch_prob_adj
     # Bowling quality: strong bowling attack → lower target → bat-first team more likely to win
     batting_win_prob -= bowl_quality_prob
+    # Squad bowling strength (pre-match only): elite attacks suppress batting team win prob
+    batting_win_prob += squad_bowl_prob_adj
     # Home advantage — team-specific where data available, league fallback otherwise
     from config import HOME_ADVANTAGE, VENUE_HOME_TEAM, TEAM_HOME_EDGE
     home_team_kw = VENUE_HOME_TEAM.get(match.venue_key, "")

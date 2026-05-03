@@ -411,8 +411,11 @@ def api_switch_lock(match_id):
 def api_refresh_match(match_id):
     """Force-expire all cached data for a match — use after toss or to unstick a stale state."""
     try:
-        from data.rapidapi_cricbuzz_client import bust_match_cache
-        bust_match_cache(match_id)
+        from data.cricbuzz_scraper import _score_cache
+        for key in list(_score_cache.keys()):
+            if match_id in str(key):
+                del _score_cache[key]
+        _fetch_all_matches_cache.clear()
         return jsonify({"ok": True, "busted": match_id})
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
@@ -810,6 +813,17 @@ def _fetch_all_matches() -> list:
                                 m["tossWinner"] = score["tossWinner"]
                             if score.get("tossChoice") and not m.get("tossChoice"):
                                 m["tossChoice"] = score["tossChoice"]
+                            # Fallback: parse toss from update text (e.g. "GT won the toss and elected to bat")
+                            if not m.get("tossWinner") and _upd:
+                                from data.cricket_client import parse_toss_from_update
+                                _title = m.get("title", "")
+                                _pts = _title.split(" vs ")
+                                _toss = parse_toss_from_update(_upd, _pts[0].strip(), _pts[1].strip() if len(_pts) > 1 else "")
+                                if _toss.get("toss_winner"):
+                                    m["tossWinner"] = _toss["toss_winner"]
+                                    m["tossChoice"]  = _toss.get("toss_choice", "")
+                                    if _toss.get("batting_first") and not m.get("battingFirst"):
+                                        m["battingFirst"] = _toss["batting_first"]
                             if not m.get("matchEnded"):
                                 m["matchEnded"] = bool(score.get("result", "")) or any(
                                     w in _upd.lower()
@@ -875,77 +889,71 @@ def _fetch_all_matches() -> list:
     except Exception:
         pass
 
-    # ── Secondary: RapidAPI Cricbuzz (if quota available) ────────────────────
+    # ── Secondary: local Node.js Cricbuzz server ─────────────────────────────
     try:
-        from data.rapidapi_cricbuzz_client import get_live_and_upcoming, is_configured as rap_ok
-        if rap_ok():
-            raw = get_live_and_upcoming(t20_only=True)
-            if raw:
-                raw = [m for m in raw if _is_tradeable_match(m)]
-                enriched = []
-                for m in raw:
-                    try:
-                        m = _attach_rapidapi_data(m)
-                        m = _attach_projection(m)
-                        m["conviction"] = _compute_conviction(m)
-                        enriched.append(m)
-                    except Exception:
+        from data.cricket_client import (get_live_matches as _cb_live,
+                                          get_match_score as _cb_score,
+                                          parse_toss_from_update,
+                                          is_server_running)
+        if is_server_running():
+            raw_stubs = _cb_live()
+            enriched = []
+            for stub in raw_stubs:
+                try:
+                    mid = str(stub.get("matchInfo", {}).get("matchId", "")
+                               or stub.get("id", "") or "")
+                    if not mid:
                         continue
-                if enriched:
-                    _fetch_all_matches_cache[:] = enriched
-                    return enriched
-    except Exception:
-        pass
-
-    # ── Fallback: CricAPI (100 req/day — last resort) ─────────────────────
-    try:
-        from data.cricapi_client import get_live_matches, is_configured
-        if not is_configured():
-            return _fetch_all_matches_cache or []
-        raw = get_live_matches()
-        enriched = []
-        for cm in raw:
-            try:
-                # Normalise CricAPI match object to our internal schema
-                name = cm.get("name", "")
-                teams = name.replace(" vs ", " v ").split(" v ") if " vs " in name or " v " in name else ["", ""]
-                team1 = teams[0].strip() if teams else ""
-                team2 = teams[1].strip() if len(teams) > 1 else ""
-                m = {
-                    "id":           cm.get("id", ""),
-                    "title":        name,
-                    "name":         name,
-                    "team1":        {"teamName": team1, "teamSName": team1},
-                    "team2":        {"teamName": team2, "teamSName": team2},
-                    "seriesName":   cm.get("series_id", ""),
-                    "matchType":    cm.get("matchType", "T20"),
-                    "venue":        cm.get("venue", ""),
-                    "dateTimeGMT":  cm.get("dateTimeGMT", ""),
-                    "matchStarted": cm.get("matchStarted", False),
-                    "matchEnded":   cm.get("matchEnded", False),
-                    "status":       cm.get("status", ""),
-                    "liveScore":    "",
-                    "tossWinner":   cm.get("tossWinner", ""),
-                    "tossChoice":   cm.get("tossChoice", ""),
-                    # Score from CricAPI score array
-                    "score":        cm.get("score", []),
-                    "_source":      "cricapi",
-                }
-                # Skip non-T20 matches
-                # CricAPI uses: t20 (domestic league), t20i (international), it20 (invited T20)
-                mt = m["matchType"].lower() if m["matchType"] else ""
-                if mt and mt not in ("t20", "t20i", "it20", ""):
+                    live = _cb_score(mid)
+                    if not live:
+                        continue
+                    toss = parse_toss_from_update(live.update_text, live.team1, live.team2)
+                    m = {
+                        "id":           mid,
+                        "matchId":      mid,
+                        "title":        live.title,
+                        "name":         live.title,
+                        "team1":        {"teamName": live.team1, "teamSName": live.team1},
+                        "team2":        {"teamName": live.team2, "teamSName": live.team2},
+                        "seriesName":   live.league,
+                        "league_detected": live.league,
+                        "matchType":    "T20",
+                        "matchStarted": live.is_live,
+                        "matchEnded":   False,
+                        "liveScore":    live.live_score,
+                        "runRate":      str(live.run_rate),
+                        "update_text":  live.update_text,
+                        "tossWinner":   toss.get("toss_winner", ""),
+                        "tossChoice":   toss.get("toss_choice", ""),
+                        "battingFirst": toss.get("batting_first", ""),
+                        "batting_team": live.batting_team,
+                        "batsmanOne":       live.batter1_name,
+                        "batsmanOneRun":    str(live.batter1_runs),
+                        "batsmanOneBall":   str(live.batter1_balls),
+                        "batsmanOneSR":     str(live.batter1_sr),
+                        "batsmanTwo":       live.batter2_name,
+                        "batsmanTwoRun":    str(live.batter2_runs),
+                        "batsmanTwoBall":   str(live.batter2_balls),
+                        "batsmanTwoSR":     str(live.batter2_sr),
+                        "bowlerOne":        live.bowler1_name,
+                        "bowlerOneOver":    str(live.bowler1_overs),
+                        "bowlerOneRun":     str(live.bowler1_runs),
+                        "bowlerOneWickets": str(live.bowler1_wickets),
+                        "bowlerOneEconomy": str(live.bowler1_economy),
+                        "bowlerTwo":        live.bowler2_name,
+                        "bowlerTwoEconomy": str(live.bowler2_economy),
+                        "_source":      "cricket_client",
+                    }
+                    if m["league_detected"] == "UNKNOWN":
+                        continue
+                    m = _attach_projection(m)
+                    m["conviction"] = _compute_conviction(m)
+                    enriched.append(m)
+                except Exception:
                     continue
-                m = _attach_live_score(m)    # miniscore → liveScore, batters, bowlers
-                m = _attach_cricapi_data(m)
-                m = _attach_projection(m)
-                m["conviction"] = _compute_conviction(m)
-                enriched.append(m)
-            except Exception:
-                continue
-        if enriched:
-            _fetch_all_matches_cache[:] = enriched
-        return enriched if enriched else _fetch_all_matches_cache[:]
+            if enriched:
+                _fetch_all_matches_cache[:] = enriched
+            return enriched if enriched else _fetch_all_matches_cache[:]
     except Exception:
         return _fetch_all_matches_cache[:]
 
@@ -1006,130 +1014,6 @@ def _attach_cricbuzz_scraper_meta(m: dict) -> dict:
     m["team1"] = {"teamName": team1, "teamSName": team1}
     m["team2"] = {"teamName": team2, "teamSName": team2}
     m["seriesName"] = league
-    return m
-
-
-def _attach_rapidapi_data(m: dict) -> dict:
-    """Enrich a RapidAPI-sourced match with toss and live scorecard data."""
-    match_id = str(m.get("matchId") or m.get("id") or "")
-    if not match_id:
-        return m
-    try:
-        from data.rapidapi_cricbuzz_client import get_match_info, get_match_scorecard, get_team_recent_form
-
-        # Toss info + pitch condition (cached 30 min)
-        info = get_match_info(match_id)
-        if info:
-            if info.get("toss_winner"):
-                m["tossWinner"] = info["toss_winner"]
-            if info.get("toss_choice"):
-                m["tossChoice"] = info["toss_choice"]
-            if info.get("pitch_condition"):
-                m["pitch_condition"] = info["pitch_condition"]
-
-        # Team recent form momentum (uses cached match data — zero extra API calls)
-        title = m.get("title", "")
-        parts = title.split(" vs ")
-        if len(parts) == 2:
-            form_a = get_team_recent_form(parts[0].strip())
-            form_b = get_team_recent_form(parts[1].strip())
-            m["team_a_momentum"] = form_a.get("momentum", "neutral")
-            m["team_b_momentum"] = form_b.get("momentum", "neutral")
-
-        # Live scorecard (cached 30 s)
-        # Fallback: if scheduled start time has passed, try scorecard even if matchStarted flag is stale
-        import datetime as _dt
-        _now_utc = _dt.datetime.utcnow()
-        _start_str = m.get("dateTimeGMT", "") or m.get("startTime", "")
-        _time_passed = False
-        if _start_str:
-            try:
-                _start_dt = _dt.datetime.strptime(_start_str[:19], "%Y-%m-%dT%H:%M:%S")
-                _time_passed = (_now_utc - _start_dt).total_seconds() > 0
-            except Exception:
-                pass
-        if (m.get("matchStarted") or _time_passed) and not m.get("matchEnded"):
-            scard = get_match_scorecard(match_id)
-            if scard:
-                m["runRate"]     = str(scard.get("run_rate", ""))
-                m["pp_runs"]     = scard.get("pp_runs", 0)
-                m["pp_wickets"]  = scard.get("pp_wickets", 0)
-                m["mid_runs"]    = scard.get("mid_runs", 0)
-                m["mid_wickets"] = scard.get("mid_wickets", 0)
-                # Update liveScore string from scard (refreshes every 30s now)
-                if scard.get("liveScore"):
-                    m["liveScore"] = scard["liveScore"]
-
-                # battingFirst from innings order (more reliable than toss string parsing)
-                bat_team   = scard.get("bat_team", "")
-                innings_id = scard.get("innings_id", 1)
-                if bat_team:
-                    title  = m.get("title", "")
-                    parts  = title.split(" vs ")
-                    team_a = parts[0].strip() if parts else ""
-                    team_b = parts[1].strip() if len(parts) > 1 else ""
-                    if innings_id == 1:
-                        m["battingFirst"] = bat_team
-                    else:
-                        bt_l = bat_team.lower()
-                        if any(w in bt_l for w in team_b.lower().split() if len(w) > 3):
-                            m["battingFirst"] = team_a
-                        else:
-                            m["battingFirst"] = team_b
-
-                b1 = scard.get("batter1", {})
-                b2 = scard.get("batter2", {})
-                m["batsmanOne"]       = b1.get("name", "")
-                m["batsmanOneRun"]    = b1.get("runs", "")
-                m["batsmanOneBall"]   = b1.get("balls", "")
-                m["batsmanOneSR"]     = b1.get("sr", "")
-                m["batsmanTwo"]       = b2.get("name", "")
-                m["batsmanTwoRun"]    = b2.get("runs", "")
-                m["batsmanTwoBall"]   = b2.get("balls", "")
-                m["batsmanTwoSR"]     = b2.get("sr", "")
-
-                w1 = scard.get("bowler1", {})
-                w2 = scard.get("bowler2", {})
-                m["bowlerOne"]        = w1.get("name", "")
-                m["bowlerOneOver"]    = w1.get("overs", "")
-                m["bowlerOneRun"]     = w1.get("runs", "")
-                m["bowlerOneWickets"] = w1.get("wkts", "")
-                m["bowlerOneEconomy"] = w1.get("eco", "")
-                m["bowlerTwo"]        = w2.get("name", "")
-                m["bowlerTwoEconomy"] = w2.get("eco", "")
-
-                m["isLive"] = True
-
-                # OBO for ball-by-ball strip (scard doesn't have this)
-                # RapidAPI match IDs are native Cricbuzz IDs — OBO URL works directly
-                # Use scard PP/mid stats (more accurate); OBO paginated so only returns recent overs
-                try:
-                    from data.cricbuzz_scraper import get_over_by_over
-                    obo = get_over_by_over(match_id, innings_id)
-                    if obo.get("balls"):
-                        m["ballByBall"] = obo["balls"][-12:]
-                except Exception:
-                    pass
-
-                # 2nd innings chase: compute runs_needed/balls_left from liveScore
-                # liveScore format: "T1: 154/4 (20.0 ov)  |  T2: 65/2 (8.0 ov)"
-                if innings_id == 2:
-                    import re as _re2
-                    live_str = m.get("liveScore", "")
-                    score_parts = _re2.findall(r'(\d+)/\d+\s*\((\d+\.?\d*)\s*ov\)', live_str)
-                    if len(score_parts) >= 2:
-                        target = int(score_parts[0][0]) + 1  # 1st innings total + 1
-                        chasing_score = scard.get("score", 0)
-                        chasing_overs = scard.get("overs", 0.0)
-                        runs_needed = target - chasing_score
-                        balls_done = int(chasing_overs) * 6 + round((chasing_overs % 1) * 10)
-                        balls_left = max(0, 120 - balls_done)
-                        if runs_needed > 0 and balls_left > 0:
-                            m["chase_runs_needed"] = runs_needed
-                            m["chase_balls_left"]  = balls_left
-                            m["chase_rrr"] = round(runs_needed / (balls_left / 6), 2)
-    except Exception:
-        pass
     return m
 
 
@@ -1248,142 +1132,6 @@ def _attach_live_score(m: dict) -> dict:
             m["liveScore"] = f"Need {runs_needed} off {balls_left} balls (RRR {rrr:.1f})"
             m["isLive"] = True
 
-    return m
-
-
-# ── CricAPI enrichment cache ───────────────────────────────────────────────
-# 100 hits/day budget → enrich conservatively.
-# _cricapi_store is refreshed at most once every 20 min.
-# It maps match title → enrichment dict (toss, venue, status, bbb).
-_cricapi_store: dict = {}          # title → enrichment fields
-_cricapi_last_refresh: float = 0   # epoch seconds of last full refresh
-_CRICAPI_TTL = 300                 # 5 minutes between full refreshes
-
-
-def _refresh_cricapi_store():
-    """
-    Call CricAPI once to get all live matches, then for each IPL/PSL match
-    fetch toss info. Total hits per refresh cycle: 1 (matches list) + N (match_info).
-    Budget: 100 hits/day. At 20-min TTL → 72 refresh cycles/day → fine for ≤1 match.
-    For 2-3 concurrent T20 matches: 3 hits/cycle × 72 = 216/day → switch to 30 min TTL.
-    """
-    global _cricapi_last_refresh
-    try:
-        from data.cricapi_client import get_live_matches, get_toss_info, get_ball_by_ball, is_configured
-        if not is_configured():
-            return
-
-        cricapi_matches = get_live_matches()   # cached 20 min in cricapi_client
-        if not cricapi_matches:
-            return
-
-        for cm in cricapi_matches:
-            if cm.get("matchEnded"):
-                continue
-            if (cm.get("matchType") or "").lower() not in ("t20", "t20i", ""):
-                continue
-            name = cm.get("name", "")
-            cid  = cm.get("id", "")
-            if not cid:
-                continue
-
-            # Fetch toss / status for this match
-            toss = get_toss_info(cid)   # cached 10 min in cricapi_client
-            if not toss:
-                continue
-
-            # Map to our title format (try to find Cricbuzz title match)
-            # We key by CricAPI name — openModal will look this up
-            bbb = []
-            if toss.get("bbb_enabled") and toss.get("match_started") and not toss.get("match_ended"):
-                raw_bbb = get_ball_by_ball(cid)  # cached 2 min
-                bbb = list(reversed(raw_bbb[-12:])) if raw_bbb else []
-
-            _cricapi_store[name] = {
-                "cricapi_id":    cid,
-                "tossWinner":    toss.get("toss_winner", ""),
-                "tossChoice":    toss.get("toss_choice", ""),
-                "battingFirst":  toss.get("batting_first", ""),
-                "bowlingFirst":  toss.get("bowling_first", ""),
-                "cricapiVenue":  toss.get("venue", ""),
-                "cricapiStatus": toss.get("status", ""),
-                "score":         toss.get("score", []),
-                "ballByBall":    bbb,
-            }
-
-        _cricapi_last_refresh = time.time()
-    except Exception:
-        pass
-
-
-def _get_cricapi_enrichment(title: str) -> dict:
-    """
-    Return CricAPI enrichment for a Cricbuzz match title.
-    Triggers a refresh if cache is stale (>20 min).
-    Fuzzy-matches Cricbuzz title to CricAPI match name.
-    """
-    now = time.time()
-    if now - _cricapi_last_refresh > _CRICAPI_TTL:
-        _refresh_cricapi_store()
-
-    if not _cricapi_store:
-        return {}
-
-    # Exact match first
-    if title in _cricapi_store:
-        return _cricapi_store[title]
-
-    # Fuzzy: check if team words from title appear in any stored key
-    title_lower = title.lower()
-    parts = title_lower.split(" vs ")
-    team_a = parts[0].strip() if parts else ""
-    team_b = parts[1].strip() if len(parts) > 1 else ""
-    stop = {"the", "vs", "fc", "cc", "xi", "a", "an", "of", "super", "kings"}
-
-    def words(t):
-        return [w for w in t.split() if len(w) > 3 and w not in stop]
-
-    wa, wb = words(team_a), words(team_b)
-
-    best_key, best_score = None, 0
-    for stored_name in _cricapi_store:
-        sn = stored_name.lower()
-        score = sum(1 for w in wa if w in sn) + sum(1 for w in wb if w in sn)
-        if score > best_score:
-            best_score = score
-            best_key   = stored_name
-
-    return _cricapi_store[best_key] if best_key and best_score >= 2 else {}
-
-
-def _attach_cricapi_data(m: dict) -> dict:
-    """Apply cached CricAPI enrichment to a match dict (no live API calls here)."""
-    try:
-        title = m.get("title", "")
-        enrichment = _get_cricapi_enrichment(title)
-        if not enrichment:
-            return m
-
-        for k in ("tossWinner", "tossChoice", "battingFirst", "bowlingFirst",
-                  "cricapiVenue", "cricapiStatus", "ballByBall"):
-            if enrichment.get(k):
-                m[k] = enrichment[k]
-
-        # Enrich liveScore from CricAPI score array when Cricbuzz hasn't populated yet
-        score_arr = enrichment.get("score", [])
-        if score_arr and not m.get("liveScore"):
-            parts = []
-            for s in score_arr:
-                inn = s.get("inning", "")
-                r   = s.get("r", "")
-                wkts= s.get("w", "")
-                ov  = s.get("o", "")
-                if r:
-                    parts.append(f"{inn}: {r}/{wkts} ({ov} ov)")
-            if parts:
-                m["liveScore"] = "  |  ".join(parts)
-    except Exception:
-        pass
     return m
 
 
@@ -1513,15 +1261,32 @@ def _attach_projection(m: dict) -> dict:
         is_2nd = bool(m.get("is_second_innings"))
         if not is_2nd and live_score_str and batting_first_cric:
             # Check if live score team ≠ batting-first team → must be 2nd innings
-            # Use ≥2 char threshold so short-named teams (MI, GT) still match
+            import re as _re_is2
             live_lo = live_score_str.lower()
             bat_first_words = [w for w in batting_team.lower().split() if len(w) >= 2]
             live_shows_bat_first = any(w in live_lo for w in bat_first_words)
-            # Also check abbreviation (first letter of each significant word)
             if not live_shows_bat_first:
+                # Standard initials: "HK" for "Hyderabad Kingsmen"
                 _abbrev_bat = "".join(w[0] for w in batting_team.split() if len(w) >= 2).lower()
                 if _abbrev_bat and _abbrev_bat in live_lo:
                     live_shows_bat_first = True
+            if not live_shows_bat_first:
+                # Cricbuzz uses non-standard 3-4 char codes (e.g. "HYDK", "PBKS").
+                # Extract the token before ":" and check that it starts with the
+                # batting team's first letter but NOT the bowling team's first letter.
+                _tok_m2 = _re_is2.match(r'^([a-z]+)', live_lo)
+                if _tok_m2:
+                    _live_tok = _tok_m2.group(1)
+                    _bat_init = batting_team[0].lower() if batting_team else ""
+                    _bowl_init = bowling_team[0].lower() if bowling_team else ""
+                    if _bat_init and _live_tok.startswith(_bat_init) and _bat_init != _bowl_init:
+                        live_shows_bat_first = True
+                    elif _bat_init and _bowl_init and _bat_init == _bowl_init:
+                        # Both teams start with same letter — use first 2 chars of first word
+                        _bat2 = batting_team[:2].lower()
+                        _bowl2 = bowling_team[:2].lower()
+                        if _live_tok.startswith(_bat2) and not _live_tok.startswith(_bowl2):
+                            live_shows_bat_first = True
             if not live_shows_bat_first:
                 is_2nd = True
         if is_2nd:
@@ -1695,12 +1460,21 @@ def _attach_projection(m: dict) -> dict:
         # actual batting team differs from our default team_a ordering).
         # Also re-lock if an existing lock was set pre-toss (toss_known=False)
         # but now the toss has been confirmed — clears the stale default.
+        #
+        # CRITICAL: never lock (or re-lock) during innings 2.
+        # If the dashboard missed innings 1 entirely and comes online mid-chase,
+        # the model has no valid innings-1 call to offer — locking in innings 2
+        # would produce a misleading "switch" (e.g. Punjab→GT mid-chase) because
+        # the live win probability now reflects chase progress, not our pre-match
+        # structural view. Once innings 2 starts the locked call is frozen or absent.
         lock_is_pretoss = lock is not None and not lock.get("toss_known", False)
+        is_first_lock   = lock is None
         should_lock = (
             toss_known
             and not m.get("matchEnded")
+            and not is_2nd                          # never lock for the first time in innings 2
             and not (lock or {}).get("manual")      # never override manual locks
-            and (lock is None or lock_is_pretoss)   # lock missing OR stale pre-toss lock
+            and (is_first_lock or lock_is_pretoss)  # lock missing OR stale pre-toss lock
         )
 
         if should_lock:

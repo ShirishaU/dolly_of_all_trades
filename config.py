@@ -292,6 +292,55 @@ HIGH_VAR_TEAMS: Dict[str, int] = {
     "melbourne renegades":         6,
 }
 
+# ── Squad-level bowling strength — applied pre-match when bowling XI is unknown ──
+# Used in conviction calculation (where bowling_xi=[]) so elite attacks are not invisible.
+# Value = expected runs suppression vs league-average attack.
+# Derived from known ace bowlers in each squad (50% pre-match discount already baked in).
+# Update each season when squads finalise.
+TEAM_BOWLING_STRENGTH: Dict[str, int] = {
+    # IPL 2026
+    "gujarat titans":              -12,  # Rashid Khan (-20) + Rabada (-20) → 50% pre-match discount = -20, then 60% applied = -12
+    "mumbai indians":              -12,  # Bumrah elite pace
+    "kolkata knight riders":        -9,  # Varun Chakaravarthy + Narine
+    "rajasthan royals":             -6,  # Sandeep Sharma + depth
+    "sunrisers hyderabad":          -6,  # Cummins + spinners
+    "chennai super kings":          -5,  # Pathirana + Chahar
+    "royal challengers bengaluru":  -4,  # Hazlewood + Siraj
+    "delhi capitals":               -4,  # Nortje + Axar
+    "lucknow super giants":         -3,  # Average attack
+    "punjab kings":                 -5,  # Arshdeep Singh the standout
+    # PSL 2026
+    "lahore qalandars":            -10,  # Shaheen Shah Afridi
+    "peshawar zalmi":               -6,
+    "islamabad united":             -5,
+    "multan sultans":               -5,
+    "karachi kings":                -4,
+    "quetta gladiators":            -4,
+    "hyderabad kingsmen":           -2,  # new franchise, unproven
+    "rawalpindiz":                  -3,
+}
+
+# Win probability adjustment from bowling attack quality.
+# Applied to the BATTING team's win prob (negative = elite bowling suppresses batting team).
+TEAM_BOWLING_WIN_ADJ: Dict[str, float] = {
+    # IPL 2026
+    "gujarat titans":              -0.06,  # Rashid + Rabada: elite dual threat
+    "mumbai indians":              -0.06,  # Bumrah: match-winning impact
+    "kolkata knight riders":       -0.04,
+    "rajasthan royals":            -0.03,
+    "sunrisers hyderabad":         -0.03,
+    "chennai super kings":         -0.02,
+    "royal challengers bengaluru": -0.02,
+    "delhi capitals":              -0.02,
+    "lucknow super giants":        -0.01,
+    "punjab kings":                -0.02,
+    # PSL 2026
+    "lahore qalandars":            -0.05,  # Shaheen
+    "peshawar zalmi":              -0.03,
+    "islamabad united":            -0.02,
+    "multan sultans":              -0.02,
+}
+
 # ── Stake sizing limits ───────────────────────────────────────────────────────
 MAX_STAKE_PCT_BANKROLL = 0.05    # Never risk more than 5% of bankroll per trade
 MIN_EDGE_FOR_BET       = 0.05    # Minimum 5% edge before betting anything

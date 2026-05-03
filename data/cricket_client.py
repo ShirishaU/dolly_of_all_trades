@@ -405,6 +405,41 @@ def is_server_running() -> bool:
         return False
 
 
+def parse_toss_from_update(update_text: str, team1: str = "", team2: str = "") -> dict:
+    """
+    Parse toss from Cricbuzz update text.
+    E.g. "Gujarat Titans won the toss and elected to bat"
+    Returns {"toss_winner": str, "toss_choice": "bat"|"bowl", "batting_first": str}
+    """
+    import re
+    if not update_text:
+        return {}
+    m = re.search(
+        r'(.+?)\s+won\s+the\s+toss\s+and\s+elected\s+to\s+(bat|bowl|field)',
+        update_text, re.IGNORECASE
+    )
+    if not m:
+        return {}
+    winner = m.group(1).strip()
+    choice = "bat" if "bat" in m.group(2).lower() else "bowl"
+    batting_first = ""
+    if choice == "bat":
+        batting_first = winner
+    elif team1 and team2:
+        winner_lo = winner.lower()
+        t1_lo = team1.lower()
+        # Match by significant words (≥3 chars) or by exact/prefix match for short abbreviations
+        t1_words = [w for w in t1_lo.split() if len(w) >= 3]
+        winner_is_t1 = (
+            any(w in winner_lo for w in t1_words)
+            or winner_lo == t1_lo
+            or t1_lo.startswith(winner_lo)
+            or winner_lo.startswith(t1_lo)
+        )
+        batting_first = team2 if winner_is_t1 else team1
+    return {"toss_winner": winner, "toss_choice": choice, "batting_first": batting_first}
+
+
 def to_match_data(info: LiveMatchInfo):
     """Convert a LiveMatchInfo into a MatchData object for the projection engine."""
     from models.projection_engine import MatchData

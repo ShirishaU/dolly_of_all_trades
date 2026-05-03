@@ -198,5 +198,67 @@ def get_ball_by_ball(match_id: str, offset: int = 0) -> list:
     return _cached(f"bbb_{match_id}", 30, _fetch) or []
 
 
+def get_team_recent_form(team_name: str, n: int = 5) -> dict:
+    """
+    Compute recent form from cached match list (zero extra API calls).
+    Returns: wins, losses, matches, win_rate, streak, momentum
+    """
+    empty = {"wins": 0, "losses": 0, "matches": 0,
+             "win_rate": 0.5, "streak": 0, "momentum": "unknown"}
+
+    entry = _cache.get("live_matches")
+    all_matches: list = entry["data"] if entry else []
+    if not all_matches:
+        all_matches = get_live_matches()
+
+    team_lower = team_name.lower().strip()
+    team_words = [w for w in team_lower.split() if len(w) >= 3]
+    if not team_words:
+        return empty
+
+    results: list[bool] = []
+    for m in all_matches:
+        if not m.get("matchEnded"):
+            continue
+        name = m.get("name", "").lower()
+        if not any(w in name for w in team_words):
+            continue
+        status = m.get("status", "").lower()
+        won = "won" in status and any(w in status for w in team_words)
+        results.append(won)
+
+    recent = list(reversed(results))[:n]
+    if len(recent) < 2:
+        return empty
+
+    wins = sum(recent)
+    total = len(recent)
+    win_rate = wins / total
+
+    streak = 0
+    for res in recent:
+        if res and streak >= 0:
+            streak += 1
+        elif not res and streak <= 0:
+            streak -= 1
+        else:
+            break
+
+    momentum = ("hot"     if win_rate >= 0.70 else
+                "warm"    if win_rate >= 0.55 else
+                "cold"    if win_rate <= 0.30 else
+                "neutral")
+
+    return {"wins": wins, "losses": total - wins, "matches": total,
+            "win_rate": round(win_rate, 3), "streak": streak, "momentum": momentum}
+
+
+def bust_match_cache(match_id: str):
+    """Force-expire all cache entries for a specific match."""
+    for key in list(_cache.keys()):
+        if match_id in key:
+            del _cache[key]
+
+
 def is_configured() -> bool:
     return bool(CRICAPI_KEY)
