@@ -1672,17 +1672,59 @@ function renderConviction(m) {
     </div>`;
 
   if (tossKnown) {
-    // ── POST-TOSS: just the team banner + hedge guide ──────────────────────
+    // ── POST-TOSS: determine actual favoured team from the real batting scenario ──
+    const battingTeam  = (m.batting_team || '').toLowerCase();
+    const teamAKey     = (cv.team_a || '').toLowerCase().split(' ')[0];
+    const teamBKey     = (cv.team_b || '').toLowerCase().split(' ')[0];
+    // Match batting team against stored team_a / team_b (fuzzy first-word match)
+    const teamABats    = battingTeam.length > 0
+                           ? (battingTeam.includes(teamAKey) || teamAKey.includes(battingTeam.split(' ')[0]))
+                           : true; // default to team_a if unknown
+
+    // bat_first_win_pct  = % team_a wins when team_a bats first
+    // chase_win_pct      = % team_a wins when team_b bats first (team_a chases)
+    const teamAScenPct  = teamABats ? cv.bat_first_win_pct : cv.chase_win_pct;
+    const teamBScenPct  = 100 - teamAScenPct;
+    const scenarioLabel = teamABats
+                            ? (cv.team_a + ' batting first')
+                            : (cv.team_b + ' batting first');
+
+    const scenFavTeam  = teamAScenPct >= teamBScenPct ? cv.team_a : cv.team_b;
+    const scenFavPct   = teamAScenPct >= teamBScenPct ? teamAScenPct : teamBScenPct;
+    const scenUndTeam  = teamAScenPct >= teamBScenPct ? cv.team_b : cv.team_a;
+    const scenUndPct   = 100 - scenFavPct;
+    const scenFavOdds  = scenFavPct > 0 ? (100 / scenFavPct).toFixed(2) : '—';
+    const scenUndOdds  = scenUndPct > 0 ? (100 / scenUndPct).toFixed(2) : '—';
+    const scenColor    = cv.strength === 'STRONG' ? '#3fb950' : cv.strength === 'MODERATE' ? '#f59e0b' : '#58a6ff';
+
+    const scenHedgeHtml = `
+      <div style="background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18);border-radius:8px;padding:10px 12px;margin-top:8px">
+        <div style="font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px">💡 Hedging Guide</div>
+        <div style="font-size:11px;color:var(--text);line-height:1.7">
+          <b>Back</b> <b style="color:#3fb950">${scenFavTeam}</b> at ~${scenFavOdds}
+          <span style="color:var(--muted)">(model fair value)</span><br>
+          <b>Lay</b> them if live prob rises above
+          <b style="color:#3fb950">${Math.min(scenFavPct + 15, 90)}%</b>
+          → lock profit regardless of result<br>
+          <b>Hedge</b> if they fall below
+          <b style="color:#f87171">${Math.max(scenFavPct - 20, 30)}%</b>
+          → back <b>${scenUndTeam}</b> at ~${scenUndOdds} to cut exposure
+        </div>
+        <div style="font-size:10px;color:var(--muted);margin-top:7px">
+          Conviction set pre-match · ${scenarioLabel} · venue: ${(cv.venue_key||'').replace(/_/g,' ') || 'unknown'}
+        </div>
+      </div>`;
+
     body.innerHTML = `
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:${strengthColor}11;border-radius:8px;border:1px solid ${strengthColor}33;margin-top:8px">
+      <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:${scenColor}11;border-radius:8px;border:1px solid ${scenColor}33;margin-top:8px">
         <div style="font-size:28px">🎯</div>
         <div>
           <div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">Back this team</div>
-          <div style="font-size:20px;font-weight:900;color:${strengthColor}">${cv.team}</div>
-          <div style="font-size:11px;color:var(--muted)">Model conviction <b style="color:${strengthColor}">${pct}%</b> · underdog ${cv.und_team} ${undPct}%</div>
+          <div style="font-size:20px;font-weight:900;color:${scenColor}">${scenFavTeam}</div>
+          <div style="font-size:11px;color:var(--muted)">Model conviction <b style="color:${scenColor}">${scenFavPct}%</b> · underdog ${scenUndTeam} ${scenUndPct}%</div>
         </div>
       </div>
-      ${hedgeHtml}`;
+      ${scenHedgeHtml}`;
   } else {
     // ── PRE-TOSS: both scenario boxes + hedge guide ────────────────────────
     body.innerHTML = `
