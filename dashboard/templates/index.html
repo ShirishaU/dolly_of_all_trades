@@ -1627,24 +1627,107 @@ function openModal(matchData) {
       `Proj: ${pt.proj_if_b_bats} · Chaser wins ${bChaserWin}%`;
     ptBlock.style.display = 'block';
   } else {
-    // Toss known: normal display
-    fill2El.style.flex = '';       // restore flex:1 from CSS class
+    // Toss known / live — show LOCKED team prominently
+    fill2El.style.flex = '';
     ptBlock.style.display = 'none';
-    const p1 = Math.round(_winProb1 * 100);
-    const p2 = 100 - p1;
-    document.getElementById('wp-pct1').textContent  = p1 + '%';
-    document.getElementById('wp-pct2').textContent  = p2 + '%';
-    document.getElementById('wp-fill1').style.width = p1 + '%';
-    document.getElementById('wp-fill2').style.width = p2 + '%';
-    const tossTxt = matchData.scorecard?.toss_winner
-      ? `${matchData.scorecard.toss_winner} won toss`
-      : '';
-    const favNote = p1 > p2
-      ? `${_team1} favoured (bats first${tossTxt ? ' · ' + tossTxt : ''}, dew factored in)`
-      : p1 < p2
-      ? `${_team2} favoured (chasing${tossTxt ? ' · ' + tossTxt : ''}, dew conditions)`
-      : 'Even match — flip could go either way';
-    document.getElementById('wp-note').textContent = favNote;
+
+    // locked_team & locked_prob are frozen at call time; current_prob moves live
+    const lockedTeam  = proj.locked_team  || '';
+    const lockedProb  = proj.locked_prob  ?? _winProb1;       // frozen
+    const currentProb = proj.current_prob ?? _winProb1;       // live
+    const probDelta   = proj.prob_delta   ?? 0;
+
+    // Which "side" is the locked team? p1 = team1's (batting team's) perspective
+    const isLockedTeam1 = lockedTeam && _team1.toLowerCase().split(' ').some(
+      w => w.length > 3 && lockedTeam.toLowerCase().includes(w)
+    );
+    const lockedCurPct  = Math.round(currentProb * 100);
+    const lockedLockPct = Math.round(lockedProb  * 100);
+    const opponentTeam  = isLockedTeam1 ? _team2 : _team1;
+    const opponentPct   = 100 - lockedCurPct;
+    const deltaStr      = probDelta > 0.04 ? ' ▲' : probDelta < -0.04 ? ' ▼' : '';
+    const behind        = lockedCurPct < 50;
+
+    if (lockedTeam) {
+      // Rewrite team labels: locked team on left always
+      document.getElementById('wp-name1').textContent = lockedTeam + ' 🔒';
+      document.getElementById('wp-name2').textContent = opponentTeam;
+      document.getElementById('wp-pct1').textContent  = lockedCurPct  + '%' + deltaStr;
+      document.getElementById('wp-pct2').textContent  = opponentPct   + '%';
+      document.getElementById('wp-fill1').style.width = lockedCurPct  + '%';
+      document.getElementById('wp-fill2').style.width = opponentPct   + '%';
+      // Colour: green when our team leads, red when behind
+      document.getElementById('wp-pct1').style.color  = behind ? 'var(--red)' : 'var(--green)';
+      document.getElementById('wp-pct2').style.color  = behind ? 'var(--green)' : 'var(--muted)';
+    } else {
+      // No lock yet — plain display
+      const p1 = Math.round(_winProb1 * 100);
+      document.getElementById('wp-pct1').textContent  = p1 + '%';
+      document.getElementById('wp-pct2').textContent  = (100-p1) + '%';
+      document.getElementById('wp-fill1').style.width = p1 + '%';
+      document.getElementById('wp-fill2').style.width = (100-p1) + '%';
+    }
+
+    // Note line
+    const tossTxt   = matchData.scorecard?.toss_winner ? matchData.scorecard.toss_winner + ' won toss' : '';
+    const adjNote   = (proj.adjustments || []).find(a => a.toLowerCase().includes('dew') || a.toLowerCase().includes('chas')) || '';
+    const modelNote = adjNote || (behind
+      ? `${lockedTeam || _team1} behind — model currently ${lockedCurPct}%, called at ${lockedLockPct}%`
+      : `${lockedTeam || _team1} favoured${tossTxt ? ' · ' + tossTxt : ''}`);
+    document.getElementById('wp-note').textContent = modelNote;
+
+    // ── Switch Call strip ─────────────────────────────────────────────────
+    // Inject below the win-prob block if not already there
+    let switchEl = document.getElementById('modal-switch-call');
+    if (!switchEl) {
+      switchEl = document.createElement('div');
+      switchEl.id = 'modal-switch-call';
+      switchEl.style.cssText = 'margin-top:10px';
+      const winBlk = document.getElementById('modal-win-block');
+      winBlk && winBlk.parentNode.insertBefore(switchEl, winBlk.nextSibling);
+    }
+
+    // Model's currently favoured team
+    const modelFavTeam = currentProb >= 0.5 ? (lockedTeam || _team1) : opponentTeam;
+    const switchTarget  = (lockedTeam && lockedTeam !== modelFavTeam) ? modelFavTeam
+                        : (lockedTeam ? opponentTeam : _team2);
+
+    // Comeback detail
+    const cb = proj.comeback || {};
+
+    let switchHtml = `
+      <div style="display:flex;flex-direction:column;gap:6px">`;
+
+    // If behind — show comeback action first
+    if (behind && lockedTeam) {
+      const action = cb.action || 'Monitor position';
+      switchHtml += `
+        <div style="padding:8px 12px;background:#1a0e0e;border:1px solid var(--red);border-radius:7px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <span style="color:var(--red);font-weight:700;font-size:12px">📉 ${lockedTeam} BEHIND</span>
+            <span style="color:var(--muted);font-size:10px">${cb.wkts_left != null ? cb.wkts_left + ' wkts left' : ''}</span>
+          </div>
+          <div style="color:var(--yellow);font-size:11px">→ ${action}</div>
+        </div>`;
+    }
+
+    // Switch button — always show during live match
+    if (!matchData.matchEnded) {
+      const matchId = matchData.id || matchData.matchId || '';
+      switchHtml += `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 12px;background:var(--surface);border:1px solid var(--border);border-radius:7px">
+          <span style="font-size:11px;color:var(--muted)">
+            Supporting <b style="color:var(--text)">${lockedTeam || modelFavTeam}</b>
+          </span>
+          <button onclick="modalSwitchCall('${matchId}','${switchTarget}')"
+            style="padding:4px 14px;background:transparent;border:1px solid var(--accent);border-radius:6px;
+                   color:var(--accent);font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap">
+            Switch to ${switchTarget} →
+          </button>
+        </div>`;
+    }
+    switchHtml += `</div>`;
+    switchEl.innerHTML = switchHtml;
   }
 
   // ── Projection block ──────────────────────────────────────────────────
@@ -2020,7 +2103,33 @@ function calcHedge() {
 }
 
 function closeModal(e)     { if (e.target===document.getElementById('match-modal')) closeModalDirect(); }
-function closeModalDirect(){ document.getElementById('match-modal').classList.remove('open'); document.body.style.overflow=''; }
+function closeModalDirect(){
+  document.getElementById('match-modal').classList.remove('open');
+  document.body.style.overflow = '';
+  const sw = document.getElementById('modal-switch-call');
+  if (sw) sw.innerHTML = '';
+}
+
+async function modalSwitchCall(matchId, team) {
+  if (!matchId || !team) return;
+  try {
+    await fetch(`/api/switch-lock/${matchId}`, {
+      method:  'POST',
+      headers: {'Content-Type': 'application/json'},
+      body:    JSON.stringify({ team, reason: 'manual switch from dashboard' }),
+    });
+    // Refresh match data and re-open modal with updated lock
+    const r = await fetch('/api/all_matches');
+    const matches = await r.json();
+    const updated = matches.find(m => String(m.id || m.matchId) === String(matchId));
+    if (updated) {
+      // Update store and re-open
+      const idx = _liveMatchStore.findIndex(m => String(m.id||m.matchId) === String(matchId));
+      if (idx >= 0) _liveMatchStore[idx] = updated;
+      openModal(updated);
+    }
+  } catch(e) { alert('Switch failed: ' + e); }
+}
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModalDirect(); });
 
 function _renderLiveScorecard(sc, matchData) {
