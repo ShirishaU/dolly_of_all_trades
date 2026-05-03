@@ -1446,8 +1446,18 @@ def _attach_projection(m: dict) -> dict:
             """True if any significant word (≥3 chars) of `name` appears in `candidate`."""
             return any(w in candidate for w in name.lower().split() if len(w) >= 3)
 
+        # Detect API bug: CricAPI sometimes sets battingFirst = tossWinner even when
+        # the toss winner chose to BOWL. Validate and discard if contradicted by tossChoice.
+        _bf_is_toss_winner = (
+            batting_first_cric and toss_winner_raw and toss_choice_raw
+            and _team_matches(toss_winner_raw, batting_first_cric.lower())
+            and ("bowl" in toss_choice_raw or "field" in toss_choice_raw)
+        )
+        if _bf_is_toss_winner:
+            batting_first_cric = ""   # discard wrong battingFirst, fall through to toss logic
+
         if batting_first_cric:
-            # API explicitly tells us who bats first
+            # API explicitly tells us who bats first (validated above)
             bf = batting_first_cric.lower()
             if _team_matches(team_b, bf):
                 batting_team, bowling_team = team_b, team_a
