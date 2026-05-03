@@ -2568,6 +2568,21 @@ function renderMatches(matches) {
         </div>`;
       })()}
       ${(m.weather) ? `<div style="margin-top:8px;font-size:10px;color:var(--muted)">🌤 ${m.weather}</div>` : ''}
+      ${(() => {
+        const cv = m.conviction;
+        if (!cv || !cv.team) return '';
+        const col = cv.strength === 'STRONG' ? '#3fb950' : cv.strength === 'MODERATE' ? '#f59e0b' : '#58a6ff';
+        return `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;padding:6px 10px;background:${col}11;border-radius:6px;border:1px solid ${col}33">
+          <span style="font-size:14px">🎯</span>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">Model Conviction</div>
+            <div style="font-size:12px;font-weight:800;color:${col}">${cv.team} <span style="font-weight:400;color:var(--muted)">${Math.round(cv.prob*100)}%</span>
+              <span style="font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px;background:${col}22;color:${col};margin-left:4px">${cv.strength}</span>
+            </div>
+          </div>
+          <div style="font-size:9px;color:var(--muted);text-align:right">Toss-neutral<br>pre-match pick</div>
+        </div>`;
+      })()}
     </div>`;
   }).join('');
 }
@@ -2714,11 +2729,23 @@ function _buildMatchRow(m, i) {
 
   const safeTitle = title.replace(/"/g, '&quot;');
   const safeSeries = series.replace(/"/g, '&quot;');
+  const cv = m.conviction;
+  const cvHtml = cv && cv.team && cls !== 'completed' ? (() => {
+    const col = cv.strength === 'STRONG' ? '#3fb950' : cv.strength === 'MODERATE' ? '#f59e0b' : '#58a6ff';
+    return `<div style="margin-top:3px;display:inline-flex;align-items:center;gap:5px;padding:2px 7px;background:${col}15;border-radius:4px;border:1px solid ${col}30">
+      <span style="font-size:10px">🎯</span>
+      <span style="font-size:10px;font-weight:700;color:${col}">${cv.team}</span>
+      <span style="font-size:10px;color:var(--muted)">${Math.round(cv.prob*100)}%</span>
+      <span style="font-size:9px;color:${col};font-weight:600">${cv.strength}</span>
+    </div>`;
+  })() : '';
+
   return `<div class="am-row${proj ? ' has-proj' : ''}${isNewBall ? ' ball-update' : ''}" data-midx="${i}" data-cls="${cls}">
     <div>
       <div class="am-title" title="${safeTitle}">${title}</div>
       <div class="am-series">${safeSeries}</div>
       ${dateHtml}
+      ${cvHtml}
       ${bbbHtml}
     </div>
     ${projHtml}

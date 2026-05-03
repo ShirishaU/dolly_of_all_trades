@@ -79,7 +79,8 @@
   #score-card .card-title::before { background: var(--accent); }
   #bbb-card  .card-title::before { background: var(--muted); }
   #adj-card  .card-title::before { background: var(--yellow); }
-  #lb-card   .card-title::before { background: #3fb950; }
+  #lb-card         .card-title::before { background: #3fb950; }
+  #conviction-card .card-title::before { background: #a371f7; }
 
   /* ── Status bar ──────────────────────────────────────────────────────── */
   #status-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 11px; color: var(--text); text-align: center; }
@@ -294,6 +295,15 @@
 
   <!-- LEFT COLUMN: Signals & model output -->
   <div class="col-left">
+
+    <!-- PRE-MATCH CONVICTION — computed once, never changes -->
+    <div class="card" id="conviction-card" style="display:none">
+      <div class="card-title" style="display:flex;align-items:center;justify-content:space-between">
+        <span>Model Conviction</span>
+        <span id="conv-strength-badge" style="font-size:9px;font-weight:700;padding:2px 8px;border-radius:4px;letter-spacing:.5px;text-transform:uppercase"></span>
+      </div>
+      <div id="conv-body"></div>
+    </div>
 
     <!-- WIN PROBABILITY (compact bar only) -->
     <div class="card" id="win-card">
@@ -1638,10 +1648,84 @@ function renderBetting(m) {
 }
 
 // ── Master render ─────────────────────────────────────────────────────────
+function renderConviction(m) {
+  const card   = document.getElementById('conviction-card');
+  const body   = document.getElementById('conv-body');
+  const badge  = document.getElementById('conv-strength-badge');
+  const cv     = m.conviction;
+  if (!cv || !cv.team) { card.style.display = 'none'; return; }
+
+  card.style.display = '';
+
+  const strengthColor = cv.strength === 'STRONG'   ? '#3fb950' :
+                        cv.strength === 'MODERATE'  ? '#f59e0b' : '#58a6ff';
+  badge.textContent        = cv.strength;
+  badge.style.background   = strengthColor + '22';
+  badge.style.color        = strengthColor;
+
+  const pct     = Math.round(cv.prob * 100);
+  const undPct  = Math.round((1 - cv.prob) * 100);
+  const barW    = pct;
+
+  // Hedge guide: if you back the fav at exchange odds, hedge when lead evaporates
+  const favOdds  = cv.prob > 0 ? (1 / cv.prob).toFixed(2) : '—';
+  const undOdds  = (1 - cv.prob) > 0 ? (1 / (1 - cv.prob)).toFixed(2) : '—';
+
+  body.innerHTML = `
+    <!-- Conviction bar -->
+    <div style="margin:10px 0 6px">
+      <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-bottom:5px">
+        <span style="color:#3fb950">${cv.team} <span style="font-weight:400;color:var(--muted)">(fav)</span></span>
+        <span style="color:var(--muted)">${cv.und_team}</span>
+      </div>
+      <div style="height:10px;border-radius:5px;background:var(--bg);overflow:hidden;display:flex">
+        <div style="width:${barW}%;background:#3fb950;border-radius:5px 0 0 5px;transition:width .4s"></div>
+        <div style="width:${100-barW}%;background:#f87171;border-radius:0 5px 5px 0"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;margin-top:4px">
+        <span style="color:#3fb950">${pct}%</span>
+        <span style="color:#f87171">${undPct}%</span>
+      </div>
+    </div>
+
+    <!-- Toss scenario breakdown -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0">
+      <div style="background:var(--bg);border-radius:6px;padding:8px;text-align:center;border:1px solid var(--border)">
+        <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">If ${cv.team_a} bats</div>
+        <div style="font-size:18px;font-weight:900;color:${cv.bat_first_win_pct >= 50 ? '#3fb950' : '#f87171'};margin:4px 0">${cv.bat_first_win_pct}%</div>
+        <div style="font-size:9px;color:var(--muted)">${cv.team_a} wins</div>
+      </div>
+      <div style="background:var(--bg);border-radius:6px;padding:8px;text-align:center;border:1px solid var(--border)">
+        <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">If ${cv.team_b} bats</div>
+        <div style="font-size:18px;font-weight:900;color:${cv.chase_win_pct >= 50 ? '#3fb950' : '#f87171'};margin:4px 0">${cv.chase_win_pct}%</div>
+        <div style="font-size:9px;color:var(--muted)">${cv.team_a} wins</div>
+      </div>
+    </div>
+
+    <!-- Hedge guide -->
+    <div style="background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18);border-radius:8px;padding:10px 12px;margin-top:8px">
+      <div style="font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px">💡 Hedging Guide</div>
+      <div style="font-size:11px;color:var(--text);line-height:1.6">
+        <b>Step 1 — Back the favourite before the match</b><br>
+        Back <b style="color:#3fb950">${cv.team}</b> at ~${favOdds} (model fair value).<br><br>
+        <b>Step 2 — Watch the live win probability</b><br>
+        If ${cv.team}'s live probability <b>rises above ${Math.min(pct + 15, 90)}%</b> →
+        lay them to lock in profit regardless of result.<br><br>
+        <b>Step 3 — Hedge trigger</b><br>
+        If ${cv.team} <b>falls below ${Math.max(pct - 20, 30)}%</b> mid-match →
+        back ${cv.und_team} at ~${undOdds} to reduce exposure.<br><br>
+        <span style="color:var(--muted);font-size:10px">
+          Conviction set at match open · never recalculated · venue: ${(cv.venue_key||'').replace(/_/g,' ') || 'unknown'}
+        </span>
+      </div>
+    </div>`;
+}
+
 function renderAll(m) {
   renderNav(m);
   renderStatus(m);
   renderMatchAlerts(m);
+  renderConviction(m);
   renderWinProb(m);
   renderProjection(m);
   renderScorecard(m);

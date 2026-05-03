@@ -501,6 +501,158 @@ def _save_locked_predictions():
 # Load on import
 _load_locked_predictions()
 
+# ── Model conviction — computed ONCE pre-match, never changes ──────────────
+# Structural pick based on venue + team strength + both toss scenarios averaged.
+# match_id → {"team": str, "prob": float, "strength": str, "reasons": list,
+#              "bat_first_win_pct": float, "chase_win_pct": float}
+_model_convictions: dict = {}
+_CONVICTIONS_FILE = Path(__file__).parent.parent / "database" / "model_convictions.json"
+
+
+def _load_convictions():
+    global _model_convictions
+    try:
+        if _CONVICTIONS_FILE.exists():
+            _model_convictions = json.loads(_CONVICTIONS_FILE.read_text())
+    except Exception:
+        pass
+
+
+def _save_convictions():
+    try:
+        _CONVICTIONS_FILE.parent.mkdir(exist_ok=True)
+        _CONVICTIONS_FILE.write_text(json.dumps(_model_convictions, default=str))
+    except Exception:
+        pass
+
+
+_load_convictions()
+
+
+def _compute_conviction(m: dict) -> Optional[dict]:
+    """
+    Compute a ONE-TIME structural pre-match conviction for a match.
+    Runs the projection engine in BOTH toss scenarios (A bats / B bats),
+    averages team win probs across both, picks the stronger team.
+    Returns the conviction dict and caches it by match_id.
+    Never overwrites an existing conviction.
+    """
+    match_id = str(m.get("id", ""))
+    if not match_id:
+        return None
+    if match_id in _model_convictions:
+        return _model_convictions[match_id]
+
+    try:
+        import dataclasses as _dc
+        from models.projection_engine import calculate_projection, MatchData
+        from data.cricket_client import LEAGUE_KEYWORDS, VENUE_KEYWORD_MAP, _detect_home_venue
+
+        title  = m.get("title", "")
+        slug   = m.get("slug", "")
+        series = m.get("seriesName", "")
+        place  = (m.get("timeAndPlace") or {}).get("place", "")
+
+        # League
+        text   = (slug + " " + series + " " + title).lower()
+        league = "UNKNOWN"
+        for lg, kws in LEAGUE_KEYWORDS.items():
+            if any(k in text for k in kws):
+                league = lg
+                break
+        if league == "UNKNOWN":
+            league = _infer_league_from_teams(title)
+
+        # Venue
+        cricapi_venue = (m.get("cricapiVenue", "") or m.get("venue", "")
+                         or m.get("venueGround", "") + " " + m.get("venueCity", ""))
+        search_str = (place + " " + cricapi_venue + " " + title + " " + slug).lower()
+        venue_key  = "unknown"
+        for frag, key in VENUE_KEYWORD_MAP.items():
+            if frag in search_str:
+                venue_key = key
+                break
+
+        # Teams
+        parts  = title.split(" vs ") if " vs " in title else [title, ""]
+        team_a = parts[0].strip()
+        team_b = parts[1].strip() if len(parts) > 1 else ""
+        if not team_a or not team_b:
+            return None
+
+        if venue_key == "unknown":
+            venue_key = _detect_home_venue(team_a, team_b, team_a)
+
+        is_night = league in ("IPL", "PSL", "ILT20", "SA20", "BBL", "CPL",
+                              "T20_BLAST", "THE_HUNDRED", "MLC")
+
+        # Scenario 1: team_a bats first
+        md_a = MatchData(
+            league=league, venue_key=venue_key,
+            batting_team=team_a, bowling_team=team_b,
+            is_night_game=is_night,
+            current_score=0, current_wickets=0, current_over=0.0,
+            powerplay_runs=0, powerplay_wickets=0,
+            middle_runs=0, middle_wickets=0,
+            innings_complete=False, match_id=match_id,
+        )
+        proj_a = calculate_projection(md_a)
+
+        # Scenario 2: team_b bats first
+        md_b = _dc.replace(md_a, batting_team=team_b, bowling_team=team_a)
+        proj_b = calculate_projection(md_b)
+
+        # prob_a_wins in each scenario
+        a_if_a_bats = proj_a.batting_team_win_prob          # team_a bats → this is team_a's win prob
+        a_if_b_bats = 1.0 - proj_b.batting_team_win_prob   # team_b bats → team_a = bowling team
+
+        avg_a = (a_if_a_bats + a_if_b_bats) / 2.0
+        avg_b = 1.0 - avg_a
+
+        fav_team = team_a if avg_a >= avg_b else team_b
+        fav_prob = avg_a  if avg_a >= avg_b else avg_b
+        und_team = team_b if avg_a >= avg_b else team_a
+        und_prob = avg_b  if avg_a >= avg_b else avg_a
+
+        # Strength label
+        edge = fav_prob - 0.50
+        if edge >= 0.15:
+            strength = "STRONG"
+        elif edge >= 0.08:
+            strength = "MODERATE"
+        else:
+            strength = "SLIGHT"
+
+        # Reason bullets (venue + structural)
+        reasons = []
+        if venue_key != "unknown":
+            reasons.append(f"Venue: {venue_key.replace('_',' ').title()}")
+        if edge >= 0.08:
+            reasons.append(f"Model favours {fav_team} in both toss scenarios")
+        reasons.append(f"If A bats: {team_a} {round(a_if_a_bats*100)}% · If B bats: {team_a} {round(a_if_b_bats*100)}%")
+
+        conv = {
+            "team":             fav_team,
+            "prob":             round(fav_prob, 3),
+            "und_team":         und_team,
+            "und_prob":         round(und_prob, 3),
+            "strength":         strength,
+            "reasons":          reasons,
+            "bat_first_win_pct": round(a_if_a_bats * 100, 1),
+            "chase_win_pct":    round(a_if_b_bats * 100, 1),
+            "team_a":           team_a,
+            "team_b":           team_b,
+            "league":           league,
+            "venue_key":        venue_key,
+            "computed_at":      datetime.now().isoformat(),
+        }
+        _model_convictions[match_id] = conv
+        _save_convictions()
+        return conv
+    except Exception:
+        return None
+
+
 # Team keyword → league — used when CricAPI match title has no explicit league name
 _TEAM_LEAGUE_MAP: list[tuple[str, str]] = [
     # IPL
@@ -711,6 +863,7 @@ def _fetch_all_matches() -> list:
                         continue
 
                     m = _attach_projection(m)
+                    m["conviction"] = _compute_conviction(m)
                     enriched.append(m)
                 except Exception:
                     continue
@@ -733,6 +886,7 @@ def _fetch_all_matches() -> list:
                     try:
                         m = _attach_rapidapi_data(m)
                         m = _attach_projection(m)
+                        m["conviction"] = _compute_conviction(m)
                         enriched.append(m)
                     except Exception:
                         continue
@@ -784,6 +938,7 @@ def _fetch_all_matches() -> list:
                 m = _attach_live_score(m)    # miniscore → liveScore, batters, bowlers
                 m = _attach_cricapi_data(m)
                 m = _attach_projection(m)
+                m["conviction"] = _compute_conviction(m)
                 enriched.append(m)
             except Exception:
                 continue
@@ -1583,6 +1738,9 @@ def _attach_projection(m: dict) -> dict:
             "is_second_innings": is_2nd,
             "pre_toss":         pre_toss_scenarios,
         }
+        # Structural pre-match conviction — computed once, never changes
+        if not m.get("conviction"):
+            m["conviction"] = _compute_conviction(m)
         m["league_detected"] = league
         m["venue_detected"]  = venue_key
         m["batting_team"]    = batting_team
