@@ -542,110 +542,112 @@ def _is_tradeable_match(m: dict) -> bool:
 
 
 def _fetch_all_matches() -> list:
-    # ── Primary: Cricbuzz scraper (free, no API key needed) ──────────────────
+    # ── Primary: Cricbuzz /api/home  (clean JSON, state inline, no scraping) ──
     try:
-        from data.cricbuzz_scraper import get_live_matches_list, get_miniscore, refresh_slug_cache
-        refresh_slug_cache()
-        raw = get_live_matches_list()
+        from data.cricbuzz_scraper import (get_home_matches, get_miniscore,
+                                            refresh_slug_cache, get_comm_state,
+                                            _slug_cache as _cb_slugs)
+        import re as _re
+
+        refresh_slug_cache()   # populates slug cache for XI scraping
+
+        raw = get_home_matches()
         if raw:
             enriched = []
             for m in raw:
                 try:
-                    # ── Comm API: authoritative state (Toss/In Progress/Innings Break/Complete)
-                    try:
-                        from data.cricbuzz_scraper import get_comm_state
-                        comm = get_comm_state(m["matchId"])
-                    except Exception:
-                        comm = {}
-                    comm_is_live     = comm.get("is_live", False)
-                    comm_is_complete = comm.get("is_complete", False)
-                    comm_status      = comm.get("status", "")
-                    comm_state       = comm.get("state", "")
-                    # Cricbuzz odds from winProbability (free, no auth needed)
-                    if comm.get("win_prob_odds"):
-                        m["cricbuzz_odds"] = comm["win_prob_odds"]
+                    match_id = m["matchId"]
 
-                    # Attach live score from scraper
-                    score = get_miniscore(m["matchId"])
-                    if score:
-                        m["liveScore"]    = score.get("liveScore", "")
-                        m["runRate"]      = score.get("runRate", 0)
-                        m["update_text"]  = score.get("update", "")
-                        if score.get("startTimeISO") and not m.get("dateTimeGMT"):
-                            m["dateTimeGMT"] = score["startTimeISO"]
-                        m["tossWinner"]   = score.get("tossWinner", "")
-                        m["tossChoice"]   = score.get("tossChoice", "")
-                        _upd = score.get("update", "")
-                        m["matchEnded"]   = comm_is_complete or bool(score.get("result", "")) or any(
-                            w in _upd.lower() for w in ("won by", "tied", "no result", "abandoned")
-                        )
-                        # matchStarted: True if comm API says live OR miniscore has a live score
-                        m["matchStarted"] = comm_is_live or bool(score.get("liveScore", ""))
-                        # Populate status text from comm API when toss just happened
-                        if comm_status and not m.get("update_text"):
-                            m["update_text"] = comm_status
-                        if comm_state:
-                            m["comm_state"] = comm_state   # e.g. "Toss", "In Progress"
-                        m["scorecard"]    = {
-                            "batter1": score.get("batter1", {}),
-                            "batter2": score.get("batter2", {}),
-                            "bowler1": score.get("bowler1", {}),
-                            "live_score": score.get("liveScore", ""),
-                            "run_rate":   score.get("runRate", 0),
-                            "update":     score.get("update", ""),
-                            "ball_by_ball": score.get("ballByBall", []),
-                            "pp_runs":    score.get("pp_runs", 0),
-                            "pp_wickets": score.get("pp_wickets", 0),
-                        }
-                        # Parse score/wickets/overs from liveScore string e.g. "MI: 143/6 (18.2 ov)"
-                        import re as _re
-                        ls = score.get("liveScore", "")
-                        sm = _re.search(r'(\d+)/(\d+)\s*\((\d+\.?\d*)\s*ov', ls)
-                        if sm:
-                            m["scorecard"]["score"]   = int(sm.group(1))
-                            m["scorecard"]["wickets"] = int(sm.group(2))
-                            m["scorecard"]["over"]    = float(sm.group(3))
-                            # Batting team is the one mentioned before the colon
-                            tm = _re.match(r'^([^:]+):', ls)
-                            if tm:
-                                m["batting_team"]  = tm.group(1).strip()
-                        # Flat batter/bowler fields for _attach_projection
-                        _b1 = score.get("batter1", {})
-                        _b2 = score.get("batter2", {})
-                        _w1 = score.get("bowler1", {})
-                        m["batsmanOne"]       = _b1.get("name", "")
-                        m["batsmanOneRun"]    = _b1.get("runs", "")
-                        m["batsmanOneBall"]   = _b1.get("balls", "")
-                        m["batsmanOneSR"]     = _b1.get("sr", "")
-                        m["batsmanTwo"]       = _b2.get("name", "")
-                        m["batsmanTwoRun"]    = _b2.get("runs", "")
-                        m["batsmanTwoBall"]   = _b2.get("balls", "")
-                        m["batsmanTwoSR"]     = _b2.get("sr", "")
-                        m["bowlerOne"]        = _w1.get("name", "")
-                        m["bowlerOneOver"]    = _w1.get("overs", "")
-                        m["bowlerOneRun"]     = _w1.get("runs", "")
-                        m["bowlerOneWickets"] = _w1.get("wickets", "") or _w1.get("wkts", "")
-                        m["bowlerOneEconomy"] = _w1.get("economy", "") or _w1.get("eco", "")
-                    # Fetch match start time (cached 1hr — cheap extra call)
-                    if not m.get("dateTimeGMT"):
-                        try:
-                            from data.cricbuzz_scraper import get_match_start_time
-                            st = get_match_start_time(m["matchId"])
-                            if st:
-                                m["dateTimeGMT"] = st
-                        except Exception:
-                            pass
-                    m = _attach_cricbuzz_scraper_meta(m)
+                    # Update slug now that slug cache is warm
+                    if not m.get("slug"):
+                        m["slug"] = _cb_slugs.get(match_id, "")
+
+                    # Comm API — only for winProbability.odds (state already in m)
+                    try:
+                        comm = get_comm_state(match_id)
+                        if comm.get("win_prob_odds"):
+                            m["cricbuzz_odds"] = comm["win_prob_odds"]
+                    except Exception:
+                        pass
+
+                    # Miniscore — only fetch for active matches (saves calls for Preview/Complete)
+                    if m.get("matchStarted") and not m.get("matchEnded"):
+                        score = get_miniscore(match_id)
+                        if score:
+                            ls   = score.get("liveScore", "")
+                            _upd = score.get("update", "")
+                            m["liveScore"]    = ls
+                            m["runRate"]      = score.get("runRate", 0)
+                            m["update_text"]  = _upd
+                            if score.get("startTimeISO") and not m.get("dateTimeGMT"):
+                                m["dateTimeGMT"] = score["startTimeISO"]
+                            # Keep home-API toss unless miniscore has better data
+                            if score.get("tossWinner") and not m.get("tossWinner"):
+                                m["tossWinner"] = score["tossWinner"]
+                            if score.get("tossChoice") and not m.get("tossChoice"):
+                                m["tossChoice"] = score["tossChoice"]
+                            if not m.get("matchEnded"):
+                                m["matchEnded"] = bool(score.get("result", "")) or any(
+                                    w in _upd.lower()
+                                    for w in ("won by", "tied", "no result", "abandoned")
+                                )
+                            # Scorecard
+                            m["scorecard"] = {
+                                "batter1":    score.get("batter1", {}),
+                                "batter2":    score.get("batter2", {}),
+                                "bowler1":    score.get("bowler1", {}),
+                                "live_score": ls,
+                                "run_rate":   score.get("runRate", 0),
+                                "update":     _upd,
+                                "ball_by_ball": score.get("ballByBall", []),
+                                "pp_runs":    score.get("pp_runs", 0),
+                                "pp_wickets": score.get("pp_wickets", 0),
+                            }
+                            # Parse score/wickets/overs from liveScore
+                            sm = _re.search(r'(\d+)/(\d+)\s*\((\d+\.?\d*)\s*ov', ls)
+                            if sm:
+                                m["scorecard"]["score"]   = int(sm.group(1))
+                                m["scorecard"]["wickets"] = int(sm.group(2))
+                                m["scorecard"]["over"]    = float(sm.group(3))
+                                tmc = _re.match(r'^([^:]+):', ls)
+                                if tmc:
+                                    m["batting_team"] = tmc.group(1).strip()
+                            # Flat batter/bowler for _attach_projection
+                            _b1 = score.get("batter1", {})
+                            _b2 = score.get("batter2", {})
+                            _w1 = score.get("bowler1", {})
+                            m["batsmanOne"]       = _b1.get("name", "")
+                            m["batsmanOneRun"]    = _b1.get("runs", "")
+                            m["batsmanOneBall"]   = _b1.get("balls", "")
+                            m["batsmanOneSR"]     = _b1.get("sr", "")
+                            m["batsmanTwo"]       = _b2.get("name", "")
+                            m["batsmanTwoRun"]    = _b2.get("runs", "")
+                            m["batsmanTwoBall"]   = _b2.get("balls", "")
+                            m["batsmanTwoSR"]     = _b2.get("sr", "")
+                            m["bowlerOne"]        = _w1.get("name", "")
+                            m["bowlerOneOver"]    = _w1.get("overs", "")
+                            m["bowlerOneRun"]     = _w1.get("runs", "")
+                            m["bowlerOneWickets"] = _w1.get("wickets", "") or _w1.get("wkts", "")
+                            m["bowlerOneEconomy"] = _w1.get("economy", "") or _w1.get("eco", "")
+                    elif m.get("matchEnded") and m.get("scorecard_inline"):
+                        # Completed match — build liveScore from inline scores
+                        si = m["scorecard_inline"]
+                        if si.get("summary"):
+                            m["liveScore"] = si["summary"]
+
+                    # home API already set league_detected — skip if unknown
                     if m.get("league_detected", "UNKNOWN") == "UNKNOWN":
                         continue
+
                     m = _attach_projection(m)
                     enriched.append(m)
                 except Exception:
                     continue
+
             if enriched:
                 _fetch_all_matches_cache[:] = enriched
                 return enriched
-    except Exception as _e:
+    except Exception:
         pass
 
     # ── Secondary: RapidAPI Cricbuzz (if quota available) ────────────────────
@@ -1184,8 +1186,9 @@ def _attach_projection(m: dict) -> dict:
         if league == "UNKNOWN":
             league = _infer_league_from_teams(title)
 
-        # Detect venue — try place field, CricAPI venue, title/slug keywords, then team home lookup
-        cricapi_venue = m.get("cricapiVenue", "") or m.get("venue", "")
+        # Detect venue — home API provides venueGround/venueCity directly; also check cricapiVenue
+        cricapi_venue = (m.get("cricapiVenue", "") or m.get("venue", "")
+                         or m.get("venueGround", "") + " " + m.get("venueCity", ""))
         search_str = (place + " " + cricapi_venue + " " + title + " " + slug).lower()
         venue_key = "unknown"
         for frag, key in VENUE_KEYWORD_MAP.items():

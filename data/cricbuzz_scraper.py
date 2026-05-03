@@ -561,6 +561,228 @@ def get_miniscore(match_id: str) -> dict:
     return result
 
 
+# ── Home API — full match list with inline state ─────────────────────────
+# GET /api/home  — returns ALL current matches (live + upcoming + recent)
+# with state, teams, venue, series, inline scores — no HTML scraping needed.
+# "state" values: "Preview", "Toss", "In Progress", "Innings Break", "Complete"
+
+_home_cache: dict = {"data": [], "ts": 0.0, "last_updated": 0, "has_live": False}
+_HOME_TTL_LIVE = 15    # s when any match is live
+_HOME_TTL_IDLE = 60    # s when all matches are preview/complete
+
+_MAJOR_SERIES_KW = (
+    "indian premier league", "ipl",
+    "pakistan super league", "psl",
+    "big bash", "bbl",
+    "caribbean premier", "cpl",
+    "international league t20", "ilt20",
+    "sa20",
+    "t20 blast", "vitality t20", "vitality blast",
+    "the hundred",
+    "major league cricket", "mlc",
+    "super smash",
+    "t20 world cup", "icc men's t20",
+    "t20i", "t20 international",
+)
+
+_SERIES_LEAGUE_MAP = (
+    ("indian premier league", "IPL"),
+    ("pakistan super league", "PSL"),
+    ("big bash",              "BBL"),
+    ("caribbean premier",     "CPL"),
+    ("international league",  "ILT20"),
+    ("ilt20",                 "ILT20"),
+    ("sa20",                  "SA20"),
+    ("t20 blast",             "T20_BLAST"),
+    ("vitality",              "T20_BLAST"),
+    ("the hundred",           "THE_HUNDRED"),
+    ("major league cricket",  "MLC"),
+    ("mlc",                   "MLC"),
+    ("super smash",           "SUPER_SMASH"),
+    ("t20 world cup",         "T20WC"),
+    ("t20i",                  "T20I"),
+)
+
+
+def _is_major_series(series_name: str) -> bool:
+    sn = series_name.lower()
+    return any(kw in sn for kw in _MAJOR_SERIES_KW)
+
+
+def _detect_league_from_series(series_name: str) -> str:
+    sn = series_name.lower()
+    for kw, league in _SERIES_LEAGUE_MAP:
+        if kw in sn:
+            return league
+    return "UNKNOWN"
+
+
+def get_home_matches() -> list:
+    """
+    Fetch all current matches from Cricbuzz /api/home.
+    Filters to T20 format + major series only.
+    Uses responseLastUpdated for smart cache invalidation — no wasted fetches.
+    Returns pre-normalized dicts with state, teams, league, venue, inline scores.
+    """
+    now = time.time()
+    ttl = _HOME_TTL_LIVE if _home_cache["has_live"] else _HOME_TTL_IDLE
+    if _home_cache["data"] and (now - _home_cache["ts"]) < ttl:
+        return _home_cache["data"]
+
+    try:
+        url = f"{BASE}/api/home"
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
+            data = json.loads(r.read())
+
+        resp_ts = data.get("responseLastUpdated", 0)
+        # If Cricbuzz hasn't pushed new data since our last fetch, just reset TTL
+        if (_home_cache["data"] and _home_cache["last_updated"] == resp_ts and resp_ts):
+            _home_cache["ts"] = now
+            return _home_cache["data"]
+
+        raw_matches = data.get("matches", [])
+        result: list = []
+        has_live = False
+
+        for entry in raw_matches:
+            mi   = ((entry.get("match") or {}).get("matchInfo")  or {})
+            msco = ((entry.get("match") or {}).get("matchScore") or {})
+            if not mi:
+                continue
+
+            # T20 format only
+            fmt = mi.get("matchFormat", "").upper()
+            if fmt not in ("T20", "T20I"):
+                continue
+
+            series_name = mi.get("seriesName", "")
+            if not _is_major_series(series_name):
+                continue
+
+            state    = mi.get("state",  "")
+            status   = mi.get("status", "")
+            state_lo = state.lower()
+
+            t1      = mi.get("team1", {}) or {}
+            t2      = mi.get("team2", {}) or {}
+            t1_name = t1.get("teamName",  "")
+            t2_name = t2.get("teamName",  "")
+            t1_sn   = t1.get("teamSName", "")
+            t2_sn   = t2.get("teamSName", "")
+
+            match_id = str(mi.get("matchId", ""))
+            venue    = mi.get("venueInfo", {}) or {}
+
+            # Prefer full names for title so league/team detection works in _attach_projection
+            title = (f"{t1_name} vs {t2_name}" if t1_name and t2_name
+                     else f"{t1_sn} vs {t2_sn}")
+
+            # Start time ISO
+            epoch_ms = mi.get("startDate", 0)
+            date_gmt = ""
+            if epoch_ms:
+                from datetime import datetime, timezone as _tz
+                dt = datetime.fromtimestamp(int(epoch_ms) / 1000, tz=_tz.utc)
+                date_gmt = dt.strftime("%Y-%m-%dT%H:%M:%S")
+
+            is_live     = state_lo in _LIVE_STATES   # toss / in progress / innings break
+            is_complete = state_lo == "complete"
+            if is_live:
+                has_live = True
+
+            ms = "live" if is_live else ("result" if is_complete else "preview")
+
+            # Parse toss from status string
+            # e.g. "Sunrisers Hyderabad opt to bat"
+            batting_first = ""
+            toss_winner   = ""
+            toss_choice   = ""
+            status_lo = status.lower()
+            if any(p in status_lo for p in ("opt to bat", "elected to bat", "chose to bat")):
+                for tn in (t1_name, t2_name, t1_sn, t2_sn):
+                    if tn and tn.lower() in status_lo:
+                        batting_first = tn; toss_winner = tn; toss_choice = "bat"
+                        break
+            elif any(p in status_lo for p in ("opt to bowl", "elected to field",
+                                               "elected to bowl", "chose to bowl")):
+                for tn in (t1_name, t2_name, t1_sn, t2_sn):
+                    if tn and tn.lower() in status_lo:
+                        toss_winner = tn; toss_choice = "bowl"
+                        batting_first = t2_name if tn in (t1_name, t1_sn) else t1_name
+                        break
+
+            # Inline scores (populated for In Progress / Complete)
+            t1sc = msco.get("team1Score", {}) or {}
+            t2sc = msco.get("team2Score", {}) or {}
+            t1i1 = (t1sc.get("inngs1") or {})
+            t2i1 = (t2sc.get("inngs1") or {})
+            scorecard_inline: dict = {}
+            if t1i1 or t2i1:
+                scorecard_inline = {
+                    "team1": t1_sn, "team2": t2_sn,
+                    "t1_runs": t1i1.get("runs", 0),
+                    "t1_wkts": t1i1.get("wickets", 0),
+                    "t1_overs": t1i1.get("overs", 0),
+                    "t2_runs": t2i1.get("runs", 0),
+                    "t2_wkts": t2i1.get("wickets", 0),
+                    "t2_overs": t2i1.get("overs", 0),
+                }
+                # Build liveScore-style string for completed matches
+                if is_complete and t1i1 and t2i1:
+                    scorecard_inline["summary"] = (
+                        f"{t1_sn}: {t1i1.get('runs',0)}/{t1i1.get('wickets',0)}"
+                        f" ({t1i1.get('overs',0)} ov)  |  "
+                        f"{t2_sn}: {t2i1.get('runs',0)}/{t2i1.get('wickets',0)}"
+                        f" ({t2i1.get('overs',0)} ov)"
+                    )
+
+            league = _detect_league_from_series(series_name)
+            slug   = _slug_cache.get(match_id, "")
+
+            batting = batting_first or t1_name
+            bowling = (t2_name if batting in (t1_name, t1_sn) else t1_name) or t2_name
+
+            result.append({
+                "matchId":          match_id,
+                "id":               match_id,
+                "title":            title,
+                "slug":             slug,
+                "ms":               ms,
+                "matchType":        "t20",
+                "matchFormat":      fmt,
+                "matchDesc":        mi.get("matchDesc", ""),
+                "seriesName":       series_name,
+                "state":            state,
+                "comm_state":       state,       # used by _is_live_match / _classifyMatch
+                "status":           status,
+                "shortStatus":      mi.get("shortStatus", ""),
+                "matchStarted":     is_live,
+                "matchEnded":       is_complete,
+                "dateTimeGMT":      date_gmt,
+                "team1":            {"teamName": t1_name, "teamSName": t1_sn},
+                "team2":            {"teamName": t2_name, "teamSName": t2_sn},
+                "venue":            f"{venue.get('ground','')} {venue.get('city','')}".strip(),
+                "venueGround":      venue.get("ground", ""),
+                "venueCity":        venue.get("city",   ""),
+                "tossWinner":       toss_winner,
+                "tossChoice":       toss_choice,
+                "battingFirst":     batting_first,
+                "batting_team":     batting,
+                "bowling_team":     bowling,
+                "scorecard_inline": scorecard_inline,
+                "league_detected":  league,
+                "_source":          "cricbuzz_home",
+            })
+
+        _home_cache.update({"data": result, "ts": now,
+                            "last_updated": resp_ts, "has_live": has_live})
+        return result
+
+    except Exception:
+        return _home_cache.get("data") or []
+
+
 # ── Match commentary/state API ────────────────────────────────────────────
 # GET /api/mcenter/comm/{matchId}  — returns state, status, winProbability.odds, commentary
 # "state" values observed: "Preview", "Toss", "In Progress", "Innings Break", "Complete"
