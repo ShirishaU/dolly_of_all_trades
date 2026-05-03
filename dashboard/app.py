@@ -52,8 +52,10 @@ def _is_live_match(m: dict) -> bool:
     """True if the match is currently in progress (handles stale API states)."""
     if m.get("matchEnded"):
         return False
+    _comm = (m.get("comm_state") or "").lower()
     return (
-        m.get("ms") == "live"
+        _comm in ("toss", "in progress", "innings break")
+        or m.get("ms") == "live"
         or m.get("matchStarted")
         or m.get("isLive")
         or bool(m.get("liveScore"))
@@ -549,6 +551,20 @@ def _fetch_all_matches() -> list:
             enriched = []
             for m in raw:
                 try:
+                    # ── Comm API: authoritative state (Toss/In Progress/Innings Break/Complete)
+                    try:
+                        from data.cricbuzz_scraper import get_comm_state
+                        comm = get_comm_state(m["matchId"])
+                    except Exception:
+                        comm = {}
+                    comm_is_live     = comm.get("is_live", False)
+                    comm_is_complete = comm.get("is_complete", False)
+                    comm_status      = comm.get("status", "")
+                    comm_state       = comm.get("state", "")
+                    # Cricbuzz odds from winProbability (free, no auth needed)
+                    if comm.get("win_prob_odds"):
+                        m["cricbuzz_odds"] = comm["win_prob_odds"]
+
                     # Attach live score from scraper
                     score = get_miniscore(m["matchId"])
                     if score:
@@ -560,10 +576,16 @@ def _fetch_all_matches() -> list:
                         m["tossWinner"]   = score.get("tossWinner", "")
                         m["tossChoice"]   = score.get("tossChoice", "")
                         _upd = score.get("update", "")
-                        m["matchEnded"]   = bool(score.get("result", "")) or any(
+                        m["matchEnded"]   = comm_is_complete or bool(score.get("result", "")) or any(
                             w in _upd.lower() for w in ("won by", "tied", "no result", "abandoned")
                         )
-                        m["matchStarted"] = bool(score.get("liveScore", ""))
+                        # matchStarted: True if comm API says live OR miniscore has a live score
+                        m["matchStarted"] = comm_is_live or bool(score.get("liveScore", ""))
+                        # Populate status text from comm API when toss just happened
+                        if comm_status and not m.get("update_text"):
+                            m["update_text"] = comm_status
+                        if comm_state:
+                            m["comm_state"] = comm_state   # e.g. "Toss", "In Progress"
                         m["scorecard"]    = {
                             "batter1": score.get("batter1", {}),
                             "batter2": score.get("batter2", {}),
@@ -730,9 +752,11 @@ def _attach_cricbuzz_scraper_meta(m: dict) -> dict:
     team2 = tm.group(2).upper() if tm else ""
 
     m["league_detected"] = league
-    # Determine live status: prefer explicit RapidAPI state, then fallback to time/score signals
+    # Determine live status: comm_state is authoritative when present
+    _comm_state_lo = (m.get("comm_state") or "").lower()
     _is_live = (
-        m.get("ms") == "live"                         # RapidAPI already flagged it
+        _comm_state_lo in ("toss", "in progress", "innings break")  # Cricbuzz comm API
+        or m.get("ms") == "live"                      # already flagged live
         or (m.get("matchStarted") and not m.get("matchEnded"))
         or m.get("isLive")                            # scard confirmed live
         or bool(m.get("liveScore"))                   # has a score string
@@ -1418,8 +1442,15 @@ def _attach_projection(m: dict) -> dict:
         m["bowling_team"]    = bowling_team
         # Try to fetch live Betfair market line (requires credentials)
         m["betfair_line"] = _fetch_betfair_line(title)
-        # Live exchange odds from lotus7book (no credentials needed)
-        m["exchange_odds"] = _fetch_lotus7_odds(title)
+        # Live exchange odds from lotus7book/Betfair (no credentials needed for lotus7book)
+        exchange = _fetch_lotus7_odds(title) or {}
+        # Merge Cricbuzz win-probability odds as a free fallback when exchange unavailable
+        cb_odds = m.get("cricbuzz_odds", {})
+        if cb_odds and not exchange.get("team1_back"):
+            exchange["cricbuzz_team1_point"] = cb_odds.get("team1_point", 0)
+            exchange["cricbuzz_team2_point"] = cb_odds.get("team2_point", 0)
+            exchange["source"] = exchange.get("source") or "cricbuzz"
+        m["exchange_odds"] = exchange or None
         # Structured live scorecard for the dashboard
         m["scorecard"] = {
             "live_score":   live_score_str,

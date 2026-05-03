@@ -561,6 +561,76 @@ def get_miniscore(match_id: str) -> dict:
     return result
 
 
+# ── Match commentary/state API ────────────────────────────────────────────
+# GET /api/mcenter/comm/{matchId}  — returns state, status, winProbability.odds, commentary
+# "state" values observed: "Preview", "Toss", "In Progress", "Innings Break", "Complete"
+# All states except "Preview" and "Complete" indicate a live/active match.
+
+_LIVE_STATES = {"toss", "in progress", "innings break"}
+_comm_cache: dict = {}   # match_id → {"data": dict, "ts": float}
+_COMM_TTL_LIVE = 15     # 15s when match is active
+_COMM_TTL_IDLE = 60     # 60s for preview/complete
+
+
+def get_comm_state(match_id: str) -> dict:
+    """
+    Fetch match state from Cricbuzz's commentary API.
+    Returns:
+      {
+        "state":       str,   # "Preview" | "Toss" | "In Progress" | "Innings Break" | "Complete"
+        "status":      str,   # e.g. "Sunrisers Hyderabad opt to bat"
+        "is_live":     bool,  # True for Toss/In Progress/Innings Break
+        "is_complete": bool,
+        "win_prob_odds": {"team1_point": float, "team2_point": float},
+      }
+    Returns empty dict on error.
+    """
+    match_id = str(match_id)
+    now = time.time()
+    cached = _comm_cache.get(match_id)
+    if cached:
+        prev_state = cached["data"].get("state", "").lower()
+        ttl = _COMM_TTL_LIVE if prev_state in _LIVE_STATES else _COMM_TTL_IDLE
+        if now - cached["ts"] < ttl:
+            return cached["data"]
+
+    result: dict = {}
+    try:
+        url = f"{BASE}/api/mcenter/comm/{match_id}"
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
+            data = json.loads(r.read())
+
+        state  = data.get("state", "")
+        status = data.get("status", "")
+        state_lo = state.lower()
+
+        # winProbability.odds — free Cricbuzz market odds
+        wp = data.get("winProbability", {}) or {}
+        odds_raw = wp.get("odds", {}) or {}
+        win_prob_odds = {}
+        if odds_raw.get("team1_point") or odds_raw.get("team2_point"):
+            win_prob_odds = {
+                "team1_point": float(odds_raw.get("team1_point", 0)),
+                "team2_point": float(odds_raw.get("team2_point", 0)),
+            }
+
+        result = {
+            "state":          state,
+            "status":         status,
+            "is_live":        state_lo in _LIVE_STATES,
+            "is_complete":    state_lo == "complete",
+            "win_prob_odds":  win_prob_odds,
+        }
+
+    except Exception:
+        pass
+
+    if result:
+        _comm_cache[match_id] = {"data": result, "ts": now}
+    return result
+
+
 def get_match_slugs(html_list_page: str) -> dict:
     """Parse match list page and return {match_id: slug} mapping."""
     slugs = {}

@@ -1379,6 +1379,55 @@ function renderExchangeOdds(m) {
       </td>
     </tr>` : '';
 
+  // Cricbuzz live win-prob odds (free, from winProbability.odds)
+  const exch = m.exchange_odds || {};
+  const cb1  = exch.cricbuzz_team1_point || 0;   // team1 (batting team) odds
+  const cb2  = exch.cricbuzz_team2_point || 0;
+  const cbSource = exch.source || '';
+  let cbRow = '';
+  if (cb1 && cb2) {
+    // team1 = batting_team in the context of this endpoint
+    const cb1Pct  = Math.round((1 / cb1) * 100);
+    const cb2Pct  = Math.round((1 / cb2) * 100);
+    const cbEdge1 = batFair !== '—' ? (cb1 - parseFloat(batFair)).toFixed(2) : '';
+    const edgeCol1 = cbEdge1 > 0 ? 'var(--green)' : 'var(--red)';
+    cbRow = `
+      <tr style="border-top:2px dashed var(--border)">
+        <td colspan="3" style="padding:6px 0 2px;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px">Cricbuzz live odds (free)</td>
+      </tr>
+      <tr>
+        <td style="padding:4px 0;font-weight:600;color:var(--text)">${batTeam}</td>
+        <td style="color:var(--yellow);font-weight:700;font-size:16px">${cb1.toFixed(2)}</td>
+        <td style="font-size:11px">implied ${cb1Pct}% · edge <span style="color:${edgeCol1};font-weight:700">${cbEdge1 > 0 ? '+' : ''}${cbEdge1}</span></td>
+      </tr>
+      <tr>
+        <td style="padding:4px 0;font-weight:600;color:var(--text)">${bowlTeam}</td>
+        <td style="color:var(--yellow);font-weight:700;font-size:16px">${cb2.toFixed(2)}</td>
+        <td style="font-size:11px">implied ${cb2Pct}%</td>
+      </tr>`;
+  }
+  // Exchange market odds (Betfair / lotus7book)
+  const exchBack1 = exch.team1_back || exch.batting_team_back || 0;
+  const exchBack2 = exch.team2_back || exch.bowling_team_back || 0;
+  let exchRow = '';
+  if (exchBack1 && exchBack2) {
+    const src = exch.source && exch.source !== 'cricbuzz' ? exch.source : 'exchange';
+    exchRow = `
+      <tr style="border-top:2px dashed var(--border)">
+        <td colspan="3" style="padding:6px 0 2px;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px">${src} market odds</td>
+      </tr>
+      <tr>
+        <td style="padding:4px 0;font-weight:600;color:var(--text)">${batTeam}</td>
+        <td style="color:var(--accent);font-weight:700;font-size:16px">${parseFloat(exchBack1).toFixed(2)}</td>
+        <td style="font-size:11px">back price</td>
+      </tr>
+      <tr>
+        <td style="padding:4px 0;font-weight:600;color:var(--text)">${bowlTeam}</td>
+        <td style="color:var(--accent);font-weight:700;font-size:16px">${parseFloat(exchBack2).toFixed(2)}</td>
+        <td style="font-size:11px">back price</td>
+      </tr>`;
+  }
+
   body.innerHTML = `
     <table style="width:100%;border-collapse:collapse;font-size:12px">
       <tr style="color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px">
@@ -1397,6 +1446,8 @@ function renderExchangeOdds(m) {
         <td style="color:var(--green);font-weight:700;font-size:16px">${bowlFair}</td>
       </tr>
       ${itRow}
+      ${cbRow}
+      ${exchRow}
     </table>
     <div style="margin-top:10px;font-size:11px;color:${conf.col};font-weight:600">${conf.txt}</div>
     <div style="font-size:10px;color:var(--muted);margin-top:3px">Fair decimal = 1 ÷ win probability (no overround). Back if market price is higher.</div>`;

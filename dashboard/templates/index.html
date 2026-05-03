@@ -2465,6 +2465,9 @@ function _classifyMatch(m) {
   const ov = (m.overview || m.status || '').toLowerCase().trim();
   if (ov === 'complete' || ov.includes(' won') || ov.startsWith('won') ||
       ov === 'result' || ov === 'abandon' || ov.includes('abandon')) return 'completed';
+  // Cricbuzz comm_state is authoritative — "Toss" means the match is actively running
+  const commState = (m.comm_state || '').toLowerCase();
+  if (commState === 'toss' || commState === 'in progress' || commState === 'innings break') return 'live';
   // Live: explicit ms flag, or state is "in progress", or match started, or has a live score
   if (m.ms === 'live') return 'live';
   if (ov === 'in progress' || ov === 'innings break') return 'live';
