@@ -157,7 +157,8 @@ PSL_VENUES = {
         "rawalpindi", "Rawalpindi Cricket Stadium", "Rawalpindi", "Pakistan", "PSL",
         avg_first_innings=209, avg_low=194, avg_high=224,
         pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        notes="Corrected from 199→218→209 after two rounds of bias correction. Fastest PSL surface.",
+        chase_win_pct=0.28,  # cricsheet backtest n=18: bat-first dominant (only 28% chase wins)
+        notes="Corrected from 199→218→209 after two rounds of bias correction. Fastest PSL surface. Bat-first fortress.",
     ),
     "multan": Venue(
         "multan", "Multan Cricket Stadium", "Multan", "Pakistan", "PSL",
@@ -176,37 +177,43 @@ BLAST_VENUES = {
         "edgbaston", "Edgbaston", "Birmingham", "England", "T20_BLAST",
         avg_first_innings=165, avg_low=145, avg_high=185,
         pitch_type="Swing", dew_factor="NONE", swing_risk="HIGH",
+        chase_win_pct=0.49,  # cricsheet backtest n=45: near-neutral (49% chase wins)
         notes="Recalibrated Apr 2026: true avg 165 (was 174). Swing conditions suppress scores.",
     ),
     "old_trafford": Venue(
         "old_trafford", "Emirates Old Trafford", "Manchester", "England", "T20_BLAST",
         avg_first_innings=190, avg_low=165, avg_high=215,
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
+        chase_win_pct=0.44,  # cricsheet backtest: bat-first favoured (44% chase wins)
         notes="Recalibrated May 2026: true avg 190 (was 160). Backtest bias +30 — modern pitch plays much flatter.",
     ),
     "kia_oval": Venue(
         "kia_oval", "Kennington Oval", "London", "England", "T20_BLAST",
         avg_first_innings=166, avg_low=146, avg_high=186,
         pitch_type="Flat", dew_factor="LOW", swing_risk="MEDIUM",
+        chase_win_pct=0.57,  # cricsheet backtest: slight chase advantage (57% chase wins)
         notes="Recalibrated Apr 2026: true avg 166 (was 176). Good pitch but not as flat as reputation.",
     ),
     "lords": Venue(
         "lords", "Lord's Cricket Ground", "London", "England", "T20_BLAST",
         avg_first_innings=160, avg_low=145, avg_high=175,
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
-        notes="Slope affects batting. Lower scoring than expected.",
+        chase_win_pct=0.27,  # cricsheet backtest n=26: strong bat-first venue (only 27% chase wins)
+        notes="Slope affects batting. Lower scoring. Strong bat-first fortress — only 27% chase wins.",
     ),
     "headingley": Venue(
         "headingley", "Headingley", "Leeds", "England", "T20_BLAST",
         avg_first_innings=211, avg_low=185, avg_high=237,
         pitch_type="Flat", dew_factor="NONE", swing_risk="MEDIUM",
-        notes="Recalibrated May 2026: true avg 211 (was 178). Backtest bias +33 — small flat ground, high-scoring.",
+        chase_win_pct=0.31,  # cricsheet backtest n=32: strong bat-first (only 31% chase wins)
+        notes="Recalibrated May 2026: true avg 211 (was 178). High-scoring but bat-first dominant — only 31% chase wins.",
     ),
     "trent_bridge": Venue(
         "trent_bridge", "Trent Bridge", "Nottingham", "England", "T20_BLAST",
         avg_first_innings=162, avg_low=147, avg_high=177,
         pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        notes="Good batting but not as high as reputation suggests.",
+        chase_win_pct=0.45,  # cricsheet backtest: slight bat-first edge (45% chase wins)
+        notes="Good batting but bat-first slightly favoured — 45% chase wins.",
     ),
     "taunton": Venue(
         "taunton", "Cooper Associates County Ground", "Taunton", "England", "T20_BLAST",
@@ -218,25 +225,29 @@ BLAST_VENUES = {
         "sophia_gardens", "Sophia Gardens", "Cardiff", "Wales", "T20_BLAST",
         avg_first_innings=179, avg_low=159, avg_high=199,
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
-        notes="Recalibrated May 2026: true avg 179 (was 161). Backtest bias +18 — Cardiff scores higher than swing reputation suggests.",
+        chase_win_pct=0.35,  # cricsheet backtest: bat-first dominant (35% chase wins)
+        notes="Recalibrated May 2026: true avg 179 (was 161). Bat-first venue — only 35% chase wins.",
     ),
     "rose_bowl": Venue(
         "rose_bowl", "Utilita Bowl", "Southampton", "England", "T20_BLAST",
         avg_first_innings=153, avg_low=133, avg_high=173,
         pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
-        notes="Recalibrated Apr 2026: true avg 153 (was 160). Southampton lower-scoring than expected.",
+        chase_win_pct=0.62,  # cricsheet backtest: chase-friendly (62% chase wins)
+        notes="Recalibrated Apr 2026: true avg 153 (was 160). Chase-friendly — 62% chase wins despite swing.",
     ),
     "hove": Venue(
         "hove", "County Ground", "Hove", "England", "T20_BLAST",
         avg_first_innings=185, avg_low=170, avg_high=200,
         pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        notes="Small flat ground. High-scoring coastal venue.",
+        chase_win_pct=0.41,  # cricsheet backtest: slight bat-first edge (41% chase wins)
+        notes="Small flat ground. High-scoring but bat-first slightly favoured — 41% chase wins.",
     ),
     "chelmsford": Venue(
         "chelmsford", "County Ground", "Chelmsford", "England", "T20_BLAST",
         avg_first_innings=186, avg_low=171, avg_high=201,
         pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        notes="Highest-scoring English county venue. Flat fast pitch.",
+        chase_win_pct=0.64,  # cricsheet backtest: chase-dominant (64% chase wins)
+        notes="Highest-scoring English county venue. Chase-dominant — 64% chase wins.",
     ),
     "spitfire_ground": Venue(
         "spitfire_ground", "St Lawrence Ground", "Canterbury", "England", "T20_BLAST",
@@ -266,7 +277,8 @@ BLAST_VENUES = {
         "grace_road", "Grace Road", "Leicester", "England", "T20_BLAST",
         avg_first_innings=169, avg_low=154, avg_high=184,
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
-        notes="Midlands county ground.",
+        chase_win_pct=0.67,  # cricsheet backtest: chase-dominant (67% chase wins)
+        notes="Midlands county ground. Chase-dominant — 67% chase wins.",
     ),
     "county_bristol": Venue(
         "county_bristol", "County Ground", "Bristol", "England", "T20_BLAST",
@@ -278,7 +290,8 @@ BLAST_VENUES = {
         "county_derby", "County Ground", "Derby", "England", "T20_BLAST",
         avg_first_innings=186, avg_low=171, avg_high=201,
         pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        notes="High-scoring Midlands ground.",
+        chase_win_pct=0.29,  # cricsheet backtest: strong bat-first venue (only 29% chase wins)
+        notes="High-scoring Midlands ground. Strong bat-first venue — only 29% chase wins.",
     ),
     "merchant_northwood": Venue(
         "merchant_northwood", "Merchant Taylors' School Ground", "Northwood", "England", "T20_BLAST",
@@ -305,7 +318,8 @@ CPL_VENUES = {
         "brian_lara", "Brian Lara Stadium", "Tarouba", "Trinidad", "CPL",
         avg_first_innings=168, avg_low=153, avg_high=183,
         pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
-        notes="Flat CPL venue. Chasing wins 65%+ with dew.",
+        chase_win_pct=0.67,  # cricsheet backtest: chase-dominant (67% chase wins, dew-heavy)
+        notes="Flat CPL venue. Chase-dominant (67%) with strong night dew.",
     ),
     "kensington_oval": Venue(
         "kensington_oval", "Kensington Oval", "Bridgetown", "Barbados", "CPL",
@@ -341,7 +355,8 @@ CPL_VENUES = {
         "sir_vivian_richards", "Sir Vivian Richards Stadium", "North Sound", "Antigua", "CPL",
         avg_first_innings=162, avg_low=147, avg_high=177,
         pitch_type="Variable", dew_factor="MEDIUM", swing_risk="LOW",
-        notes="Antigua venue.",
+        chase_win_pct=0.67,  # cricsheet backtest: chase-dominant (67% chase wins)
+        notes="Antigua venue. Chase-dominant — 67% chase wins.",
     ),
     "queens_park_oval": Venue(
         "queens_park_oval", "Queen's Park Oval", "Port of Spain", "Trinidad", "CPL",
@@ -359,13 +374,15 @@ ILT20_VENUES = {
         "dubai_international", "Dubai International Cricket Stadium", "Dubai", "UAE", "ILT20",
         avg_first_innings=160, avg_low=145, avg_high=175,
         pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
-        notes="Most-used ILT20 venue. Night dew from over 10. Lower than expected.",
+        chase_win_pct=0.65,  # cricsheet backtest n=46: chase-dominant (65% chase wins, night dew)
+        notes="Most-used ILT20 venue. Night dew from over 10. Chase-dominant — 65% chase wins.",
     ),
     "sharjah": Venue(
         "sharjah", "Sharjah Cricket Stadium", "Sharjah", "UAE", "ILT20",
         avg_first_innings=158, avg_low=138, avg_high=178,
         pitch_type="Spin", dew_factor="MEDIUM", swing_risk="NONE",
-        notes="Recalibrated Apr 2026: 1284-match dataset shows true avg 158 (was 146). Spin pitch but not slow.",
+        chase_win_pct=0.73,  # cricsheet backtest n=22: strongly chase-dominant (73% chase wins)
+        notes="Recalibrated Apr 2026: true avg 158. Strongly chase-dominant — 73% chase wins.",
     ),
     "zayed_abu_dhabi": Venue(
         "zayed_abu_dhabi", "Zayed Cricket Stadium", "Abu Dhabi", "UAE", "ILT20",
@@ -396,7 +413,8 @@ SA20_VENUES = {
         "kingsmead", "Kingsmead", "Durban", "South Africa", "SA20",
         avg_first_innings=171, avg_low=151, avg_high=191,
         pitch_type="Variable", dew_factor="MEDIUM", swing_risk="LOW",
-        notes="Recalibrated Apr 2026: true avg 171 (was 164). Coastal humid venue with night dew.",
+        chase_win_pct=0.29,  # cricsheet backtest: strong bat-first venue (only 29% chase wins)
+        notes="Recalibrated Apr 2026: true avg 171. Strong bat-first venue — only 29% chase wins despite dew.",
     ),
     "st_georges": Venue(
         "st_georges", "St George's Park", "Gqeberha", "South Africa", "SA20",
@@ -408,13 +426,15 @@ SA20_VENUES = {
         "supersport_centurion", "SuperSport Park", "Centurion", "South Africa", "SA20",
         avg_first_innings=177, avg_low=162, avg_high=192,
         pitch_type="Flat", dew_factor="LOW", swing_risk="NONE",
-        notes="Best batting SA20 venue. Fast outfield.",
+        chase_win_pct=0.40,  # cricsheet backtest: bat-first favoured (only 40% chase wins)
+        notes="Best batting SA20 venue. Bat-first favoured — only 40% chase wins.",
     ),
     "boland_park": Venue(
         "boland_park", "Boland Park", "Paarl", "South Africa", "SA20",
         avg_first_innings=165, avg_low=150, avg_high=180,
         pitch_type="Variable", dew_factor="LOW", swing_risk="LOW",
-        notes="Paarl valley conditions. Variable.",
+        chase_win_pct=0.40,  # cricsheet backtest: bat-first favoured (40% chase wins)
+        notes="Paarl valley conditions. Bat-first favoured — 40% chase wins.",
     ),
     "diamond_oval": Venue(
         "diamond_oval", "Diamond Oval", "Kimberley", "South Africa", "SA20",
@@ -440,7 +460,8 @@ BBL_VENUES = {
         avg_first_innings=149, avg_low=129, avg_high=169,
         pitch_type="Flat", dew_factor="MEDIUM", swing_risk="NONE",
         ground_size="LARGE",
-        notes="Recalibrated Apr 2026: true avg 149 (was 157). Massive ground suppresses scoring.",
+        chase_win_pct=0.75,  # cricsheet backtest n=12: strongly chase-dominant (75% chase wins)
+        notes="Recalibrated Apr 2026: true avg 149. Massive ground but chase-dominant — 75% chase wins.",
     ),
     "scg": Venue(
         "scg", "Sydney Cricket Ground", "Sydney", "Australia", "BBL",
@@ -452,19 +473,22 @@ BBL_VENUES = {
         "gabba", "The Gabba", "Brisbane", "Australia", "BBL",
         avg_first_innings=180, avg_low=160, avg_high=200,
         pitch_type="Flat", dew_factor="LOW", swing_risk="NONE",
-        notes="Recalibrated Apr 2026: true avg 180 (was 163). High-scoring Brisbane venue.",
+        chase_win_pct=0.64,  # cricsheet backtest: chase-dominant (64% chase wins)
+        notes="Recalibrated Apr 2026: true avg 180. High-scoring. Chase-dominant — 64% chase wins.",
     ),
     "optus_perth": Venue(
         "optus_perth", "Optus Stadium", "Perth", "Australia", "BBL",
         avg_first_innings=156, avg_low=136, avg_high=176,
         pitch_type="Flat", dew_factor="LOW", swing_risk="NONE",
-        notes="Recalibrated Apr 2026: true avg 156 (was 175). Large ground suppresses scoring.",
+        chase_win_pct=0.61,  # cricsheet backtest: chase-favoured (61% chase wins)
+        notes="Recalibrated Apr 2026: true avg 156. Large ground but chase-favoured — 61% chase wins.",
     ),
     "adelaide_oval": Venue(
         "adelaide_oval", "Adelaide Oval", "Adelaide", "Australia", "BBL",
         avg_first_innings=175, avg_low=160, avg_high=190,
         pitch_type="Variable", dew_factor="LOW", swing_risk="NONE",
-        notes="Day-night changes significant.",
+        chase_win_pct=0.64,  # cricsheet backtest: chase-dominant (64% chase wins)
+        notes="Day-night changes significant. Chase-dominant — 64% chase wins.",
     ),
     "manuka_oval": Venue(
         "manuka_oval", "Manuka Oval", "Canberra", "Australia", "BBL",
@@ -477,7 +501,8 @@ BBL_VENUES = {
         "docklands", "Marvel Stadium", "Melbourne", "Australia", "BBL",
         avg_first_innings=165, avg_low=150, avg_high=180,
         pitch_type="Flat", dew_factor="NONE", swing_risk="NONE",
-        notes="Roof = no dew. Consistent pitch.",
+        chase_win_pct=0.82,  # cricsheet backtest n=11: strongly chase-dominant (82% chase wins, roof venue)
+        notes="Roof = no dew. Consistent pitch. Strongly chase-dominant — 82% chase wins.",
     ),
     "heritage_bank": Venue(
         "heritage_bank", "Heritage Bank Stadium", "Gold Coast", "Australia", "BBL",
@@ -489,13 +514,15 @@ BBL_VENUES = {
         "bellerive", "Bellerive Oval", "Hobart", "Australia", "BBL",
         avg_first_innings=168, avg_low=153, avg_high=183,
         pitch_type="Variable", dew_factor="LOW", swing_risk="LOW",
-        notes="Tasmanian conditions. Variable.",
+        chase_win_pct=0.59,  # cricsheet backtest: slight chase advantage (59% chase wins)
+        notes="Tasmanian conditions. Slight chase advantage — 59% chase wins.",
     ),
     "sydney_showground": Venue(
         "sydney_showground", "Sydney Showground Stadium", "Sydney", "Australia", "BBL",
         avg_first_innings=168, avg_low=153, avg_high=183,
         pitch_type="Variable", dew_factor="MEDIUM", swing_risk="NONE",
-        notes="Alternate Sydney venue.",
+        chase_win_pct=0.30,  # cricsheet backtest: bat-first dominant (only 30% chase wins)
+        notes="Alternate Sydney venue. Bat-first dominant — only 30% chase wins.",
     ),
 }
 
@@ -513,7 +540,8 @@ MLC_VENUES = {
         "church_street_park", "Church Street Park", "Morrisville NC", "USA", "MLC",
         avg_first_innings=154, avg_low=139, avg_high=169,
         pitch_type="Variable", dew_factor="MEDIUM", swing_risk="NONE",
-        notes="Lowest-scoring MLC venue. Humid NC conditions.",
+        chase_win_pct=0.71,  # cricsheet backtest: chase-dominant (71% chase wins)
+        notes="Lowest-scoring MLC venue. Chase-dominant — 71% chase wins despite humid NC conditions.",
     ),
     "central_broward": Venue(
         "central_broward", "Central Broward Regional Park", "Fort Lauderdale FL", "USA", "MLC",
@@ -525,7 +553,8 @@ MLC_VENUES = {
         "oakland_coliseum", "Oakland Coliseum", "Oakland CA", "USA", "MLC",
         avg_first_innings=194, avg_low=179, avg_high=209,
         pitch_type="Flat", dew_factor="LOW", swing_risk="NONE",
-        notes="Highest-scoring MLC venue. Fast outfield.",
+        chase_win_pct=0.33,  # cricsheet backtest: bat-first dominant (only 33% chase wins)
+        notes="Highest-scoring MLC venue. Fast outfield but bat-first dominant — only 33% chase wins.",
     ),
 }
 
