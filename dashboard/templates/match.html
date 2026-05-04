@@ -506,18 +506,36 @@ document.title = _matchTitle ? _matchTitle + ' — Dolly' : 'Match Analysis — 
 
 // ── Fetch + render ────────────────────────────────────────────────────────
 let _lastMid = null;
+let _lastGoodTime = null;
+let _errCount = 0;
+
+async function _fetchWithTimeout(url, ms = 8000) {
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, { signal: ctrl.signal });
+  } finally {
+    clearTimeout(tid);
+  }
+}
 
 async function loadMatch() {
   try {
-    const r = await fetch('/api/match-data?title=' + encodeURIComponent(_matchTitle));
+    const r = await _fetchWithTimeout('/api/match-data?title=' + encodeURIComponent(_matchTitle));
     if (!r.ok) { showError('Match not found'); return; }
     const m = await r.json();
     document.getElementById('loading').style.display = 'none';
     document.getElementById('main').style.display    = 'grid';
     renderAll(m);
-    document.getElementById('rb-text').textContent = 'Live · ' + new Date().toLocaleTimeString();
+    _lastGoodTime = new Date();
+    _errCount = 0;
+    document.getElementById('rb-text').textContent = 'Live · ' + _lastGoodTime.toLocaleTimeString();
   } catch(e) {
-    document.getElementById('rb-text').textContent = 'error · retry…';
+    _errCount++;
+    const ago = _lastGoodTime ? Math.round((Date.now() - _lastGoodTime) / 1000) + 's ago' : 'unknown';
+    document.getElementById('rb-text').textContent = `retry ${_errCount} · last ok ${ago}`;
+    // Fast retry on first 3 errors, then fall back to normal 3s poll
+    if (_errCount <= 3) setTimeout(loadMatch, 1500);
   }
 }
 
