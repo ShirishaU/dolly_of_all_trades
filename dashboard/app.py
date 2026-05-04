@@ -421,6 +421,32 @@ def api_refresh_match(match_id):
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+@app.route("/api/accuracy")
+@login_required
+def api_accuracy():
+    """Return model accuracy stats from logged outcomes."""
+    try:
+        if not _OUTCOMES_FILE.exists():
+            return jsonify({"total": 0, "correct": 0, "accuracy": None, "records": []})
+        records = json.loads(_OUTCOMES_FILE.read_text())
+        total   = len(records)
+        correct = sum(1 for r in records if r.get("correct"))
+        # High-confidence only (prob >= 0.62)
+        hi = [r for r in records if r.get("locked_prob", 0) >= 0.62]
+        hi_correct = sum(1 for r in hi if r.get("correct"))
+        return jsonify({
+            "total":           total,
+            "correct":         correct,
+            "accuracy":        round(correct / total, 3) if total else None,
+            "hi_conf_total":   len(hi),
+            "hi_conf_correct": hi_correct,
+            "hi_conf_accuracy": round(hi_correct / len(hi), 3) if hi else None,
+            "records":         list(reversed(records)),  # newest first
+        })
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 @app.route("/api/match-data")
 @login_required
 def api_match_data():
@@ -503,6 +529,56 @@ def _save_locked_predictions():
 
 # Load on import
 _load_locked_predictions()
+
+# ── Outcome logging ────────────────────────────────────────────────────────
+_OUTCOMES_FILE = Path(__file__).parent.parent / "database" / "outcomes.json"
+_logged_outcomes: set = set()   # match_ids already logged this session
+
+
+def _load_logged_outcomes():
+    global _logged_outcomes
+    try:
+        if _OUTCOMES_FILE.exists():
+            data = json.loads(_OUTCOMES_FILE.read_text())
+            _logged_outcomes = {str(r["match_id"]) for r in data}
+    except Exception:
+        pass
+
+
+def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float,
+                 winner: str, result_text: str):
+    """Record whether the locked prediction was correct. Runs once per match."""
+    mid = str(match_id)
+    if mid in _logged_outcomes:
+        return
+    # Fuzzy match winner against locked_team
+    locked_lo = locked_team.lower()
+    winner_lo  = winner.lower()
+    words = [w for w in locked_lo.split() if len(w) >= 3]
+    correct = any(w in winner_lo for w in words) if words else (locked_lo == winner_lo)
+
+    record = {
+        "match_id":    mid,
+        "title":       title,
+        "locked_team": locked_team,
+        "locked_prob": round(locked_prob, 3),
+        "winner":      winner,
+        "correct":     correct,
+        "result":      result_text,
+        "logged_at":   datetime.utcnow().isoformat(),
+    }
+    try:
+        existing = []
+        if _OUTCOMES_FILE.exists():
+            existing = json.loads(_OUTCOMES_FILE.read_text())
+        existing.append(record)
+        _OUTCOMES_FILE.write_text(json.dumps(existing, indent=2))
+        _logged_outcomes.add(mid)
+    except Exception:
+        pass
+
+
+_load_logged_outcomes()
 
 # ── Model conviction — computed ONCE pre-match, never changes ──────────────
 # Structural pick based on venue + team strength + both toss scenarios averaged.
@@ -1495,6 +1571,26 @@ def _attach_projection(m: dict) -> dict:
         locked_team = (lock or {}).get("team", batting_team)
         # locked_prob = the probability we had when we first called this team — NEVER changes
         locked_prob = (lock or {}).get("prob", 0.5)
+
+        # ── Outcome logging — runs once when match ends ────────────────────
+        if m.get("matchEnded") and lock:
+            _winner = m.get("winner", "")
+            _result_txt = m.get("result", "") or m.get("update", "")
+            if not _winner:
+                # Extract winner from result text e.g. "Mumbai Indians won by 5 wkts"
+                import re as _re
+                _wm = _re.match(r'^(.+?)\s+won\b', _result_txt or "", _re.IGNORECASE)
+                if _wm:
+                    _winner = _wm.group(1).strip()
+            if _winner:
+                _log_outcome(
+                    match_id=match_id,
+                    title=m.get("title", m.get("name", "")),
+                    locked_team=locked_team,
+                    locked_prob=locked_prob,
+                    winner=_winner,
+                    result_text=_result_txt,
+                )
 
         # current_prob = live probability for the locked team (updates each tick)
         # used for monitoring trend and comeback analysis, NOT for changing the call
