@@ -685,6 +685,9 @@ function renderWinProb(m) {
 
     f1.style.width = t1Won ? '100%' : '0%';
     f2.style.width = t1Won ? '0%'   : '100%';
+    // Winner's fill should always be green regardless of which side they're on
+    f1.className = t1Won  ? 'wp-fill-g' : 'wp-fill-r';
+    f2.className = !t1Won ? 'wp-fill-g' : 'wp-fill-r';
     p1El.className = 'wp-pct ' + (t1Won ? 'green' : 'muted');
     p2El.className = 'wp-pct ' + (!t1Won ? 'green' : 'muted');
     p1El.textContent = t1Won ? 'WON' : 'LOST';
