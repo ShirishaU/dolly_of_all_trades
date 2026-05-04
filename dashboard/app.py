@@ -1568,6 +1568,24 @@ def _attach_projection(m: dict) -> dict:
             _locked_predictions[match_id] = lock
             _save_locked_predictions()
 
+        elif lock_is_pretoss and toss_known and is_2nd and not (lock or {}).get("manual"):
+            # Edge case: dashboard missed innings 1 entirely — came online in innings 2
+            # with a stale pre-toss lock (wrong team, 50% prob). We can't re-lock using
+            # live win prob (chase progress) but we CAN use the model conviction which
+            # was computed pre-match from both toss scenarios — it's safe and stable.
+            conviction = _model_convictions.get(match_id, {})
+            if conviction.get("team"):
+                lock = {
+                    "team":              conviction["team"],
+                    "prob":              round(conviction["prob"], 3),
+                    "locked_at_over":    0.0,
+                    "locked_at_innings": 1,
+                    "toss_known":        True,
+                    "from_conviction":   True,
+                }
+                _locked_predictions[match_id] = lock
+                _save_locked_predictions()
+
         locked_team = (lock or {}).get("team", batting_team)
         # locked_prob = the probability we had when we first called this team — NEVER changes
         locked_prob = (lock or {}).get("prob", 0.5)
