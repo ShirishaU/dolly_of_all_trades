@@ -596,7 +596,7 @@ function _matchResult(m) {
   // Also block if no live data at all and no toss yet — match clearly hasn't started.
   if (!hasLiveData && !sc.toss_winner && !m.liveScore) return '';
   // Only use dedicated result fields — not overview/status which can be "Preview"
-  const candidates = [m.winner ? (m.winner + ' won') : '', m.result, sc.update]
+  const candidates = [m.winner ? (m.winner + ' won') : '', m.result, sc.update, m.status]
     .filter(Boolean);
   for (const txt of candidates) {
     const lo = txt.toLowerCase();

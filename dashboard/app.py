@@ -1139,6 +1139,17 @@ def _attach_live_score(m: dict) -> dict:
         if d.get("winner"):
             m["winner"] = d["winner"]
 
+        # If winner still empty but match ended, extract from status text
+        # e.g. "Mumbai Indians won by 6 wkts" → winner = "Mumbai Indians"
+        if not m.get("winner") and m.get("matchEnded"):
+            import re as _re2
+            _status = m.get("status", "") or d.get("update", "") or d.get("result", "")
+            _wm = _re2.match(r'^(.+?)\s+won\b', _status, _re2.IGNORECASE)
+            if _wm:
+                m["winner"] = _wm.group(1).strip()
+            if not m.get("result") and _status:
+                m["result"] = _status
+
         # Batters
         b1 = d.get("batter1", {})
         b2 = d.get("batter2", {})
