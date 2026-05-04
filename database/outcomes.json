@@ -8,5 +8,25 @@
     "correct": true,
     "result": "Mumbai Indians won by 6 wkts",
     "logged_at": "2026-05-04T19:30:00"
+  },
+  {
+    "match_id": "149392",
+    "title": "Peshawar Zalmi vs Hyderabad Kingsmen",
+    "locked_team": "Peshawar Zalmi",
+    "locked_prob": 0.683,
+    "winner": "Peshawar Zalmi",
+    "correct": true,
+    "result": "Peshawar Zalmi won by 5 wkts",
+    "logged_at": "2026-05-05T08:00:00"
+  },
+  {
+    "match_id": "151998",
+    "title": "Sunrisers Hyderabad vs Kolkata Knight Riders",
+    "locked_team": "Kolkata Knight Riders",
+    "locked_prob": 0.318,
+    "winner": "Kolkata Knight Riders",
+    "correct": true,
+    "result": "Kolkata Knight Riders won by 7 wkts",
+    "logged_at": "2026-05-05T08:00:00"
   }
 ]
