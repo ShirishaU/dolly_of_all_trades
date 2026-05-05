@@ -878,9 +878,11 @@ function _renderWinReasons(proj, m) {
   };
 
   // Pull win-prob adjustments (those with a % value)
+  // Use the LAST % in the string — H2H notes contain a raw win-rate % first, adj % last
   for (const a of adjs) {
-    const pctMatch = a.match(/([+-]?\d+)%/);
-    if (!pctMatch) continue;
+    const allPcts = [...a.matchAll(/([+-]?\d+)%/g)];
+    if (!allPcts.length) continue;
+    const pctMatch = allPcts[allPcts.length - 1];
     const pct = parseInt(pctMatch[1], 10);
     const lo  = a.toLowerCase();
     let icon  = '•';
