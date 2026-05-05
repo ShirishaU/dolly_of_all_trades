@@ -348,19 +348,36 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     )
     if innings_done and match.current_score > 0:
         venue: Venue | None = get_venue(match.venue_key)
-        venue_avg = venue.effective_avg() if venue else 175
+        venue_avg_raw = venue.effective_avg() if venue else 175
+        # Apply format multiplier so THE_HUNDRED (100-ball) scores compare to the right baseline
+        _fmt_mult = FORMAT_MULTIPLIER.get(match.league, 1.0)
+        venue_avg = venue_avg_raw * _fmt_mult
         actual = match.current_score
         target = actual + 1
-        # Chase win prob: sigmoid centred on venue avg (steeper — we know exact target)
+        # Chase win prob: sigmoid centred on format-adjusted venue avg
         ratio = target / venue_avg if venue_avg > 0 else 1.0
         chase_win_p = 1.0 / (1.0 + math.exp(-8.0 * (1.0 - ratio)))
         # Blend with venue historical chase rate (40/60)
         venue_base = venue.chase_win_pct if venue else 0.50
         chase_win_blended = 0.60 * chase_win_p + 0.40 * venue_base
         batting_team_win = max(0.05, min(0.95, 1.0 - chase_win_blended))
+
+        # Apply H2H adjustment
+        try:
+            from models.h2h import get_h2h_adj
+            h2h_adj, h2h_note = get_h2h_adj(match.batting_team, match.bowling_team, match.league)
+            if h2h_adj != 0.0:
+                batting_team_win = max(0.05, min(0.95, batting_team_win + h2h_adj))
+        except Exception:
+            h2h_note = ""
+
+        # Apply calibration shrinkage
+        batting_team_win = 0.80 * batting_team_win + 0.20 * 0.50
+        batting_team_win = max(0.05, min(0.95, batting_team_win))
+
         adj_note = (
             f"1st innings complete: {actual} all out. "
-            f"Chase of {target} vs venue avg {venue_avg} → "
+            f"Chase of {target} vs venue avg {venue_avg:.0f} → "
             f"GT chase win {chase_win_blended:.0%} → batting team {batting_team_win:.0%}"
         )
         venue_name = venue.name if venue else match.venue_key
@@ -720,9 +737,11 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         overs_left    = max(0.1, 20.0 - match.current_over)
         # Resource-weighted remaining run rate: fewer wickets → lower rate
         resource_factor   = wickets_left / 10.0
-        remaining_rr      = (venue_avg / 20.0) * resource_factor * 1.8
+        # Use format-adjusted venue avg so THE_HUNDRED (100-ball) scores compare correctly
+        venue_avg_fmt = venue_avg * fmt_mult
+        remaining_rr      = (venue_avg_fmt / 20.0) * resource_factor * 1.8
         projected_final   = match.current_score + remaining_rr * overs_left
-        score_ratio       = projected_final / venue_avg if venue_avg > 0 else 1.0
+        score_ratio       = projected_final / venue_avg_fmt if venue_avg_fmt > 0 else 1.0
         # Sigmoid centred at 1.0 — steeper than PP (k=5) since later in innings
         live_signal = 1.0 / (1.0 + math.exp(-5.0 * (score_ratio - 1.0)))
         # Weight grows from 0 at over 6 → 0.75 at over 18, caps at 0.75
@@ -730,7 +749,7 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         batting_win_prob  = live_weight * live_signal + (1.0 - live_weight) * batting_win_prob
         adjustments.append(
             f"Live pace (ov {match.current_over:.1f}, {match.current_score}/{match.current_wickets}w): "
-            f"proj {projected_final:.0f} vs avg {venue_avg:.0f} → "
+            f"proj {projected_final:.0f} vs avg {venue_avg_fmt:.0f} → "
             f"signal {live_signal:.0%} (wt {live_weight:.0%})"
         )
 
@@ -746,6 +765,12 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     except Exception:
         pass
 
+    batting_win_prob = max(0.05, min(0.95, batting_win_prob))
+
+    # ── Calibration shrinkage — correct severe overconfidence at extremes ──
+    # Backtest shows model predictions <40% / >60% are strongly miscalibrated.
+    # Blend 80% raw + 20% baseline (0.5) to shrink extremes toward reality.
+    batting_win_prob = 0.80 * batting_win_prob + 0.20 * 0.50
     batting_win_prob = max(0.05, min(0.95, batting_win_prob))
 
     # ── Build structured context for UI analysis panel ────────────────────
