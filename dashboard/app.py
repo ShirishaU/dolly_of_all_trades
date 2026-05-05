@@ -580,6 +580,104 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
 
 _load_logged_outcomes()
 
+# ── Self-learning: append completed match data to historical dataset ───────
+_HIST_FILE    = Path(__file__).parent.parent / "database" / "historical_matches.json"
+_recorded_matches: set = set()   # match_ids already appended this session
+
+
+def _load_recorded_matches():
+    global _recorded_matches
+    try:
+        if _HIST_FILE.exists():
+            data = json.loads(_HIST_FILE.read_text())
+            _recorded_matches = {str(m["match_id"]) for m in data.get("matches", [])}
+    except Exception:
+        pass
+
+
+def _record_completed_match(match_id: str, m: dict):
+    """
+    Append a completed match to historical_matches.json so the H2H model
+    grows automatically. Runs once per match when matchEnded=True and both
+    innings scores are known.
+    """
+    mid = str(match_id)
+    if mid in _recorded_matches:
+        return
+
+    # Extract innings scores from scorecard inline or innings array
+    innings = m.get("innings") or m.get("scorecard_inline", {}).get("innings", [])
+    sc = m.get("scorecard", {})
+
+    # Try to get both innings scores
+    first_score = second_score = 0
+    if innings and len(innings) >= 2:
+        try:
+            first_score  = int(str(innings[0].get("score", 0)).split("/")[0])
+            second_score = int(str(innings[1].get("score", 0)).split("/")[0])
+        except Exception:
+            pass
+
+    # Fallback: parse from liveScore string "LSG: 228/5 | MI: 229/4"
+    if not first_score or not second_score:
+        import re as _re
+        ls = m.get("liveScore", "") or sc.get("live_score", "")
+        scores = _re.findall(r'(\d{2,3})/\d', ls)
+        if len(scores) >= 2:
+            first_score, second_score = int(scores[0]), int(scores[1])
+
+    if not first_score or not second_score:
+        return
+
+    batting_team = m.get("batting_team") or m.get("battingFirst", "")
+    bowling_team = m.get("bowling_team", "")
+    venue_key    = m.get("venue_detected") or m.get("venue_key", "")
+    league       = m.get("league_detected") or m.get("league", "")
+
+    if not batting_team or not bowling_team or not venue_key or not league:
+        return
+
+    record = {
+        "match_id":      mid,
+        "date":          datetime.utcnow().strftime("%Y-%m-%d"),
+        "league":        league,
+        "venue_key":     venue_key,
+        "venue_name":    m.get("venue", venue_key),
+        "batting_team":  batting_team,
+        "bowling_team":  bowling_team,
+        "first_innings": first_score,
+        "wickets":       sc.get("wickets", 0),
+        "second_innings": second_score,
+        "is_night_game": True,
+        "event_name":    m.get("seriesName", league),
+        "pp_runs":       m.get("pp_runs", 0),
+        "pp_wickets":    m.get("pp_wickets", 0),
+        "middle_runs":   m.get("mid_runs", 0),
+        "middle_wickets": m.get("mid_wickets", 0),
+        "death_runs":    0,
+        "death_wickets": 0,
+    }
+
+    try:
+        data = {"generated": "", "years": 3, "total": 0, "leagues": [], "matches": []}
+        if _HIST_FILE.exists():
+            data = json.loads(_HIST_FILE.read_text())
+        data["matches"].append(record)
+        data["total"] = len(data["matches"])
+        _HIST_FILE.write_text(json.dumps(data))
+        _recorded_matches.add(mid)
+        # Reload H2H model so it picks up the new match immediately
+        try:
+            from models.h2h import _load
+            _load()
+        except Exception:
+            pass
+    except Exception:
+        pass
+
+
+_load_recorded_matches()
+
 # ── Model conviction — computed ONCE pre-match, never changes ──────────────
 # Structural pick based on venue + team strength + both toss scenarios averaged.
 # match_id → {"team": str, "prob": float, "strength": str, "reasons": list,
@@ -1601,12 +1699,11 @@ def _attach_projection(m: dict) -> dict:
         # locked_prob = the probability we had when we first called this team — NEVER changes
         locked_prob = (lock or {}).get("prob", 0.5)
 
-        # ── Outcome logging — runs once when match ends ────────────────────
+        # ── Outcome logging + self-learning — runs once when match ends ───
         if m.get("matchEnded") and lock:
             _winner = m.get("winner", "")
             _result_txt = m.get("result", "") or m.get("update", "")
             if not _winner:
-                # Extract winner from result text e.g. "Mumbai Indians won by 5 wkts"
                 import re as _re
                 _wm = _re.match(r'^(.+?)\s+won\b', _result_txt or "", _re.IGNORECASE)
                 if _wm:
@@ -1620,6 +1717,8 @@ def _attach_projection(m: dict) -> dict:
                     winner=_winner,
                     result_text=_result_txt,
                 )
+            # Always attempt to record match data for self-learning (independent of winner)
+            _record_completed_match(match_id, m)
 
         # current_prob = live probability for the locked team (updates each tick)
         # used for monitoring trend and comeback analysis, NOT for changing the call
