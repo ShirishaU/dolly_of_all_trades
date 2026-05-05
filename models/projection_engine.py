@@ -369,7 +369,16 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
             if h2h_adj != 0.0:
                 batting_team_win = max(0.05, min(0.95, batting_team_win + h2h_adj))
         except Exception:
-            h2h_note = ""
+            pass
+
+        # Apply recent form adjustment
+        try:
+            from models.recent_form import get_form_adj
+            form_adj, form_note = get_form_adj(match.batting_team, match.bowling_team, match.league)
+            if form_adj != 0.0:
+                batting_team_win = max(0.05, min(0.95, batting_team_win + form_adj))
+        except Exception:
+            pass
 
         # Apply calibration shrinkage
         batting_team_win = 0.80 * batting_team_win + 0.20 * 0.50
@@ -762,6 +771,18 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         if h2h_adj != 0.0:
             batting_win_prob += h2h_adj
             adjustments.append(h2h_note)
+    except Exception:
+        pass
+
+    # ── Step Form — recent form win-rate adjustment ───────────────────────
+    try:
+        from models.recent_form import get_form_adj
+        form_adj, form_note = get_form_adj(
+            match.batting_team, match.bowling_team, match.league
+        )
+        if form_adj != 0.0:
+            batting_win_prob += form_adj
+            adjustments.append(form_note)
     except Exception:
         pass
 
