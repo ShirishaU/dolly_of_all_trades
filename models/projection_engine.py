@@ -734,6 +734,18 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
             f"signal {live_signal:.0%} (wt {live_weight:.0%})"
         )
 
+    # ── Step H2H — head-to-head historical win rate adjustment ───────────
+    try:
+        from models.h2h import get_h2h_adj
+        h2h_adj, h2h_note = get_h2h_adj(
+            match.batting_team, match.bowling_team, match.league
+        )
+        if h2h_adj != 0.0:
+            batting_win_prob += h2h_adj
+            adjustments.append(h2h_note)
+    except Exception:
+        pass
+
     batting_win_prob = max(0.05, min(0.95, batting_win_prob))
 
     # ── Build structured context for UI analysis panel ────────────────────
