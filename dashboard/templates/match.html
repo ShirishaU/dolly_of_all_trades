@@ -542,6 +542,7 @@ async function loadMatch() {
 async function forceRefresh() {
   try {
     const r = await fetch('/api/match-data?title=' + encodeURIComponent(_matchTitle));
+    if (!r.ok) { loadMatch(); return; }
     const m = await r.json();
     const matchId = m.id || m.matchId || '';
     if (matchId) {
@@ -555,6 +556,7 @@ async function switchCall(team) {
   // Override locked prediction to a different team — stays locked until match ends
   try {
     const r  = await fetch('/api/match-data?title=' + encodeURIComponent(_matchTitle));
+    if (!r.ok) { alert('Could not fetch match data — try again'); return; }
     const m  = await r.json();
     const matchId = m.id || m.matchId || '';
     if (!matchId) return;
@@ -1367,6 +1369,7 @@ let _lbStatus = {};
 async function _fetchLBStatus() {
   try {
     const r = await fetch('/api/lotus7-status');
+    if (!r.ok) return;
     _lbStatus = await r.json();
   } catch(_) {}
 }
