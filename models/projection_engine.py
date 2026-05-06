@@ -738,27 +738,30 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
             )
 
     # ── Mid-innings live score signal (overs 6–20, 1st innings) ──────────
-    # Once we know actual runs scored and wickets fallen past the PP,
-    # project the likely final total using resources remaining and compare
-    # to venue average. Replaces PP signal weight as innings progresses.
+    # Compare actual score vs expected score at this point of the innings.
+    # A team scoring below par gets a lower signal; above par gets higher.
+    # Using current vs expected (not forward projection) gives a more
+    # responsive and accurate mid-innings read.
     if match.current_over > 6.0 and match.current_score > 0 and venue:
-        wickets_left  = max(1, 10 - match.current_wickets)
-        overs_left    = max(0.1, 20.0 - match.current_over)
-        # Resource-weighted remaining run rate: fewer wickets → lower rate
-        resource_factor   = wickets_left / 10.0
         # Use format-adjusted venue avg so THE_HUNDRED (100-ball) scores compare correctly
         venue_avg_fmt = venue_avg * fmt_mult
-        remaining_rr      = (venue_avg_fmt / 20.0) * resource_factor * 1.8
-        projected_final   = match.current_score + remaining_rr * overs_left
-        score_ratio       = projected_final / venue_avg_fmt if venue_avg_fmt > 0 else 1.0
-        # Sigmoid centred at 1.0 — steeper than PP (k=5) since later in innings
-        live_signal = 1.0 / (1.0 + math.exp(-5.0 * (score_ratio - 1.0)))
-        # Weight grows from 0 at over 6 → 0.75 at over 18, caps at 0.75
-        live_weight = min(0.75, ((match.current_over - 6.0) / 12.0) * 0.75)
+        # Expected score at this over: proportional to how far through the innings
+        # Weighted toward front-loaded scoring (PP phase typically ~30% of total)
+        innings_progress = match.current_over / 20.0
+        expected_now = venue_avg_fmt * innings_progress
+        score_ratio  = match.current_score / expected_now if expected_now > 0 else 1.0
+        # Wicket penalty: each wicket above 2 at this stage reduces batting signal
+        wkt_adj = max(0, match.current_wickets - 2) * 0.035
+        # Sigmoid centred at 1.0 — k=5 gives meaningful swing without cliff
+        live_signal = max(0.05, min(0.95,
+            1.0 / (1.0 + math.exp(-5.0 * (score_ratio - 1.0))) - wkt_adj
+        ))
+        # Weight grows from 0 at over 6 → 0.75 at over 16, capped at 0.75
+        live_weight = min(0.75, ((match.current_over - 6.0) / 10.0) * 0.75)
         batting_win_prob  = live_weight * live_signal + (1.0 - live_weight) * batting_win_prob
         adjustments.append(
             f"Live pace (ov {match.current_over:.1f}, {match.current_score}/{match.current_wickets}w): "
-            f"proj {projected_final:.0f} vs avg {venue_avg_fmt:.0f} → "
+            f"actual {match.current_score} vs expected {expected_now:.0f} → "
             f"signal {live_signal:.0%} (wt {live_weight:.0%})"
         )
 
@@ -789,9 +792,12 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     batting_win_prob = max(0.05, min(0.95, batting_win_prob))
 
     # ── Calibration shrinkage — correct severe overconfidence at extremes ──
-    # Backtest shows model predictions <40% / >60% are strongly miscalibrated.
-    # Blend 80% raw + 20% baseline (0.5) to shrink extremes toward reality.
-    batting_win_prob = 0.80 * batting_win_prob + 0.20 * 0.50
+    # Calibration: blend raw probability toward 50% baseline.
+    # Pre-match (no live data): strong shrinkage to correct overconfidence.
+    # Live match (past PP): lighter shrinkage so live signal has real effect.
+    is_live = match.current_over > 6.0 and match.current_score > 0
+    shrink = 0.10 if is_live else 0.20   # 10% vs 20% baseline blend
+    batting_win_prob = (1 - shrink) * batting_win_prob + shrink * 0.50
     batting_win_prob = max(0.05, min(0.95, batting_win_prob))
 
     # ── Build structured context for UI analysis panel ────────────────────
