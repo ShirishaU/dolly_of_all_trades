@@ -1515,12 +1515,24 @@ function renderExchangeOdds(m) {
     return;
   }
 
-  const batPct   = Math.round(winProb * 100);
+  // Pre-toss: win_prob is only the bat-first scenario.
+  // Use current_prob (avg of both scenarios) for the fair odds table so it
+  // matches the WIN PROBABILITY bar above.
+  let winProbDisplay = winProb;
+  if (!proj.toss_known && proj.current_prob != null) {
+    const lockedTeam = (proj.locked_team || '').toLowerCase();
+    const batTeamLo  = (batTeam || '').toLowerCase();
+    const lockedIsBat = lockedTeam.split(' ').some(w => w.length > 3 && batTeamLo.includes(w))
+                     || batTeamLo.split(' ').some(w => w.length > 3 && lockedTeam.includes(w));
+    winProbDisplay = lockedIsBat ? proj.current_prob : (1.0 - proj.current_prob);
+  }
+
+  const batPct   = Math.round(winProbDisplay * 100);
   const bowlPct  = 100 - batPct;
 
   // Fair decimal = 1 / probability (no margin)
-  const batFair  = winProb > 0 ? (1 / winProb).toFixed(2) : '—';
-  const bowlFair = (1 - winProb) > 0 ? (1 / (1 - winProb)).toFixed(2) : '—';
+  const batFair  = winProbDisplay > 0 ? (1 / winProbDisplay).toFixed(2) : '—';
+  const bowlFair = (1 - winProbDisplay) > 0 ? (1 / (1 - winProbDisplay)).toFixed(2) : '—';
 
   // Confidence label
   const conf = batPct >= 70 ? {txt:'Strong favourite', col:'var(--green)'}
