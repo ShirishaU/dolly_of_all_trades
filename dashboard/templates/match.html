@@ -1515,16 +1515,14 @@ function renderExchangeOdds(m) {
     return;
   }
 
-  // Pre-toss: win_prob is only the bat-first scenario.
-  // Use current_prob (avg of both scenarios) for the fair odds table so it
-  // matches the WIN PROBABILITY bar above.
+  // Pre-toss: win_prob is only the bat-first scenario (team_a bats).
+  // Use the same average-of-both-scenarios the WIN PROBABILITY bar uses,
+  // so both sections show consistent numbers.
   let winProbDisplay = winProb;
-  if (!proj.toss_known && proj.current_prob != null) {
-    const lockedTeam = (proj.locked_team || '').toLowerCase();
-    const batTeamLo  = (batTeam || '').toLowerCase();
-    const lockedIsBat = lockedTeam.split(' ').some(w => w.length > 3 && batTeamLo.includes(w))
-                     || batTeamLo.split(' ').some(w => w.length > 3 && lockedTeam.includes(w));
-    winProbDisplay = lockedIsBat ? proj.current_prob : (1.0 - proj.current_prob);
+  if (!proj.toss_known && proj.pre_toss) {
+    const pt = proj.pre_toss;
+    // team_a = batTeam by default in pre-toss; avgA = team_a avg win prob
+    winProbDisplay = (pt.if_a_bats_win + pt.if_b_bats_win) / 2;
   }
 
   const batPct   = Math.round(winProbDisplay * 100);
