@@ -48,13 +48,25 @@ def login_required(f):
     return decorated
 
 
+_LIVE_COMM_STATES = {
+    "toss", "in progress", "innings break",
+    "rain delay", "rain stop", "rain interruption",
+    "delayed", "interrupted", "bad light", "drinks", "lunch", "tea",
+}
+
 def _is_live_match(m: dict) -> bool:
     """True if the match is currently in progress (handles stale API states)."""
     if m.get("matchEnded"):
         return False
     _comm = (m.get("comm_state") or "").lower()
+    _update = (m.get("update") or m.get("status") or "").lower()
     return (
-        _comm in ("toss", "in progress", "innings break")
+        _comm in _LIVE_COMM_STATES
+        or "rain" in _comm
+        or "rain" in _update
+        or "stops play" in _update
+        or "play suspended" in _update
+        or "delayed" in _update
         or m.get("ms") == "live"
         or m.get("matchStarted")
         or m.get("isLive")
@@ -1244,12 +1256,18 @@ def _attach_cricbuzz_scraper_meta(m: dict) -> dict:
     m["league_detected"] = league
     # Determine live status: comm_state is authoritative when present
     _comm_state_lo = (m.get("comm_state") or "").lower()
+    _update_lo     = (m.get("update") or m.get("status") or "").lower()
     _is_live = (
-        _comm_state_lo in ("toss", "in progress", "innings break")  # Cricbuzz comm API
-        or m.get("ms") == "live"                      # already flagged live
+        _comm_state_lo in _LIVE_COMM_STATES         # Cricbuzz comm API
+        or "rain" in _comm_state_lo                 # rain delay variants
+        or "rain" in _update_lo                     # "Rain stops play" in status
+        or "stops play" in _update_lo
+        or "play suspended" in _update_lo
+        or "delayed" in _update_lo
+        or m.get("ms") == "live"                    # already flagged live
         or (m.get("matchStarted") and not m.get("matchEnded"))
-        or m.get("isLive")                            # scard confirmed live
-        or bool(m.get("liveScore"))                   # has a score string
+        or m.get("isLive")                          # scard confirmed live
+        or bool(m.get("liveScore"))                 # has a score string
         or (m.get("overview", "") in ("in progress", "innings break"))
     )
     m["matchStarted"] = m.get("matchStarted") or _is_live
