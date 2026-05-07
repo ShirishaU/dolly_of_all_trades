@@ -554,7 +554,7 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
     # Fuzzy match winner against locked_team
     locked_lo = locked_team.lower()
     winner_lo  = winner.lower()
-    words = [w for w in locked_lo.split() if len(w) >= 3]
+    words = [w for w in locked_lo.split() if len(w) >= 2]
     correct = any(w in winner_lo for w in words) if words else (locked_lo == winner_lo)
 
     record = {
