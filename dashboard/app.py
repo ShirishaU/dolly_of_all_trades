@@ -580,6 +580,85 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
 
 _load_logged_outcomes()
 
+
+def _retroactive_outcome_log():
+    """
+    At startup, log any match where we have a conviction + scores in
+    historical_matches.json but no entry in outcomes.json yet.
+    Derives winner from first_innings vs second_innings when winner field is absent.
+    Covers matches the dashboard missed while offline.
+    """
+    try:
+        hist_path = Path(__file__).parent.parent / "database" / "historical_matches.json"
+        if not hist_path.exists():
+            return
+        hist_data    = json.loads(hist_path.read_text())
+        hist_matches = hist_data.get("matches", [])
+
+        # Build lookup: match_id → result info
+        id_to_result: dict = {}
+        for hm in hist_matches:
+            mid = str(hm.get("match_id") or hm.get("id") or "")
+            if not mid:
+                continue
+            winner = hm.get("winner", "")
+            result = hm.get("result", "") or hm.get("status", "")
+            bat    = hm.get("batting_team", "")
+            bowl   = hm.get("bowling_team", "")
+            s1     = hm.get("first_innings") or 0
+            s2     = hm.get("second_innings") or 0
+
+            # Derive winner from scores when not explicitly stored
+            if not winner and bat and bowl and s1 and s2:
+                winner = bat if s1 > s2 else bowl
+                result = result or (
+                    f"{bat} won by {s1 - s2} runs" if s1 > s2
+                    else f"{bowl} won by chasing {s1 + 1}/{s2}"
+                )
+
+            if winner:
+                id_to_result[mid] = {
+                    "winner": winner,
+                    "result": result,
+                    "title":  hm.get("title") or hm.get("name", ""),
+                }
+
+        for mid, conv in _model_convictions.items():
+            if mid in _logged_outcomes:
+                continue
+            hr = id_to_result.get(str(mid))
+            if not hr:
+                continue
+            winner = hr["winner"]
+            if not winner:
+                import re as _re2
+                wm = _re2.match(r'^(.+?)\s+won\b', hr["result"] or "", _re2.IGNORECASE)
+                if wm:
+                    winner = wm.group(1).strip()
+            if not winner:
+                continue
+            # Use saved lock if available, else conviction as the pre-match call
+            lock = _locked_predictions.get(str(mid), {})
+            locked_team = lock.get("team") or conv.get("team", "")
+            locked_prob = lock.get("prob") or conv.get("prob", 0.5)
+            if not locked_team:
+                continue
+            title = (hr["title"]
+                     or conv.get("team_a", "") + " vs " + conv.get("team_b", ""))
+            _log_outcome(
+                match_id=mid,
+                title=title,
+                locked_team=locked_team,
+                locked_prob=locked_prob,
+                winner=winner,
+                result_text=hr["result"],
+            )
+    except Exception:
+        pass
+
+
+_retroactive_outcome_log()
+
 # ── Self-learning: append completed match data to historical dataset ───────
 _HIST_FILE    = Path(__file__).parent.parent / "database" / "historical_matches.json"
 _recorded_matches: set = set()   # match_ids already appended this session
@@ -1700,7 +1779,12 @@ def _attach_projection(m: dict) -> dict:
         locked_prob = (lock or {}).get("prob", 0.5)
 
         # ── Outcome logging + self-learning — runs once when match ends ───
-        if m.get("matchEnded") and lock:
+        # Fall back to conviction when no lock was set (e.g. dashboard was offline during match)
+        _log_lock      = lock or {}
+        _conv_fallback = _model_convictions.get(match_id, {})
+        if not _log_lock and _conv_fallback.get("team"):
+            _log_lock = {"team": _conv_fallback["team"], "prob": _conv_fallback["prob"]}
+        if m.get("matchEnded") and _log_lock:
             _winner = m.get("winner", "")
             _result_txt = m.get("result", "") or m.get("update", "")
             if not _winner:
@@ -1712,8 +1796,8 @@ def _attach_projection(m: dict) -> dict:
                 _log_outcome(
                     match_id=match_id,
                     title=m.get("title", m.get("name", "")),
-                    locked_team=locked_team,
-                    locked_prob=locked_prob,
+                    locked_team=_log_lock.get("team", locked_team),
+                    locked_prob=_log_lock.get("prob", locked_prob),
                     winner=_winner,
                     result_text=_result_txt,
                 )
