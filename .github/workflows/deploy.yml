@@ -1,0 +1,47 @@
+name: Deploy to Elastic Beanstalk
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build deploy package
+        run: |
+          zip -r deploy.zip \
+            dashboard/ \
+            models/ \
+            data/ \
+            database/ \
+            .ebextensions/ \
+            application.py \
+            live_trader.py \
+            live_hedger.py \
+            main.py \
+            config.py \
+            entrypoint.sh \
+            start.sh \
+            Procfile \
+            apprunner.yaml \
+            README.md \
+            .env.example \
+            -x "database/cricsheet_cache/*" \
+            -x "*/__pycache__/*" \
+            -x "*.pyc" \
+            -x ".claude/*"
+
+      - name: Deploy to Elastic Beanstalk
+        uses: einaregilsson/beanstalk-deploy@v22
+        with:
+          aws_access_key: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws_secret_key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          application_name: ${{ secrets.EB_APP_NAME }}
+          environment_name: ${{ secrets.EB_ENV_NAME }}
+          region: eu-west-2
+          version_label: "deploy-${{ github.run_number }}-${{ github.sha }}"
+          deployment_package: deploy.zip
