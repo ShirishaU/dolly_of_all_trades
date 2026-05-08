@@ -1799,9 +1799,10 @@ def _attach_projection(m: dict) -> dict:
                 _locked_predictions[match_id] = lock
                 _save_locked_predictions()
 
-        locked_team = (lock or {}).get("team", batting_team)
-        # locked_prob = the probability we had when we first called this team — NEVER changes
-        locked_prob = (lock or {}).get("prob", 0.5)
+        # Fall back to conviction when no lock — never show batting_team as the "call"
+        _conv          = _model_convictions.get(match_id, {})
+        locked_team    = (lock or {}).get("team") or _conv.get("team") or batting_team
+        locked_prob    = (lock or {}).get("prob")  or _conv.get("prob")  or 0.5
 
         # ── Outcome logging + self-learning — runs once when match ends ───
         # Fall back to conviction when no lock was set (e.g. dashboard was offline during match)
@@ -1821,7 +1822,8 @@ def _attach_projection(m: dict) -> dict:
                 _rain = any(
                     kw in (m.get("update", "") or m.get("status", "") or
                            m.get("overview", "") or _result_txt or "").lower()
-                    for kw in ("rain", "d/l", "duckworth", "revised target", "stops play")
+                    for kw in ("rain", "d/l", "dls", "duckworth", "revised target",
+                               "stops play", "due to rain", "weather")
                 )
                 _log_outcome(
                     match_id=match_id,

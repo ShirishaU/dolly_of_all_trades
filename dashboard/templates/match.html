@@ -667,9 +667,11 @@ function renderWinProb(m) {
     wpR.innerHTML = `<div style="color:var(--green);font-size:13px;font-weight:700;padding:6px 0">${result}</div>`;
     f2.style.flex = 'none';
     const winnerName = m.winner || '';
-    const t1Won = winnerName
-      ? t1.toLowerCase().split(' ').some(w => w.length >= 2 && winnerName.toLowerCase().includes(w))
-      : t1.toLowerCase().split(' ').some(w => w.length >= 2 && result.toLowerCase().includes(w));
+    const _resultSrc = (winnerName || result).toLowerCase();
+    const _t1words   = t1.toLowerCase().split(' ').filter(w => w.length >= 2);
+    // Also check abbreviated names (first letters of each word, e.g. "LSG", "RCB")
+    const _t1abbr    = _t1words.map(w => w[0]).join('');
+    const t1Won = _t1words.some(w => _resultSrc.includes(w)) || _resultSrc.includes(_t1abbr);
 
     // Show locked call verdict
     const lockedTeam = proj.locked_team || '';
