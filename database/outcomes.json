@@ -28,5 +28,16 @@
     "correct": true,
     "result": "Kolkata Knight Riders won by 7 wkts",
     "logged_at": "2026-05-05T08:00:00"
+  },
+  {
+    "match_id": "152053",
+    "title": "Lucknow Super Giants vs Royal Challengers Bengaluru",
+    "locked_team": "Royal Challengers Bengaluru",
+    "locked_prob": 0.685,
+    "winner": "Lucknow Super Giants",
+    "correct": false,
+    "rain_affected": true,
+    "result": "Lucknow Super Giants won (rain affected)",
+    "logged_at": "2026-05-07T19:30:00"
   }
 ]

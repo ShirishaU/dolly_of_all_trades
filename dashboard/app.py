@@ -443,17 +443,23 @@ def api_accuracy():
         records = json.loads(_OUTCOMES_FILE.read_text())
         total   = len(records)
         correct = sum(1 for r in records if r.get("correct"))
+        # Rain-adjusted: exclude rain-affected matches from accuracy calc
+        clean   = [r for r in records if not r.get("rain_affected")]
+        clean_correct = sum(1 for r in clean if r.get("correct"))
         # High-confidence only (prob >= 0.62)
         hi = [r for r in records if r.get("locked_prob", 0) >= 0.62]
         hi_correct = sum(1 for r in hi if r.get("correct"))
         return jsonify({
-            "total":           total,
-            "correct":         correct,
-            "accuracy":        round(correct / total, 3) if total else None,
-            "hi_conf_total":   len(hi),
-            "hi_conf_correct": hi_correct,
-            "hi_conf_accuracy": round(hi_correct / len(hi), 3) if hi else None,
-            "records":         list(reversed(records)),  # newest first
+            "total":              total,
+            "correct":            correct,
+            "accuracy":           round(correct / total, 3) if total else None,
+            "rain_adjusted_total":   len(clean),
+            "rain_adjusted_correct": clean_correct,
+            "rain_adjusted_accuracy": round(clean_correct / len(clean), 3) if clean else None,
+            "hi_conf_total":      len(hi),
+            "hi_conf_correct":    hi_correct,
+            "hi_conf_accuracy":   round(hi_correct / len(hi), 3) if hi else None,
+            "records":            list(reversed(records)),  # newest first
         })
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -558,7 +564,7 @@ def _load_logged_outcomes():
 
 
 def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float,
-                 winner: str, result_text: str):
+                 winner: str, result_text: str, rain_affected: bool = False):
     """Record whether the locked prediction was correct. Runs once per match."""
     mid = str(match_id)
     if mid in _logged_outcomes:
@@ -570,14 +576,15 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
     correct = any(w in winner_lo for w in words) if words else (locked_lo == winner_lo)
 
     record = {
-        "match_id":    mid,
-        "title":       title,
-        "locked_team": locked_team,
-        "locked_prob": round(locked_prob, 3),
-        "winner":      winner,
-        "correct":     correct,
-        "result":      result_text,
-        "logged_at":   datetime.utcnow().isoformat(),
+        "match_id":      mid,
+        "title":         title,
+        "locked_team":   locked_team,
+        "locked_prob":   round(locked_prob, 3),
+        "winner":        winner,
+        "correct":       correct,
+        "rain_affected": rain_affected,
+        "result":        result_text,
+        "logged_at":     datetime.utcnow().isoformat(),
     }
     try:
         existing = []
@@ -1811,6 +1818,11 @@ def _attach_projection(m: dict) -> dict:
                 if _wm:
                     _winner = _wm.group(1).strip()
             if _winner:
+                _rain = any(
+                    kw in (m.get("update", "") or m.get("status", "") or
+                           m.get("overview", "") or _result_txt or "").lower()
+                    for kw in ("rain", "d/l", "duckworth", "revised target", "stops play")
+                )
                 _log_outcome(
                     match_id=match_id,
                     title=m.get("title", m.get("name", "")),
@@ -1818,6 +1830,7 @@ def _attach_projection(m: dict) -> dict:
                     locked_prob=_log_lock.get("prob", locked_prob),
                     winner=_winner,
                     result_text=_result_txt,
+                    rain_affected=_rain,
                 )
             # Always attempt to record match data for self-learning (independent of winner)
             _record_completed_match(match_id, m)
