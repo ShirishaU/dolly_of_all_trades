@@ -2625,7 +2625,7 @@ function _classifyMatch(m) {
   const commState = (m.comm_state || '').toLowerCase();
   const updateLo  = (m.update || m.update_text || '').toLowerCase();
   if (commState === 'toss' || commState === 'in progress' || commState === 'innings break') return 'live';
-  if ('rain' in commState || commState.includes('rain') || commState.includes('delay') ||
+  if (commState.includes('rain') || commState.includes('delay') ||
       commState.includes('interrupt') || updateLo.includes('rain') ||
       updateLo.includes('stops play') || updateLo.includes('suspended') ||
       updateLo.includes('delayed')) return 'live';
