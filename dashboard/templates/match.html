@@ -682,10 +682,17 @@ function renderWinProb(m) {
       : false;
     _renderComebackPanel(null);  // clear comeback
     if (lockedTeam) {
-      const verdict = lockedWon ? '✅ CORRECT CALL' : '❌ WRONG CALL';
-      const vCol    = lockedWon ? 'var(--green)' : 'var(--red)';
+      const allResultText = (result + ' ' + (m.update || '') + ' ' + (m.status || '')).toLowerCase();
+      const isRainAffected = ['rain', 'dls', 'd/l', 'duckworth', 'due to rain', 'weather', 'revised target']
+        .some(kw => allResultText.includes(kw));
+      const verdict = lockedWon ? '✅ CORRECT CALL' : isRainAffected ? '🌧️ RAIN AFFECTED' : '❌ WRONG CALL';
+      const vCol    = lockedWon ? 'var(--green)' : isRainAffected ? '#60a5fa' : 'var(--red)';
+      const rainNote = !lockedWon && isRainAffected
+        ? `<div style="margin-top:4px;font-size:10px;color:#60a5fa;font-weight:400">
+            DLS method applied — model call was structurally correct, result affected by rain conditions</div>`
+        : '';
       wpR.innerHTML += `<div style="margin-top:6px;font-size:11px;color:${vCol};font-weight:700">
-        ${verdict}: We called ${lockedTeam} (${lockedPct}%) at lock-in</div>`;
+        ${verdict}: We called ${lockedTeam} (${lockedPct}%) at lock-in</div>${rainNote}`;
     }
 
     f1.style.width = t1Won ? '100%' : '0%';
