@@ -1732,8 +1732,38 @@ function renderConviction(m) {
       </div>
       ${hedgeHtml}`;
   } else {
-    // ── PRE-TOSS: both scenario boxes + hedge guide ────────────────────────
+    // ── PRE-TOSS: entry timing banner + both scenario boxes + hedge guide ──
+    const fairOdds  = parseFloat(favOdds);
+    const lbOdds    = m.exchange?.team1_back > 1 ? m.exchange.team1_back
+                    : m.exchange?.team2_back > 1 ? m.exchange.team2_back : 0;
+    // Determine which exchange team matches conviction team
+    const t1 = (m.team1?.teamName || '').toLowerCase();
+    const convLo = cv.team.toLowerCase();
+    const convWords = convLo.split(' ').filter(w => w.length >= 3);
+    const convIsT1 = convWords.some(w => t1.includes(w));
+    const mktOdds = convIsT1
+      ? (m.exchange?.team1_back || 0)
+      : (m.exchange?.team2_back || 0);
+
+    const hasEdge   = mktOdds > 0 && mktOdds > fairOdds + 0.05;
+    const edge      = mktOdds > 0 ? Math.round(((1/fairOdds) - (1/mktOdds)) * 100) : 0;
+
+    const entryBanner = cv.strength !== 'SLIGHT' ? `
+      <div style="margin:10px 0 6px;padding:10px 12px;background:rgba(59,185,80,.08);border:1px solid rgba(59,185,80,.25);border-radius:8px">
+        <div style="font-size:10px;font-weight:700;color:#3fb950;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">⚡ BACK BEFORE TOSS</div>
+        <div style="font-size:11px;color:var(--text);line-height:1.7">
+          Model favours <b style="color:${strengthColor}">${cv.team}</b> in <b>both</b> toss scenarios —
+          odds typically shorten once toss is known.<br>
+          ${hasEdge
+            ? `Market at <b style="color:#3fb950">${mktOdds.toFixed(2)}</b> vs fair <b>${favOdds}</b>
+               → <b style="color:#3fb950">+${edge}% edge</b> · Back now before toss.`
+            : `Fair value ~<b>${favOdds}</b> · Enter if exchange offers <b>${(fairOdds + 0.08).toFixed(2)}+</b>.`
+          }
+        </div>
+      </div>` : '';
+
     body.innerHTML = `
+      ${entryBanner}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0">
         <div style="background:var(--bg);border-radius:6px;padding:8px;text-align:center;border:1px solid var(--border)">
           <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">If ${cv.team_a} bats</div>
