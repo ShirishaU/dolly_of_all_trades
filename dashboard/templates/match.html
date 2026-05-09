@@ -1836,7 +1836,6 @@ function renderSummary(m) {
   const favTeam    = conv.team || '';
   const favProb    = conv.prob ? Math.round(conv.prob * 100) : null;
   const strength   = conv.strength || '';
-  const fairOdds   = favProb ? (100 / favProb).toFixed(2) : null;
   const lockedTeam = proj.locked_team || '';
   const lockedProb = proj.locked_prob ? Math.round(proj.locked_prob * 100) : null;
   const projMid    = proj.mid;
@@ -1845,75 +1844,73 @@ function renderSummary(m) {
   const conf       = proj.confidence ? Math.round(proj.confidence * 100) : null;
   const tossKnown  = proj.toss_known;
   const isEnded    = m.matchEnded;
-  const isLive     = m.matchStarted && !isEnded;
-  const winProb    = proj.win_prob;
   const currentProb = proj.current_prob;
 
-  const ex         = m.exchange_odds || {};
-  const exBack     = ex.team1_back || ex.cricbuzz_team1_point;
+  const ex     = m.exchange_odds || {};
+  const exBack = ex.team1_back || ex.cricbuzz_team1_point;
 
-  const parts = (m.title || '').split(' vs ');
-  const t1    = parts[0]?.trim() || 'Team 1';
-  const t2    = parts[1]?.trim() || 'Team 2';
+  // ── Determine THE single call ────────────────────────────────────────────
+  // Priority: locked (post-toss live) > pre-match conviction > nothing
+  const callTeam = lockedTeam || favTeam || '';
+  const callProb = lockedTeam ? lockedProb : favProb;
+  const callOdds = callProb ? (100 / callProb).toFixed(2) : null;
+  const livePct  = currentProb ? Math.round(currentProb * 100) : callProb;
+  const trend    = lockedTeam && currentProb && Math.abs(livePct - lockedProb) >= 4
+    ? (livePct > lockedProb ? ` ▲ ${livePct}%` : ` ▼ ${livePct}%`) : '';
 
-  const lines = [];
-
-  // ── 1. Who to back ──────────────────────────────────────────────────────
+  // ── Render ───────────────────────────────────────────────────────────────
   if (isEnded) {
     const winner = m.winner || proj.winner || '';
-    const wasCorrect = lockedTeam && winner && winner.toLowerCase().split(' ').some(w => w.length > 3 && lockedTeam.toLowerCase().includes(w));
-    if (lockedTeam) {
-      lines.push(wasCorrect
-        ? `✅ Model called <strong>${lockedTeam}</strong> — correct result.`
-        : `❌ Model called <strong>${lockedTeam}</strong> — incorrect result${winner ? ' (' + winner + ' won)' : ''}.`);
-    } else {
-      lines.push(`Match complete.${winner ? ' Winner: <strong>' + winner + '</strong>.' : ''}`);
-    }
-  } else if (lockedTeam && lockedProb) {
-    const oddsLine = fairOdds ? ` — fair odds <strong>${fairOdds}</strong>` : '';
-    const livePct  = currentProb ? Math.round(currentProb * 100) : lockedProb;
-    const trend    = currentProb && Math.abs(livePct - lockedProb) >= 4
-      ? (livePct > lockedProb ? ` (now <strong style="color:var(--green)">${livePct}%</strong> ▲)` : ` (now <strong style="color:var(--red)">${livePct}%</strong> ▼)`)
-      : '';
-    lines.push(`🔒 Model's call: <strong>${lockedTeam}</strong> at <strong>${lockedProb}%</strong>${oddsLine}${trend}.`);
-    if (!tossKnown && favTeam) {
-      lines.push(`Toss not decided — model prefers <strong>${favTeam}</strong> in both toss scenarios.`);
-    }
-  } else if (favTeam && favProb) {
-    const icon = { STRONG: '🟢', MODERATE: '🟡', SLIGHT: '⚪' }[strength] || '⚪';
-    lines.push(`${icon} Model favours <strong>${favTeam}</strong> (${favProb}% · fair odds <strong>${fairOdds}</strong>) — <strong>${strength || 'SLIGHT'}</strong> conviction.`);
-    if (!tossKnown) lines.push(`Toss not decided — this holds in both scenarios.`);
+    const wasCorrect = callTeam && winner && winner.toLowerCase().split(' ').some(w => w.length > 3 && callTeam.toLowerCase().includes(w));
+    card.style.background = wasCorrect ? 'rgba(16,217,160,.08)' : 'rgba(244,63,94,.08)';
+    card.style.borderColor = wasCorrect ? 'rgba(16,217,160,.35)' : 'rgba(244,63,94,.35)';
+    el.innerHTML = wasCorrect
+      ? `<div style="font-size:22px;font-weight:900;color:var(--green);margin-bottom:6px">✅ CORRECT — ${callTeam}</div><div style="font-size:12px;color:var(--muted)">Model called it. ${winner} won.</div>`
+      : `<div style="font-size:22px;font-weight:900;color:var(--red);margin-bottom:6px">❌ WRONG — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">${winner ? winner + ' won.' : 'Result confirmed.'}</div>`;
+    card.style.display = 'block';
+    return;
   }
 
-  // ── 2. Exchange edge ────────────────────────────────────────────────────
-  if (exBack && fairOdds && !isEnded) {
-    const edge = ((exBack - parseFloat(fairOdds)) / exBack * 100).toFixed(0);
-    if (parseFloat(edge) >= 3) {
-      lines.push(`💰 Exchange showing <strong>${exBack}</strong> vs fair <strong>${fairOdds}</strong> — that's a <strong style="color:var(--green)">+${edge}% edge</strong>. Worth backing.`);
-    } else if (parseFloat(edge) < -3) {
-      lines.push(`⚠️ Exchange at <strong>${exBack}</strong> is shorter than fair <strong>${fairOdds}</strong> — no value right now.`);
-    }
-  }
+  if (!callTeam) { card.style.display = 'none'; return; }
 
-  // ── 3. Projection ───────────────────────────────────────────────────────
-  if (projMid && !isEnded) {
-    const confTxt = conf ? ` (${conf}% confidence)` : '';
-    lines.push(`📊 Innings projection: <strong>${projMid} runs</strong>${confTxt} — range ${projLow}–${projHigh}.`);
-  }
+  // Build the big call block
+  const isLocked = !!lockedTeam;
+  const edgeHtml = (() => {
+    if (!exBack || !callOdds) return '';
+    const edge = ((exBack - parseFloat(callOdds)) / exBack * 100).toFixed(0);
+    if (parseFloat(edge) >= 3)  return `<span style="color:var(--green);font-weight:700">Exchange ${exBack} vs fair ${callOdds} → +${edge}% edge ✓</span>`;
+    if (parseFloat(edge) < -3)  return `<span style="color:var(--red);font-weight:700">Exchange ${exBack} — shorter than fair ${callOdds}. No value.</span>`;
+    return `Exchange ${exBack} ≈ fair ${callOdds} — marginal.`;
+  })();
 
-  // ── 4. Action ───────────────────────────────────────────────────────────
-  if (!isEnded) {
-    if (strength === 'STRONG' && favTeam) {
-      lines.push(`💡 <strong>Back ${favTeam}</strong> before the toss — strong model edge, best odds available pre-match.`);
-    } else if (strength === 'MODERATE' && favTeam) {
-      lines.push(`💡 <strong>Back ${favTeam}</strong> if exchange odds are above <strong>${fairOdds}</strong>. Enter odds in "Match Winner" to confirm edge.`);
-    } else if (!lockedTeam) {
-      lines.push(`💡 Slight edge — enter exchange odds in the <strong>Match Winner</strong> section to check if there's value.`);
-    }
-  }
+  const projHtml = projMid
+    ? `📊 Target projection: <strong>${projMid}</strong> runs (${conf ? conf+'% conf · ' : ''}range ${projLow}–${projHigh})`
+    : '';
 
-  if (!lines.length) { card.style.display = 'none'; return; }
-  el.innerHTML = lines.join('<br>');
+  const tossLine = !tossKnown && favTeam
+    ? `<div style="font-size:11px;color:var(--muted);margin-top:4px">⏳ Toss pending — model holds this call in both scenarios</div>`
+    : '';
+
+  const trendHtml = trend
+    ? `<span style="font-size:13px;font-weight:700;color:${livePct > lockedProb ? 'var(--green)' : 'var(--red)'}">${trend}</span>`
+    : '';
+
+  card.style.background = 'rgba(16,217,160,.05)';
+  card.style.borderColor = 'rgba(16,217,160,.3)';
+
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+      <div style="font-size:28px;font-weight:900;color:var(--green);letter-spacing:-1px;font-family:var(--num-font)">
+        ${isLocked ? '🔒' : '📍'} BACK ${callTeam.toUpperCase()}
+      </div>
+      <div style="font-size:20px;font-weight:800;color:var(--green);font-family:var(--num-font)">${callProb}% ${trendHtml}</div>
+    </div>
+    <div style="font-size:11px;color:var(--muted);border-top:1px solid var(--border);padding-top:8px;display:flex;flex-direction:column;gap:4px">
+      ${edgeHtml ? `<div>${edgeHtml}</div>` : ''}
+      ${projHtml ? `<div style="color:var(--text)">${projHtml}</div>` : ''}
+      ${tossLine}
+    </div>`;
+
   card.style.display = 'block';
 }
 
