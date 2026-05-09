@@ -30,7 +30,7 @@ from flask import (Flask, render_template, Response, request,
 from dashboard.state import get as get_state
 from learning.trade_logger import get_trades, get_total_trade_count, get_all_completed_trades
 
-app = Flask(__name__, template_folder="templates")
+app = Flask(__name__, template_folder="templates", static_folder="static")
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dolly-dev-secret-change-in-prod")
 
 # ── Auth credentials — set these as env vars in AWS, never hardcode ────────

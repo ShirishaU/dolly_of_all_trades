@@ -2,8 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
 <title>Dolly of All Trades — Live Predictions</title>
+<!-- PWA -->
+<link rel="manifest" href="/static/manifest.json"/>
+<meta name="theme-color" content="#0d1117"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Dolly"/>
+<link rel="apple-touch-icon" href="/static/icon.svg"/>
+<link rel="icon" type="image/svg+xml" href="/static/icon.svg"/>
 <style>
   :root {
     --bg:       #0d1117;
@@ -701,103 +710,6 @@
     .stats-bar { grid-template-columns: repeat(4, 1fr); }
   }
 
-  @media (max-width: 768px) {
-    /* Header */
-    .header { padding: 10px 14px; flex-wrap: wrap; gap: 8px; position: relative; }
-    .header-left { flex-wrap: wrap; gap: 8px; }
-    .logo { font-size: 15px; }
-    .badge { display: none; }
-    .header-right { width: 100%; justify-content: space-between; font-size: 11px; gap: 10px; }
-    #clock { font-size: 12px; }
-
-    /* Stats bar: 2 columns */
-    .stats-bar { grid-template-columns: repeat(2, 1fr); }
-    .stat-value { font-size: 16px; }
-    .stat-label { font-size: 9px; }
-
-    /* Main layout: single column, no fixed height */
-    .main { grid-template-columns: 1fr; height: auto; }
-    .left-panel  { padding: 12px; gap: 12px; overflow-y: visible; }
-    .right-panel { padding: 12px; gap: 12px; overflow-y: visible; border-left: none; border-top: 1px solid var(--border); }
-
-    /* Match cards */
-    .match-card { padding: 12px; }
-    .match-title { font-size: 12px; }
-    .live-score  { font-size: 18px; }
-    .proj-mid    { font-size: 17px; }
-    .proj-low, .proj-high { font-size: 14px; }
-
-    /* All-matches rows: stack info */
-    .am-row {
-      grid-template-columns: 1fr auto;
-      grid-template-rows: auto auto;
-      gap: 6px;
-    }
-    .am-proj  { grid-column: 1 / -1; }
-    .am-status { display: none; }
-
-    /* Win probability */
-    .wp-team-left, .wp-team-right { width: 60px; }
-    .wp-tpct { font-size: 18px; }
-    .wp-tname { font-size: 10px; }
-
-    /* Modal: full screen */
-    .modal { width: 100%; max-width: 100%; border-radius: 0; max-height: 100vh; margin: 0; }
-    .modal-overlay { align-items: flex-end; }
-
-    /* Winner table: hide less important columns */
-    .wt-header, .wt-row { grid-template-columns: 2fr 70px 90px; }
-    .wt-header > *:nth-child(4),
-    .wt-header > *:nth-child(5),
-    .wt-row > *:nth-child(4),
-    .wt-row > *:nth-child(5) { display: none; }
-
-    /* Proj big numbers */
-    .proj-big .mid  { font-size: 32px; }
-    .proj-big .low, .proj-big .high { font-size: 22px; }
-
-    /* Conf block */
-    .conf-block { flex-wrap: wrap; }
-    .conf-item  { min-width: calc(50% - 6px); }
-
-    /* Bet zones */
-    .bet-zones { flex-direction: column; gap: 6px; }
-
-    /* Phase row */
-    .phase-row { gap: 3px; }
-    .phase-val { font-size: 13px; }
-
-    /* Hedge grid */
-    .hedge-grid { grid-template-columns: 100px 1fr; }
-
-    /* Signal rows */
-    .signal-row { grid-template-columns: auto 1fr; }
-    .signal-meta { display: none; }
-
-    /* Trades table: hide columns */
-    .trades-table th:nth-child(4),
-    .trades-table td:nth-child(4),
-    .trades-table th:nth-child(5),
-    .trades-table td:nth-child(5) { display: none; }
-
-    /* Filter bar */
-    .am-filter-bar { gap: 5px; }
-    .am-filter { font-size: 9px; padding: 3px 8px; }
-
-    /* Scrollbar hidden on mobile */
-    ::-webkit-scrollbar { width: 0; }
-  }
-
-  @media (max-width: 420px) {
-    .stats-bar { grid-template-columns: repeat(2, 1fr); }
-    .header-left > div:not(.logo) { display: none; }
-    .match-header { flex-wrap: wrap; gap: 6px; }
-    .players-row { grid-template-columns: 1fr; }
-    .conf-block { flex-direction: column; }
-    .wt-header, .wt-row { grid-template-columns: 1fr 70px; }
-    .wt-header > *:nth-child(n+3),
-    .wt-row > *:nth-child(n+3) { display: none; }
-  }
   /* ── ENTRY ALERT BANNER ── */
   #alert-banner {
     display: none;
@@ -849,6 +761,145 @@
   }
   #alert-close-all { background: none; border: none; color: var(--muted); font-size: 11px; cursor: pointer; font-family: inherit; }
   #alert-close-all:hover { color: var(--text); }
+
+  /* ── MOBILE BOTTOM TAB BAR ── */
+  .mobile-tabs {
+    display: none;
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 200;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    grid-template-columns: repeat(4, 1fr);
+    height: 56px;
+  }
+  .mob-tab {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; background: none; border: none; color: var(--muted);
+    font-family: inherit; font-size: 9px; text-transform: uppercase; letter-spacing: .6px;
+    cursor: pointer; transition: color .15s; padding: 0;
+  }
+  .mob-tab .tab-icon { font-size: 18px; line-height: 1; }
+  .mob-tab.active { color: var(--accent); }
+  .mob-tab.active .tab-icon { filter: drop-shadow(0 0 4px var(--accent)); }
+
+  /* ── MOBILE RESPONSIVE ── */
+  @media (max-width: 768px) {
+    body { font-size: 12px; }
+
+    /* Hide desktop header items on mobile */
+    .header { padding: 10px 14px; gap: 10px; }
+    .header-left .badge { display: none; }
+    .header-right { gap: 10px; font-size: 11px; }
+    .header-right .status-item:not(:last-child) { display: none; }
+    #clock { font-size: 12px; }
+    .logo { font-size: 15px; }
+
+    /* Stats bar: 4 cols, hide least important */
+    .stats-bar { grid-template-columns: repeat(4, 1fr); }
+    .stat-cell:nth-child(5),
+    .stat-cell:nth-child(6) { display: none; }
+    .stat-value { font-size: 16px; }
+    .stat-label { font-size: 9px; }
+
+    /* Stack panels vertically — no side-by-side */
+    .main {
+      grid-template-columns: 1fr;
+      height: auto;
+      min-height: calc(100vh - 100px);
+    }
+    .left-panel  { padding: 12px; gap: 12px; overflow-y: visible; }
+    .right-panel {
+      border-left: none;
+      border-top: 1px solid var(--border);
+      padding: 12px;
+      overflow-y: visible;
+      display: none; /* shown via tab */
+    }
+    .right-panel.mob-active { display: flex; }
+
+    /* Matches section hidden by default, shown via tab */
+    #matches-section { display: none; }
+    #matches-section.mob-active { display: block; }
+    #signals-section { display: none; }
+    #signals-section.mob-active { display: block; }
+
+    /* Live match card stays always visible */
+    .match-card { padding: 12px; }
+    .live-score { font-size: 18px; }
+    .players-row { grid-template-columns: 1fr 1fr; gap: 6px; }
+    .player-stat { font-size: 12px; }
+    .proj-mid { font-size: 18px; }
+    .proj-low, .proj-high { font-size: 14px; }
+
+    /* Match rows: tighter on mobile */
+    .am-row {
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      padding: 10px 12px;
+    }
+    .am-proj, .am-status { display: none; }
+    .am-type { font-size: 9px; padding: 2px 5px; }
+    .am-title { font-size: 12px; }
+    .am-series { font-size: 9px; }
+
+    /* Modal full-screen on mobile */
+    .modal {
+      width: 100vw; max-width: 100vw;
+      max-height: 100vh; height: 100vh;
+      border-radius: 0; margin: 0;
+    }
+
+    /* Show bottom tab bar */
+    .mobile-tabs { display: grid; }
+
+    /* Add padding so content doesn't hide behind tab bar */
+    body { padding-bottom: 56px; }
+
+    /* Conviction badge */
+    .conviction-badge { font-size: 10px; padding: 2px 7px; }
+
+    /* Exchange banner */
+    .exchange-banner { font-size: 11px; padding: 8px 14px; }
+    .exchange-banner .set-token-btn { font-size: 10px; padding: 4px 10px; }
+
+    /* Win probability bar */
+    .wp-team-left, .wp-team-right { width: 60px; }
+    .wp-tpct { font-size: 18px; }
+    .wp-tname { font-size: 10px; }
+
+    /* Modal numbers */
+    .proj-big .mid { font-size: 32px; }
+    .proj-big .low, .proj-big .high { font-size: 22px; }
+    .conf-block { flex-wrap: wrap; }
+    .conf-item { min-width: calc(50% - 6px); }
+    .bet-zones { flex-direction: column; gap: 6px; }
+
+    /* Signal rows — hide right meta on mobile */
+    .signal-row { grid-template-columns: auto 1fr; }
+    .signal-meta { display: none; }
+
+    /* Trades table — hide last 2 cols */
+    .trades-table th:nth-child(n+4),
+    .trades-table td:nth-child(n+4) { display: none; }
+
+    /* Winner table */
+    .wt-header, .wt-row { grid-template-columns: 2fr 70px 90px; }
+    .wt-header > *:nth-child(n+4),
+    .wt-row > *:nth-child(n+4) { display: none; }
+
+    /* Filter bar */
+    .am-filter-bar { gap: 5px; }
+    .am-filter { font-size: 9px; padding: 3px 8px; }
+
+    /* Hide scrollbars on mobile */
+    ::-webkit-scrollbar { width: 0; }
+  }
+
+  @media (max-width: 400px) {
+    .stats-bar { grid-template-columns: repeat(2, 1fr); }
+    .stat-cell:nth-child(n+3) { display: none; }
+    .header-right { display: none; }
+    .players-row { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -1065,7 +1116,7 @@
     </div>
 
     <!-- All Matches (from Cricbuzz) — split by status -->
-    <div>
+    <div id="matches-section">
       <div class="section-header">
         <span class="section-title">Matches</span>
         <span class="count-badge" id="all-match-count">0</span>
@@ -1110,7 +1161,7 @@
     </div>
 
     <!-- Active Signals -->
-    <div>
+    <div id="signals-section">
       <div class="section-header">
         <span class="section-title">Signals</span>
         <span class="count-badge" id="signal-count">0</span>
@@ -1211,6 +1262,22 @@
     </div>
 
   </div>
+</div>
+
+<!-- MOBILE BOTTOM TAB BAR -->
+<div class="mobile-tabs" id="mobile-tabs">
+  <button class="mob-tab active" id="tab-live" onclick="switchTab('live')">
+    <span class="tab-icon">🏏</span>Live
+  </button>
+  <button class="mob-tab" id="tab-matches" onclick="switchTab('matches')">
+    <span class="tab-icon">📋</span>Matches
+  </button>
+  <button class="mob-tab" id="tab-signals" onclick="switchTab('signals')">
+    <span class="tab-icon">📡</span>Signals
+  </button>
+  <button class="mob-tab" id="tab-hedge" onclick="switchTab('hedge')">
+    <span class="tab-icon">📊</span>Stats
+  </button>
 </div>
 
 <!-- MATCH DETAIL MODAL -->
@@ -3277,6 +3344,50 @@ fetch('/api/state').then(r => r.json()).then(state => {
 }).catch(() => {});
 
 connect();
+
+// ── Mobile tab switching ──────────────────────────────────────────────────
+function switchTab(tab) {
+  const isMobile = window.innerWidth <= 768;
+  if (!isMobile) return;
+
+  // Update tab button states
+  ['live','matches','signals','hedge'].forEach(t => {
+    document.getElementById('tab-' + t)?.classList.toggle('active', t === tab);
+  });
+
+  const matchesSec = document.getElementById('matches-section');
+  const signalsSec = document.getElementById('signals-section');
+  const rightPanel = document.querySelector('.right-panel');
+
+  // Reset all
+  matchesSec.classList.remove('mob-active');
+  signalsSec.classList.remove('mob-active');
+  rightPanel.classList.remove('mob-active');
+
+  if (tab === 'matches') matchesSec.classList.add('mob-active');
+  else if (tab === 'signals') signalsSec.classList.add('mob-active');
+  else if (tab === 'hedge') rightPanel.classList.add('mob-active');
+  // 'live' tab: shows nothing extra — live match card is always visible
+}
+
+// On desktop, always show all sections regardless of tab state
+function handleResize() {
+  const isMobile = window.innerWidth <= 768;
+  const matchesSec = document.getElementById('matches-section');
+  const signalsSec = document.getElementById('signals-section');
+  const rightPanel = document.querySelector('.right-panel');
+  if (!isMobile) {
+    matchesSec.style.display = '';
+    signalsSec.style.display = '';
+    rightPanel.style.display = '';
+  }
+}
+window.addEventListener('resize', handleResize);
+
+// Register service worker for PWA installability
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+}
 </script>
 </body>
 </html>
