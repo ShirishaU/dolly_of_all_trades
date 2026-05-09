@@ -293,6 +293,12 @@
   <!-- Status bar — full width -->
   <div id="status-bar"></div>
 
+  <!-- PLAIN-ENGLISH SUMMARY — full width, always first -->
+  <div id="summary-card" style="display:none; grid-column:1/-1; background:#1a2535; border:1px solid #2a3f5f; border-radius:10px; padding:14px 18px; margin-bottom:4px">
+    <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--accent);margin-bottom:8px">📌 What this means</div>
+    <div id="summary-text" style="font-size:12px;color:var(--text);line-height:1.8"></div>
+  </div>
+
   <!-- LEFT COLUMN: Signals & model output -->
   <div class="col-left">
 
@@ -308,6 +314,7 @@
     <!-- WIN PROBABILITY (compact bar only) -->
     <div class="card" id="win-card">
       <div class="card-title">Win Probability</div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:8px">Each team's chance of winning right now. Green bar = your locked team. Updates live as the match progresses.</div>
       <div class="wp-row">
         <div class="wp-team">
           <div class="wp-name" id="wp-t1">—</div>
@@ -328,6 +335,7 @@
     <!-- MODEL FAIR ODDS -->
     <div class="card" id="exch-card">
       <div class="card-title">Model Fair Odds</div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:8px">What the odds <em>should</em> be based on our model. If the exchange offers better odds than these, there's positive expected value (+EV) — that's when to back.</div>
       <div id="exch-body"></div>
     </div>
 
@@ -388,6 +396,7 @@
     <!-- INNINGS PROJECTION -->
     <div class="card" id="proj-card">
       <div class="card-title">1st Innings Projection &nbsp;<span id="proj-venue" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)"></span></div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:8px">Expected runs by end of 1st innings. Middle number = most likely. Left = low scenario, Right = high. Bet OVER/UNDER based on where the exchange line sits relative to these.</div>
       <div class="proj-big">
         <span class="proj-low" id="proj-low">—</span>
         <span class="proj-dash">◂</span>
@@ -454,12 +463,14 @@
     <!-- PROJECTION BREAKDOWN -->
     <div class="card" id="adj-card" style="display:none">
       <div class="card-title">Projection Breakdown</div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:8px">Why the model shifted from the venue average. Each row = one factor that pushed the expected score up ↑ or down ↓.</div>
       <div id="adj-list"></div>
     </div>
 
     <!-- MODEL INTELLIGENCE -->
     <div class="card">
       <div class="card-title">🧠 Model Intelligence</div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:8px">Historical data for this venue and league — what typically happens here. Used to set the baseline before applying match-specific adjustments.</div>
       <div id="mi-venue-section" style="display:none">
         <div class="mi-title">Venue Profile</div>
         <div id="mi-tags"></div>
@@ -1785,9 +1796,100 @@ function renderConviction(m) {
   }
 }
 
+function renderSummary(m) {
+  const card = document.getElementById('summary-card');
+  const el   = document.getElementById('summary-text');
+  const proj = m.projection || {};
+  const conv = m.conviction || {};
+
+  const favTeam    = conv.team || '';
+  const favProb    = conv.prob ? Math.round(conv.prob * 100) : null;
+  const strength   = conv.strength || '';
+  const fairOdds   = favProb ? (100 / favProb).toFixed(2) : null;
+  const lockedTeam = proj.locked_team || '';
+  const lockedProb = proj.locked_prob ? Math.round(proj.locked_prob * 100) : null;
+  const projMid    = proj.mid;
+  const projLow    = proj.low;
+  const projHigh   = proj.high;
+  const conf       = proj.confidence ? Math.round(proj.confidence * 100) : null;
+  const tossKnown  = proj.toss_known;
+  const isEnded    = m.matchEnded;
+  const isLive     = m.matchStarted && !isEnded;
+  const winProb    = proj.win_prob;
+  const currentProb = proj.current_prob;
+
+  const ex         = m.exchange_odds || {};
+  const exBack     = ex.team1_back || ex.cricbuzz_team1_point;
+
+  const parts = (m.title || '').split(' vs ');
+  const t1    = parts[0]?.trim() || 'Team 1';
+  const t2    = parts[1]?.trim() || 'Team 2';
+
+  const lines = [];
+
+  // ── 1. Who to back ──────────────────────────────────────────────────────
+  if (isEnded) {
+    const winner = m.winner || proj.winner || '';
+    const wasCorrect = lockedTeam && winner && winner.toLowerCase().split(' ').some(w => w.length > 3 && lockedTeam.toLowerCase().includes(w));
+    if (lockedTeam) {
+      lines.push(wasCorrect
+        ? `✅ Model called <strong>${lockedTeam}</strong> — correct result.`
+        : `❌ Model called <strong>${lockedTeam}</strong> — incorrect result${winner ? ' (' + winner + ' won)' : ''}.`);
+    } else {
+      lines.push(`Match complete.${winner ? ' Winner: <strong>' + winner + '</strong>.' : ''}`);
+    }
+  } else if (lockedTeam && lockedProb) {
+    const oddsLine = fairOdds ? ` — fair odds <strong>${fairOdds}</strong>` : '';
+    const livePct  = currentProb ? Math.round(currentProb * 100) : lockedProb;
+    const trend    = currentProb && Math.abs(livePct - lockedProb) >= 4
+      ? (livePct > lockedProb ? ` (now <strong style="color:var(--green)">${livePct}%</strong> ▲)` : ` (now <strong style="color:var(--red)">${livePct}%</strong> ▼)`)
+      : '';
+    lines.push(`🔒 Model's call: <strong>${lockedTeam}</strong> at <strong>${lockedProb}%</strong>${oddsLine}${trend}.`);
+    if (!tossKnown && favTeam) {
+      lines.push(`Toss not decided — model prefers <strong>${favTeam}</strong> in both toss scenarios.`);
+    }
+  } else if (favTeam && favProb) {
+    const icon = { STRONG: '🟢', MODERATE: '🟡', SLIGHT: '⚪' }[strength] || '⚪';
+    lines.push(`${icon} Model favours <strong>${favTeam}</strong> (${favProb}% · fair odds <strong>${fairOdds}</strong>) — <strong>${strength || 'SLIGHT'}</strong> conviction.`);
+    if (!tossKnown) lines.push(`Toss not decided — this holds in both scenarios.`);
+  }
+
+  // ── 2. Exchange edge ────────────────────────────────────────────────────
+  if (exBack && fairOdds && !isEnded) {
+    const edge = ((exBack - parseFloat(fairOdds)) / exBack * 100).toFixed(0);
+    if (parseFloat(edge) >= 3) {
+      lines.push(`💰 Exchange showing <strong>${exBack}</strong> vs fair <strong>${fairOdds}</strong> — that's a <strong style="color:var(--green)">+${edge}% edge</strong>. Worth backing.`);
+    } else if (parseFloat(edge) < -3) {
+      lines.push(`⚠️ Exchange at <strong>${exBack}</strong> is shorter than fair <strong>${fairOdds}</strong> — no value right now.`);
+    }
+  }
+
+  // ── 3. Projection ───────────────────────────────────────────────────────
+  if (projMid && !isEnded) {
+    const confTxt = conf ? ` (${conf}% confidence)` : '';
+    lines.push(`📊 Innings projection: <strong>${projMid} runs</strong>${confTxt} — range ${projLow}–${projHigh}.`);
+  }
+
+  // ── 4. Action ───────────────────────────────────────────────────────────
+  if (!isEnded) {
+    if (strength === 'STRONG' && favTeam) {
+      lines.push(`💡 <strong>Back ${favTeam}</strong> before the toss — strong model edge, best odds available pre-match.`);
+    } else if (strength === 'MODERATE' && favTeam) {
+      lines.push(`💡 <strong>Back ${favTeam}</strong> if exchange odds are above <strong>${fairOdds}</strong>. Enter odds in "Match Winner" to confirm edge.`);
+    } else if (!lockedTeam) {
+      lines.push(`💡 Slight edge — enter exchange odds in the <strong>Match Winner</strong> section to check if there's value.`);
+    }
+  }
+
+  if (!lines.length) { card.style.display = 'none'; return; }
+  el.innerHTML = lines.join('<br>');
+  card.style.display = 'block';
+}
+
 function renderAll(m) {
   renderNav(m);
   renderStatus(m);
+  renderSummary(m);
   renderMatchAlerts(m);
   renderConviction(m);
   renderWinProb(m);
