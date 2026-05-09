@@ -1760,18 +1760,26 @@ function renderConviction(m) {
     </div>`;
 
   if (tossKnown) {
-    // ── POST-TOSS: always show original structural conviction — never flip ──
-    // The win probability bar already shows the live scenario-specific odds.
-    // This card is the stable pre-match thesis — one team, never changes.
+    // ── POST-TOSS: show the LOCKED call, not the pre-match pick ─────────────
+    const lockedTeam = proj.locked_team || cv.team;
+    const lockedProb = proj.locked_prob ? Math.round(proj.locked_prob * 100) : pct;
+    const lockedOdds = lockedProb > 0 ? (100 / lockedProb).toFixed(2) : '—';
+    const lockedColor = '#10d9a0';
+    // Show pre-match pick as a small footnote only if it differs from locked
+    const preDiffers = lockedTeam && cv.team && !lockedTeam.toLowerCase().includes(cv.team.toLowerCase().split(' ')[0]);
+    const preMachNote = preDiffers
+      ? `<div style="font-size:10px;color:var(--muted);margin-top:6px">Pre-match pick was ${cv.team} (${pct}%) — updated after toss</div>`
+      : '';
     body.innerHTML = `
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:${strengthColor}11;border-radius:8px;border:1px solid ${strengthColor}33;margin-top:8px">
-        <div style="font-size:28px">🎯</div>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:rgba(16,217,160,.08);border-radius:10px;border:1px solid rgba(16,217,160,.3);margin-top:8px">
+        <div style="font-size:28px">🔒</div>
         <div>
-          <div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">Back this team</div>
-          <div style="font-size:20px;font-weight:900;color:${strengthColor}">${cv.team}</div>
-          <div style="font-size:11px;color:var(--muted)">Pre-match conviction <b style="color:${strengthColor}">${pct}%</b> · underdog ${cv.und_team} ${undPct}%</div>
+          <div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">Live call — back this team</div>
+          <div style="font-size:22px;font-weight:900;color:${lockedColor}">${lockedTeam}</div>
+          <div style="font-size:11px;color:var(--muted)">Locked at <b style="color:${lockedColor}">${lockedProb}%</b> · fair odds ${lockedOdds}</div>
         </div>
       </div>
+      ${preMachNote}
       ${hedgeHtml}`;
   } else {
     // ── PRE-TOSS: entry timing banner + both scenario boxes + hedge guide ──
