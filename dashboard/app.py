@@ -602,10 +602,11 @@ _load_logged_outcomes()
 
 def _retroactive_outcome_log():
     """
-    At startup, log any match where we have a conviction + scores in
-    historical_matches.json but no entry in outcomes.json yet.
-    Derives winner from first_innings vs second_innings when winner field is absent.
-    Covers matches the dashboard missed while offline.
+    At startup, log outcomes for ALL historical matches across all leagues.
+    For matches with an existing conviction, uses that directly.
+    For matches without a conviction, computes one retroactively from team names + venue.
+    Covers all 1000+ records in historical_matches.json (IPL, PSL, BBL, SA20,
+    ILT20, CPL, T20_BLAST, THE_HUNDRED, MLC) so model accuracy spans all leagues.
     """
     try:
         hist_path = Path(__file__).parent.parent / "database" / "historical_matches.json"
@@ -614,64 +615,71 @@ def _retroactive_outcome_log():
         hist_data    = json.loads(hist_path.read_text())
         hist_matches = hist_data.get("matches", [])
 
-        # Build lookup: match_id → result info
-        id_to_result: dict = {}
         for hm in hist_matches:
-            mid = str(hm.get("match_id") or hm.get("id") or "")
-            if not mid:
-                continue
-            winner = hm.get("winner", "")
-            result = hm.get("result", "") or hm.get("status", "")
-            bat    = hm.get("batting_team", "")
-            bowl   = hm.get("bowling_team", "")
-            s1     = hm.get("first_innings") or 0
-            s2     = hm.get("second_innings") or 0
+            try:
+                mid = str(hm.get("match_id") or hm.get("id") or "")
+                if not mid or mid in _logged_outcomes:
+                    continue
 
-            # Derive winner from scores when not explicitly stored
-            if not winner and bat and bowl and s1 and s2:
-                winner = bat if s1 > s2 else bowl
-                result = result or (
-                    f"{bat} won by {s1 - s2} runs" if s1 > s2
-                    else f"{bowl} won by chasing {s1 + 1}/{s2}"
+                bat  = hm.get("batting_team", "")
+                bowl = hm.get("bowling_team", "")
+                s1   = hm.get("first_innings") or 0
+                s2   = hm.get("second_innings") or 0
+                if not bat or not bowl or not s1 or not s2:
+                    continue
+
+                winner = hm.get("winner", "")
+                result = hm.get("result", "") or hm.get("status", "")
+                if not winner:
+                    winner = bat if s1 > s2 else bowl
+                    result = result or (
+                        f"{bat} won by {s1 - s2} runs" if s1 > s2
+                        else f"{bowl} won by {s2 - s1} runs (chased)"
+                    )
+                if not winner:
+                    continue
+
+                # Retrieve or compute conviction for this match
+                conv = _model_convictions.get(mid)
+                if not conv:
+                    league    = hm.get("league", "UNKNOWN")
+                    venue_key = hm.get("venue_key", "unknown")
+                    title     = hm.get("title") or f"{bat} vs {bowl}"
+                    if league == "UNKNOWN" or not venue_key or venue_key == "unknown":
+                        continue
+                    pseudo_m = {
+                        "id": mid, "matchId": mid,
+                        "title": title,
+                        "seriesName": league,
+                        "slug": league.lower(),
+                        "venueGround": venue_key,
+                        "venueCity": "",
+                        "league_detected": league,
+                        "venue_detected": venue_key,
+                        "ms": "result",
+                        "matchStarted": True,
+                        "matchEnded": True,
+                    }
+                    conv = _compute_conviction(pseudo_m)
+                if not conv or not conv.get("team"):
+                    continue
+
+                lock = _locked_predictions.get(mid, {})
+                locked_team = lock.get("team") or conv["team"]
+                locked_prob = lock.get("prob") or conv["prob"]
+                title = (hm.get("title") or
+                         conv.get("team_a", bat) + " vs " + conv.get("team_b", bowl))
+
+                _log_outcome(
+                    match_id=mid,
+                    title=title,
+                    locked_team=locked_team,
+                    locked_prob=locked_prob,
+                    winner=winner,
+                    result_text=result,
                 )
-
-            if winner:
-                id_to_result[mid] = {
-                    "winner": winner,
-                    "result": result,
-                    "title":  hm.get("title") or hm.get("name", ""),
-                }
-
-        for mid, conv in _model_convictions.items():
-            if mid in _logged_outcomes:
+            except Exception:
                 continue
-            hr = id_to_result.get(str(mid))
-            if not hr:
-                continue
-            winner = hr["winner"]
-            if not winner:
-                import re as _re2
-                wm = _re2.match(r'^(.+?)\s+won\b', hr["result"] or "", _re2.IGNORECASE)
-                if wm:
-                    winner = wm.group(1).strip()
-            if not winner:
-                continue
-            # Use saved lock if available, else conviction as the pre-match call
-            lock = _locked_predictions.get(str(mid), {})
-            locked_team = lock.get("team") or conv.get("team", "")
-            locked_prob = lock.get("prob") or conv.get("prob", 0.5)
-            if not locked_team:
-                continue
-            title = (hr["title"]
-                     or conv.get("team_a", "") + " vs " + conv.get("team_b", ""))
-            _log_outcome(
-                match_id=mid,
-                title=title,
-                locked_team=locked_team,
-                locked_prob=locked_prob,
-                winner=winner,
-                result_text=hr["result"],
-            )
     except Exception:
         pass
 
