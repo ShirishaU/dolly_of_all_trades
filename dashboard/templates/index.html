@@ -1292,6 +1292,12 @@
     </div>
     <div class="modal-body">
 
+      <!-- PLAIN-ENGLISH OVERVIEW — always shown when data exists -->
+      <div id="modal-overview" style="display:none; background:#1a2535; border:1px solid #2a3f5f; border-radius:8px; padding:14px 16px; margin-bottom:4px">
+        <div style="font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--accent); margin-bottom:8px">📌 What this means</div>
+        <div id="modal-overview-text" style="font-size:12px; color:var(--text); line-height:1.7"></div>
+      </div>
+
       <!-- No projection state -->
       <div id="modal-no-proj" style="display:none; text-align:center; padding:20px; color:var(--muted)">
         <div style="font-size:28px; margin-bottom:10px">📡</div>
@@ -1338,6 +1344,7 @@
       <!-- WIN PROBABILITY -->
       <div id="modal-win-block" style="display:none">
         <div class="trade-block-title">Win Probability</div>
+        <div style="font-size:10px;color:var(--muted);margin-bottom:8px" id="modal-win-hint">Model's chance of each team winning. Green = your locked team is ahead.</div>
         <div class="wp-row">
           <div class="wp-team-left">
             <div class="wp-tname" id="wp-name1">—</div>
@@ -1386,6 +1393,7 @@
       <!-- INNINGS PROJECTION -->
       <div id="modal-proj-block" class="proj-block" style="display:none">
         <div class="proj-block-title" id="modal-proj-title">1st Innings Projection &nbsp;<span id="modal-venue-inline" style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)"></span></div>
+        <div style="font-size:10px;color:var(--muted);margin-bottom:10px" id="modal-proj-hint">Expected runs range. Middle = most likely total. Left = low scenario, Right = high scenario.</div>
         <div class="proj-big">
           <span class="low" id="modal-low">—</span>
           <span class="dash">◂</span>
@@ -1524,7 +1532,8 @@
 
       <!-- Projection Breakdown -->
       <div id="modal-adj-section" style="display:none">
-        <div style="font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:8px">Projection Breakdown</div>
+        <div style="font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:4px">Projection Breakdown</div>
+        <div style="font-size:10px;color:var(--muted);margin-bottom:8px">Why the model shifted from the venue baseline — each row shows what pushed the score up ↑ or down ↓.</div>
         <div class="adj-list" id="modal-adj-list"></div>
       </div>
 
@@ -1635,6 +1644,66 @@ function openModal(matchData) {
   // ── Store globals ──────────────────────────────────────────────────────
   _modalProj   = proj;
   _modalLeague = matchData.league_detected || matchData.league || 'IPL';
+
+  // ── Plain-English Overview ─────────────────────────────────────────────
+  const overviewEl = document.getElementById('modal-overview');
+  const overviewTx = document.getElementById('modal-overview-text');
+  overviewEl.style.display = 'block';
+  (() => {
+    const conv       = matchData.conviction || {};
+    const strength   = conv.strength || '';
+    const favTeam    = conv.team || '';
+    const favProb    = conv.prob ? Math.round(conv.prob * 100) : null;
+    const fairOdds   = favProb ? (100 / favProb).toFixed(2) : null;
+    const ex         = matchData.exchange_odds || {};
+    const exOdds     = ex.team1_back || ex.cricbuzz_team1_point || null;
+    const projMid    = proj.mid || null;
+    const conf       = proj.confidence ? Math.round(proj.confidence * 100) : null;
+    const tossKnown  = proj.toss_known;
+    const lockedTeam = proj.locked_team || '';
+    const lockedProb = proj.locked_prob ? Math.round(proj.locked_prob * 100) : null;
+    const isLive     = matchData.matchStarted && !matchData.matchEnded;
+    const isEnded    = matchData.matchEnded;
+
+    const lines = [];
+
+    // 1 — Who to back
+    if (isEnded) {
+      lines.push(`Match has ended. Results are shown for tracking purposes.`);
+    } else if (lockedTeam && lockedProb) {
+      const oddsLine = fairOdds ? ` — fair odds <strong>${fairOdds}</strong>` : '';
+      const edgeLine = exOdds && exOdds > parseFloat(fairOdds||0)
+        ? ` (exchange showing ${exOdds}, that's a <strong style="color:var(--green)">+${Math.round((exOdds - parseFloat(fairOdds))/exOdds*100)}% edge</strong>)`
+        : '';
+      lines.push(`🔒 <strong>${lockedTeam}</strong> is the model's call at <strong>${lockedProb}%</strong>${oddsLine}${edgeLine}.`);
+      if (!tossKnown && favTeam) {
+        lines.push(`Toss pending — model prefers <strong>${favTeam}</strong> regardless of who wins toss (toss-neutral pick).`);
+      }
+    } else if (favTeam && favProb) {
+      const strengthMap = { STRONG: '🟢 Strong', MODERATE: '🟡 Moderate', SLIGHT: '⚪ Slight' };
+      lines.push(`${strengthMap[strength]||'⚪'} pre-match edge on <strong>${favTeam}</strong> (${favProb}% · fair odds ${fairOdds}).`);
+      if (!tossKnown) lines.push(`Toss not yet decided — this pick holds in both toss outcomes.`);
+    }
+
+    // 2 — Projection
+    if (projMid && !isEnded) {
+      const confTxt = conf ? ` (${conf}% confidence)` : '';
+      lines.push(`📊 Model projects <strong>${projMid} runs</strong>${confTxt} — range ${proj.low}–${proj.high}.`);
+    }
+
+    // 3 — What to do
+    if (!isEnded) {
+      if (strength === 'STRONG' && favTeam) {
+        lines.push(`💡 Strong conviction — consider backing <strong>${favTeam}</strong> before toss for best price.`);
+      } else if (strength === 'MODERATE' && favTeam) {
+        lines.push(`💡 Moderate edge — worth backing <strong>${favTeam}</strong> if exchange odds are above <strong>${fairOdds}</strong>.`);
+      } else if (strength === 'SLIGHT' || !strength) {
+        lines.push(`💡 Slight or no edge — use the Match Winner tab below to check if exchange odds offer value.`);
+      }
+    }
+
+    overviewTx.innerHTML = lines.join('<br>');
+  })();
   const parts  = title.split(' vs ');
   _team1       = parts[0]?.trim() || 'Team 1';
   _team2       = parts[1]?.trim() || 'Team 2';
