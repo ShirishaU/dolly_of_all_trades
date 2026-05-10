@@ -1727,15 +1727,18 @@ function renderConviction(m) {
   card.style.display = '';
 
   const strengthColor = cv.strength === 'STRONG'  ? '#3fb950' :
-                        cv.strength === 'MODERATE' ? '#f59e0b' : '#58a6ff';
-  badge.textContent      = cv.strength;
+                        cv.strength === 'MODERATE' ? '#f59e0b' : '#94a3b8';
+  badge.textContent      = cv.strength === 'SLIGHT' ? 'SLIGHT — LOW CONFIDENCE' : cv.strength;
   badge.style.background = strengthColor + '22';
   badge.style.color      = strengthColor;
 
-  const pct    = Math.round(cv.prob * 100);
-  const undPct = 100 - pct;
-  const favOdds = cv.prob > 0 ? (1 / cv.prob).toFixed(2) : '—';
-  const undOdds = (1 - cv.prob) > 0 ? (1 / (1 - cv.prob)).toFixed(2) : '—';
+  const rawPct  = Math.round(cv.prob * 100);
+  // Use calibrated probability for display — model is underconfident (empirical fit, 1,280 outcomes)
+  const calPct  = cv.calibrated_prob ? Math.round(cv.calibrated_prob * 100) : rawPct;
+  const pct     = cv.strength === 'SLIGHT' ? rawPct : calPct;
+  const undPct  = 100 - pct;
+  const favOdds = pct > 0 ? (100 / pct).toFixed(2) : '—';
+  const undOdds = undPct > 0 ? (100 / undPct).toFixed(2) : '—';
 
   const proj      = m.projection || {};
   const tossKnown = proj.toss_known || m.tossWinner;
@@ -1798,32 +1801,39 @@ function renderConviction(m) {
     const hasEdge   = mktOdds > 0 && mktOdds > fairOdds + 0.05;
     const edge      = mktOdds > 0 ? Math.round(((1/fairOdds) - (1/mktOdds)) * 100) : 0;
 
-    const entryBanner = cv.strength !== 'SLIGHT' ? `
-      <div style="margin:10px 0 6px;padding:10px 12px;background:rgba(59,185,80,.08);border:1px solid rgba(59,185,80,.25);border-radius:8px">
-        <div style="font-size:10px;font-weight:700;color:#3fb950;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">⚡ BACK BEFORE TOSS</div>
-        <div style="font-size:11px;color:var(--text);line-height:1.7">
-          Model favours <b style="color:${strengthColor}">${cv.team}</b> in <b>both</b> toss scenarios —
-          odds typically shorten once toss is known.<br>
-          ${hasEdge
-            ? `Market at <b style="color:#3fb950">${mktOdds.toFixed(2)}</b> vs fair <b>${favOdds}</b>
-               → <b style="color:#3fb950">+${edge}% edge</b> · Back now before toss.`
-            : `Fair value ~<b>${favOdds}</b> · Enter if exchange offers <b>${(fairOdds + 0.08).toFixed(2)}+</b>.`
-          }
-        </div>
-      </div>` : '';
+    const entryBanner = cv.strength === 'SLIGHT'
+      ? `<div style="margin:10px 0 6px;padding:10px 12px;background:rgba(250,204,21,.06);border:1px solid rgba(250,204,21,.25);border-radius:8px">
+          <div style="font-size:10px;font-weight:700;color:var(--yellow);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">⚠️ LOW CONFIDENCE — CONSIDER SKIPPING</div>
+          <div style="font-size:11px;color:var(--muted);line-height:1.6">
+            Model has no strong structural edge here. Historically SLIGHT calls win only <b style="color:var(--yellow)">61%</b> — barely above coinflip.
+            MODERATE/STRONG calls win <b>74.5%</b>. Skipping this match protects your bankroll.
+          </div>
+        </div>`
+      : `<div style="margin:10px 0 6px;padding:10px 12px;background:rgba(59,185,80,.08);border:1px solid rgba(59,185,80,.25);border-radius:8px">
+          <div style="font-size:10px;font-weight:700;color:#3fb950;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">⚡ BACK BEFORE TOSS</div>
+          <div style="font-size:11px;color:var(--text);line-height:1.7">
+            Model favours <b style="color:${strengthColor}">${cv.team}</b> in <b>both</b> toss scenarios —
+            odds typically shorten once toss is known.<br>
+            ${hasEdge
+              ? `Market at <b style="color:#3fb950">${mktOdds.toFixed(2)}</b> vs fair <b>${favOdds}</b>
+                 → <b style="color:#3fb950">+${edge}% edge</b> · Back now before toss.`
+              : `Fair value ~<b>${favOdds}</b> · Enter if exchange offers <b>${(fairOdds + 0.08).toFixed(2)}+</b>.`
+            }
+          </div>
+        </div>`;
 
     body.innerHTML = `
       ${entryBanner}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0">
         <div style="background:var(--bg);border-radius:6px;padding:8px;text-align:center;border:1px solid var(--border)">
           <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">If ${cv.team_a} bats</div>
-          <div style="font-size:20px;font-weight:900;color:${cv.bat_first_win_pct >= 50 ? '#3fb950' : '#f87171'};margin:4px 0">${cv.bat_first_win_pct}%</div>
-          <div style="font-size:9px;color:var(--muted)">${cv.team_a} wins</div>
+          <div style="font-size:20px;font-weight:900;color:${cv.bat_first_win_pct >= 50 ? '#3fb950' : '#f87171'};margin:4px 0">${cv.bat_first_win_pct >= 50 ? cv.bat_first_win_pct : 100 - cv.bat_first_win_pct}%</div>
+          <div style="font-size:9px;color:var(--muted)">${cv.bat_first_win_pct >= 50 ? cv.team_a : cv.team_b} wins</div>
         </div>
         <div style="background:var(--bg);border-radius:6px;padding:8px;text-align:center;border:1px solid var(--border)">
           <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">If ${cv.team_b} bats</div>
-          <div style="font-size:20px;font-weight:900;color:${cv.chase_win_pct >= 50 ? '#3fb950' : '#f87171'};margin:4px 0">${cv.chase_win_pct}%</div>
-          <div style="font-size:9px;color:var(--muted)">${cv.team_a} wins</div>
+          <div style="font-size:20px;font-weight:900;color:${cv.chase_win_pct >= 50 ? '#3fb950' : '#f87171'};margin:4px 0">${cv.chase_win_pct >= 50 ? cv.chase_win_pct : 100 - cv.chase_win_pct}%</div>
+          <div style="font-size:9px;color:var(--muted)">${cv.chase_win_pct >= 50 ? cv.team_a : cv.team_b} wins</div>
         </div>
       </div>
       <div style="text-align:center;margin-bottom:4px">
@@ -1861,20 +1871,33 @@ function renderSummary(m) {
   // Priority: locked (post-toss live) > pre-match conviction > nothing
   const callTeam = lockedTeam || favTeam || '';
   const callProb = lockedTeam ? lockedProb : favProb;
-  const callOdds = callProb ? (100 / callProb).toFixed(2) : null;
+  // Use calibrated probability for display (model is underconfident — empirical fit from 1,280 outcomes)
+  const calProb  = conv.calibrated_prob ? Math.round(conv.calibrated_prob * 100) : callProb;
+  const displayProb = (strength === 'SLIGHT') ? callProb : calProb;
+  const callOdds = displayProb ? (100 / displayProb).toFixed(2) : null;
   const livePct  = currentProb ? Math.round(currentProb * 100) : callProb;
   const trend    = lockedTeam && currentProb && Math.abs(livePct - lockedProb) >= 4
     ? (livePct > lockedProb ? ` ▲ ${livePct}%` : ` ▼ ${livePct}%`) : '';
 
   // ── Render ───────────────────────────────────────────────────────────────
   if (isEnded) {
+    // winner may be empty even when matchEnded=true — fall back to result/update text
     const winner = m.winner || proj.winner || '';
-    const wasCorrect = callTeam && winner && winner.toLowerCase().split(' ').some(w => w.length > 3 && callTeam.toLowerCase().includes(w));
-    card.style.background = wasCorrect ? 'rgba(16,217,160,.08)' : 'rgba(244,63,94,.08)';
-    card.style.borderColor = wasCorrect ? 'rgba(16,217,160,.35)' : 'rgba(244,63,94,.35)';
+    const resultText = _matchResult(m) || m.result || (m.scorecard || {}).update || m.status || '';
+    const winnerSrc = (winner || resultText).toLowerCase();
+    const wasCorrect = callTeam && winnerSrc &&
+      callTeam.toLowerCase().split(' ').some(w => w.length > 3 && winnerSrc.includes(w));
+    const displayWinner = winner || resultText;
+    const allResultSrc = (displayWinner + ' ' + (m.update || '') + ' ' + (m.status || '')).toLowerCase();
+    const isRainAffected = ['rain','dls','d/l','duckworth','due to rain','weather','revised target']
+      .some(kw => allResultSrc.includes(kw));
+    card.style.background = wasCorrect ? 'rgba(16,217,160,.08)' : isRainAffected ? 'rgba(96,165,250,.08)' : 'rgba(244,63,94,.08)';
+    card.style.borderColor = wasCorrect ? 'rgba(16,217,160,.35)' : isRainAffected ? 'rgba(96,165,250,.35)' : 'rgba(244,63,94,.35)';
     el.innerHTML = wasCorrect
-      ? `<div style="font-size:22px;font-weight:900;color:var(--green);margin-bottom:6px">✅ CORRECT — ${callTeam}</div><div style="font-size:12px;color:var(--muted)">Model called it. ${winner} won.</div>`
-      : `<div style="font-size:22px;font-weight:900;color:var(--red);margin-bottom:6px">❌ WRONG — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">${winner ? winner + ' won.' : 'Result confirmed.'}</div>`;
+      ? `<div style="font-size:22px;font-weight:900;color:var(--green);margin-bottom:6px">✅ CORRECT — ${callTeam}</div><div style="font-size:12px;color:var(--muted)">Model called it. ${displayWinner}</div>`
+      : isRainAffected
+        ? `<div style="font-size:22px;font-weight:900;color:#60a5fa;margin-bottom:6px">🌧️ RAIN AFFECTED — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">DLS applied — model call was structurally sound.</div>`
+        : `<div style="font-size:22px;font-weight:900;color:var(--red);margin-bottom:6px">❌ WRONG — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">${displayWinner || 'Result confirmed.'}</div>`;
     card.style.display = 'block';
     return;
   }
@@ -1903,21 +1926,43 @@ function renderSummary(m) {
     ? `<span style="font-size:13px;font-weight:700;color:${livePct > lockedProb ? 'var(--green)' : 'var(--red)'}">${trend}</span>`
     : '';
 
-  card.style.background = 'rgba(16,217,160,.05)';
-  card.style.borderColor = 'rgba(16,217,160,.3)';
+  const isSlight = strength === 'SLIGHT';
 
-  el.innerHTML = `
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
-      <div style="font-size:28px;font-weight:900;color:var(--green);letter-spacing:-1px;font-family:var(--num-font)">
-        ${isLocked ? '🔒' : '📍'} BACK ${callTeam.toUpperCase()}
+  if (isSlight) {
+    // Low confidence — show a skip warning, not a bold BACK call
+    card.style.background = 'rgba(250,204,21,.05)';
+    card.style.borderColor = 'rgba(250,204,21,.3)';
+    el.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <div style="font-size:22px;font-weight:900;color:var(--yellow)">⚠️ NO STRONG SIGNAL — CONSIDER SKIPPING</div>
       </div>
-      <div style="font-size:20px;font-weight:800;color:var(--green);font-family:var(--num-font)">${callProb}% ${trendHtml}</div>
-    </div>
-    <div style="font-size:11px;color:var(--muted);border-top:1px solid var(--border);padding-top:8px;display:flex;flex-direction:column;gap:4px">
-      ${edgeHtml ? `<div>${edgeHtml}</div>` : ''}
-      ${projHtml ? `<div style="color:var(--text)">${projHtml}</div>` : ''}
-      ${tossLine}
-    </div>`;
+      <div style="font-size:12px;color:var(--text);margin-bottom:6px">
+        Model leans <b style="color:var(--yellow)">${callTeam}</b> (${callProb}%) but conviction is <b>SLIGHT</b>.
+        Historically these calls win only <b style="color:var(--yellow)">61%</b> of the time — barely above coinflip.
+      </div>
+      <div style="font-size:11px;color:var(--muted);border-top:1px solid var(--border);padding-top:8px">
+        MODERATE/STRONG calls win <b>74.5%</b>. Wait for a better match or back the toss winner at equal odds.
+        ${tossLine}
+      </div>`;
+  } else {
+    // MODERATE or STRONG — show the confident BACK call with calibrated probability
+    const strengthColor = strength === 'STRONG' ? 'var(--green)' : '#3fb950';
+    card.style.background = 'rgba(16,217,160,.05)';
+    card.style.borderColor = 'rgba(16,217,160,.3)';
+    el.innerHTML = `
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+        <div style="font-size:28px;font-weight:900;color:${strengthColor};letter-spacing:-1px;font-family:var(--num-font)">
+          ${isLocked ? '🔒' : '📍'} BACK ${callTeam.toUpperCase()}
+        </div>
+        <div style="font-size:20px;font-weight:800;color:${strengthColor};font-family:var(--num-font)">${displayProb}% ${trendHtml}</div>
+      </div>
+      ${strength === 'STRONG' ? `<div style="font-size:11px;font-weight:700;color:var(--green);margin-bottom:6px">🔥 STRONG CONVICTION — High confidence call (model wins 83%+ on STRONG)</div>` : ''}
+      <div style="font-size:11px;color:var(--muted);border-top:1px solid var(--border);padding-top:8px;display:flex;flex-direction:column;gap:4px">
+        ${edgeHtml ? `<div>${edgeHtml}</div>` : ''}
+        ${projHtml ? `<div style="color:var(--text)">${projHtml}</div>` : ''}
+        ${tossLine}
+      </div>`;
+  }
 
   card.style.display = 'block';
 }

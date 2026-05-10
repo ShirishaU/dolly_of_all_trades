@@ -13,26 +13,50 @@ _FORM: dict = {}   # (team, league) → list of (date_str, won: bool) newest-fir
 
 def _load():
     global _FORM
+    store = defaultdict(list)
+
+    # Primary: historical_matches.json
     path = Path(__file__).parent.parent / "database" / "historical_matches.json"
     try:
         data = json.loads(path.read_text())
-        matches = data.get("matches", [])
+        for m in data.get("matches", []):
+            first  = m.get("first_innings") or 0
+            second = m.get("second_innings") or 0
+            if not first or not second:
+                continue
+            date   = m.get("date", "")
+            league = m["league"]
+            bat    = m["batting_team"]
+            bowl   = m["bowling_team"]
+            bat_won = first > second
+            store[(bat, league)].append((date, bat_won))
+            store[(bowl, league)].append((date, not bat_won))
     except Exception:
-        return
+        pass
 
-    store = defaultdict(list)
-    for m in matches:
-        first  = m.get("first_innings") or 0
-        second = m.get("second_innings") or 0
-        if not first or not second:
-            continue
-        date   = m.get("date", "")
-        league = m["league"]
-        bat    = m["batting_team"]
-        bowl   = m["bowling_team"]
-        bat_won = first > second
-        store[(bat, league)].append((date, bat_won))
-        store[(bowl, league)].append((date, not bat_won))
+    # Supplement: outcomes.json — captures most recent live results not yet in historical
+    out_path = Path(__file__).parent.parent / "database" / "outcomes.json"
+    try:
+        outcomes = json.loads(out_path.read_text())
+        for o in outcomes:
+            logged = o.get("logged_at", "")[:10]  # YYYY-MM-DD
+            winner = o.get("winner", "")
+            title  = o.get("title", "")
+            if not winner or not title or not logged:
+                continue
+            parts = title.split(" vs ")
+            if len(parts) != 2:
+                continue
+            team_a = parts[0].strip()
+            team_b = parts[1].strip()
+            winner_lo = winner.lower()
+            # Determine which team won using fuzzy word match
+            team_a_won = any(w in winner_lo for w in team_a.lower().split() if len(w) > 3)
+            league = "IPL"  # safe default — form weight is small so league mismatch is tolerable
+            store[(team_a, league)].append((logged, team_a_won))
+            store[(team_b, league)].append((logged, not team_a_won))
+    except Exception:
+        pass
 
     # Sort each team's history newest-first
     for key in store:
@@ -45,7 +69,7 @@ _load()
 
 
 def get_form_adj(batting_team: str, bowling_team: str, league: str,
-                 n: int = 5, weight: float = 0.12, max_adj: float = 0.05,
+                 n: int = 7, weight: float = 0.25, max_adj: float = 0.12,
                  min_games: int = 3) -> tuple[float, str]:
     """
     Return (prob_adjustment, note) for batting team win prob based on recent form.

@@ -30,21 +30,21 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 _CURRENT_SEASON_LABEL = "2026"
 
-# IPL 2026 — updated end-of-season (backtester calibration, May 2026)
+# IPL 2026 — calibrated from actual 2026 season results (46 matches, May 2026)
+# Blended: 60% actual 2026 + 40% prior to avoid small-sample overfit
 CURRENT_SEASON_STATS: dict[str, dict] = {
-    # IPL 2026 — season-end calibration from backtest + cricsheet data
-    # SRH/RCB/PBKS/DC scoring significantly higher than early-season estimates
-    "chennai super kings":         dict(avg=181.0, bat_w=0.421, chs_w=0.400, n_bat=9,  n_chs=10),
-    "delhi capitals":              dict(avg=196.0, bat_w=0.500, chs_w=0.400, n_bat=8,  n_chs=7),
-    "gujarat titans":              dict(avg=192.0, bat_w=0.571, chs_w=0.500, n_bat=7,  n_chs=7),
-    "kolkata knight riders":       dict(avg=191.0, bat_w=0.500, chs_w=0.556, n_bat=8,  n_chs=9),
-    "lucknow super giants":        dict(avg=180.0, bat_w=0.375, chs_w=0.444, n_bat=8,  n_chs=9),
-    "mumbai indians":              dict(avg=200.0, bat_w=0.250, chs_w=0.250, n_bat=4,  n_chs=4),
-    "punjab kings":                dict(avg=203.0, bat_w=0.444, chs_w=0.625, n_bat=9,  n_chs=8),
-    "rajasthan royals":            dict(avg=175.0, bat_w=0.375, chs_w=0.571, n_bat=8,  n_chs=7),
-    "royal challengers bengaluru": dict(avg=205.0, bat_w=0.556, chs_w=0.750, n_bat=9,  n_chs=8),
-    "royal challengers bangalore": dict(avg=205.0, bat_w=0.556, chs_w=0.750, n_bat=9,  n_chs=8),
-    "sunrisers hyderabad":         dict(avg=209.0, bat_w=0.500, chs_w=0.556, n_bat=8,  n_chs=9),
+    # IPL 2026 actual: DC 0% bat-first, KKR 0% bat-first, SRH 100% chase, PBKS 83% chase
+    "chennai super kings":         dict(avg=183.0, bat_w=0.460, chs_w=0.360, n_bat=6,  n_chs=3),
+    "delhi capitals":              dict(avg=163.0, bat_w=0.200, chs_w=0.460, n_bat=4,  n_chs=6),
+    "gujarat titans":              dict(avg=198.0, bat_w=0.530, chs_w=0.600, n_bat=4,  n_chs=6),
+    "kolkata knight riders":       dict(avg=186.0, bat_w=0.200, chs_w=0.530, n_bat=4,  n_chs=4),
+    "lucknow super giants":        dict(avg=179.0, bat_w=0.275, chs_w=0.530, n_bat=5,  n_chs=5),
+    "mumbai indians":              dict(avg=191.0, bat_w=0.300, chs_w=0.340, n_bat=3,  n_chs=5),
+    "punjab kings":                dict(avg=210.0, bat_w=0.380, chs_w=0.750, n_bat=3,  n_chs=6),
+    "rajasthan royals":            dict(avg=178.0, bat_w=0.510, chs_w=0.590, n_bat=5,  n_chs=5),
+    "royal challengers bengaluru": dict(avg=212.0, bat_w=0.530, chs_w=0.780, n_bat=4,  n_chs=5),
+    "royal challengers bangalore": dict(avg=212.0, bat_w=0.530, chs_w=0.780, n_bat=4,  n_chs=5),
+    "sunrisers hyderabad":         dict(avg=210.0, bat_w=0.560, chs_w=0.730, n_bat=8,  n_chs=1),
     # PSL 2026 — updated with Hyderabad Kingsmen (new franchise)
     "islamabad united":            dict(avg=177.0, bat_w=0.444, chs_w=0.667, n_bat=9,  n_chs=6),
     "karachi kings":               dict(avg=173.0, bat_w=0.333, chs_w=0.556, n_bat=6,  n_chs=9),
@@ -157,15 +157,17 @@ LEAGUE_BATTING_AVG: dict[str, float] = {
 _MIN_GAMES = 10
 # Minimum games for current-season stat to be used (lower bar — fresh data)
 _MIN_CURRENT_GAMES = 5
-# Maximum probability impact from team-strength (cap swing at ±22%)
-_MAX_WIN_ADJ = 0.22
+# Maximum probability impact from team-strength (cap swing at ±25%)
+_MAX_WIN_ADJ = 0.25
 # Score blending weight: fraction of (team_avg - league_avg) applied to projection
-_SCORE_BLEND = 0.40
-# Weight applied to bat-first and chase win rate edges (raised from 0.50→0.65 for stronger signal)
-_WIN_WEIGHT = 0.65
+_SCORE_BLEND = 0.45
+# Weight applied to bat-first and chase win rate edges
+# Raised from 0.65→0.80 — current season bat/chase records are the strongest signal
+_WIN_WEIGHT = 0.80
 # How heavily current-season data dominates when merged with historical prior
-# At _CURRENT_SEASON_WEIGHT=0.75: if n_bat>=8 we use 75% current, 25% historical
-_CURRENT_SEASON_WEIGHT = 0.75
+# At 0.85: if n_bat>=8 we use 85% current-season, 15% historical
+# Current data is far more predictive than multi-year averages mid-season
+_CURRENT_SEASON_WEIGHT = 0.85
 
 
 _DB_PATH = Path(__file__).parent.parent / "database" / "historical_matches.json"

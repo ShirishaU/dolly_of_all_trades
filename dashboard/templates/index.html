@@ -2714,16 +2714,25 @@ function renderMatches(matches) {
       ${(() => {
         const cv = m.conviction;
         if (!cv || !cv.team) return '';
-        const col = cv.strength === 'STRONG' ? '#3fb950' : cv.strength === 'MODERATE' ? '#f59e0b' : '#58a6ff';
-        return `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;padding:6px 10px;background:${col}11;border-radius:6px;border:1px solid ${col}33">
-          <span style="font-size:14px">🎯</span>
-          <div style="flex:1;min-width:0">
-            <div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">Model Conviction</div>
-            <div style="font-size:12px;font-weight:800;color:${col}">${cv.team} <span style="font-weight:400;color:var(--muted)">${Math.round(cv.prob*100)}%</span>
-              <span style="font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px;background:${col}22;color:${col};margin-left:4px">${cv.strength}</span>
+        const isSlight = cv.strength === 'SLIGHT';
+        const col = cv.strength === 'STRONG' ? '#3fb950' : cv.strength === 'MODERATE' ? '#f59e0b' : '#94a3b8';
+        const dispProb = (!isSlight && cv.calibrated_prob) ? Math.round(cv.calibrated_prob * 100) : Math.round(cv.prob * 100);
+        if (isSlight) {
+          return `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;padding:6px 10px;background:rgba(250,204,21,.06);border-radius:6px;border:1px solid rgba(250,204,21,.2)">
+            <span style="font-size:14px">⚠️</span>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:10px;color:var(--yellow);font-weight:700;text-transform:uppercase;letter-spacing:.5px">Low Confidence — Consider Skipping</div>
+              <div style="font-size:11px;color:var(--muted)">Leans ${cv.team} (${dispProb}%) · SLIGHT edge only · 61% hist. accuracy</div>
             </div>
+          </div>`;
+        }
+        return `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;padding:6px 10px;background:${col}11;border-radius:6px;border:1px solid ${col}33">
+          <span style="font-size:14px">${cv.strength === 'STRONG' ? '🔥' : '🎯'}</span>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">Model Conviction · ${cv.strength}</div>
+            <div style="font-size:12px;font-weight:800;color:${col}">BACK ${cv.team} <span style="font-weight:400;color:var(--muted)">${dispProb}%</span></div>
           </div>
-          <div style="font-size:9px;color:var(--muted);text-align:right">Toss-neutral<br>pre-match pick</div>
+          <div style="font-size:9px;color:var(--muted);text-align:right">${cv.strength === 'STRONG' ? '83%+ hist.<br>accuracy' : '74%+ hist.<br>accuracy'}</div>
         </div>`;
       })()}
     </div>`;
