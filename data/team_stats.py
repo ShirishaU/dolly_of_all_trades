@@ -30,21 +30,20 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 _CURRENT_SEASON_LABEL = "2026"
 
-# IPL 2026 — calibrated from actual 2026 season results (46 matches, May 2026)
-# Blended: 60% actual 2026 + 40% prior to avoid small-sample overfit
+# IPL 2026 — direct from cricsheet ball-by-ball data (50 matches, May 2026)
+# Actual results, no blending — sample size is sufficient
 CURRENT_SEASON_STATS: dict[str, dict] = {
-    # IPL 2026 actual: DC 0% bat-first, KKR 0% bat-first, SRH 100% chase, PBKS 83% chase
-    "chennai super kings":         dict(avg=183.0, bat_w=0.460, chs_w=0.360, n_bat=6,  n_chs=3),
-    "delhi capitals":              dict(avg=163.0, bat_w=0.200, chs_w=0.460, n_bat=4,  n_chs=6),
-    "gujarat titans":              dict(avg=198.0, bat_w=0.530, chs_w=0.600, n_bat=4,  n_chs=6),
-    "kolkata knight riders":       dict(avg=186.0, bat_w=0.200, chs_w=0.530, n_bat=4,  n_chs=4),
-    "lucknow super giants":        dict(avg=179.0, bat_w=0.275, chs_w=0.530, n_bat=5,  n_chs=5),
-    "mumbai indians":              dict(avg=191.0, bat_w=0.300, chs_w=0.340, n_bat=3,  n_chs=5),
-    "punjab kings":                dict(avg=210.0, bat_w=0.380, chs_w=0.750, n_bat=3,  n_chs=6),
-    "rajasthan royals":            dict(avg=178.0, bat_w=0.510, chs_w=0.590, n_bat=5,  n_chs=5),
-    "royal challengers bengaluru": dict(avg=212.0, bat_w=0.530, chs_w=0.780, n_bat=4,  n_chs=5),
-    "royal challengers bangalore": dict(avg=212.0, bat_w=0.530, chs_w=0.780, n_bat=4,  n_chs=5),
-    "sunrisers hyderabad":         dict(avg=210.0, bat_w=0.560, chs_w=0.730, n_bat=8,  n_chs=1),
+    "chennai super kings":         dict(avg=183.0, bat_w=0.500, chs_w=0.500, n_bat=6,  n_chs=4),
+    "delhi capitals":              dict(avg=163.0, bat_w=0.000, chs_w=0.571, n_bat=3,  n_chs=7),
+    "gujarat titans":              dict(avg=198.0, bat_w=0.333, chs_w=0.714, n_bat=3,  n_chs=7),
+    "kolkata knight riders":       dict(avg=186.0, bat_w=0.000, chs_w=0.500, n_bat=3,  n_chs=4),
+    "lucknow super giants":        dict(avg=179.0, bat_w=0.200, chs_w=0.500, n_bat=5,  n_chs=4),
+    "mumbai indians":              dict(avg=191.0, bat_w=0.200, chs_w=0.400, n_bat=5,  n_chs=5),
+    "punjab kings":                dict(avg=210.0, bat_w=0.333, chs_w=0.833, n_bat=3,  n_chs=6),
+    "rajasthan royals":            dict(avg=178.0, bat_w=0.500, chs_w=0.750, n_bat=6,  n_chs=4),
+    "royal challengers bengaluru": dict(avg=212.0, bat_w=0.400, chs_w=0.800, n_bat=5,  n_chs=5),
+    "royal challengers bangalore": dict(avg=212.0, bat_w=0.400, chs_w=0.800, n_bat=5,  n_chs=5),
+    "sunrisers hyderabad":         dict(avg=210.0, bat_w=0.556, chs_w=1.000, n_bat=9,  n_chs=2),
     # PSL 2026 — updated with Hyderabad Kingsmen (new franchise)
     "islamabad united":            dict(avg=177.0, bat_w=0.444, chs_w=0.667, n_bat=9,  n_chs=6),
     "karachi kings":               dict(avg=173.0, bat_w=0.333, chs_w=0.556, n_bat=6,  n_chs=9),

@@ -34,36 +34,36 @@ IPL_VENUES = {
         "chinnaswamy", "M. Chinnaswamy Stadium", "Bangalore", "India", "IPL",
         avg_first_innings=192, avg_low=177, avg_high=207,
         pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
-        chase_win_pct=0.61,  # IPL 212-match cricsheet backtest: 11/18 = 61% chase wins
-        notes="Short boundaries. High dew. Historically best venue for chasing.",
+        chase_win_pct=0.80,  # 2026 actual: 4/5 = 80% chase wins (was 61% hist)
+        notes="Short boundaries. High dew. 2026: overwhelmingly chase-dominant (80%).",
     ),
     "feroz_shah_kotla": Venue(
         "feroz_shah_kotla", "Arun Jaitley Stadium", "Delhi", "India", "IPL",
         avg_first_innings=204, avg_low=184, avg_high=224,
         pitch_type="Flat", dew_factor="MEDIUM", swing_risk="NONE",
-        chase_win_pct=0.42,  # IPL 212-match backtest: 8/19 = 42% chase wins (bat-first friendly)
-        notes="Recalibrated Apr 2026: true avg 204 (was 193). Bat-first advantage — 42% chase wins.",
+        chase_win_pct=0.80,  # 2026 actual: 4/5 = 80% chase wins (was 42% hist — massive shift)
+        notes="2026: chase-dominant (80%). Historically bat-first but 2026 data flipped it.",
     ),
     "wankhede": Venue(
         "wankhede", "Wankhede Stadium", "Mumbai", "India", "IPL",
         avg_first_innings=202, avg_low=187, avg_high=217,
         pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
-        chase_win_pct=0.48,  # IPL 212-match cricsheet backtest: 10/21 = 48% (near-neutral, slight bat-first edge)
-        notes="Massive dew. MI home fortress.",
+        chase_win_pct=0.67,  # 2026 actual: 4/6 = 67% chase wins (was 48% hist)
+        notes="Massive dew. MI home fortress. 2026: chase-dominant (67%).",
     ),
     "eden_gardens": Venue(
         "eden_gardens", "Eden Gardens", "Kolkata", "India", "IPL",
         avg_first_innings=192, avg_low=177, avg_high=207,
         pitch_type="Spin", dew_factor="LOW", swing_risk="NONE",
-        chase_win_pct=0.52,
-        notes="Evening = flat. KKR home fortress. Slight first innings advantage.",
+        chase_win_pct=0.67,  # 2026 actual: 2/3 = 67% chase wins
+        notes="2026: chase-friendly (67%). Evening dew helps chasers at Eden.",
     ),
     "ekana": Venue(
         "ekana", "Ekana Cricket Stadium", "Lucknow", "India", "IPL",
         avg_first_innings=177, avg_low=157, avg_high=197,
         pitch_type="Spin", dew_factor="LOW", swing_risk="NONE",
-        chase_win_pct=0.65,  # IPL 212-match backtest: 13/20 = 65% chase wins (dew-heavy night games)
-        notes="Recalibrated Apr 2026: true avg 181 (was 176). Chase-dominant (65%) due to night-game dew.",
+        chase_win_pct=0.50,  # 2026 actual: 2/4 = 50% chase wins (was 65% hist)
+        notes="2026: neutral venue (50% chase). Historical chase-dominance not showing this season.",
     ),
     "sawai_mansingh": Venue(
         "sawai_mansingh", "Sawai Mansingh Stadium", "Jaipur", "India", "IPL",
@@ -77,22 +77,22 @@ IPL_VENUES = {
         avg_first_innings=196, avg_low=181, avg_high=211,
         pitch_type="Flat", dew_factor="LOW", swing_risk="NONE",
         ground_size="LARGE",
-        chase_win_pct=0.36,  # IPL 212-match backtest: 9/25 = 36% chase wins (BAT-FIRST DOMINANT)
-        notes="Largest ground. Low dew. Strong bat-first venue — only 36% chase wins in IPL history.",
+        chase_win_pct=0.60,  # 2026 actual: 3/5 = 60% chase wins (was 36% hist — significant shift)
+        notes="2026: chase-friendly (60%). Historical bat-first dominance not showing this season.",
     ),
     "chepauk": Venue(
         "chepauk", "MA Chidambaram Stadium", "Chennai", "India", "IPL",
         avg_first_innings=170, avg_low=155, avg_high=185,
         pitch_type="Spin", dew_factor="LOW", swing_risk="NONE",
-        chase_win_pct=0.58,  # IPL 212-match backtest: 14/24 = 58% chase wins (NOT a bat-first fortress)
-        notes="CSK home. Slow spin pitch but chasers adapt — 58% chase wins in IPL history.",
+        chase_win_pct=0.60,  # 2026 actual: 3/5 = 60% chase wins (hist 58% — consistent)
+        notes="CSK home. Slow spin pitch. Chasers adapt well — 60% chase wins in 2026.",
     ),
     "mullanpur": Venue(
         "mullanpur", "Maharaja Yadavindra Singh Stadium", "Mullanpur", "India", "IPL",
         avg_first_innings=193, avg_low=173, avg_high=213,
         pitch_type="Variable", dew_factor="MEDIUM", swing_risk="LOW",
-        chase_win_pct=0.56,
-        notes="Recalibrated Apr 2026: 1284-match dataset shows true avg 183 (was 152). Not a slow venue.",
+        chase_win_pct=0.75,  # 2026 actual: 3/4 = 75% chase wins
+        notes="2026: strongly chase-dominant (75%). Dew factor at night in Mullanpur.",
     ),
     "himachal": Venue(
         "himachal", "HPCA Stadium", "Dharamsala", "India", "IPL",
@@ -112,8 +112,8 @@ IPL_VENUES = {
         "rajiv_gandhi", "Rajiv Gandhi International Stadium", "Hyderabad", "India", "IPL",
         avg_first_innings=200, avg_low=180, avg_high=220,
         pitch_type="Flat", dew_factor="MEDIUM", swing_risk="NONE",
-        chase_win_pct=0.56,
-        notes="Recalibrated Apr 2026: 1284-match dataset shows true avg 200 (was 178). High-scoring flat track.",
+        chase_win_pct=0.33,  # 2026 actual: 2/6 = 33% chase wins — BAT-FIRST DOMINANT in 2026
+        notes="Hyderabad 2026: strong bat-first venue (67% bat-first wins). SRH win 5/9 batting first.",
     ),
     "vizag": Venue(
         "vizag", "ACA-VDCA Stadium", "Visakhapatnam", "India", "IPL",

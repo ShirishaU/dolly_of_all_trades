@@ -60,3 +60,4 @@ Thumbs.db
 # ── Jupyter ───────────────────────────────────────────────────────────────
 .ipynb_checkpoints/
 *.ipynb
+data/cricsheet/ipl_json/
