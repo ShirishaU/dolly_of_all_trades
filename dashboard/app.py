@@ -904,6 +904,29 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         avg_a = (a_if_a_bats + a_if_b_bats) / 2.0
         avg_b = 1.0 - avg_a
 
+        # ── Playing XI adjustment (Cricbuzz scorecard) ──────────────────────
+        # Cross-reference actual XI against player_stats_2026.json.
+        # Adds up to ±8% based on batting SR and bowling economy vs league avg.
+        xi_adj_a = xi_adj_b = 0.0
+        xi_notes = []
+        try:
+            from data.cricbuzz_scorecard import get_team_xi_strength
+            xi_a = get_team_xi_strength(match_id, team_a)
+            xi_b = get_team_xi_strength(match_id, team_b)
+            xi_adj_a = xi_a.get("xi_adj", 0.0)
+            xi_adj_b = xi_b.get("xi_adj", 0.0)
+            if xi_a.get("players_found", 0) >= 3:
+                xi_notes += [f"XI {team_a.split()[-1]}: {n}" for n in xi_a.get("notes", [])]
+            if xi_b.get("players_found", 0) >= 3:
+                xi_notes += [f"XI {team_b.split()[-1]}: {n}" for n in xi_b.get("notes", [])]
+        except Exception:
+            pass
+
+        # Net XI adjustment: team_a stronger → avg_a up, team_b stronger → avg_a down
+        net_xi = xi_adj_a - xi_adj_b
+        avg_a  = max(0.20, min(0.80, avg_a + net_xi))
+        avg_b  = 1.0 - avg_a
+
         fav_team = team_a if avg_a >= avg_b else team_b
         fav_prob = avg_a  if avg_a >= avg_b else avg_b
         und_team = team_b if avg_a >= avg_b else team_a
@@ -921,13 +944,15 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         else:
             strength = "SLIGHT"
 
-        # Reason bullets (venue + structural)
+        # Reason bullets (venue + structural + XI)
         reasons = []
         if venue_key != "unknown":
             reasons.append(f"Venue: {venue_key.replace('_',' ').title()}")
         if edge >= 0.08:
             reasons.append(f"Model favours {fav_team} in both toss scenarios")
         reasons.append(f"If A bats: {team_a} {round(a_if_a_bats*100)}% · If B bats: {team_a} {round(a_if_b_bats*100)}%")
+        for n in xi_notes[:2]:
+            reasons.append(n)
 
         # Calibrated probability: model is systematically underconfident.
         # Empirical fit from 1,280 outcomes: actual ≈ 1.42 × model - 0.153
@@ -950,6 +975,8 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             "team_b":           team_b,
             "league":           league,
             "venue_key":        venue_key,
+            "xi_adj_a":         round(xi_adj_a, 4),
+            "xi_adj_b":         round(xi_adj_b, 4),
             "computed_at":      datetime.now().isoformat(),
         }
         _model_convictions[match_id] = conv
