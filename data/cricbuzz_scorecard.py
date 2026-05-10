@@ -26,8 +26,10 @@ _cache: dict = {}
 _TTL  = 120   # 2 min — playing XI doesn't change mid-match
 
 # Player stats loaded once
-_STATS_PATH = Path(__file__).parent.parent / "database" / "player_stats_2026.json"
+_STATS_PATH  = Path(__file__).parent.parent / "database" / "player_stats_2026.json"
+_SQUADS_PATH = Path(__file__).parent.parent / "database" / "ipl_squads.json"
 _PLAYER_STATS: dict = {}
+_SQUADS: dict = {}   # team_name → [player_name, ...]
 
 def _load_player_stats():
     global _PLAYER_STATS
@@ -36,7 +38,17 @@ def _load_player_stats():
     except Exception:
         _PLAYER_STATS = {}
 
+def _load_squads():
+    global _SQUADS
+    try:
+        raw = json.loads(_SQUADS_PATH.read_text())
+        sq  = raw.get("squads", raw) if isinstance(raw, dict) else {}
+        _SQUADS = {k.lower(): [p["name"] for p in v] for k, v in sq.items()}
+    except Exception:
+        _SQUADS = {}
+
 _load_player_stats()
+_load_squads()
 
 
 def get_scorecard(match_id: str) -> dict:
@@ -126,17 +138,24 @@ def get_team_xi_strength(match_id: str, team_name: str) -> dict:
     }
     """
     xi = get_playing_xi(match_id)
-    if not xi:
-        return {"xi_adj": 0.0, "players_found": 0, "notes": []}
-
-    # Find which team matches
     team_lo = team_name.lower()
-    if any(w in xi["team_a_name"].lower() for w in team_lo.split() if len(w) > 3):
-        players = xi["team_a"]
-    elif any(w in xi["team_b_name"].lower() for w in team_lo.split() if len(w) > 3):
-        players = xi["team_b"]
-    else:
-        return {"xi_adj": 0.0, "players_found": 0, "notes": []}
+    players = []
+
+    if xi:
+        if any(w in xi["team_a_name"].lower() for w in team_lo.split() if len(w) > 3):
+            players = xi["team_a"]
+        elif any(w in xi["team_b_name"].lower() for w in team_lo.split() if len(w) > 3):
+            players = xi["team_b"]
+
+    # Pre-match fallback: use registered squad when scorecard not yet available
+    if not players:
+        for squad_key, squad_list in _SQUADS.items():
+            if any(w in squad_key for w in team_lo.split() if len(w) > 3):
+                players = squad_list
+                break
+
+    if not players:
+        return {"xi_adj": 0.0, "players_found": 0, "notes": [], "source": "none"}
 
     bat_srs   = []
     bowl_econs = []
