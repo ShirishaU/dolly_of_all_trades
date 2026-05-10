@@ -33,6 +33,17 @@ from learning.trade_logger import get_trades, get_total_trade_count, get_all_com
 app = Flask(__name__, template_folder="templates", static_folder="static")
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dolly-dev-secret-change-in-prod")
 
+# Venue sets used for cross-league sanity checks — defined once here, referenced everywhere
+_IPL_VENUE_KEYS = frozenset({
+    "chinnaswamy", "arun_jaitley", "wankhede", "eden_gardens", "ekana",
+    "sawai_mansingh", "narendra_modi", "ma_chidambaram", "mullanpur",
+    "himachal", "barsapara", "rajiv_gandhi",
+})
+_PSL_VENUE_KEYS = frozenset({
+    "national_stadium_karachi", "gaddafi_lahore", "rawalpindi",
+    "multan_stadium", "karachi_nsc",
+})
+
 # ── Auth credentials — set these as env vars in AWS, never hardcode ────────
 _APP_USER = os.environ.get("APP_USERNAME", "siri2026")
 _APP_PASS = os.environ.get("APP_PASSWORD", "Shirisha@2026")
@@ -864,14 +875,9 @@ def _compute_conviction(m: dict) -> Optional[dict]:
                 break
 
         # Sanity check: reject cross-league venue mismatches (e.g. CricAPI returning Karachi for IPL)
-        _IPL_VENUES = {"chinnaswamy","arun_jaitley","wankhede","eden_gardens","ekana",
-                       "sawai_mansingh","narendra_modi","ma_chidambaram","mullanpur","himachal",
-                       "barsapara","rajiv_gandhi","feroz_shah_kotla","narendra_modi","unknown"}
-        _PSL_VENUES = {"national_stadium_karachi","gaddafi_lahore","rawalpindi","multan_stadium",
-                       "karachi_nsc","gaddafi","unknown"}
-        if league == "IPL" and venue_key in _PSL_VENUES - {"unknown"}:
+        if league == "IPL" and venue_key in _PSL_VENUE_KEYS:
             venue_key = "unknown"
-        if league == "PSL" and venue_key in _IPL_VENUES - {"unknown"}:
+        if league == "PSL" and venue_key in _IPL_VENUE_KEYS:
             venue_key = "unknown"
 
         if venue_key == "unknown":
@@ -1517,15 +1523,10 @@ def _attach_projection(m: dict) -> dict:
                 venue_key = key
                 break
 
-        # Sanity check: reject cross-league venue mismatches (same as in _compute_conviction)
-        _IPL_VENUES_LM = {"chinnaswamy","arun_jaitley","wankhede","eden_gardens","ekana",
-                          "sawai_mansingh","narendra_modi","ma_chidambaram","mullanpur","himachal",
-                          "barsapara","rajiv_gandhi","feroz_shah_kotla","unknown"}
-        _PSL_VENUES_LM = {"national_stadium_karachi","gaddafi_lahore","rawalpindi","multan_stadium",
-                          "karachi_nsc","gaddafi","unknown"}
-        if league == "IPL" and venue_key in _PSL_VENUES_LM - {"unknown"}:
+        # Sanity check: reject cross-league venue mismatches
+        if league == "IPL" and venue_key in _PSL_VENUE_KEYS:
             venue_key = "unknown"
-        if league == "PSL" and venue_key in _IPL_VENUES_LM - {"unknown"}:
+        if league == "PSL" and venue_key in _IPL_VENUE_KEYS:
             venue_key = "unknown"
 
         # Parse team names

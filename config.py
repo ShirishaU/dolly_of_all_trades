@@ -107,7 +107,7 @@ TEAM_VENUE_WIN_RATE: Dict[str, Dict[str, Dict[str, float]]] = {
     "wankhede": {
         "mumbai indians": {"bat": 0.71, "chs": 0.57},  # 5/7 bat, 8/14 chs
     },
-    "chepauk": {
+    "ma_chidambaram": {
         "chennai super kings": {"bat": 0.43, "chs": 0.71},  # 6/14 bat, 5/7 chs — CSK POOR bat-first
         "kolkata knight riders": {"bat": None, "chs": 0.75},  # 3/4 chs (small sample)
     },
@@ -131,24 +131,20 @@ TEAM_VENUE_WIN_RATE: Dict[str, Dict[str, Dict[str, float]]] = {
 # ── Venue → home franchise (lowercase match substring) ────────────────────────
 # Used to identify which team is "at home" and apply TEAM_HOME_EDGE below.
 VENUE_HOME_TEAM: Dict[str, str] = {
-    # IPL
+    # IPL — keys must match VENUE_KEYWORD_MAP values exactly
     "wankhede":                  "mumbai indians",
-    "brabourne":                 "mumbai indians",
     "narendra_modi":             "gujarat titans",
-    "chepauk":                   "chennai super kings",
+    "ma_chidambaram":            "chennai super kings",
     "chinnaswamy":               "royal challengers",
     "eden_gardens":              "kolkata knight riders",
-    "sawai_man_singh":           "rajasthan royals",
-    "punjab_cricket":            "punjab kings",
+    "sawai_mansingh":            "rajasthan royals",
     "mullanpur":                 "punjab kings",
-    "uppal":                     "sunrisers hyderabad",
+    "rajiv_gandhi":              "sunrisers hyderabad",
     "arun_jaitley":              "delhi capitals",
-    "feroz_shah_kotla":          "delhi capitals",
     "ekana":                     "lucknow super giants",
     # BBL
     "gabba":                     "brisbane heat",
-    "optus_perth":               "perth scorchers",
-    "waca":                      "perth scorchers",
+    "perth_stadium":             "perth scorchers",
     "adelaide_oval":             "adelaide strikers",
     "scg":                       "sydney sixers",
     "manuka_oval":               "sydney sixers",
@@ -156,18 +152,17 @@ VENUE_HOME_TEAM: Dict[str, str] = {
     "marvel_stadium":            "melbourne renegades",
     # PSL
     "national_stadium_karachi":  "karachi kings",
-    "gaddafi":                   "lahore qalandars",
-    "pindi_cricket":             "islamabad united",
-    "multan_cricket":            "multan sultans",
+    "gaddafi_lahore":            "lahore qalandars",
+    "rawalpindi":                "islamabad united",
+    "multan_stadium":            "multan sultans",
     # SA20
     "newlands":                  "cape town blitz",
     "wanderers":                 "joburg super kings",
     "kingsmead":                 "durban super giants",
-    "boland_park":               "paarl royals",
     # ILT20
     "dubai_international":       "dubai capitals",
     "sharjah":                   "sharjah warriors",
-    "zayed_cricket":             "abu dhabi knight riders",
+    "zayed_abu_dhabi":           "abu dhabi knight riders",
 }
 
 # ── Per-team home advantage: bat-first vs chasing ─────────────────────────────
