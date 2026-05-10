@@ -927,51 +927,6 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         avg_a  = max(0.20, min(0.80, avg_a + net_xi))
         avg_b  = 1.0 - avg_a
 
-        # ── Recent form + H2H (context only — display, not used in probability) ──
-        form_adj_a = form_adj_b = h2h_adj = 0.0
-        context_notes = []
-        try:
-            from data.match_context import get_recent_form, get_head_to_head
-            match_date = m.get("dateTimeGMT", "")[:10] or None
-
-            fa = get_recent_form(team_a, n=5, before_date=match_date)
-            fb = get_recent_form(team_b, n=5, before_date=match_date)
-            form_adj_a = fa.get("form_adj", 0.0)
-            form_adj_b = fb.get("form_adj", 0.0)
-
-            h2h = get_head_to_head(team_a, team_b, venue=cricapi_venue)
-            h2h_adj = h2h.get("h2h_adj", 0.0)
-
-            # Show form context if meaningful difference
-            if fa.get("played", 0) >= 3 and fb.get("played", 0) >= 3:
-                streak_a = fa.get("streak", 0)
-                streak_b = fb.get("streak", 0)
-                if abs(streak_a) >= 3:
-                    tag = "on fire" if streak_a > 0 else "cold"
-                    context_notes.append(
-                        f"Form: {team_a.split()[-1]} {tag} ({fa['wins']}/{fa['played']} last 5)"
-                    )
-                elif abs(streak_b) >= 3:
-                    tag = "on fire" if streak_b > 0 else "cold"
-                    context_notes.append(
-                        f"Form: {team_b.split()[-1]} {tag} ({fb['wins']}/{fb['played']} last 5)"
-                    )
-                elif abs(form_adj_a - form_adj_b) >= 0.03:
-                    better = team_a if form_adj_a >= form_adj_b else team_b
-                    bwin  = fa['wins'] if form_adj_a >= form_adj_b else fb['wins']
-                    bplay = fa['played'] if form_adj_a >= form_adj_b else fb['played']
-                    context_notes.append(
-                        f"Form: {better.split()[-1]} stronger last 5 ({bwin}/{bplay})"
-                    )
-
-            if h2h.get("total", 0) >= 8 and abs(h2h_adj) >= 0.02:
-                context_notes.append(
-                    f"H2H: {team_a.split()[-1]} {h2h['a_wins']}-{h2h['b_wins']} "
-                    f"in {h2h['total']} meetings"
-                )
-        except Exception:
-            pass
-
         fav_team = team_a if avg_a >= avg_b else team_b
         fav_prob = avg_a  if avg_a >= avg_b else avg_b
         und_team = team_b if avg_a >= avg_b else team_a
@@ -989,7 +944,7 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         else:
             strength = "SLIGHT"
 
-        # Reason bullets (venue + structural + XI + form context)
+        # Reason bullets (venue + structural + XI)
         reasons = []
         if venue_key != "unknown":
             reasons.append(f"Venue: {venue_key.replace('_',' ').title()}")
@@ -997,8 +952,6 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             reasons.append(f"Model favours {fav_team} in both toss scenarios")
         reasons.append(f"If A bats: {team_a} {round(a_if_a_bats*100)}% · If B bats: {team_a} {round(a_if_b_bats*100)}%")
         for n in xi_notes[:2]:
-            reasons.append(n)
-        for n in context_notes[:2]:
             reasons.append(n)
 
         # Calibrated probability: model is systematically underconfident.
@@ -1024,9 +977,6 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             "venue_key":        venue_key,
             "xi_adj_a":         round(xi_adj_a, 4),
             "xi_adj_b":         round(xi_adj_b, 4),
-            "form_adj_a":       round(form_adj_a, 4),
-            "form_adj_b":       round(form_adj_b, 4),
-            "h2h_adj":          round(h2h_adj, 4),
             "computed_at":      datetime.now().isoformat(),
         }
         _model_convictions[match_id] = conv
