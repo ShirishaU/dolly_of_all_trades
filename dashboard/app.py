@@ -1517,6 +1517,17 @@ def _attach_projection(m: dict) -> dict:
                 venue_key = key
                 break
 
+        # Sanity check: reject cross-league venue mismatches (same as in _compute_conviction)
+        _IPL_VENUES_LM = {"chinnaswamy","arun_jaitley","wankhede","eden_gardens","ekana",
+                          "sawai_mansingh","narendra_modi","ma_chidambaram","mullanpur","himachal",
+                          "barsapara","rajiv_gandhi","feroz_shah_kotla","unknown"}
+        _PSL_VENUES_LM = {"national_stadium_karachi","gaddafi_lahore","rawalpindi","multan_stadium",
+                          "karachi_nsc","gaddafi","unknown"}
+        if league == "IPL" and venue_key in _PSL_VENUES_LM - {"unknown"}:
+            venue_key = "unknown"
+        if league == "PSL" and venue_key in _IPL_VENUES_LM - {"unknown"}:
+            venue_key = "unknown"
+
         # Parse team names
         parts = title.split(" vs ") if " vs " in title else [title, ""]
         team_a = parts[0].strip()

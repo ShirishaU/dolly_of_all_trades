@@ -362,24 +362,6 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         chase_win_blended = 0.60 * chase_win_p + 0.40 * venue_base
         batting_team_win = max(0.05, min(0.95, 1.0 - chase_win_blended))
 
-        # Apply H2H adjustment
-        try:
-            from models.h2h import get_h2h_adj
-            h2h_adj, h2h_note = get_h2h_adj(match.batting_team, match.bowling_team, match.league)
-            if h2h_adj != 0.0:
-                batting_team_win = max(0.05, min(0.95, batting_team_win + h2h_adj))
-        except Exception:
-            pass
-
-        # Apply recent form adjustment
-        try:
-            from models.recent_form import get_form_adj
-            form_adj, form_note = get_form_adj(match.batting_team, match.bowling_team, match.league)
-            if form_adj != 0.0:
-                batting_team_win = max(0.05, min(0.95, batting_team_win + form_adj))
-        except Exception:
-            pass
-
         # Apply calibration shrinkage
         batting_team_win = 0.80 * batting_team_win + 0.20 * 0.50
         batting_team_win = max(0.05, min(0.95, batting_team_win))
@@ -764,30 +746,6 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
             f"actual {match.current_score} vs expected {expected_now:.0f} → "
             f"signal {live_signal:.0%} (wt {live_weight:.0%})"
         )
-
-    # ── Step H2H — head-to-head historical win rate adjustment ───────────
-    try:
-        from models.h2h import get_h2h_adj
-        h2h_adj, h2h_note = get_h2h_adj(
-            match.batting_team, match.bowling_team, match.league
-        )
-        if h2h_adj != 0.0:
-            batting_win_prob += h2h_adj
-            adjustments.append(h2h_note)
-    except Exception:
-        pass
-
-    # ── Step Form — recent form win-rate adjustment ───────────────────────
-    try:
-        from models.recent_form import get_form_adj
-        form_adj, form_note = get_form_adj(
-            match.batting_team, match.bowling_team, match.league
-        )
-        if form_adj != 0.0:
-            batting_win_prob += form_adj
-            adjustments.append(form_note)
-    except Exception:
-        pass
 
     batting_win_prob = max(0.05, min(0.95, batting_win_prob))
 
