@@ -1795,7 +1795,9 @@ def _attach_projection(m: dict) -> dict:
             and not is_2nd                          # never lock for the first time in innings 2
             and not (lock or {}).get("manual")      # never override manual locks
             and (is_first_lock or lock_is_pretoss)  # lock missing OR stale pre-toss lock
-            and _conv_strength in ("MODERATE", "STRONG", "")  # never hard-lock on SLIGHT conviction
+            # Lock ALL conviction strengths — even SLIGHT — so the team never flips
+            # during innings 1. Live win_prob updates the probability display only.
+            # SLIGHT still shows skip warning in UI but the team stays consistent.
         )
 
         if should_lock:

@@ -1763,16 +1763,14 @@ function renderConviction(m) {
     </div>`;
 
   if (tossKnown) {
-    // ── POST-TOSS: show the LOCKED call, not the pre-match pick ─────────────
-    const lockedTeam = proj.locked_team || cv.team;
+    // ── POST-TOSS: ALWAYS show conviction team — never flip during innings 1 ──
+    // The conviction team is locked pre-match and never changes.
+    // Live win_prob updates the probability display only, not the team call.
+    const lockedTeam = cv.team;   // conviction team is the source of truth
     const lockedProb = proj.locked_prob ? Math.round(proj.locked_prob * 100) : pct;
     const lockedOdds = lockedProb > 0 ? (100 / lockedProb).toFixed(2) : '—';
     const lockedColor = '#10d9a0';
-    // Show pre-match pick as a small footnote only if it differs from locked
-    const preDiffers = lockedTeam && cv.team && !lockedTeam.toLowerCase().includes(cv.team.toLowerCase().split(' ')[0]);
-    const preMachNote = preDiffers
-      ? `<div style="font-size:10px;color:var(--muted);margin-top:6px">Pre-match pick was ${cv.team} (${pct}%) — updated after toss</div>`
-      : '';
+    const preMachNote = '';
     body.innerHTML = `
       <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:rgba(16,217,160,.08);border-radius:10px;border:1px solid rgba(16,217,160,.3);margin-top:8px">
         <div style="font-size:28px">🔒</div>
