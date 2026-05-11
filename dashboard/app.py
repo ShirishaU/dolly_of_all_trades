@@ -1083,8 +1083,22 @@ def _fetch_all_matches() -> list:
                     except Exception:
                         pass
 
-                    # Miniscore — only fetch for active matches (saves calls for Preview/Complete)
-                    if m.get("matchStarted") and not m.get("matchEnded"):
+                    # Miniscore — fetch for active matches AND the toss window
+                    # (toss is announced before matchStarted flips, so we must
+                    #  poll miniscore in the ~30 min pre-start window too)
+                    _in_toss_window = False
+                    if not m.get("matchStarted") and not m.get("matchEnded"):
+                        _dt_str2 = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
+                        if _dt_str2:
+                            try:
+                                import datetime as _dt2
+                                _start2 = _dt2.datetime.fromisoformat(_dt_str2.replace("Z", "+00:00"))
+                                _now2   = _dt2.datetime.now(_dt2.timezone.utc)
+                                _secs   = (_start2 - _now2).total_seconds()
+                                _in_toss_window = -300 <= _secs <= 1800  # 30 min before to 5 min after
+                            except Exception:
+                                pass
+                    if (m.get("matchStarted") and not m.get("matchEnded")) or _in_toss_window:
                         score = get_miniscore(match_id)
                         if score:
                             ls   = score.get("liveScore", "")
