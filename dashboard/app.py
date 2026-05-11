@@ -2029,16 +2029,19 @@ def _attach_projection(m: dict) -> dict:
         exchange = {}
         if _match_live or _match_ms_live:
             exchange = _fetch_live_exchange_odds(title, league=league) or {}
-            # If no live source, fall back to stored pre-match reference price
-            # (shown as context, not re-fetched from odds_api)
-            if not exchange and title in _prematch_odds:
-                ref = (_prematch_odds[title].get("odds") or {}).copy()
-                if ref:
-                    ref["prematch_ref"] = True  # UI can label it as reference price
+            if not exchange:
+                # Live sources failed — try prematch odds_api (match may still be in upcoming feed)
+                cached_pm = _prematch_odds.get(title)
+                if cached_pm and cached_pm.get("odds"):
+                    ref = cached_pm["odds"].copy()
+                    ref["prematch_ref"] = True
                     exchange = ref
-            elif exchange and title in _prematch_odds:
-                # Live source is active — drop the pre-match cache, no longer needed
-                del _prematch_odds[title]
+                else:
+                    fetched = _fetch_prematch_odds_api(title, league=league) or {}
+                    if fetched:
+                        fetched["prematch_ref"] = True
+                        _prematch_odds[title] = {"odds": fetched, "fetched_at": time.time()}
+                        exchange = fetched
         elif _worth_fetching:
             # Pre-match — fetch from odds_api, cache until live.
             # Don't cache empty results — retry each poll until we get odds.
