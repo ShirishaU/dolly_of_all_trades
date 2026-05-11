@@ -73,14 +73,16 @@ def get_form_adj(batting_team: str, bowling_team: str, league: str,
                  min_games: int = 3) -> tuple[float, str]:
     """
     Return (prob_adjustment, note) for batting team win prob based on recent form.
-    Uses last `n` matches with linear recency weights (most recent = n, oldest = 1).
+    Uses last `n` matches with exponential recency weights (most recent = 2^(n-1), oldest = 1).
+    Exponential decay gives the most recent game ~4× the weight of a game from 3 rounds ago.
     Applies `weight` to each team's form deviation from 0.5, capped at ±max_adj.
     Returns (0.0, "") if either team has insufficient recent history.
     """
     if not _FORM:
         return 0.0, ""
 
-    def _weighted_form(team: str) -> Optional[float]:
+    def _weighted_form(team: str) -> tuple[Optional[float], list]:
+        """Returns (weighted_win_rate, records_used) — same records used for both."""
         records = _FORM.get((team, league), [])
         # Fuzzy name match fallback (handles rename e.g. RCB Bangalore → Bengaluru)
         if not records:
@@ -90,27 +92,25 @@ def get_form_adj(batting_team: str, bowling_team: str, league: str,
                     records = recs
                     break
         if len(records) < min_games:
-            return None
+            return None, []
         recent = records[:n]
-        # Linear weights: most recent = n, second = n-1, ...
+        # Exponential weights: most recent = 2^(n-1), second = 2^(n-2), ..., oldest = 1
+        # This gives ~4× more weight to last game vs 3 games ago — recency matters in T20
         total_weight = 0.0
         weighted_wins = 0.0
         for i, (_, won) in enumerate(recent):
-            w = n - i   # n for most recent, 1 for oldest
+            w = 2 ** (len(recent) - 1 - i)
             total_weight += w
             if won:
                 weighted_wins += w
-        return weighted_wins / total_weight if total_weight > 0 else None
+        rate = weighted_wins / total_weight if total_weight > 0 else None
+        return rate, recent
 
-    bat_form  = _weighted_form(batting_team)
-    bowl_form = _weighted_form(bowling_team)
+    bat_form,  bat_records  = _weighted_form(batting_team)
+    bowl_form, bowl_records = _weighted_form(bowling_team)
 
     if bat_form is None or bowl_form is None:
         return 0.0, ""
-
-    # Net advantage: batting team above average minus bowling team above average
-    bat_records  = (_FORM.get((batting_team, league)) or [])[:n]
-    bowl_records = (_FORM.get((bowling_team, league)) or [])[:n]
 
     adj = (bat_form - 0.5) * weight - (bowl_form - 0.5) * weight
     adj = max(-max_adj, min(max_adj, adj))

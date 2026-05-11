@@ -375,6 +375,15 @@
       <div class="card-title">
         Exchange Odds
         <span id="lb-src-badge" style="margin-left:6px;font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;background:rgba(63,185,80,.15);color:#3fb950;text-transform:uppercase;letter-spacing:.5px;font-family:inherit"></span>
+        <span id="exch-info-icon" style="margin-left:8px;cursor:pointer;color:var(--muted);font-size:13px;font-weight:400;position:relative;user-select:none" title="">ⓘ
+          <span id="exch-tooltip" style="display:none;position:absolute;left:0;top:22px;width:300px;background:#1a2236;border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-size:11px;font-weight:400;color:var(--text);line-height:1.6;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.4);text-transform:none;letter-spacing:0">
+            <b style="color:#10d9a0">How to read this section</b><br><br>
+            <b>Our Pick</b> shows the team our model backs and the market back price — this is your <b style="color:#10d9a0">entry price</b>.<br><br>
+            <b>Fair price</b> = 1 ÷ model win probability. If the exchange offers a <i>higher</i> price than fair, you're getting better odds than the true probability — that's positive edge (+EV).<br><br>
+            <b>Example:</b> Fair 1.59 (model: 63%) vs Exchange 1.68 → market underpricing our pick → <span style="color:#10d9a0">+5% edge ✓ back it</span><br><br>
+            <b>Hedge / Exit</b> shows the other team's price. Back them to lock in profit if your position has moved in your favour mid-match.
+          </span>
+        </span>
       </div>
       <div id="lb-body"></div>
     </div>
@@ -754,8 +763,16 @@ function renderWinProb(m) {
   const pt = proj.pre_toss;
   if (!proj.toss_known && pt) {
     document.getElementById('ctx-title').textContent = 'Pre-Match Scenarios';
-    const avgA   = (pt.if_a_bats_win + pt.if_b_bats_win) / 2;
-    const pAvg1  = Math.round(avgA * 100);
+    // Use calibrated conviction probability for the bar (same as the BACK call header)
+    // so both cards show one consistent number. Fall back to scenario average if absent.
+    const conv      = m.conviction || {};
+    const calProb   = conv.calibrated_prob || conv.prob;
+    const convTeam  = (conv.team || '').toLowerCase();
+    const convWords = convTeam.split(' ').filter(w => w.length >= 3);
+    const convIsT1  = convWords.some(w => t1.toLowerCase().includes(w));
+    const avgA      = (pt.if_a_bats_win + pt.if_b_bats_win) / 2;
+    const calA      = calProb ? (convIsT1 ? calProb : 1 - calProb) : avgA;
+    const pAvg1  = Math.round(calA * 100);
     const pAvg2  = 100 - pAvg1;
     f1.style.width = pAvg1 + '%';
     f2.style.flex  = 'none';
@@ -1238,27 +1255,27 @@ if ('Notification' in window) {
 }
 
 function renderMatchAlerts(m) {
-  // Build alerts client-side from the match data already loaded
-  // (server also sends entry_alerts on /api/state; here we derive from match directly)
-  const alerts = _deriveMatchAlerts(m);
-  _mLastAlerts  = alerts;
-  const banner  = document.getElementById('match-alert-banner');
-  const list    = document.getElementById('match-alert-list');
-  const active  = alerts.filter(a => !_mDismissed.has(a.trigger));
-  document.getElementById('match-alert-count').textContent = active.length;
+  const alerts    = _deriveMatchAlerts(m);
+  const integrity = _deriveIntegrityFlags(m);
+  _mLastAlerts    = alerts;
+  const banner    = document.getElementById('match-alert-banner');
+  const list      = document.getElementById('match-alert-list');
+  const active    = alerts.filter(a => !_mDismissed.has(a.trigger));
+  const activeInt = integrity.filter(f => !_mDismissed.has(f.trigger));
+  document.getElementById('match-alert-count').textContent = active.length + activeInt.length;
 
-  if (!active.length) { banner.style.display = 'none'; return; }
+  if (!active.length && !activeInt.length) { banner.style.display = 'none'; return; }
   banner.style.display = 'block';
 
   // Browser notification for HIGH urgency (once per trigger)
-  active.forEach(a => {
-    if (a.urgency === 'HIGH' && !_mNotified.has(a.trigger)) {
+  [...active, ...activeInt.map(f => ({...f, urgency: f.level}))].forEach(a => {
+    if ((a.urgency === 'HIGH' || a.level === 'HIGH') && !_mNotified.has(a.trigger)) {
       _mNotified.add(a.trigger);
       if (_mNotifPermission === 'granted') {
         try {
           const n = new Notification(
-            `⚡ ENTER NOW — ${a.direction} ${a.team || a.market}`,
-            { body: a.reason.slice(0,120), tag: a.trigger }
+            a.title ? `🚨 ${a.title}` : `⚡ ENTER NOW — ${a.direction} ${a.team || a.market}`,
+            { body: (a.detail || a.reason || '').slice(0, 120), tag: a.trigger }
           );
           setTimeout(() => n.close(), 8000);
         } catch(e) {}
@@ -1266,7 +1283,8 @@ function renderMatchAlerts(m) {
     }
   });
 
-  list.innerHTML = active.map(a => {
+  // Render betting alerts
+  const alertHtml = active.map(a => {
     const isGreen = a.direction === 'BACK' || a.direction === 'OVER';
     const col  = isGreen ? 'var(--green)' : 'var(--red)';
     const bg   = isGreen ? 'rgba(63,185,80,.15)' : 'rgba(248,81,73,.15)';
@@ -1285,9 +1303,30 @@ function renderMatchAlerts(m) {
           <div style="font-size:15px;font-weight:900;color:${col}">${edge}% edge</div>
           ${price ? `<div style="color:var(--accent);margin-top:2px">${price}</div>` : ''}
         </div>
-        <div onclick="_mDismissed.add('${a.trigger}');renderMatchAlerts(${JSON.stringify(m).replace(/</g,'\\u003c')})" style="flex-shrink:0;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 4px;align-self:center">×</div>
+        <div onclick="_mDismissed.add('${a.trigger}');renderMatchAlerts(${JSON.stringify(m).replace(/</g,'\\u003c').replace(/"/g,'\\u0022')})" style="flex-shrink:0;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 4px;align-self:center">×</div>
       </div>`;
   }).join('');
+
+  // Render integrity flags — visually distinct red section
+  const intHtml = activeInt.map(f => {
+    const lvlCol = f.level === 'HIGH' ? '#f43f5e' : '#f59e0b';
+    const lvlBg  = f.level === 'HIGH' ? 'rgba(244,63,94,.15)' : 'rgba(245,158,11,.12)';
+    const pulse  = f.level === 'HIGH' ? 'animation:urgencyPulse 1s infinite' : '';
+    return `
+      <div style="display:flex;align-items:flex-start;gap:12px;padding:10px 16px;border-top:1px solid rgba(244,63,94,.2);background:rgba(244,63,94,.04)">
+        <div style="font-size:18px;flex-shrink:0;margin-top:1px;${pulse}">🚨</div>
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+            <span style="font-size:9px;font-weight:900;letter-spacing:1px;padding:2px 7px;border-radius:4px;background:${lvlBg};color:${lvlCol}">${f.level}</span>
+            <span style="font-size:11px;font-weight:700;color:${lvlCol}">INTEGRITY FLAG — ${f.title}</span>
+          </div>
+          <div style="font-size:11px;color:var(--muted);line-height:1.5">${f.detail}</div>
+        </div>
+        <div onclick="_mDismissed.add('${f.trigger}');renderMatchAlerts(${JSON.stringify(m).replace(/</g,'\\u003c').replace(/"/g,'\\u0022')})" style="flex-shrink:0;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 4px;align-self:center">×</div>
+      </div>`;
+  }).join('');
+
+  list.innerHTML = intHtml + alertHtml;
 }
 
 const _mNotified = new Set();
@@ -1418,69 +1457,178 @@ function _deriveMatchAlerts(m) {
   return Object.values(seen).sort((a,b) => b.edge_pct - a.edge_pct);
 }
 
-// ── LB status (fetched once, refreshed every 30s) ────────────────────────
-let _lbStatus = {};
-async function _fetchLBStatus() {
-  try {
-    const r = await fetch('/api/lotus7-status');
-    if (!r.ok) return;
-    _lbStatus = await r.json();
-  } catch(_) {}
-}
-_fetchLBStatus();
-setInterval(_fetchLBStatus, 30000);
+// ── Match integrity signals ───────────────────────────────────────────────
+// Detects patterns inconsistent with normal cricket: odds collapsing without
+// scorecard cause, anomalous scoring, or market/model extreme divergence.
+function _deriveIntegrityFlags(m) {
+  const flags = [];
+  if (!m.matchStarted || m.matchEnded) return flags;
 
-// ── Lotus7Book exchange odds card ─────────────────────────────────────────
+  const sc      = m.scorecard  || {};
+  const proj    = m.projection || {};
+  const exo     = m.exchange_odds || {};
+  const lock    = m.locked_prediction || {};
+  const over    = sc.over    || 0;
+  const score   = sc.score   || 0;
+  const wkts    = sc.wickets || 0;
+  const is2nd   = proj.is_second_innings;
+
+  // 1. Massive odds collapse on our pick with no scorecard reason
+  if (lock.team && over >= 2) {
+    const lockedTeam = (lock.team || '').toLowerCase();
+    const t1Lo = ((m.team1 && m.team1.teamName) || m.t1 || '').toLowerCase();
+    const callWords = lockedTeam.split(' ').filter(w => w.length >= 3);
+    const isT1 = callWords.some(w => t1Lo.includes(w));
+    const mktBack = isT1 ? (exo.team1_back || exo.team_a?.back) : (exo.team2_back || exo.team_b?.back);
+    const modelProb = lock.prob || 0.5;
+    if (mktBack > 1) {
+      const mktProb = 1 / mktBack;
+      const gap = modelProb - mktProb;
+      // Market has priced our pick 25%+ lower than our model — big red flag
+      if (gap > 0.25 && over < 15) {
+        flags.push({
+          level: 'HIGH',
+          title: 'Odds collapsed on our pick',
+          detail: `Market implies ${Math.round(mktProb*100)}% but our model locked ${Math.round(modelProb*100)}% at over ${lock.locked_at_over?.toFixed(1) || '?'}. ` +
+                  `${Math.round(gap*100)}% gap with no clear scorecard reason — market may know something.`,
+          trigger: 'INTEGRITY_ODDS_COLLAPSE'
+        });
+      }
+    }
+  }
+
+  // 2. Abnormally low scoring rate (innings 1, over 5+) — possible go-slow
+  if (!is2nd && over >= 5 && over <= 15) {
+    const rpo = score / over;
+    if (rpo < 4.5 && wkts <= 2) {
+      // Wickets in hand but scoring far below T20 norms — unusual
+      flags.push({
+        level: 'MEDIUM',
+        title: 'Unusual go-slow with wickets in hand',
+        detail: `${score}/${wkts} in ${over.toFixed(1)} overs (${rpo.toFixed(1)} RPO) — scoring far below T20 norms despite ${10-wkts} wickets in hand. Inconsistent with normal batting intent.`,
+        trigger: `INTEGRITY_SLOW_${Math.round(over)}`
+      });
+    }
+  }
+
+  // 3. Wicket cluster in first 3 overs (powerplay collapse) — check if odds moved before wickets
+  if (!is2nd && over <= 3.5 && wkts >= 3) {
+    flags.push({
+      level: 'MEDIUM',
+      title: 'Early wicket cluster',
+      detail: `${wkts} wickets in first ${over.toFixed(1)} overs. Check if exchange odds moved sharply BEFORE these fell — early money against our pick is a warning sign.`,
+      trigger: `INTEGRITY_EARLY_WKTS_${wkts}`
+    });
+  }
+
+  // 4. Innings 2 chase: team well inside target but scoring drops to walk pace
+  if (is2nd && over >= 10) {
+    const target = proj.target || 0;
+    const rpr    = target > 0 ? (target - score) / Math.max(20 - over, 0.1) : 0;
+    const rpo    = over > 0 ? score / over : 0;
+    if (target > 0 && rpr < 5 && rpo < 5 && wkts <= 3) {
+      // Easy chase, plenty of wickets, but scoring slowly
+      flags.push({
+        level: 'MEDIUM',
+        title: 'Easy chase but scoring unnaturally slow',
+        detail: `Need ${rpr.toFixed(1)} RPR, have ${10-wkts} wickets — should be accelerating but scoring at ${rpo.toFixed(1)} RPO. Inconsistent with a team trying to win.`,
+        trigger: `INTEGRITY_CHASE_SLOW_${Math.round(over)}`
+      });
+    }
+  }
+
+  return flags;
+}
+
+// ── Exchange odds card ────────────────────────────────────────────────────
+// ── Exchange odds card ────────────────────────────────────────────────────
 function renderLBOdds(m) {
   const body  = document.getElementById('lb-body');
   const badge = document.getElementById('lb-src-badge');
   const exo   = m.exchange_odds || {};
   const ta    = exo.team_a || {};
   const tb    = exo.team_b || {};
-  const hasOdds = !!(ta.back || tb.back || exo.innings_line);
+  // Support both Betfair format (team_a.back) and odds_api format (team1_back)
+  const hasOdds = !!(ta.back || tb.back || exo.team1_back || exo.team2_back || exo.innings_line);
 
   const parts  = (m.title || '').split(' vs ');
   const team1  = parts[0]?.trim() || m.batting_team  || 'Team 1';
   const team2  = parts[1]?.trim() || m.bowling_team  || 'Team 2';
-  const taName = ta.name || team1;
-  const tbName = tb.name || team2;
+  const taName = ta.name || exo.team1_name || team1;
+  const tbName = tb.name || exo.team2_name || team2;
 
   if (hasOdds) {
-    const src    = (exo.source || 'lotus7book').toUpperCase();
-    const lbExp2 = _lbStatus.lb_expiry || {};
-    const warn   = lbExp2.warning;
-    const expAt  = lbExp2.expires_at || '';
-    badge.textContent = warn && expAt ? `${src} · expires ${expAt} ⚠️` : src;
-    badge.style.background = src.includes('BETFAIR') ? 'rgba(88,166,255,.15)' : (warn ? 'rgba(245,158,11,.15)' : 'rgba(63,185,80,.15)');
-    badge.style.color       = src.includes('BETFAIR') ? 'var(--accent)' : (warn ? '#f59e0b' : '#3fb950');
+    const src = (exo.source || '').toUpperCase().replace('ODDS_API', 'THE ODDS API') || 'BETFAIR';
+    badge.textContent  = src;
+    badge.style.background = src.includes('BETFAIR') ? 'rgba(88,166,255,.15)' : 'rgba(63,185,80,.15)';
+    badge.style.color      = src.includes('BETFAIR') ? 'var(--accent)' : '#3fb950';
 
-    const taBack = ta.back ? Number(ta.back).toFixed(2) : '—';
-    const taLay  = ta.lay  ? Number(ta.lay).toFixed(2)  : '—';
-    const tbBack = tb.back ? Number(tb.back).toFixed(2) : '—';
-    const tbLay  = tb.lay  ? Number(tb.lay).toFixed(2)  : '—';
+    // Normalise: Betfair uses team_a.back/lay; odds_api uses team1_back/team1_lay
+    const taBack = (ta.back || exo.team1_back) ? Number(ta.back || exo.team1_back).toFixed(2) : '—';
+    const taLay  = (ta.lay  || exo.team1_lay)  ? Number(ta.lay  || exo.team1_lay).toFixed(2)  : '—';
+    const tbBack = (tb.back || exo.team2_back) ? Number(tb.back || exo.team2_back).toFixed(2) : '—';
+    const tbLay  = (tb.lay  || exo.team2_lay)  ? Number(tb.lay  || exo.team2_lay).toFixed(2)  : '—';
     const itLine  = exo.innings_line ? Number(exo.innings_line).toFixed(1) : null;
     const yesP    = exo.yes_price ? Number(exo.yes_price).toFixed(2) : null;
     const noP     = exo.no_price  ? Number(exo.no_price).toFixed(2)  : null;
 
+    const isRefPrice  = !!exo.prematch_ref;  // live match but no Betfair — showing stored pre-match price
+
+    // Anchor display to our model's call
+    const cv          = m.conviction || {};
+    const callTeamEx  = (cv.our_call || cv.team || '').toLowerCase();
+    const t1Lo        = taName.toLowerCase();
+    const callWords   = callTeamEx.split(' ').filter(w => w.length >= 3);
+    const callIsT1    = callWords.some(w => t1Lo.includes(w));
+
+    const ourPickName  = callIsT1 ? taName : tbName;
+    const hedgeName    = callIsT1 ? tbName : taName;
+    const ourPickBack  = callIsT1 ? taBack : tbBack;
+    const hedgeBack    = callIsT1 ? tbBack : taBack;
+    const ourPickLay   = callIsT1 ? taLay  : tbLay;
+    const hedgeLay     = callIsT1 ? tbLay  : taLay;
+
+    // Edge: our model prob vs market implied prob
+    const ourProb   = (cv.calibrated_prob || cv.prob) ? Math.round((cv.calibrated_prob || cv.prob) * 100) : null;
+    const mktImplied = ourPickBack !== '—' ? Math.round((1 / Number(ourPickBack)) * 100) : null;
+    const edge      = (ourProb && mktImplied) ? ourProb - mktImplied : null;
+    const edgeColor = edge == null ? 'var(--muted)' : edge >= 5 ? '#10d9a0' : edge >= 0 ? '#3fb950' : '#f59e0b';
+    const edgeLabel = edge == null ? '' : edge >= 5 ? `+${edge}% edge — good value` : edge >= 0 ? `+${edge}% marginal edge` : `${edge}% — market prices us higher`;
+
     body.innerHTML = `
-      <div style="display:grid;grid-template-columns:1fr auto auto 1fr;gap:6px 12px;align-items:center">
-        <div>
-          <div style="font-size:12px;font-weight:700;color:var(--text)">${taName}</div>
-          <div style="font-size:9px;color:var(--muted);margin-top:2px">batting first</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div style="padding:10px 14px;background:rgba(16,217,160,.06);border-radius:10px;border:1px solid rgba(16,217,160,.2)">
+          <div style="font-size:9px;font-weight:700;color:#10d9a0;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">
+            Our Pick — Enter here
+            ${isRefPrice ? '<span style="font-weight:500;color:#f59e0b;margin-left:6px;letter-spacing:0;text-transform:none">⚠ pre-match reference price</span>' : ''}
+          </div>
+          <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:8px">${ourPickName || 'TBC'}</div>
+          <div style="display:flex;align-items:baseline;gap:10px">
+            <div>
+              <div style="font-size:9px;color:var(--muted);letter-spacing:.5px;margin-bottom:2px">BACK</div>
+              <div style="font-size:32px;font-weight:900;color:#10d9a0;line-height:1">${ourPickBack}</div>
+            </div>
+            ${ourPickLay !== '—' ? `<div>
+              <div style="font-size:9px;color:var(--muted);letter-spacing:.5px;margin-bottom:2px">LAY</div>
+              <div style="font-size:18px;font-weight:700;color:var(--muted)">${ourPickLay}</div>
+            </div>` : ''}
+          </div>
+          ${edgeLabel ? `<div style="font-size:10px;color:${edgeColor};margin-top:6px;font-weight:600">${edgeLabel}</div>` : ''}
         </div>
-        <div style="text-align:center;min-width:60px">
-          <div style="font-size:9px;color:var(--muted);letter-spacing:.5px;margin-bottom:3px">BACK</div>
-          <div style="font-size:26px;font-weight:900;color:#3fb950;line-height:1">${taBack}</div>
-          <div style="font-size:10px;color:var(--muted);margin-top:3px">lay ${taLay}</div>
-        </div>
-        <div style="text-align:center;min-width:60px">
-          <div style="font-size:9px;color:var(--muted);letter-spacing:.5px;margin-bottom:3px">BACK</div>
-          <div style="font-size:26px;font-weight:900;color:#3fb950;line-height:1">${tbBack}</div>
-          <div style="font-size:10px;color:var(--muted);margin-top:3px">lay ${tbLay}</div>
-        </div>
-        <div style="text-align:right">
-          <div style="font-size:12px;font-weight:700;color:var(--text)">${tbName}</div>
-          <div style="font-size:9px;color:var(--muted);margin-top:2px">bowling first</div>
+        <div style="padding:10px 14px;background:rgba(255,255,255,.03);border-radius:10px;border:1px solid var(--border)">
+          <div style="font-size:9px;font-weight:700;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">Hedge / Exit</div>
+          <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:8px">${hedgeName || 'TBC'}</div>
+          <div style="display:flex;align-items:baseline;gap:10px">
+            <div>
+              <div style="font-size:9px;color:var(--muted);letter-spacing:.5px;margin-bottom:2px">BACK</div>
+              <div style="font-size:32px;font-weight:900;color:var(--muted);line-height:1">${hedgeBack}</div>
+            </div>
+            ${hedgeLay !== '—' ? `<div>
+              <div style="font-size:9px;color:var(--muted);letter-spacing:.5px;margin-bottom:2px">LAY</div>
+              <div style="font-size:18px;font-weight:700;color:var(--muted)">${hedgeLay}</div>
+            </div>` : ''}
+          </div>
+          <div style="font-size:10px;color:var(--muted);margin-top:6px">Back this to lock profit if our pick moves in your favour</div>
         </div>
       </div>
       ${itLine ? `
@@ -1505,50 +1653,23 @@ function renderLBOdds(m) {
       </div>` : ''}`;
 
   } else {
-    // No odds — show state based on LB connection
-    const lbExp     = _lbStatus.lb_expiry || {};
-    const connected = _lbStatus.connected;
-    const expired   = lbExp.has_cookies && lbExp.expired;
-    const missing   = !lbExp.has_cookies;
+    badge.textContent      = 'NO MARKET';
+    badge.style.background = 'rgba(245,158,11,.15)';
+    badge.style.color      = '#f59e0b';
 
-    badge.textContent       = expired ? 'EXPIRED' : missing ? 'NOT SET' : 'NO MARKET';
-    badge.style.background  = (expired || missing) ? 'rgba(248,81,73,.15)' : 'rgba(245,158,11,.15)';
-    badge.style.color       = (expired || missing) ? 'var(--red)' : '#f59e0b';
-
-    if (expired) {
-      body.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:rgba(248,81,73,.07);border-radius:8px;border:1px solid rgba(248,81,73,.2)">
-          <div style="display:flex;align-items:center;gap:10px">
-            <span style="font-size:20px">🔑</span>
-            <div>
-              <div style="font-size:12px;font-weight:700;color:var(--red)">Token expired</div>
-              <div style="font-size:11px;color:var(--muted);margin-top:2px">Paste a fresh token from DevTools to see live LB odds</div>
-            </div>
-          </div>
-          <a href="/" style="padding:6px 14px;font-size:11px;font-weight:700;border-radius:5px;border:none;cursor:pointer;background:var(--red);color:#000;text-decoration:none;white-space:nowrap">Go to Dashboard</a>
-        </div>`;
-    } else if (missing) {
-      body.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:rgba(88,166,255,.05);border-radius:8px;border:1px solid var(--border)">
-          <div style="display:flex;align-items:center;gap:10px">
-            <span style="font-size:20px">🔌</span>
-            <div>
-              <div style="font-size:12px;font-weight:600;color:var(--text)">Lotus7Book not configured</div>
-              <div style="font-size:11px;color:var(--muted);margin-top:2px">Set token on the dashboard to see live exchange odds</div>
-            </div>
-          </div>
-          <a href="/" style="padding:6px 14px;font-size:11px;font-weight:700;border-radius:5px;border:none;cursor:pointer;background:var(--accent);color:#000;text-decoration:none;white-space:nowrap">Set Token</a>
-        </div>`;
-    } else {
-      body.innerHTML = `
-        <div style="padding:10px 12px;background:rgba(245,158,11,.06);border-radius:8px;border:1px solid rgba(245,158,11,.2);display:flex;align-items:center;gap:10px">
-          <span style="font-size:18px">🔍</span>
-          <div>
-            <div style="font-size:12px;font-weight:600;color:#f59e0b">No market found for this match</div>
-            <div style="font-size:11px;color:var(--muted);margin-top:2px">LB is connected — market may open closer to start time</div>
-          </div>
-        </div>`;
-    }
+    const isLive     = m.matchStarted && !m.matchEnded;
+    const noMktTitle = isLive ? 'No market available' : 'No market open yet';
+    const noMktSub   = isLive
+      ? 'No market found — odds will appear once the market is available'
+      : 'Odds will appear once the market opens closer to start time';
+    body.innerHTML = `
+      <div style="padding:10px 12px;background:rgba(245,158,11,.06);border-radius:8px;border:1px solid rgba(245,158,11,.2);display:flex;align-items:center;gap:10px">
+        <span style="font-size:18px">🔍</span>
+        <div>
+          <div style="font-size:12px;font-weight:600;color:#f59e0b">${noMktTitle}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px">${noMktSub}</div>
+        </div>
+      </div>`;
   }
 }
 
@@ -1637,7 +1758,7 @@ function renderExchangeOdds(m) {
         <td style="font-size:11px">implied ${cb2Pct}%</td>
       </tr>`;
   }
-  // Exchange market odds (Betfair / lotus7book)
+  // Exchange market odds (Betfair / odds_api)
   const exchBack1 = exch.team1_back || exch.batting_team_back || 0;
   const exchBack2 = exch.team2_back || exch.bowling_team_back || 0;
   let exchRow = '';
@@ -1785,16 +1906,16 @@ function renderConviction(m) {
   } else {
     // ── PRE-TOSS: entry timing banner + both scenario boxes + hedge guide ──
     const fairOdds  = parseFloat(favOdds);
-    const lbOdds    = m.exchange?.team1_back > 1 ? m.exchange.team1_back
-                    : m.exchange?.team2_back > 1 ? m.exchange.team2_back : 0;
+    const lbOdds    = m.exchange_odds?.team1_back > 1 ? m.exchange_odds.team1_back
+                    : m.exchange_odds?.team2_back > 1 ? m.exchange_odds.team2_back : 0;
     // Determine which exchange team matches conviction team
     const t1 = (m.team1?.teamName || '').toLowerCase();
     const convLo = cv.team.toLowerCase();
     const convWords = convLo.split(' ').filter(w => w.length >= 3);
     const convIsT1 = convWords.some(w => t1.includes(w));
     const mktOdds = convIsT1
-      ? (m.exchange?.team1_back || 0)
-      : (m.exchange?.team2_back || 0);
+      ? (m.exchange_odds?.team1_back || m.exchange_odds?.team_a?.back || 0)
+      : (m.exchange_odds?.team2_back || m.exchange_odds?.team_b?.back || 0);
 
     const hasEdge   = mktOdds > 0 && mktOdds > fairOdds + 0.05;
     const edge      = mktOdds > 0 ? Math.round(((1/fairOdds) - (1/mktOdds)) * 100) : 0;
@@ -1862,13 +1983,19 @@ function renderSummary(m) {
   const isEnded    = m.matchEnded;
   const currentProb = proj.current_prob;
 
-  const ex     = m.exchange_odds || {};
-  const exBack = ex.team1_back || ex.cricbuzz_team1_point;
-
   // ── Determine THE single call ────────────────────────────────────────────
   // Priority: locked (post-toss live) > pre-match conviction > nothing
   const callTeam = lockedTeam || favTeam || '';
   const callProb = lockedTeam ? lockedProb : favProb;
+
+  const ex     = m.exchange_odds || {};
+  // Use the back price for the conviction team specifically, not always team1
+  const _t1Lo  = (m.team1?.teamName || '').toLowerCase();
+  const _cvLo  = callTeam.toLowerCase();
+  const _cvIsT1 = _cvLo.split(' ').filter(w => w.length >= 3).some(w => _t1Lo.includes(w));
+  const exBack = _cvIsT1
+    ? (ex.team1_back || ex.team_a?.back || ex.cricbuzz_team1_point || 0)
+    : (ex.team2_back || ex.team_b?.back || ex.cricbuzz_team2_point || 0);
   // Use calibrated probability for display (model is underconfident — empirical fit from 1,280 outcomes)
   const calProb  = conv.calibrated_prob ? Math.round(conv.calibrated_prob * 100) : callProb;
   const displayProb = (strength === 'SLIGHT') ? callProb : calProb;
@@ -1924,6 +2051,61 @@ function renderSummary(m) {
     ? `<span style="font-size:13px;font-weight:700;color:${livePct > lockedProb ? 'var(--green)' : 'var(--red)'}">${trend}</span>`
     : '';
 
+  // ── Market edge badge — market odds = entry/exit tool, model is the call ──
+  const marketDivHtml = (() => {
+    const exo = m.exchange_odds || {};
+    let mktProb1 = exo.team1_prob || (exo.team1_back > 1 ? 1 / exo.team1_back : null);
+    let mktProb2 = exo.team2_prob || (exo.team2_back > 1 ? 1 / exo.team2_back : null);
+    if (!mktProb1 || !mktProb2) return '';
+
+    const t1 = ((m.team1 && m.team1.teamName) || m.t1 || '').toLowerCase();
+    const callLo = callTeam.toLowerCase();
+    const callWords = callLo.split(' ').filter(w => w.length >= 3);
+    const isT1 = callWords.some(w => t1.includes(w));
+    const mktProb = Math.round((isT1 ? mktProb1 : mktProb2) * 100);
+    const modelProb = displayProb;
+    // edge = how much the market is underpricing our call (positive = value)
+    const edge = modelProb - mktProb;
+
+    let color, icon, label, sub;
+    if (edge >= 10) {
+      color = '#10d9a0'; icon = '💰';
+      label = `+${edge}% EDGE — Market underpricing our call`;
+      sub = 'Good value — back at current odds';
+    } else if (edge >= 4) {
+      color = '#3fb950'; icon = '✓';
+      label = `+${edge}% edge — slight value`;
+      sub = 'Marginal edge, still backs the model call';
+    } else if (edge >= -4) {
+      color = 'var(--muted)'; icon = '–';
+      label = 'Fairly priced';
+      sub = 'Market roughly agrees — back on conviction, not odds';
+    } else {
+      color = '#f59e0b'; icon = '⚠';
+      label = `Market pricing us ${Math.abs(edge)}% higher — thin edge`;
+      sub = 'Still back if conviction is MODERATE/STRONG — model drives the call';
+    }
+    const src = exo.source === 'odds_api' ? (exo.bookmaker || 'The Odds API') : (exo.source || 'Market');
+    const rem = exo.requests_remaining;
+    const quotaColor = rem == null ? 'var(--muted)' : rem <= 50 ? '#f43f5e' : rem <= 150 ? '#f59e0b' : 'var(--muted)';
+    const quotaHtml = rem != null ? `<span style="color:${quotaColor};margin-left:6px">${rem}/500 calls left</span>` : '';
+    return `
+      <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;
+                  background:rgba(255,255,255,.04);border-radius:8px;
+                  border:1px solid ${color}44;margin-top:8px">
+        <div style="font-size:16px">${icon}</div>
+        <div style="flex:1">
+          <div style="font-size:11px;font-weight:700;color:${color}">${label}</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:1px">
+            ${src} implies <b style="color:var(--text)">${mktProb}%</b> &nbsp;·&nbsp;
+            Our model: <b style="color:var(--text)">${modelProb}%</b>
+            &nbsp;·&nbsp; <span style="color:${color}">${sub}</span>
+            ${quotaHtml}
+          </div>
+        </div>
+      </div>`;
+  })();
+
   const isSlight = strength === 'SLIGHT';
 
   if (isSlight) {
@@ -1941,7 +2123,8 @@ function renderSummary(m) {
       <div style="font-size:11px;color:var(--muted);border-top:1px solid var(--border);padding-top:8px">
         MODERATE/STRONG calls win <b>74.5%</b>. Wait for a better match or back the toss winner at equal odds.
         ${tossLine}
-      </div>`;
+      </div>
+      ${marketDivHtml}`;
   } else {
     // MODERATE or STRONG — show the confident BACK call with calibrated probability
     const strengthColor = strength === 'STRONG' ? 'var(--green)' : '#3fb950';
@@ -1952,39 +2135,47 @@ function renderSummary(m) {
         <div style="font-size:28px;font-weight:900;color:${strengthColor};letter-spacing:-1px;font-family:var(--num-font)">
           ${isLocked ? '🔒' : '📍'} BACK ${callTeam.toUpperCase()}
         </div>
-        <div style="font-size:20px;font-weight:800;color:${strengthColor};font-family:var(--num-font)">${displayProb}% ${trendHtml}</div>
+        <div style="font-size:20px;font-weight:800;color:${strengthColor};font-family:var(--num-font)">${displayProb}%</div>
       </div>
       ${strength === 'STRONG' ? `<div style="font-size:11px;font-weight:700;color:var(--green);margin-bottom:6px">🔥 STRONG CONVICTION — High confidence call (model wins 83%+ on STRONG)</div>` : ''}
       <div style="font-size:11px;color:var(--muted);border-top:1px solid var(--border);padding-top:8px;display:flex;flex-direction:column;gap:4px">
         ${edgeHtml ? `<div>${edgeHtml}</div>` : ''}
         ${projHtml ? `<div style="color:var(--text)">${projHtml}</div>` : ''}
         ${tossLine}
-      </div>`;
+      </div>
+      ${marketDivHtml}`;
   }
 
   card.style.display = 'block';
 }
 
 function renderAll(m) {
-  renderNav(m);
-  renderStatus(m);
-  renderSummary(m);
-  renderMatchAlerts(m);
-  renderConviction(m);
-  renderWinProb(m);
-  renderProjection(m);
-  renderScorecard(m);
-  renderBBB(m);
-  renderBreakdown(m);
-  renderModelIntelligence(m);
-  renderExchangeOdds(m);
-  renderLBOdds(m);
-  renderBetting(m);
+  const fns = [
+    renderNav, renderStatus, renderSummary, renderMatchAlerts,
+    renderConviction, renderWinProb, renderProjection, renderScorecard,
+    renderBBB, renderBreakdown, renderModelIntelligence,
+    renderExchangeOdds, renderLBOdds, renderBetting
+  ];
+  for (const fn of fns) {
+    try { fn(m); } catch(e) { console.error('[renderAll] ' + fn.name + ' threw:', e); }
+  }
 }
 
 // ── Auto-refresh via polling ──────────────────────────────────────────────
 loadMatch();
 setInterval(loadMatch, 3000);
+
+// ── Exchange Odds info tooltip toggle ─────────────────────────────────────
+document.addEventListener('click', e => {
+  const icon    = document.getElementById('exch-info-icon');
+  const tooltip = document.getElementById('exch-tooltip');
+  if (!icon || !tooltip) return;
+  if (icon.contains(e.target)) {
+    tooltip.style.display = tooltip.style.display === 'none' ? 'block' : 'none';
+  } else {
+    tooltip.style.display = 'none';
+  }
+});
 </script>
 </body>
 </html>

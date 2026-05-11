@@ -25,11 +25,11 @@ def _load():
         second = m.get("second_innings") or 0
         if not first or not second:
             continue
-        bat  = m["batting_team"]
-        bowl = m["bowling_team"]
+        bat  = m["batting_team"].lower()
+        bowl = m["bowling_team"].lower()
         lg   = m["league"]
         bat_won = second < first
-        # Canonical order: alphabetically first team is team_a
+        # Canonical order: alphabetically first team is team_a (lowercased for consistency)
         if bat <= bowl:
             key = (bat, bowl, lg)
             store[key]["team_a_wins"] += bat_won
@@ -56,17 +56,20 @@ def get_h2h_adj(batting_team: str, bowling_team: str, league: str,
     if not _H2H:
         return 0.0, ""
 
-    if batting_team <= bowling_team:
-        key = (batting_team, bowling_team, league)
+    bat_lo  = batting_team.lower()
+    bowl_lo = bowling_team.lower()
+
+    if bat_lo <= bowl_lo:
+        key = (bat_lo, bowl_lo, league)
         bat_is_a = True
     else:
-        key = (bowling_team, batting_team, league)
+        key = (bowl_lo, bat_lo, league)
         bat_is_a = False
 
     rec = _H2H.get(key)
     if not rec or rec["total"] < min_games:
-        # Try cross-league fallback (strip league)
-        for (a, b, lg2), r in _H2H.items():
+        # Try cross-league fallback (same teams, any league)
+        for (a, b, _lg2), r in _H2H.items():
             if a == key[0] and b == key[1] and r["total"] >= min_games:
                 rec = r
                 break

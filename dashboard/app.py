@@ -220,115 +220,17 @@ def match_page():
 
 
 
-@app.route("/api/set-lotus7-cookies", methods=["POST"])
-@login_required
-def set_lotus7_cookies():
-    """
-    Accept browser cookies from the user to authenticate lotus7book requests.
-    Persisted to disk — survives restarts, shared across all users on this server.
-    """
-    from data.lotus7book_client import set_session_cookies
-    data = request.get_json(silent=True) or {}
-    cookies    = data.get("cookies", "").strip()
-    auth_token = data.get("auth_token", "").strip()
-    proxy      = data.get("proxy", "").strip()
-    if not cookies and not auth_token and not proxy:
-        return jsonify({"ok": False, "error": "provide cookies, auth_token, and/or proxy"}), 400
-    set_session_cookies(cookies, auth_token, proxy)
-    return jsonify({"ok": True})
-
-
-@app.route("/api/lotus7-login", methods=["POST"])
-@login_required
-def lotus7_auto_login():
-    """Login to Lotus7Book directly from this server — JWT loginIP will match server IP."""
-    from data.lotus7book_client import auto_login
-    data = request.get_json(silent=True) or {}
-    username = data.get("username", "").strip()
-    password = data.get("password", "").strip()
-    if not username or not password:
-        return jsonify({"ok": False, "error": "username and password required"}), 400
-    ok = auto_login(username, password)
-    return jsonify({"ok": ok, "error": "" if ok else "Login failed — check credentials or try again"})
-
-
-@app.route("/api/lotus7-status")
-@login_required
-def lotus7_status():
-    try:
-        from data.betfair_client import is_configured as bf_ok
-        if bf_ok():
-            return jsonify({"connected": True, "source": "betfair",
-                            "lb_expiry": {"has_cookies": True, "expired": False}})
-    except Exception:
-        pass
-    try:
-        from data.lotus7book_client import has_cookies, cookie_expiry_info, _proxy
-        connected = has_cookies()
-        expiry    = cookie_expiry_info()
-        return jsonify({
-            "connected": connected and not expiry.get("expired"),
-            "source":    "lotus7book" if connected else "none",
-            "lb_expiry": expiry,
-            "proxy":     _proxy or "",
-        })
-    except Exception:
-        return jsonify({"connected": False, "source": "none",
-                        "lb_expiry": {"has_cookies": False, "expired": True}})
-
-
 @app.route("/api/exchange-odds")
 @login_required
 def api_exchange_odds():
-    """Return live exchange odds for a match title (Betfair or lotus7book)."""
-    title = request.args.get("title", "").strip()
+    """Return exchange odds for a match title (Betfair / odds_api)."""
+    title  = request.args.get("title",  "").strip()
+    league = request.args.get("league", "").strip()
     if not title:
-        try:
-            from data.lotus7book_client import get_all_live_markets
-            return jsonify({"markets": get_all_live_markets()})
-        except Exception:
-            return jsonify({"markets": []})
-    odds = _fetch_exchange_odds(title)
-    return jsonify({"title": title, "odds": odds})
-
-
-# ── Browser-relay endpoint: browser fetches lotus7book (bypasses server-side block)
-# and POSTs the raw compressed base64 payload here for parsing ──────────────────
-_browser_relay_cache: dict = {}   # title → {"odds": dict, "ts": float}
-_RELAY_TTL = 15
-
-@app.route("/api/relay-exchange-raw", methods=["POST"])
-@login_required
-def relay_exchange_raw():
-    """
-    Browser POSTs the raw base64 result from lotus7book's API here.
-    We decompress + parse it and store for the SSE stream to pick up.
-    """
-    import base64, zlib
-    data = request.get_json(silent=True) or {}
-    raw_b64 = data.get("result", "")
-    if not raw_b64:
-        return jsonify({"ok": False, "error": "no result field"}), 400
-    try:
-        raw_bytes = base64.b64decode(raw_b64)
-        # Try skip=10 first (our known format), then auto-detect
-        markets = None
-        for skip in [10, 0, 4, 8, 12, 16]:
-            try:
-                markets = json.loads(zlib.decompress(raw_bytes[skip:], -15))
-                break
-            except Exception:
-                continue
-        if markets is None:
-            return jsonify({"ok": False, "error": "decompression failed"}), 400
-
-        # Store in the lotus7book client's cache so _fetch_raw returns this data
-        from data.lotus7book_client import _cache
-        _cache["all_markets"] = (time.time(), markets)
-
-        return jsonify({"ok": True, "markets": len(markets)})
-    except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 400
+        return jsonify({"markets": []})
+    odds = _fetch_prematch_odds_api(title, league=league) or _fetch_live_exchange_odds(title, league=league)
+    from data.odds_api_client import _requests_remaining
+    return jsonify({"title": title, "league": league, "odds": odds, "quota_remaining": _requests_remaining})
 
 
 @app.route("/api/hedge/set-line/<match_id>", methods=["POST"])
@@ -498,16 +400,6 @@ def stream():
                 state["stats"] = _build_stats()
                 state["recent_trades"] = _recent_trades()
                 state["all_matches"] = _fetch_all_matches()
-                # Lotus7Book connection status + expiry
-                try:
-                    from data.lotus7book_client import has_cookies, cookie_expiry_info, _proxy
-                    state["lb_connected"] = has_cookies()
-                    state["lb_expiry"]    = cookie_expiry_info()
-                    state["lb_proxy"]     = _proxy or ""
-                except Exception:
-                    state["lb_connected"] = False
-                    state["lb_expiry"]    = {"has_cookies": False, "expired": True}
-                    state["lb_proxy"]     = ""
                 # Top panel: use trader's rich data if available, else derive from API
                 if not state.get("live_matches"):
                     state["live_matches"] = [
@@ -586,16 +478,38 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
     words = [w for w in locked_lo.split() if len(w) >= 2]
     correct = any(w in winner_lo for w in words) if words else (locked_lo == winner_lo)
 
+    # Fetch market odds at outcome time for fixing detection
+    market_prob = None
+    market_divergence = None
+    try:
+        exchange = _fetch_exchange_odds(title) or {}
+        t1_name = (exchange.get("team1_name") or "").lower()
+        t1_prob = exchange.get("team1_prob") or exchange.get("team1_back")
+        t2_prob = exchange.get("team2_prob") or exchange.get("team2_back")
+        if t1_prob and t2_prob:
+            # Convert back price → implied prob if needed
+            if t1_prob > 2:  t1_prob = round(1 / t1_prob, 4)
+            if t2_prob > 2:  t2_prob = round(1 / t2_prob, 4)
+            # Match to locked team
+            locked_words = [w for w in locked_lo.split() if len(w) >= 3]
+            is_t1 = any(w in t1_name for w in locked_words)
+            market_prob = t1_prob if is_t1 else t2_prob
+            market_divergence = round(abs(locked_prob - market_prob), 3)
+    except Exception:
+        pass
+
     record = {
-        "match_id":      mid,
-        "title":         title,
-        "locked_team":   locked_team,
-        "locked_prob":   round(locked_prob, 3),
-        "winner":        winner,
-        "correct":       correct,
-        "rain_affected": rain_affected,
-        "result":        result_text,
-        "logged_at":     datetime.utcnow().isoformat(),
+        "match_id":          mid,
+        "title":             title,
+        "locked_team":       locked_team,
+        "locked_prob":       round(locked_prob, 3),
+        "market_prob":       market_prob,
+        "market_divergence": market_divergence,
+        "winner":            winner,
+        "correct":           correct,
+        "rain_affected":     rain_affected,
+        "result":            result_text,
+        "logged_at":         datetime.utcnow().isoformat(),
     }
     try:
         existing = []
@@ -822,6 +736,43 @@ def _save_convictions():
 
 _load_convictions()
 
+_OUTCOMES_FILE = Path(__file__).parent.parent / "database" / "outcomes.json"
+_cal_cache: dict = {"ts": 0.0, "slope": 1.465, "intercept": -0.179}
+_CAL_CACHE_TTL = 3600  # re-read outcomes.json once per hour
+
+
+def _get_calibration() -> tuple[float, float]:
+    """
+    Compute (slope, intercept) of the linear calibration fit from outcomes.json.
+    Cached for 1 hour — recomputes automatically as results are logged.
+    Falls back to hand-fitted constants if fewer than 50 outcomes exist.
+    """
+    global _cal_cache
+    if time.time() - _cal_cache["ts"] < _CAL_CACHE_TTL:
+        return _cal_cache["slope"], _cal_cache["intercept"]
+    try:
+        data = json.loads(_OUTCOMES_FILE.read_text())
+        probs   = [o["locked_prob"] for o in data if "locked_prob" in o]
+        actuals = [1.0 if o.get("correct") else 0.0 for o in data if "locked_prob" in o]
+        n = len(probs)
+        if n >= 50:
+            x_mean = sum(probs) / n
+            y_mean = sum(actuals) / n
+            cov = sum((x - x_mean) * (y - y_mean) for x, y in zip(probs, actuals))
+            var = sum((x - x_mean) ** 2 for x in probs)
+            if var > 0:
+                slope = cov / var
+                intercept = y_mean - slope * x_mean
+                # Sanity clamp: slope must be plausible (0.5–3.0), intercept plausible (-0.7–0.3)
+                slope     = max(0.5, min(3.0, slope))
+                intercept = max(-0.7, min(0.3, intercept))
+                _cal_cache = {"ts": time.time(), "slope": slope, "intercept": intercept}
+                return slope, intercept
+    except Exception:
+        pass
+    _cal_cache["ts"] = time.time()
+    return _cal_cache["slope"], _cal_cache["intercept"]
+
 
 def _compute_conviction(m: dict) -> Optional[dict]:
     """
@@ -961,9 +912,9 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             reasons.append(n)
 
         # Calibrated probability: model is systematically underconfident.
-        # Empirical fit from 1,280 outcomes: actual ≈ 1.42 × model - 0.153
-        # (e.g. model 67% → actual 83%, model 57% → actual 65%)
-        cal_prob = round(max(0.52, min(0.94, 1.42 * fav_prob - 0.153)), 3)
+        # Slope/intercept auto-computed from outcomes.json (refreshed hourly).
+        _slope, _intercept = _get_calibration()
+        cal_prob = round(max(0.52, min(0.94, _slope * fav_prob + _intercept)), 3)
         cal_und  = round(1.0 - cal_prob, 3)
 
         conv = {
@@ -2025,8 +1976,66 @@ def _attach_projection(m: dict) -> dict:
         m["bowling_team"]    = bowling_team
         # Try to fetch live Betfair market line (requires credentials)
         m["betfair_line"] = _fetch_betfair_line(title)
-        # Live exchange odds from lotus7book/Betfair (no credentials needed for lotus7book)
-        exchange = _fetch_lotus7_odds(title) or {}
+        # Exchange odds gating — odds_api is 500 req/month, use carefully:
+        #   • Live → refresh every 30 s via normal _exchange_cache TTL
+        #   • Pre-match (today's match or no datetime) → fetch ONCE, cache until live
+        #   • Ended → skip
+        _match_live    = m.get("matchStarted") and not m.get("matchEnded")
+        _match_ms_live = m.get("ms") == "live"
+        _match_ended   = m.get("matchEnded")
+
+        # Determine if this is a same-day match worth fetching odds for.
+        # If dateTimeGMT is present, use it; if absent (e.g. "Preview" from API),
+        # treat as today's match since it's already in our tracked match list.
+        _worth_fetching = False
+        if not _match_ended:
+            _dt_str = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
+            if _dt_str:
+                try:
+                    import datetime as _dt
+                    _start = _dt.datetime.fromisoformat(_dt_str.replace("Z", "+00:00"))
+                    _now   = _dt.datetime.now(_dt.timezone.utc)
+                    _worth_fetching = (_start - _now).total_seconds() <= 14400  # within 4 h
+                except Exception:
+                    _worth_fetching = False  # malformed datetime — skip rather than burn quota
+            else:
+                _worth_fetching = True  # no datetime = API returned it as today's match
+
+        # Evict abandoned / ended / rained-off matches immediately
+        if _match_ended and title in _prematch_odds:
+            del _prematch_odds[title]
+
+        # TTL eviction: drop any entry older than 8 hours regardless of match state
+        # (catches matches that vanish from the API without setting matchEnded)
+        _pm_stale = [k for k, v in _prematch_odds.items()
+                     if time.time() - v.get("fetched_at", 0) > 28800]
+        for k in _pm_stale:
+            del _prematch_odds[k]
+
+        exchange = {}
+        if _match_live or _match_ms_live:
+            exchange = _fetch_live_exchange_odds(title, league=league) or {}
+            # If no live source, fall back to stored pre-match reference price
+            # (shown as context, not re-fetched from odds_api)
+            if not exchange and title in _prematch_odds:
+                ref = (_prematch_odds[title].get("odds") or {}).copy()
+                if ref:
+                    ref["prematch_ref"] = True  # UI can label it as reference price
+                    exchange = ref
+            elif exchange and title in _prematch_odds:
+                # Live source is active — drop the pre-match cache, no longer needed
+                del _prematch_odds[title]
+        elif _worth_fetching:
+            # Pre-match — fetch from odds_api, cache until live.
+            # Don't cache empty results — retry each poll until we get odds.
+            cached_pm = _prematch_odds.get(title)
+            if cached_pm and cached_pm.get("odds"):
+                exchange = cached_pm["odds"]
+            else:
+                fetched = _fetch_prematch_odds_api(title, league=league) or {}
+                if fetched:
+                    _prematch_odds[title] = {"odds": fetched, "fetched_at": time.time()}
+                exchange = fetched
         # Merge Cricbuzz win-probability odds as a free fallback when exchange unavailable
         cb_odds = m.get("cricbuzz_odds", {})
         if cb_odds and not exchange.get("team1_back"):
@@ -2060,19 +2069,20 @@ def _attach_projection(m: dict) -> dict:
 
 
 _exchange_cache: dict = {}   # title → {"odds": dict, "ts": float}
-_EXCHANGE_TTL = 30           # seconds — Betfair delayed data; lotus7book 15s but 30s is fine
+_EXCHANGE_TTL = 30           # seconds — Betfair delayed data
+
+# Pre-match odds store: once fetched before match starts, kept until match goes live.
+# Prevents burning odds_api quota on repeated polls for a match that hasn't started.
+_prematch_odds: dict = {}    # title → {"odds": dict, "live_cleared": bool}
 
 # Betfair legacy cache for innings line (kept for backward compat)
 _betfair_cache: dict = {}   # title → {"line": float, "ts": float}
 
 
-def _fetch_exchange_odds(title: str) -> Optional[dict]:
+def _fetch_live_exchange_odds(title: str, league: str = "") -> Optional[dict]:
     """
-    Fetch live exchange odds.  Priority:
-      1. Betfair API (if BETFAIR_APP_KEY / USERNAME / PASSWORD are set)
-      2. lotus7book (if admin has pasted browser cookies)
-      3. None (dashboard shows connect prompt)
-    Result is cached 30 s.
+    Fetch LIVE exchange odds. Betfair preferred; odds_api as fallback.
+    Result cached 30 s.
     """
     try:
         now = time.time()
@@ -2082,7 +2092,7 @@ def _fetch_exchange_odds(title: str) -> Optional[dict]:
 
         odds = None
 
-        # ── 1. Betfair Exchange API ──────────────────────────────────────────
+        # ── 1. Betfair Exchange API (live in-play) ───────────────────────────
         try:
             from data.betfair_client import get_match_odds as bf_match, \
                 get_innings_total_odds as bf_innings, is_configured
@@ -2097,19 +2107,17 @@ def _fetch_exchange_odds(title: str) -> Optional[dict]:
         except Exception:
             pass
 
-        # ── 2. lotus7book (cookie-based) ────────────────────────────────────
+        # ── 2. odds_api live fallback (10-min cache, ~21 credits/match) ──────
+        # odds_api does return live game odds via the upcoming endpoint.
+        # Only used when Betfair is not connected. Quota-safe: 10-min cache.
         if odds is None:
             try:
-                from data.lotus7book_client import get_match_odds as l7_match, \
-                    get_innings_total_odds as l7_innings
-                odds = l7_match(title)
-                if odds:
-                    odds["source"] = "lotus7book"
-                    it = l7_innings(title)
-                    if it:
-                        odds["innings_line"] = it["line"]
-                        odds["yes_price"]    = it["yes_price"]
-                        odds["no_price"]     = it["no_price"]
+                from data.odds_api_client import get_match_odds as oa_match, \
+                    is_configured as oa_ok, _requests_remaining
+                if oa_ok() and _requests_remaining > 50:  # keep 50 credits as buffer
+                    oa = oa_match(title, league=league, live=True)
+                    if oa:
+                        odds = _normalise_odds_api(oa)
             except Exception:
                 pass
 
@@ -2119,10 +2127,47 @@ def _fetch_exchange_odds(title: str) -> Optional[dict]:
         return None
 
 
-# Keep old name as alias so any existing call-sites still work
-_lotus7_cache = _exchange_cache
-def _fetch_lotus7_odds(title: str) -> Optional[dict]:
-    return _fetch_exchange_odds(title)
+def _normalise_odds_api(oa: dict) -> dict:
+    """Convert odds_api response shape to our internal exchange_odds shape."""
+    return {
+        "team1_name":         oa["team_a"]["name"],
+        "team2_name":         oa["team_b"]["name"],
+        "team1_back":         oa["team_a"]["back"],
+        "team2_back":         oa["team_b"]["back"],
+        "team1_lay":          oa["team_a"].get("lay"),
+        "team2_lay":          oa["team_b"].get("lay"),
+        "team1_prob":         oa["team_a"]["implied_prob"],
+        "team2_prob":         oa["team_b"]["implied_prob"],
+        "source":             "odds_api",
+        "bookmaker":          oa.get("bookmaker", ""),
+        "requests_remaining": oa.get("requests_remaining", "?"),
+    }
+
+
+def _fetch_prematch_odds_api(title: str, league: str = "") -> Optional[dict]:
+    """
+    Fetch pre-match h2h+lay prices from The Odds API.
+    Retried each poll until odds are found (empty results are not cached).
+    """
+    try:
+        from data.odds_api_client import get_match_odds as oa_match, is_configured as oa_ok
+        if not oa_ok():
+            return None
+        oa = oa_match(title, league=league, live=False)
+        if not oa:
+            return None
+        result = _normalise_odds_api(oa)
+        result["prematch_ref"] = True
+        return result
+    except Exception:
+        return None
+
+
+def _fetch_exchange_odds(title: str) -> Optional[dict]:
+    """Legacy entry point kept for call-sites outside the state loop."""
+    return _fetch_live_exchange_odds(title)
+
+
 
 
 def _generate_all_alerts(matches: list) -> list:
@@ -2148,7 +2193,7 @@ def _generate_all_alerts(matches: list) -> list:
 
 
 def _fetch_betfair_line(title: str) -> Optional[float]:
-    """Return innings total line from exchange (Betfair or lotus7book). Cached via _exchange_cache."""
+    """Return innings total line from exchange (Betfair). Cached via _exchange_cache."""
     try:
         odds = _fetch_exchange_odds(title)
         return odds.get("innings_line") if odds else None

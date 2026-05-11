@@ -163,6 +163,31 @@ def scan_player_flags(match: MatchData) -> tuple[int, float, List[str]]:
         total_runs -= 15
         notes.append(f"Debutant opener ({d}): -15 runs")
 
+    # SR trigger (live only): fire for the single highest-impact T1 batter
+    # when team is past over_trigger AND batting at or above player's sr threshold.
+    # Uses team SR as proxy — only fires for top candidate to avoid stacking.
+    if match.current_over >= 1.0 and match.current_score > 0:
+        team_sr = (match.current_score * 100.0) / (match.current_over * 6.0)
+        best_candidate = None
+        for bat_name in match.batting_xi:
+            p = get_player(bat_name)
+            if not p or p.batting_sr_trigger <= 0 or p.batting_adj <= 0:
+                continue
+            if p.tier not in ("T1_EXPLOSIVE", "T1_POWER"):
+                continue
+            if match.current_over < p.over_trigger:
+                continue
+            if team_sr >= p.batting_sr_trigger:
+                if best_candidate is None or p.batting_adj > best_candidate.batting_adj:
+                    best_candidate = p
+        if best_candidate:
+            total_runs += best_candidate.batting_adj
+            notes.append(
+                f"SR trigger {best_candidate.name} (team SR {team_sr:.0f} ≥ "
+                f"{best_candidate.batting_sr_trigger:.0f}, ov {match.current_over:.1f}): "
+                f"+{best_candidate.batting_adj} runs"
+            )
+
     return total_runs, total_prob, notes
 
 
@@ -693,6 +718,33 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     batting_win_prob += team_win_raw
     if team_win_note:
         adjustments.append(team_win_note)
+
+    # ── H2H historical win rate ────────────────────────────────────────────
+    # Blended at 20% weight, capped at ±8% so H2H never dominates over
+    # venue/form signals. Requires ≥3 historical matchups to activate.
+    try:
+        from models.h2h import get_h2h_adj
+        h2h_adj, h2h_note = get_h2h_adj(match.batting_team, match.bowling_team, match.league)
+        batting_win_prob = max(0.05, min(0.95, batting_win_prob + h2h_adj))
+        if h2h_note:
+            adjustments.append(h2h_note)
+    except Exception:
+        pass
+
+    # ── Historical form (exponential decay, last 7 games) ─────────────────
+    # Supplements the live cricapi momentum signal. Uses smaller weight (0.12)
+    # to avoid double-counting with the existing cricapi form block above.
+    try:
+        from models.recent_form import get_form_adj
+        form_adj, form_note = get_form_adj(
+            match.batting_team, match.bowling_team, match.league,
+            weight=0.12, max_adj=0.06,
+        )
+        batting_win_prob = max(0.05, min(0.95, batting_win_prob + form_adj))
+        if form_note and abs(form_adj) >= 0.01:
+            adjustments.append(form_note)
+    except Exception:
+        pass
 
     # ── Post-powerplay live win probability signal ─────────────────────────
     # After 6 overs are complete we have the strongest single predictor of
