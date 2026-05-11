@@ -25,10 +25,10 @@ _SSL_CTX = ssl.create_default_context()
 _SSL_CTX.check_hostname = False
 _SSL_CTX.verify_mode = ssl.CERT_NONE
 
-# Two cache TTLs: pre-match (5 min) and live (10 min to conserve quota)
+# Two cache TTLs: pre-match (5 min) and live (2 min for fresh prices during match)
 _cache: dict = {}        # sport_key → (ts, data)
 _CACHE_TTL       = 300   # 5 min — pre-match
-_CACHE_TTL_LIVE  = 600   # 10 min — live fallback (saves ~21 credits/match vs 42)
+_CACHE_TTL_LIVE  = 120   # 2 min — live (fresh enough, ~30 credits/match at 3h duration)
 
 # Map our league names → The Odds API sport keys
 LEAGUE_SPORT_MAP = {

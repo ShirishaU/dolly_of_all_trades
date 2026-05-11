@@ -2138,7 +2138,9 @@ def _fetch_live_exchange_odds(title: str, league: str = "") -> Optional[dict]:
             except Exception:
                 pass
 
-        _exchange_cache[title] = {"odds": odds, "ts": now}
+        # Only cache successful results — failures retry on next poll (30s)
+        if odds is not None:
+            _exchange_cache[title] = {"odds": odds, "ts": now}
         return odds
     except Exception:
         return None
