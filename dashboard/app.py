@@ -2131,7 +2131,7 @@ def _fetch_live_exchange_odds(title: str, league: str = "") -> Optional[dict]:
             try:
                 from data.odds_api_client import get_match_odds as oa_match, \
                     is_configured as oa_ok, _requests_remaining
-                if oa_ok() and _requests_remaining > 50:  # keep 50 credits as buffer
+                if oa_ok() and _requests_remaining > 50:  # keep 50 as reserve (400 call budget)
                     oa = oa_match(title, league=league, live=True)
                     if oa:
                         odds = _normalise_odds_api(oa)
