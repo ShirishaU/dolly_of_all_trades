@@ -1548,8 +1548,10 @@ function renderLBOdds(m) {
   const exo   = m.exchange_odds || {};
   const ta    = exo.team_a || {};
   const tb    = exo.team_b || {};
-  // Support both Betfair format (team_a.back) and odds_api format (team1_back)
-  const hasOdds = !!(ta.back || tb.back || exo.team1_back || exo.team2_back || exo.innings_line);
+  // Support Betfair (team_a.back), odds_api (team1_back), and Cricbuzz live (cricbuzz_team1_point)
+  const cbBack1 = exo.cricbuzz_team1_point || 0;
+  const cbBack2 = exo.cricbuzz_team2_point || 0;
+  const hasOdds = !!(ta.back || tb.back || exo.team1_back || exo.team2_back || exo.innings_line || cbBack1);
 
   const parts  = (m.title || '').split(' vs ');
   const team1  = parts[0]?.trim() || m.batting_team  || 'Team 1';
@@ -1558,15 +1560,20 @@ function renderLBOdds(m) {
   const tbName = tb.name || exo.team2_name || team2;
 
   if (hasOdds) {
-    const src = (exo.source || '').toUpperCase().replace('ODDS_API', 'THE ODDS API') || 'BETFAIR';
+    const _rawSrc = (exo.source || '').toUpperCase();
+    const src = _rawSrc.includes('CRICBUZZ') ? 'CRICBUZZ LIVE'
+              : _rawSrc.includes('ODDS_API')  ? 'THE ODDS API'
+              : _rawSrc || (cbBack1 && !exo.team1_back ? 'CRICBUZZ LIVE' : 'BETFAIR');
     badge.textContent  = src;
-    badge.style.background = src.includes('BETFAIR') ? 'rgba(88,166,255,.15)' : 'rgba(63,185,80,.15)';
-    badge.style.color      = src.includes('BETFAIR') ? 'var(--accent)' : '#3fb950';
+    badge.style.background = src.includes('CRICBUZZ') ? 'rgba(245,158,11,.15)'
+                           : src.includes('BETFAIR')  ? 'rgba(88,166,255,.15)' : 'rgba(63,185,80,.15)';
+    badge.style.color      = src.includes('CRICBUZZ') ? '#f59e0b'
+                           : src.includes('BETFAIR')  ? 'var(--accent)' : '#3fb950';
 
-    // Normalise: Betfair uses team_a.back/lay; odds_api uses team1_back/team1_lay
-    const taBack = (ta.back || exo.team1_back) ? Number(ta.back || exo.team1_back).toFixed(2) : '—';
+    // Normalise: Betfair (team_a.back) → odds_api (team1_back) → Cricbuzz live (cricbuzz_team1_point)
+    const taBack = (ta.back || exo.team1_back || cbBack1) ? Number(ta.back || exo.team1_back || cbBack1).toFixed(2) : '—';
     const taLay  = (ta.lay  || exo.team1_lay)  ? Number(ta.lay  || exo.team1_lay).toFixed(2)  : '—';
-    const tbBack = (tb.back || exo.team2_back) ? Number(tb.back || exo.team2_back).toFixed(2) : '—';
+    const tbBack = (tb.back || exo.team2_back || cbBack2) ? Number(tb.back || exo.team2_back || cbBack2).toFixed(2) : '—';
     const tbLay  = (tb.lay  || exo.team2_lay)  ? Number(tb.lay  || exo.team2_lay).toFixed(2)  : '—';
     const itLine  = exo.innings_line ? Number(exo.innings_line).toFixed(1) : null;
     const yesP    = exo.yes_price ? Number(exo.yes_price).toFixed(2) : null;
