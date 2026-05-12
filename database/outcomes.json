@@ -14075,5 +14075,17 @@
     "rain_affected": false,
     "result": "Kolkata Knight Riders won by 5 runs (chased)",
     "logged_at": "2026-05-08T18:19:17.140229"
+  },
+  {
+    "match_id": "152108",
+    "title": "Punjab Kings vs Delhi Capitals",
+    "locked_team": "Punjab Kings",
+    "locked_prob": 0.539,
+    "calibrated_prob": 0.63,
+    "winner": "Delhi Capitals",
+    "correct": false,
+    "rain_affected": false,
+    "result": "Delhi Capitals won",
+    "logged_at": "2026-05-11T00:00:00.000000"
   }
 ]
