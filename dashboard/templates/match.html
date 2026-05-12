@@ -1871,19 +1871,37 @@ function renderConviction(m) {
   const proj      = m.projection || {};
   const tossKnown = proj.toss_known || m.tossWinner;
 
+  // ── Resolve actual exchange back price for conviction team ──────────────
+  const _exo     = m.exchange_odds || {};
+  const _exoTa   = _exo.team_a || {};
+  const _exoTb   = _exo.team_b || {};
+  const _exoT1Lo = (_exo.team1_name || '').toLowerCase();
+  const _cvLo2   = cv.team.toLowerCase();
+  const _cvWords = _cvLo2.split(' ').filter(w => w.length >= 3);
+  const _cvIsT1  = _cvWords.some(w => _exoT1Lo.includes(w));
+  const _exBack  = _cvIsT1
+    ? (_exoTa.back || _exo.team1_back || _exo.cricbuzz_team1_point || 0)
+    : (_exoTb.back || _exo.team2_back || _exo.cricbuzz_team2_point || 0);
+  const _exHedge = _cvIsT1
+    ? (_exoTb.back || _exo.team2_back || _exo.cricbuzz_team2_point || 0)
+    : (_exoTa.back || _exo.team1_back || _exo.cricbuzz_team1_point || 0);
+  const entryPrice  = _exBack  ? Number(_exBack).toFixed(2)  : favOdds;
+  const hedgePrice  = _exHedge ? Number(_exHedge).toFixed(2) : undOdds;
+  const entryNote   = _exBack  ? 'exchange price' : 'model fair — no exchange data';
+
   // ── Hedge guide block (always shown) ──────────────────────────────────────
   const hedgeHtml = `
     <div style="background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18);border-radius:8px;padding:10px 12px;margin-top:8px">
       <div style="font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px">💡 Hedging Guide</div>
       <div style="font-size:11px;color:var(--text);line-height:1.7">
-        <b>Back</b> <b style="color:#3fb950">${cv.team}</b> at ~${favOdds}
-        <span style="color:var(--muted)">(model fair value)</span><br>
+        <b>Back</b> <b style="color:#3fb950">${cv.team}</b> at ~${entryPrice}
+        <span style="color:var(--muted)">(${entryNote} · fair ${favOdds})</span><br>
         <b>Lay</b> them if live prob rises above
         <b style="color:#3fb950">${Math.min(pct + 15, 90)}%</b>
         → lock profit regardless of result<br>
         <b>Hedge</b> if they fall below
         <b style="color:#f87171">${Math.max(pct - 20, 30)}%</b>
-        → back <b>${cv.und_team}</b> at ~${undOdds} to cut exposure
+        → back <b>${cv.und_team}</b> at ~${hedgePrice} to cut exposure
       </div>
       <div style="font-size:10px;color:var(--muted);margin-top:7px">
         Conviction set pre-match · never changes · venue: ${(cv.venue_key||'').replace(/_/g,' ') || 'unknown'}
