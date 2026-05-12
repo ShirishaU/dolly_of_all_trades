@@ -14086,6 +14086,7 @@
     "correct": false,
     "rain_affected": false,
     "result": "Delhi Capitals won",
-    "logged_at": "2026-05-11T00:00:00.000000"
+    "logged_at": "2026-05-11T00:00:00.000000",
+    "note": "Model found +4% edge (market 1.70 vs fair 1.59). Odds fell mid-match confirming edge \u2014 tradeable. DC won as 37% outcome; not a model error."
   }
 ]
