@@ -14088,5 +14088,18 @@
     "result": "Delhi Capitals won",
     "logged_at": "2026-05-11T00:00:00.000000",
     "note": "Model found +4% edge (market 1.70 vs fair 1.59). Odds fell mid-match confirming edge \u2014 tradeable. DC won as 37% outcome; not a model error."
+  },
+  {
+    "match_id": "152119",
+    "title": "Gujarat Titans vs Sunrisers Hyderabad",
+    "locked_team": "Gujarat Titans",
+    "locked_prob": 0.66,
+    "calibrated_prob": 0.69,
+    "winner": "Gujarat Titans",
+    "correct": true,
+    "rain_affected": false,
+    "result": "Gujarat Titans won",
+    "logged_at": "2026-05-12T00:00:00.000000",
+    "note": "Market had GT at 3.00 (33%), model said 69% \u2014 +36% edge. Projection 195 was spot on. H2H 4/4 signal was key."
   }
 ]
