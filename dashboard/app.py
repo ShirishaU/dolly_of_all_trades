@@ -220,6 +220,88 @@ def match_page():
 
 
 
+@app.route("/api/backfill-result", methods=["POST"])
+@login_required
+def api_backfill_result():
+    """
+    Manually log a match result that was missed (server was down at end of match).
+    POST body: {"match_id": "152119", "winner": "Gujarat Titans", "result": "Gujarat Titans won by 6 runs"}
+    Or just {"match_id": "152119"} and we'll fetch winner from the API automatically.
+    """
+    body      = request.get_json(force=True) or {}
+    match_id  = str(body.get("match_id", "")).strip()
+    if not match_id:
+        return jsonify({"error": "match_id required"}), 400
+
+    # Already logged?
+    if match_id in _logged_outcomes:
+        return jsonify({"status": "already_logged", "match_id": match_id})
+
+    winner      = body.get("winner", "").strip()
+    result_text = body.get("result", "").strip()
+    title       = body.get("title",  "").strip()
+
+    # Auto-fetch from API if winner not provided
+    if not winner:
+        try:
+            import urllib.request as _ur, ssl as _ssl
+            _ctx = _ssl.create_default_context()
+            _ctx.check_hostname = False
+            _ctx.verify_mode = _ssl.CERT_NONE
+            from data.cricapi_client import CRICAPI_KEY
+            url = f"https://api.cricapi.com/v1/match_info?apikey={CRICAPI_KEY}&id={match_id}"
+            r = _ur.urlopen(url, timeout=10, context=_ctx)
+            d = json.loads(r.read()).get("data", {})
+            status = d.get("status", "")
+            if not title:
+                title = d.get("name", "")
+            # Parse winner from status e.g. "Gujarat Titans won by 6 runs"
+            for team in [d.get("teams", [{}])[0] if d.get("teams") else {},
+                         d.get("teams", [{},{}])[1] if len(d.get("teams",[])) > 1 else {}]:
+                tname = team.get("name", "") if isinstance(team, dict) else ""
+                if tname and tname.lower() in status.lower():
+                    winner = tname
+                    result_text = result_text or status
+                    break
+            if not winner and "won" in status.lower():
+                result_text = result_text or status
+                winner = status.split(" won")[0].strip()
+        except Exception as e:
+            return jsonify({"error": f"API fetch failed: {e}"}), 500
+
+    if not winner:
+        return jsonify({"error": "Could not determine winner — pass it manually"}), 400
+
+    # Get locked prediction / conviction for this match
+    lock     = _locked_predictions.get(match_id, {})
+    conv     = _model_convictions.get(match_id, {})
+    locked_team = lock.get("team") or conv.get("team", "")
+    locked_prob = lock.get("prob") or conv.get("prob", 0.5)
+
+    if not locked_team:
+        return jsonify({"error": "No conviction found for this match_id"}), 404
+
+    if not title:
+        title = f"{conv.get('team_a','')} vs {conv.get('team_b','')}"
+
+    _log_outcome(
+        match_id=match_id,
+        title=title,
+        locked_team=locked_team,
+        locked_prob=locked_prob,
+        winner=winner,
+        result_text=result_text,
+    )
+    return jsonify({
+        "status":       "logged",
+        "match_id":     match_id,
+        "title":        title,
+        "locked_team":  locked_team,
+        "winner":       winner,
+        "correct":      any(w in winner.lower() for w in locked_team.lower().split() if len(w) >= 3),
+    })
+
+
 @app.route("/api/exchange-odds")
 @login_required
 def api_exchange_odds():

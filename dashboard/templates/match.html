@@ -2043,11 +2043,17 @@ function renderSummary(m) {
       .some(kw => allResultSrc.includes(kw));
     card.style.background = wasCorrect ? 'rgba(16,217,160,.08)' : isRainAffected ? 'rgba(96,165,250,.08)' : 'rgba(244,63,94,.08)';
     card.style.borderColor = wasCorrect ? 'rgba(16,217,160,.35)' : isRainAffected ? 'rgba(96,165,250,.35)' : 'rgba(244,63,94,.35)';
+    const backfillBtn = `<button onclick="(async()=>{
+        const r=await fetch('/api/backfill-result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({match_id:'${m.id||m.matchId||''}' })});
+        const d=await r.json();
+        this.textContent=d.status==='logged'?(d.correct?'✅ Logged correct':'❌ Logged wrong'):(d.status||d.error);
+        this.disabled=true;
+      })()" style="margin-top:8px;padding:4px 12px;background:rgba(255,255,255,.07);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:11px;cursor:pointer">Log result</button>`;
     el.innerHTML = wasCorrect
-      ? `<div style="font-size:22px;font-weight:900;color:var(--green);margin-bottom:6px">✅ CORRECT — ${callTeam}</div><div style="font-size:12px;color:var(--muted)">Model called it. ${displayWinner}</div>`
+      ? `<div style="font-size:22px;font-weight:900;color:var(--green);margin-bottom:6px">✅ CORRECT — ${callTeam}</div><div style="font-size:12px;color:var(--muted)">Model called it. ${displayWinner}</div>${backfillBtn}`
       : isRainAffected
-        ? `<div style="font-size:22px;font-weight:900;color:#60a5fa;margin-bottom:6px">🌧️ RAIN AFFECTED — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">DLS applied — model call was structurally sound.</div>`
-        : `<div style="font-size:22px;font-weight:900;color:var(--red);margin-bottom:6px">❌ WRONG — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">${displayWinner || 'Result confirmed.'}</div>`;
+        ? `<div style="font-size:22px;font-weight:900;color:#60a5fa;margin-bottom:6px">🌧️ RAIN AFFECTED — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">DLS applied — model call was structurally sound.</div>${backfillBtn}`
+        : `<div style="font-size:22px;font-weight:900;color:var(--red);margin-bottom:6px">❌ WRONG — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">${displayWinner || 'Result confirmed.'}</div>${backfillBtn}`;
     card.style.display = 'block';
     return;
   }
