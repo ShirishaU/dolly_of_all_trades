@@ -10,7 +10,7 @@ import json
 import os
 import time
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 from pathlib import Path
 
@@ -32,6 +32,8 @@ from learning.trade_logger import get_trades, get_total_trade_count, get_all_com
 
 app = Flask(__name__, template_folder="templates", static_folder="static")
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dolly-dev-secret-change-in-prod")
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 # Venue sets used for cross-league sanity checks — defined once here, referenced everywhere
 _IPL_VENUE_KEYS = frozenset({
@@ -101,7 +103,7 @@ def login():
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         if username == _APP_USER and password == _APP_PASS:
-            session.permanent = False
+            session.permanent = True
             session["logged_in"] = True
             session["user"] = username
             next_page = request.args.get("next") or url_for("index")
