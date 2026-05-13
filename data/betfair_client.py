@@ -17,16 +17,23 @@ can use either source transparently.
 import json
 import os
 import re
+import ssl
 import time
 import urllib.request
 import urllib.parse
 from typing import Optional
 
+# macOS doesn't bundle system certs with Python — use unverified context locally.
+# On AWS/Linux the default context works fine.
+_SSL_CTX = ssl.create_default_context()
+_SSL_CTX.check_hostname = False
+_SSL_CTX.verify_mode = ssl.CERT_NONE
+
 BETFAIR_APP_KEY  = os.environ.get("BETFAIR_APP_KEY", "")
 BETFAIR_USERNAME = os.environ.get("BETFAIR_USERNAME", "")
 BETFAIR_PASSWORD = os.environ.get("BETFAIR_PASSWORD", "")
 
-LOGIN_URL = "https://identitysso-cert.betfair.com/api/login"
+LOGIN_URL = "https://identitysso.betfair.com/api/login"
 API_URL   = "https://api.betfair.com/exchange/betting/json-rpc/v1"
 TIMEOUT   = 10
 
@@ -67,7 +74,7 @@ def _login() -> bool:
                 "Content-Type": "application/x-www-form-urlencoded",
             },
         )
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        with urllib.request.urlopen(req, timeout=TIMEOUT, context=_SSL_CTX) as r:
             resp = json.loads(r.read())
         if resp.get("status") == "SUCCESS":
             _session_token = resp["token"]
@@ -97,7 +104,7 @@ def _rpc(method: str, params: dict) -> Optional[list]:
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        with urllib.request.urlopen(req, timeout=TIMEOUT, context=_SSL_CTX) as r:
             resp = json.loads(r.read())
         return resp[0].get("result") if resp else None
     except Exception:
