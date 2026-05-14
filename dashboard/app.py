@@ -1187,6 +1187,8 @@ def _fetch_all_matches() -> list:
                             try:
                                 import datetime as _dt2
                                 _start2 = _dt2.datetime.fromisoformat(_dt_str2.replace("Z", "+00:00"))
+                                if _start2.tzinfo is None:
+                                    _start2 = _start2.replace(tzinfo=_dt2.timezone.utc)
                                 _now2   = _dt2.datetime.now(_dt2.timezone.utc)
                                 _secs   = (_start2 - _now2).total_seconds()
                                 _in_toss_window = -300 <= _secs <= 1800  # 30 min before to 5 min after
@@ -2102,6 +2104,8 @@ def _attach_projection(m: dict) -> dict:
                 try:
                     import datetime as _dt
                     _start = _dt.datetime.fromisoformat(_dt_str.replace("Z", "+00:00"))
+                    if _start.tzinfo is None:  # API sometimes omits Z suffix — assume UTC
+                        _start = _start.replace(tzinfo=_dt.timezone.utc)
                     _now   = _dt.datetime.now(_dt.timezone.utc)
                     _worth_fetching = (_start - _now).total_seconds() <= 14400  # within 4 h
                 except Exception:
@@ -2137,13 +2141,15 @@ def _attach_projection(m: dict) -> dict:
                         _prematch_odds[title] = {"odds": fetched, "fetched_at": time.time()}
                         exchange = fetched
         elif _worth_fetching:
-            # Pre-match — fetch from odds_api, cache until live.
-            # Don't cache empty results — retry each poll until we get odds.
+            # Pre-match — try Betfair first (has pre-match markets), then odds_api.
+            # Cache until live; empty results are NOT cached so we retry each poll.
             cached_pm = _prematch_odds.get(title)
             if cached_pm and cached_pm.get("odds"):
                 exchange = cached_pm["odds"]
             else:
-                fetched = _fetch_prematch_odds_api(title, league=league) or {}
+                fetched = _fetch_live_exchange_odds(title, league=league) or {}
+                if not fetched:
+                    fetched = _fetch_prematch_odds_api(title, league=league) or {}
                 if fetched:
                     _prematch_odds[title] = {"odds": fetched, "fetched_at": time.time()}
                 exchange = fetched
