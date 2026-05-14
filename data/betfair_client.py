@@ -159,9 +159,10 @@ def _get_markets(event_id: str) -> list:
     cached = _market_cache.get(event_id)
     if cached and time.time() - cached[0] < _MARKET_TTL:
         return cached[1]
+    # MARKET_NAME projection is blocked on delayed-data app keys — use EVENT + RUNNER_DESCRIPTION only.
     result = _rpc("listMarketCatalogue", {
         "filter": {"eventIds": [event_id]},
-        "marketProjection": ["MARKET_NAME", "RUNNER_DESCRIPTION", "EVENT"],
+        "marketProjection": ["EVENT", "RUNNER_DESCRIPTION"],
         "maxResults": "30",
     })
     markets = result or []
@@ -216,17 +217,20 @@ def get_match_odds(match_title: str) -> Optional[dict]:
         return None
 
     markets = _get_markets(event_id)
+    # Match Odds = exactly 2 runners, neither is a generic name ("Yes","No","Tie","Total Runs")
+    _generic = {"yes", "no", "tie", "total runs", "the draw"}
     match_mkt = None
     for m in markets:
-        name = m.get("marketName", "").lower()
-        if "match odds" in name or "to win" in name or name == "match":
+        runners = m.get("runners", [])
+        names   = [r.get("runnerName", "").lower() for r in runners]
+        if len(names) == 2 and not any(n in _generic for n in names):
             match_mkt = m
             break
     if not match_mkt:
         return None
 
     market_id   = match_mkt.get("marketId", "")
-    market_name = match_mkt.get("marketName", "")
+    market_name = match_mkt.get("event", {}).get("name", "Match Odds")
     runners_desc = match_mkt.get("runners", [])
 
     runner_prices = _get_runner_prices(market_id)
@@ -264,20 +268,12 @@ def get_innings_total_odds(match_title: str) -> Optional[dict]:
     if not event_id:
         return None
 
-    markets = _get_markets(event_id)
+    # Innings total line markets require MARKET_NAME projection which is blocked on delayed keys.
+    # Return None — the dashboard falls back to the projection engine's own line estimate.
+    _ = _get_markets(event_id)  # warm the cache for match odds use
+    return None
+    markets = []
     for m in markets:
-        name = m.get("marketName", "")
-        name_l = name.lower()
-        if not any(k in name_l for k in ("total runs", "innings runs", "over/under", "runs scored")):
-            continue
-
-        market_id = m.get("marketId", "")
-        runners_desc = m.get("runners", [])
-
-        line_m = re.search(r"(\d+\.?\d*)", name)
-        if not line_m:
-            continue
-        line = float(line_m.group(1))
 
         runner_prices = _get_runner_prices(market_id)
         prices_list = []
