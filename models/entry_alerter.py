@@ -391,7 +391,7 @@ def generate_alerts(match: dict) -> list[EntryAlert]:
 
         if current_lay > 1 and current_lay < entry_price * 0.92:
             # Price shortened 8%+ — guaranteed profit window open
-            # Hedge calc: for every £100 backed at entry_price, lay amount = 100 * entry_price / current_lay
+            # Hedge calc: for every ₹100 backed at entry_price, lay amount = 100 * entry_price / current_lay
             hedge_ratio  = round(entry_price / current_lay, 2)
             profit_pct   = round((1 - current_lay / entry_price) * 100, 1)
             urgency      = "HIGH" if profit_pct >= 20 else "MEDIUM"
@@ -399,7 +399,7 @@ def generate_alerts(match: dict) -> list[EntryAlert]:
             if entry_stake > 0:
                 lay_stake    = round(entry_stake * entry_price / current_lay, 2)
                 profit_lock  = round(entry_stake * (entry_price - current_lay) / current_lay, 2)
-                stake_detail = f" Lay £{lay_stake} → lock £{profit_lock} guaranteed."
+                stake_detail = f" Lay ₹{lay_stake} → lock ₹{profit_lock} guaranteed."
             alerts.append(EntryAlert(
                 match_title=title, league=league,
                 market="MATCH_WINNER", direction="LAY",

@@ -1927,7 +1927,7 @@ function renderConviction(m) {
       const layRatio   = (_eOdds / curLay).toFixed(2);
       const layStake   = _eStake > 0 ? (_eStake * _eOdds / curLay).toFixed(2) : null;
       const profitLock = _eStake > 0
-        ? `£${(_eStake * (_eOdds - curLay) / curLay).toFixed(2)} guaranteed profit`
+        ? `₹${(_eStake * (_eOdds - curLay) / curLay).toFixed(2)} guaranteed profit`
         : `${profitPct}% locked`;
       const urgCol = profitPct >= 20 ? '#10d9a0' : profitPct >= 8 ? '#f59e0b' : '#94a3b8';
       hedgeCalcHtml = `
@@ -1937,7 +1937,7 @@ function renderConviction(m) {
           </div>
           <div style="font-size:11px;color:var(--text);line-height:1.7">
             Backed at <b>${_eOdds}</b> · current lay <b style="color:${urgCol}">${curLay.toFixed(2)}</b><br>
-            Lay ${layStake ? `<b>£${layStake}</b>` : `<b>${layRatio}×</b> your stake`} at ${curLay.toFixed(2)}
+            Lay ${layStake ? `<b>₹${layStake}</b>` : `<b>${layRatio}×</b> your stake`} at ${curLay.toFixed(2)}
             → <b style="color:${urgCol}">${profitLock}</b> whatever happens
           </div>
         </div>`;
@@ -1958,7 +1958,7 @@ function renderConviction(m) {
         <input id="entry-odds-${_mid}" type="number" min="1.01" step="0.01"
           value="${_eOdds > 1 ? _eOdds : ''}" placeholder="e.g. 2.10"
           style="width:72px;padding:4px 7px;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:12px;font-family:var(--num-font)">
-        <span style="font-size:11px;color:var(--muted)">Stake £:</span>
+        <span style="font-size:11px;color:var(--muted)">Stake ₹:</span>
         <input id="entry-stake-${_mid}" type="number" min="0" step="1"
           value="${_eStake > 0 ? _eStake : ''}" placeholder="optional"
           style="width:72px;padding:4px 7px;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:12px;font-family:var(--num-font)">
