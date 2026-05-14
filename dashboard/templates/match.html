@@ -1945,15 +1945,7 @@ function renderConviction(m) {
     const hasEdge   = mktOdds > 0 && mktOdds > fairOdds + 0.05;
     const edge      = mktOdds > 0 ? Math.round(((1/fairOdds) - (1/mktOdds)) * 100) : 0;
 
-    const entryBanner = cv.strength === 'SLIGHT'
-      ? `<div style="margin:10px 0 6px;padding:10px 12px;background:rgba(250,204,21,.06);border:1px solid rgba(250,204,21,.25);border-radius:8px">
-          <div style="font-size:10px;font-weight:700;color:var(--yellow);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">⚠️ LOW CONFIDENCE — CONSIDER SKIPPING</div>
-          <div style="font-size:11px;color:var(--muted);line-height:1.6">
-            Model has no strong structural edge here. Historically SLIGHT calls win only <b style="color:var(--yellow)">61%</b> — barely above coinflip.
-            MODERATE/STRONG calls win <b>74.5%</b>. Skipping this match protects your bankroll.
-          </div>
-        </div>`
-      : `<div style="margin:10px 0 6px;padding:10px 12px;background:rgba(59,185,80,.08);border:1px solid rgba(59,185,80,.25);border-radius:8px">
+    const entryBanner = `<div style="margin:10px 0 6px;padding:10px 12px;background:rgba(59,185,80,.08);border:1px solid rgba(59,185,80,.25);border-radius:8px">
           <div style="font-size:10px;font-weight:700;color:#3fb950;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">⚡ BACK BEFORE TOSS</div>
           <div style="font-size:11px;color:var(--text);line-height:1.7">
             Model favours <b style="color:${strengthColor}">${cv.team}</b> in <b>both</b> toss scenarios —
@@ -2139,23 +2131,8 @@ function renderSummary(m) {
 
   const isSlight = strength === 'SLIGHT';
 
-  if (isSlight) {
-    // Low confidence — show a skip warning, not a bold BACK call
-    card.style.background = 'rgba(250,204,21,.05)';
-    card.style.borderColor = 'rgba(250,204,21,.3)';
-    el.innerHTML = `
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-        <div style="font-size:22px;font-weight:900;color:var(--yellow)">⚠️ NO STRONG SIGNAL — CONSIDER SKIPPING</div>
-      </div>
-      <div style="font-size:12px;color:var(--text);margin-bottom:6px">
-        Model leans <b style="color:var(--yellow)">${callTeam}</b> (${callProb}%) but conviction is <b>SLIGHT</b>.
-        Historically these calls win only <b style="color:var(--yellow)">61%</b> of the time — barely above coinflip.
-      </div>
-      <div style="font-size:11px;color:var(--muted);border-top:1px solid var(--border);padding-top:8px">
-        MODERATE/STRONG calls win <b>74.5%</b>. Wait for a better match or back the toss winner at equal odds.
-        ${tossLine}
-      </div>
-      ${marketDivHtml}`;
+  if (false) {
+    // (SLIGHT skip warning removed — all signals shown as BACK calls)
   } else {
     // MODERATE or STRONG — show the confident BACK call with calibrated probability
     const strengthColor = strength === 'STRONG' ? 'var(--green)' : '#3fb950';
