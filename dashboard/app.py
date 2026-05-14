@@ -2126,7 +2126,7 @@ def _attach_projection(m: dict) -> dict:
 
         exchange = {}
         if _match_live or _match_ms_live:
-            exchange = _fetch_live_exchange_odds(title, league=league) or {}
+            exchange = _fetch_live_exchange_odds(title, league=league, live=True) or {}
             if not exchange:
                 # Live sources failed — try prematch odds_api (match may still be in upcoming feed)
                 cached_pm = _prematch_odds.get(title)
@@ -2186,7 +2186,8 @@ def _attach_projection(m: dict) -> dict:
 
 
 _exchange_cache: dict = {}   # title → {"odds": dict, "ts": float}
-_EXCHANGE_TTL = 15           # seconds — Betfair delayed key (~60s behind real-time)
+_EXCHANGE_TTL        = 30    # seconds — pre-match (Betfair pre-match prices stable)
+_EXCHANGE_TTL_LIVE   = 3     # seconds — in-play: refresh every ball (ball ~30-40s real-time)
 
 # Pre-match odds store: once fetched before match starts, kept until match goes live.
 # Prevents burning odds_api quota on repeated polls for a match that hasn't started.
@@ -2196,15 +2197,16 @@ _prematch_odds: dict = {}    # title → {"odds": dict, "live_cleared": bool}
 _betfair_cache: dict = {}   # title → {"line": float, "ts": float}
 
 
-def _fetch_live_exchange_odds(title: str, league: str = "") -> Optional[dict]:
+def _fetch_live_exchange_odds(title: str, league: str = "", live: bool = False) -> Optional[dict]:
     """
-    Fetch LIVE exchange odds. Betfair preferred; odds_api as fallback.
-    Result cached 30 s.
+    Fetch exchange odds. Betfair preferred; odds_api as fallback.
+    live=True uses a 3s cache (in-play, ball-by-ball); False uses 30s (pre-match).
     """
     try:
         now = time.time()
+        ttl = _EXCHANGE_TTL_LIVE if live else _EXCHANGE_TTL
         cached = _exchange_cache.get(title)
-        if cached and now - cached["ts"] < _EXCHANGE_TTL:
+        if cached and now - cached["ts"] < ttl:
             return cached["odds"]
 
         odds = None
