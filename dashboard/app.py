@@ -436,6 +436,21 @@ def api_set_entry(match_id):
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+@app.route("/api/clear-entry/<match_id>", methods=["POST"])
+@login_required
+def api_clear_entry(match_id):
+    """Remove entry odds/stake for a match."""
+    try:
+        lp = _load_locked_predictions()
+        if match_id in lp:
+            lp[match_id].pop("entry_odds",  None)
+            lp[match_id].pop("entry_stake", None)
+            _save_locked_predictions()
+        return jsonify({"ok": True, "match_id": match_id})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
 @app.route("/api/refresh-match/<match_id>", methods=["POST"])
 @login_required
 def api_refresh_match(match_id):

@@ -1953,8 +1953,22 @@ function renderConviction(m) {
   const hedgeHtml = `
     <div style="background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18);border-radius:8px;padding:10px 12px;margin-top:8px">
       <div style="font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px">💡 Hedging Guide</div>
-      <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap">
-        <span style="font-size:11px;color:var(--muted)">My entry odds:</span>
+      ${_eOdds > 1 ? `
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <div style="font-size:12px;color:var(--text)">Entry: <b style="color:#3fb950">${_eOdds}</b>${_eStake > 0 ? ` · Stake: <b>₹${_eStake}</b>` : ''}</div>
+        <button onclick="document.getElementById('entry-form-${_mid}').style.display='flex';this.style.display='none'"
+          style="padding:3px 9px;background:var(--border);color:var(--text);border:none;border-radius:5px;font-size:11px;cursor:pointer">✏️ Edit</button>
+        <button onclick="(async()=>{
+          await fetch('/api/clear-entry/${_mid}',{method:'POST'});
+          document.getElementById('entry-form-${_mid}').style.display='flex';
+          document.getElementById('entry-odds-${_mid}').value='';
+          document.getElementById('entry-stake-${_mid}').value='';
+          this.closest('div').style.display='none';
+        })()" style="padding:3px 9px;background:rgba(248,81,73,.15);color:#f87171;border:1px solid rgba(248,81,73,.3);border-radius:5px;font-size:11px;cursor:pointer">🗑 Clear</button>
+      </div>
+      ` : ''}
+      <div id="entry-form-${_mid}" style="display:${_eOdds > 1 ? 'none' : 'flex'};align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+        <span style="font-size:11px;color:var(--muted)">Entry odds:</span>
         <input id="entry-odds-${_mid}" type="number" min="1.01" step="0.01"
           value="${_eOdds > 1 ? _eOdds : ''}" placeholder="e.g. 2.10"
           style="width:72px;padding:4px 7px;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:12px;font-family:var(--num-font)">
@@ -1965,8 +1979,12 @@ function renderConviction(m) {
         <button onclick="(async()=>{
           const o=document.getElementById('entry-odds-${_mid}').value;
           const s=document.getElementById('entry-stake-${_mid}').value;
+          if(!o||+o<=1){alert('Enter valid odds > 1');return;}
           await fetch('/api/set-entry/${_mid}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({odds:+o,stake:+s||0})});
-        })()" style="padding:4px 10px;background:#3fb950;color:#000;border:none;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer">Set</button>
+          document.getElementById('entry-form-${_mid}').style.display='none';
+        })()" style="padding:4px 10px;background:#3fb950;color:#000;border:none;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer">Save</button>
+        ${_eOdds > 1 ? `<button onclick="document.getElementById('entry-form-${_mid}').style.display='none'"
+          style="padding:4px 9px;background:var(--border);color:var(--muted);border:none;border-radius:5px;font-size:11px;cursor:pointer">Cancel</button>` : ''}
       </div>
       ${hedgeCalcHtml}
       <div style="font-size:11px;color:var(--text);line-height:1.7;${_eOdds > 1 ? 'margin-top:8px;border-top:1px solid var(--border);padding-top:8px' : ''}">
