@@ -1919,6 +1919,12 @@ function renderConviction(m) {
   const _eOdds  = (proj.entry_odds  && proj.entry_odds  > 1) ? proj.entry_odds  : 0;
   const _eStake = (proj.entry_stake && proj.entry_stake > 0) ? proj.entry_stake : 0;
 
+  // Preserve any text the user has typed but not yet saved — the card re-renders every 2s
+  const _prevOddsInp  = document.getElementById('entry-odds-'  + _mid);
+  const _prevStakeInp = document.getElementById('entry-stake-' + _mid);
+  const _draftOdds  = (_prevOddsInp  && !_eOdds)  ? _prevOddsInp.value  : '';
+  const _draftStake = (_prevStakeInp && !_eStake) ? _prevStakeInp.value : '';
+
   // Hedge maths — only meaningful once user has entered
   let hedgeCalcHtml = '';
   if (_eOdds > 1) {
@@ -1974,11 +1980,11 @@ function renderConviction(m) {
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
           <span style="font-size:11px;color:var(--muted)">Entry odds:</span>
           <input id="entry-odds-${_mid}" type="text" inputmode="decimal"
-            value="${_eOdds > 1 ? _eOdds : ''}" placeholder="e.g. 1.98"
+            value="${_eOdds > 1 ? _eOdds : _draftOdds}" placeholder="e.g. 1.98"
             style="width:80px;padding:4px 7px;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:12px;font-family:var(--num-font)">
           <span style="font-size:11px;color:var(--muted)">Stake ₹:</span>
           <input id="entry-stake-${_mid}" type="text" inputmode="numeric"
-            value="${_eStake > 0 ? _eStake : ''}" placeholder="optional"
+            value="${_eStake > 0 ? _eStake : _draftStake}" placeholder="optional"
             style="width:80px;padding:4px 7px;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:12px;font-family:var(--num-font)">
           <button onclick="(async()=>{
             const inp=document.getElementById('entry-odds-${_mid}');
