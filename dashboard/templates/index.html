@@ -939,6 +939,16 @@
 </head>
 <body>
 
+<!-- Floating alert pill — always visible when alerts are active -->
+<div id="alert-fab" onclick="document.getElementById('alert-banner').scrollIntoView({behavior:'smooth'});window.scrollTo(0,0)"
+  style="display:none;position:fixed;bottom:72px;right:16px;z-index:999;
+         background:#10d9a0;color:#000;font-size:12px;font-weight:900;
+         padding:9px 16px;border-radius:24px;cursor:pointer;
+         box-shadow:0 4px 20px rgba(16,217,160,.5);
+         animation:urgencyPulse 1.2s infinite;letter-spacing:.5px">
+  ⚡ <span id="alert-fab-count">0</span> ALERT<span id="alert-fab-s"></span>
+</div>
+
 <!-- ENTRY ALERT BANNER (sticky, appears when signals fire) -->
 <div id="alert-banner">
   <div id="alert-banner-header">
@@ -3173,7 +3183,17 @@ function renderEntryAlerts(alerts) {
   const active = (alerts || []).filter(a => !_dismissedAlerts.has(a.trigger));
   document.getElementById('alert-count-badge').textContent = active.length;
 
-  if (!active.length) { banner.style.display = 'none'; return; }
+  const fab = document.getElementById('alert-fab');
+  const fabCount = document.getElementById('alert-fab-count');
+  const fabS = document.getElementById('alert-fab-s');
+  if (!active.length) {
+    banner.style.display = 'none';
+    fab.style.display = 'none';
+    return;
+  }
+  fab.style.display = 'block';
+  fabCount.textContent = active.length;
+  fabS.textContent = active.length > 1 ? 'S' : '';
 
   // Fire browser notifications for new HIGH alerts
   active.forEach(a => {
