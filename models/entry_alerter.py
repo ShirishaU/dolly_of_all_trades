@@ -373,8 +373,12 @@ def generate_alerts(match: dict) -> list[EntryAlert]:
     # is lower than our model's entry price, meaning a guaranteed profit is available.
     conv = match.get("conviction") or {}
     backed_team = conv.get("team", "")
-    entry_prob  = conv.get("calibrated_prob", conv.get("prob", 0.0))
-    entry_price = round(1.0 / entry_prob, 2) if entry_prob > 0.1 else 0.0
+    # Use actual user entry odds if set, else fall back to model fair price
+    entry_price = (proj.get("entry_odds") or 0)
+    if not entry_price:
+        entry_prob  = conv.get("calibrated_prob", conv.get("prob", 0.0))
+        entry_price = round(1.0 / entry_prob, 2) if entry_prob > 0.1 else 0.0
+    entry_stake = proj.get("entry_stake", 0)
 
     if backed_team and entry_price > 1 and exo and exo.get("source") != "default":
         ta = exo.get("team_a") or {}
@@ -388,9 +392,14 @@ def generate_alerts(match: dict) -> list[EntryAlert]:
         if current_lay > 1 and current_lay < entry_price * 0.92:
             # Price shortened 8%+ — guaranteed profit window open
             # Hedge calc: for every £100 backed at entry_price, lay amount = 100 * entry_price / current_lay
-            hedge_ratio = round(entry_price / current_lay, 2)
-            profit_pct  = round((1 - current_lay / entry_price) * 100, 1)
-            urgency     = "HIGH" if profit_pct >= 20 else "MEDIUM"
+            hedge_ratio  = round(entry_price / current_lay, 2)
+            profit_pct   = round((1 - current_lay / entry_price) * 100, 1)
+            urgency      = "HIGH" if profit_pct >= 20 else "MEDIUM"
+            stake_detail = ""
+            if entry_stake > 0:
+                lay_stake    = round(entry_stake * entry_price / current_lay, 2)
+                profit_lock  = round(entry_stake * (entry_price - current_lay) / current_lay, 2)
+                stake_detail = f" Lay £{lay_stake} → lock £{profit_lock} guaranteed."
             alerts.append(EntryAlert(
                 match_title=title, league=league,
                 market="MATCH_WINNER", direction="LAY",
@@ -399,10 +408,9 @@ def generate_alerts(match: dict) -> list[EntryAlert]:
                 edge_pct=round(profit_pct / 100, 3),
                 confidence=0.90,
                 reason=(
-                    f"HEDGE NOW — You backed {backed_team} (entry ~{entry_price:.2f}). "
-                    f"They're now at {current_lay:.2f} lay / {current_back:.2f} back. "
-                    f"Lay {hedge_ratio}x your original stake at {current_lay:.2f} "
-                    f"to lock ~{profit_pct}% guaranteed profit regardless of result."
+                    f"HEDGE NOW — Backed {backed_team} at {entry_price:.2f}. "
+                    f"Now {current_lay:.2f} lay / {current_back:.2f} back. "
+                    f"Lay {hedge_ratio}x stake at {current_lay:.2f} → ~{profit_pct}% profit locked.{stake_detail}"
                 ),
                 urgency=urgency,
                 trigger=f"HEDGE_{backed_team[:8].upper().replace(' ','_')}_{round(current_lay*10)}",

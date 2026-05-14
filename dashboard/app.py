@@ -415,6 +415,27 @@ def api_switch_lock(match_id):
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+@app.route("/api/set-entry/<match_id>", methods=["POST"])
+@login_required
+def api_set_entry(match_id):
+    """Store the actual odds + stake the user entered at, for hedge calculations."""
+    try:
+        body  = request.get_json(force=True) or {}
+        odds  = float(body.get("odds",  0))
+        stake = float(body.get("stake", 0))
+        if odds <= 1:
+            return jsonify({"ok": False, "error": "odds must be > 1"}), 400
+        lp = _load_locked_predictions()
+        if match_id not in lp:
+            lp[match_id] = {}
+        lp[match_id]["entry_odds"]  = round(odds, 2)
+        lp[match_id]["entry_stake"] = round(stake, 2)
+        _save_locked_predictions()
+        return jsonify({"ok": True, "match_id": match_id, "odds": odds, "stake": stake})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
 @app.route("/api/refresh-match/<match_id>", methods=["POST"])
 @login_required
 def api_refresh_match(match_id):
@@ -2076,6 +2097,9 @@ def _attach_projection(m: dict) -> dict:
             "innings_complete": innings_complete,
             "is_second_innings": is_2nd,
             "pre_toss":         pre_toss_scenarios,
+            # ── User entry (set manually via /api/set-entry) ──────────────
+            "entry_odds":       (lock or {}).get("entry_odds", 0),
+            "entry_stake":      (lock or {}).get("entry_stake", 0),
         }
         # Structural pre-match conviction — computed once, never changes
         if not m.get("conviction"):

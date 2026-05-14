@@ -1889,13 +1889,67 @@ function renderConviction(m) {
   const hedgePrice  = _exHedge ? Number(_exHedge).toFixed(2) : undOdds;
   const entryNote   = _exBack  ? 'exchange price' : 'model fair — no exchange data';
 
-  // ── Hedge guide block (always shown) ──────────────────────────────────────
+  // ── Entry odds input + hedge guide ────────────────────────────────────────
+  const _mid    = m.id || '';
+  const _eOdds  = (proj.entry_odds  && proj.entry_odds  > 1) ? proj.entry_odds  : 0;
+  const _eStake = (proj.entry_stake && proj.entry_stake > 0) ? proj.entry_stake : 0;
+
+  // Hedge maths — only meaningful once user has entered
+  let hedgeCalcHtml = '';
+  if (_eOdds > 1) {
+    const curLay = _cvIsT1
+      ? (_exoTa.lay || _exoTb.back || 0)
+      : (_exoTb.lay || _exoTa.back || 0);
+    if (curLay > 1 && curLay < _eOdds) {
+      const profitPct  = ((_eOdds - curLay) / _eOdds * 100).toFixed(1);
+      const layRatio   = (_eOdds / curLay).toFixed(2);
+      const layStake   = _eStake > 0 ? (_eStake * _eOdds / curLay).toFixed(2) : null;
+      const profitLock = _eStake > 0
+        ? `£${(_eStake * (_eOdds - curLay) / curLay).toFixed(2)} guaranteed profit`
+        : `${profitPct}% locked`;
+      const urgCol = profitPct >= 20 ? '#10d9a0' : profitPct >= 8 ? '#f59e0b' : '#94a3b8';
+      hedgeCalcHtml = `
+        <div style="margin-top:8px;padding:8px 10px;background:rgba(16,217,160,.08);border:1px solid rgba(16,217,160,.25);border-radius:6px">
+          <div style="font-size:10px;font-weight:700;color:${urgCol};text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">
+            ${profitPct >= 8 ? '🔐 HEDGE NOW' : '💰 Hedge available'}
+          </div>
+          <div style="font-size:11px;color:var(--text);line-height:1.7">
+            Backed at <b>${_eOdds}</b> · current lay <b style="color:${urgCol}">${curLay.toFixed(2)}</b><br>
+            Lay ${layStake ? `<b>£${layStake}</b>` : `<b>${layRatio}×</b> your stake`} at ${curLay.toFixed(2)}
+            → <b style="color:${urgCol}">${profitLock}</b> whatever happens
+          </div>
+        </div>`;
+    } else if (curLay > 1 && curLay >= _eOdds) {
+      hedgeCalcHtml = `
+        <div style="margin-top:8px;padding:7px 10px;background:rgba(248,81,73,.06);border:1px solid rgba(248,81,73,.2);border-radius:6px;font-size:11px;color:var(--muted)">
+          Backed at <b style="color:var(--text)">${_eOdds}</b> · price drifted out (now ${curLay.toFixed(2)}).
+          No hedge profit available — hold or cut for a loss.
+        </div>`;
+    }
+  }
+
   const hedgeHtml = `
     <div style="background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18);border-radius:8px;padding:10px 12px;margin-top:8px">
       <div style="font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px">💡 Hedging Guide</div>
-      <div style="font-size:11px;color:var(--text);line-height:1.7">
-        <b>Back</b> <b style="color:#3fb950">${cv.team}</b> at ~${entryPrice}
-        <span style="color:var(--muted)">(${entryNote} · fair ${favOdds})</span><br>
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+        <span style="font-size:11px;color:var(--muted)">My entry odds:</span>
+        <input id="entry-odds-${_mid}" type="number" min="1.01" step="0.01"
+          value="${_eOdds > 1 ? _eOdds : ''}" placeholder="e.g. 2.10"
+          style="width:72px;padding:4px 7px;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:12px;font-family:var(--num-font)">
+        <span style="font-size:11px;color:var(--muted)">Stake £:</span>
+        <input id="entry-stake-${_mid}" type="number" min="0" step="1"
+          value="${_eStake > 0 ? _eStake : ''}" placeholder="optional"
+          style="width:72px;padding:4px 7px;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:12px;font-family:var(--num-font)">
+        <button onclick="(async()=>{
+          const o=document.getElementById('entry-odds-${_mid}').value;
+          const s=document.getElementById('entry-stake-${_mid}').value;
+          await fetch('/api/set-entry/${_mid}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({odds:+o,stake:+s||0})});
+        })()" style="padding:4px 10px;background:#3fb950;color:#000;border:none;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer">Set</button>
+      </div>
+      ${hedgeCalcHtml}
+      <div style="font-size:11px;color:var(--text);line-height:1.7;${_eOdds > 1 ? 'margin-top:8px;border-top:1px solid var(--border);padding-top:8px' : ''}">
+        <b>Back</b> <b style="color:#3fb950">${cv.team}</b> at ~${_eOdds > 1 ? _eOdds : entryPrice}
+        <span style="color:var(--muted)">(${_eOdds > 1 ? 'your entry' : entryNote} · fair ${favOdds})</span><br>
         <b>Lay</b> them if live prob rises above
         <b style="color:#3fb950">${Math.min(pct + 15, 90)}%</b>
         → lock profit regardless of result<br>
@@ -1904,7 +1958,7 @@ function renderConviction(m) {
         → back <b>${cv.und_team}</b> at ~${hedgePrice} to cut exposure
       </div>
       <div style="font-size:10px;color:var(--muted);margin-top:7px">
-        Conviction set pre-match · never changes · venue: ${(cv.venue_key||'').replace(/_/g,' ') || 'unknown'}
+        Conviction set pre-match · venue: ${(cv.venue_key||'').replace(/_/g,' ') || 'unknown'}
       </div>
     </div>`;
 
