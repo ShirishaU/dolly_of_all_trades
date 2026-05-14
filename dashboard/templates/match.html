@@ -1967,24 +1967,29 @@ function renderConviction(m) {
         })()" style="padding:3px 9px;background:rgba(248,81,73,.15);color:#f87171;border:1px solid rgba(248,81,73,.3);border-radius:5px;font-size:11px;cursor:pointer">🗑 Clear</button>
       </div>
       ` : ''}
-      <div id="entry-form-${_mid}" style="display:${_eOdds > 1 ? 'none' : 'flex'};align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap">
-        <span style="font-size:11px;color:var(--muted)">Entry odds:</span>
-        <input id="entry-odds-${_mid}" type="number" min="1.01" step="0.01"
-          value="${_eOdds > 1 ? _eOdds : ''}" placeholder="e.g. 2.10"
-          style="width:72px;padding:4px 7px;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:12px;font-family:var(--num-font)">
-        <span style="font-size:11px;color:var(--muted)">Stake ₹:</span>
-        <input id="entry-stake-${_mid}" type="number" min="0" step="1"
-          value="${_eStake > 0 ? _eStake : ''}" placeholder="optional"
-          style="width:72px;padding:4px 7px;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:12px;font-family:var(--num-font)">
-        <button onclick="(async()=>{
-          const o=document.getElementById('entry-odds-${_mid}').value;
-          const s=document.getElementById('entry-stake-${_mid}').value;
-          if(!o||+o<=1){alert('Enter valid odds > 1');return;}
-          await fetch('/api/set-entry/${_mid}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({odds:+o,stake:+s||0})});
-          document.getElementById('entry-form-${_mid}').style.display='none';
-        })()" style="padding:4px 10px;background:#3fb950;color:#000;border:none;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer">Save</button>
-        ${_eOdds > 1 ? `<button onclick="document.getElementById('entry-form-${_mid}').style.display='none'"
-          style="padding:4px 9px;background:var(--border);color:var(--muted);border:none;border-radius:5px;font-size:11px;cursor:pointer">Cancel</button>` : ''}
+      <div id="entry-form-${_mid}" style="display:${_eOdds > 1 ? 'none' : 'flex'};flex-direction:column;gap:6px;margin-bottom:8px">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <span style="font-size:11px;color:var(--muted)">Entry odds:</span>
+          <input id="entry-odds-${_mid}" type="number" min="1.01" max="1000" step="0.01"
+            value="${_eOdds > 1 ? _eOdds : ''}" placeholder="e.g. 2.10"
+            style="width:80px;padding:4px 7px;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:12px;font-family:var(--num-font)">
+          <span style="font-size:11px;color:var(--muted)">Stake ₹:</span>
+          <input id="entry-stake-${_mid}" type="number" min="0" step="100"
+            value="${_eStake > 0 ? _eStake : ''}" placeholder="optional"
+            style="width:80px;padding:4px 7px;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:12px;font-family:var(--num-font)">
+          <button onclick="(async()=>{
+            const inp=document.getElementById('entry-odds-${_mid}');
+            const err=document.getElementById('entry-err-${_mid}');
+            const o=+inp.value, s=+document.getElementById('entry-stake-${_mid}').value||0;
+            if(!o||o<=1){inp.style.borderColor='#f87171';err.textContent='Odds must be greater than 1 (e.g. 1.85)';err.style.display='block';return;}
+            inp.style.borderColor='';err.style.display='none';
+            await fetch('/api/set-entry/${_mid}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({odds:o,stake:s})});
+            document.getElementById('entry-form-${_mid}').style.display='none';
+          })()" style="padding:4px 10px;background:#3fb950;color:#000;border:none;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer">Save</button>
+          ${_eOdds > 1 ? `<button onclick="document.getElementById('entry-form-${_mid}').style.display='none'"
+            style="padding:4px 9px;background:var(--border);color:var(--muted);border:none;border-radius:5px;font-size:11px;cursor:pointer">Cancel</button>` : ''}
+        </div>
+        <div id="entry-err-${_mid}" style="display:none;font-size:11px;color:#f87171;padding-left:2px"></div>
       </div>
       ${hedgeCalcHtml}
       <div style="font-size:11px;color:var(--text);line-height:1.7;${_eOdds > 1 ? 'margin-top:8px;border-top:1px solid var(--border);padding-top:8px' : ''}">
