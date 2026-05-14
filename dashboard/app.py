@@ -2180,7 +2180,7 @@ def _attach_projection(m: dict) -> dict:
 
 
 _exchange_cache: dict = {}   # title → {"odds": dict, "ts": float}
-_EXCHANGE_TTL = 30           # seconds — Betfair delayed data
+_EXCHANGE_TTL = 15           # seconds — Betfair delayed key (~60s behind real-time)
 
 # Pre-match odds store: once fetched before match starts, kept until match goes live.
 # Prevents burning odds_api quota on repeated polls for a match that hasn't started.

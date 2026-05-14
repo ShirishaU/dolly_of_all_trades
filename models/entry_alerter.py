@@ -368,6 +368,64 @@ def generate_alerts(match: dict) -> list[EntryAlert]:
                     trigger="PRE_MATCH_BAT_BIAS",
                 ))
 
+    # ── 6. Hedge NOW — price has shortened on our backed team ────────────────
+    # Fires when: we have a conviction on a team AND their current lay price
+    # is lower than our model's entry price, meaning a guaranteed profit is available.
+    conv = match.get("conviction") or {}
+    backed_team = conv.get("team", "")
+    entry_prob  = conv.get("calibrated_prob", conv.get("prob", 0.0))
+    entry_price = round(1.0 / entry_prob, 2) if entry_prob > 0.1 else 0.0
+
+    if backed_team and entry_price > 1 and exo and exo.get("source") != "default":
+        ta = exo.get("team_a") or {}
+        tb = exo.get("team_b") or {}
+        bt_lo    = backed_team.lower()
+        bt_words = [w for w in bt_lo.split() if len(w) > 3]
+        ta_is_backed = any(w in (ta.get("name", "")).lower() for w in bt_words)
+        current_lay  = ta.get("lay", 0) if ta_is_backed else tb.get("lay", 0)
+        current_back = ta.get("back", 0) if ta_is_backed else tb.get("back", 0)
+
+        if current_lay > 1 and current_lay < entry_price * 0.92:
+            # Price shortened 8%+ — guaranteed profit window open
+            # Hedge calc: for every £100 backed at entry_price, lay amount = 100 * entry_price / current_lay
+            hedge_ratio = round(entry_price / current_lay, 2)
+            profit_pct  = round((1 - current_lay / entry_price) * 100, 1)
+            urgency     = "HIGH" if profit_pct >= 20 else "MEDIUM"
+            alerts.append(EntryAlert(
+                match_title=title, league=league,
+                market="MATCH_WINNER", direction="LAY",
+                team=backed_team,
+                entry_price=current_lay,
+                edge_pct=round(profit_pct / 100, 3),
+                confidence=0.90,
+                reason=(
+                    f"HEDGE NOW — You backed {backed_team} (entry ~{entry_price:.2f}). "
+                    f"They're now at {current_lay:.2f} lay / {current_back:.2f} back. "
+                    f"Lay {hedge_ratio}x your original stake at {current_lay:.2f} "
+                    f"to lock ~{profit_pct}% guaranteed profit regardless of result."
+                ),
+                urgency=urgency,
+                trigger=f"HEDGE_{backed_team[:8].upper().replace(' ','_')}_{round(current_lay*10)}",
+            ))
+        elif current_lay > 1 and current_lay < entry_price * 0.97:
+            # Price shortened slightly — worth noting but not urgent
+            profit_pct = round((1 - current_lay / entry_price) * 100, 1)
+            alerts.append(EntryAlert(
+                match_title=title, league=league,
+                market="MATCH_WINNER", direction="LAY",
+                team=backed_team,
+                entry_price=current_lay,
+                edge_pct=round(profit_pct / 100, 3),
+                confidence=0.80,
+                reason=(
+                    f"Partial hedge available — {backed_team} trading at {current_lay:.2f} "
+                    f"(entry was ~{entry_price:.2f}). Laying some now locks a small profit. "
+                    f"Wait for bigger move or act now to reduce risk."
+                ),
+                urgency="LOW",
+                trigger=f"HEDGE_PARTIAL_{backed_team[:8].upper().replace(' ','_')}_{round(current_lay*10)}",
+            ))
+
     # Deduplicate: keep highest-edge per trigger code
     seen: dict[str, EntryAlert] = {}
     for a in alerts:

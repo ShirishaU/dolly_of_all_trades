@@ -47,7 +47,7 @@ _TOKEN_TTL = 3600 * 4  # refresh session every 4 hours
 _market_cache: dict = {}   # event_id → (ts, markets list)
 _odds_cache:   dict = {}   # market_id → (ts, runners dict)
 _MARKET_TTL = 120          # market catalogue cached 2 min
-_ODDS_TTL   = 30           # runner prices cached 30s
+_ODDS_TTL   = 15           # runner prices cached 15s — in-play prices move fast
 
 
 def is_configured() -> bool:
