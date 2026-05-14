@@ -1603,9 +1603,9 @@ function renderLBOdds(m) {
 
     const isRefPrice  = !!exo.prematch_ref;  // live match but no Betfair — showing stored pre-match price
 
-    // Anchor display to our model's call
+    // Anchor display to toss-adjusted locked team (may differ from pre-match conviction)
     const cv          = m.conviction || {};
-    const callTeamEx  = (cv.our_call || cv.team || '').toLowerCase();
+    const callTeamEx  = (m.projection?.locked_team || cv.our_call || cv.team || '').toLowerCase();
     const t1Lo        = taName.toLowerCase();
     const callWords   = callTeamEx.split(' ').filter(w => w.length >= 3);
     const callIsT1    = callWords.some(w => t1Lo.includes(w));
@@ -1617,8 +1617,11 @@ function renderLBOdds(m) {
     const ourPickLay   = callIsT1 ? taLay  : tbLay;
     const hedgeLay     = callIsT1 ? tbLay  : taLay;
 
-    // Edge: our model prob vs market implied prob
-    const ourProb   = (cv.calibrated_prob || cv.prob) ? Math.round((cv.calibrated_prob || cv.prob) * 100) : null;
+    // Edge: use toss-adjusted locked prob when available, else calibrated conviction
+    const _lockedProbRaw = m.projection?.locked_prob;
+    const ourProb   = _lockedProbRaw
+      ? Math.round(_lockedProbRaw * 100)
+      : (cv.calibrated_prob || cv.prob) ? Math.round((cv.calibrated_prob || cv.prob) * 100) : null;
     const mktImplied = ourPickBack !== '—' ? Math.round((1 / Number(ourPickBack)) * 100) : null;
     const edge      = (ourProb && mktImplied) ? ourProb - mktImplied : null;
     const edgeColor = edge == null ? 'var(--muted)' : edge >= 5 ? '#10d9a0' : edge >= 0 ? '#3fb950' : '#f59e0b';
@@ -1893,12 +1896,12 @@ function renderConviction(m) {
   const proj      = m.projection || {};
   const tossKnown = proj.toss_known || m.tossWinner;
 
-  // ── Resolve actual exchange back price for conviction team ──────────────
+  // ── Resolve actual exchange back price for the active call (toss-adjusted) ──
   const _exo     = m.exchange_odds || {};
   const _exoTa   = _exo.team_a || {};
   const _exoTb   = _exo.team_b || {};
   const _exoT1Lo = (_exo.team1_name || '').toLowerCase();
-  const _cvLo2   = cv.team.toLowerCase();
+  const _cvLo2   = (proj.locked_team || cv.team).toLowerCase();
   const _cvWords = _cvLo2.split(' ').filter(w => w.length >= 3);
   const _cvIsT1  = _cvWords.some(w => _exoT1Lo.includes(w));
   const _exBack  = _cvIsT1
@@ -1993,14 +1996,14 @@ function renderConviction(m) {
       </div>
       ${hedgeCalcHtml}
       <div style="font-size:11px;color:var(--text);line-height:1.7;${_eOdds > 1 ? 'margin-top:8px;border-top:1px solid var(--border);padding-top:8px' : ''}">
-        <b>Back</b> <b style="color:#3fb950">${cv.team}</b> at ~${_eOdds > 1 ? _eOdds : entryPrice}
+        <b>Back</b> <b style="color:#3fb950">${proj.locked_team || cv.team}</b> at ~${_eOdds > 1 ? _eOdds : entryPrice}
         <span style="color:var(--muted)">(${_eOdds > 1 ? 'your entry' : entryNote} · fair ${favOdds})</span><br>
         <b>Lay</b> them if live prob rises above
         <b style="color:#3fb950">${Math.min(pct + 15, 90)}%</b>
         → lock profit regardless of result<br>
         <b>Hedge</b> if they fall below
         <b style="color:#f87171">${Math.max(pct - 20, 30)}%</b>
-        → back <b>${cv.und_team}</b> at ~${hedgePrice} to cut exposure
+        → back <b>${proj.locked_team ? (proj.locked_team === cv.team ? cv.und_team : cv.team) : cv.und_team}</b> at ~${hedgePrice} to cut exposure
       </div>
       <div style="font-size:10px;color:var(--muted);margin-top:7px">
         Conviction set pre-match · venue: ${(cv.venue_key||'').replace(/_/g,' ') || 'unknown'}
@@ -2008,10 +2011,9 @@ function renderConviction(m) {
     </div>`;
 
   if (tossKnown) {
-    // ── POST-TOSS: ALWAYS show conviction team — never flip during innings 1 ──
-    // The conviction team is locked pre-match and never changes.
-    // Live win_prob updates the probability display only, not the team call.
-    const lockedTeam = cv.team;   // conviction team is the source of truth
+    // ── POST-TOSS: use the toss-scenario locked team (may differ from pre-match conviction) ──
+    // e.g. if conviction team bats first but model says they lose that way, we lock the other team
+    const lockedTeam = proj.locked_team || cv.team;
     const lockedProb = proj.locked_prob ? Math.round(proj.locked_prob * 100) : pct;
     const lockedOdds = lockedProb > 0 ? (100 / lockedProb).toFixed(2) : '—';
     const lockedColor = '#10d9a0';

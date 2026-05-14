@@ -1937,17 +1937,28 @@ def _attach_projection(m: dict) -> dict:
         )
 
         if should_lock:
-            # Use pre-match conviction team if available — it accounts for both toss scenarios
-            # and is more reliable than live win_prob at over 0.1 (which is dominated by venue stats).
-            # Only fall back to live win_prob when no conviction exists for this match.
             _conv_for_lock = _model_convictions.get(match_id, {})
             _conv_team = _conv_for_lock.get("team", "")
             if _conv_team:
-                initial_team = _conv_team
+                # Use the TOSS-SCENARIO probability, not the pre-match average.
+                # bat_first_win_pct / chase_win_pct are from team_a's perspective.
+                # Lock whichever team the model actually favours in THIS scenario.
+                _conv_team_a = _conv_for_lock.get("team_a", _conv_team)
+                _bat_pct = _conv_for_lock.get("bat_first_win_pct", 50) / 100
+                _chs_pct = _conv_for_lock.get("chase_win_pct", 50) / 100
+                _team_a_is_bat = _conv_team_a.lower() == batting_team.lower()
+                _team_a_scen_prob = _bat_pct if _team_a_is_bat else _chs_pct
+                if _team_a_scen_prob >= 0.50:
+                    initial_team = _conv_team_a
+                    initial_prob = _team_a_scen_prob
+                else:
+                    # Toss flipped the call — the other team is now favoured
+                    initial_team = _conv_for_lock.get("und_team", bowling_team)
+                    initial_prob = round(1.0 - _team_a_scen_prob, 3)
             else:
                 initial_team = batting_team if win_prob >= 0.5 else bowling_team
-            initial_is_bat = initial_team.lower() == batting_team.lower()
-            initial_prob = win_prob if initial_is_bat else (1.0 - win_prob)
+                initial_is_bat = initial_team.lower() == batting_team.lower()
+                initial_prob = win_prob if initial_is_bat else (1.0 - win_prob)
             lock = {
                 "team":              initial_team,
                 "prob":              round(initial_prob, 3),  # frozen forever

@@ -1,1 +1,95 @@
-{"151998": {"team": "Kolkata Knight Riders", "prob": 0.318, "locked_at_over": 0.0, "locked_at_innings": 2, "manual": true, "reason": "manual switch from dashboard"}, "149392": {"team": "Peshawar Zalmi", "prob": 0.683, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true}, "152009": {"team": "Gujarat Titans", "prob": 0.737, "locked_at_over": 3.1, "locked_at_innings": 2, "toss_known": true}, "152020": {"team": "Mumbai Indians", "prob": 0.701, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true, "from_conviction": true}, "152031": {"team": "Chennai Super Kings", "prob": 0.526, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true}, "152053": {"team": "Royal Challengers Bengaluru", "prob": 0.841, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true}, "152064": {"team": "Kolkata Knight Riders", "prob": 0.621, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true}, "152075": {"team": "Rajasthan Royals", "prob": 0.616, "locked_at_over": 6.3, "locked_at_innings": 1, "toss_known": true}, "152086": {"team": "Lucknow Super Giants", "prob": 0.553, "locked_at_over": 7.2, "locked_at_innings": 1, "toss_known": true}, "152097": {"team": "Royal Challengers Bengaluru", "prob": 0.774, "locked_at_over": 0.3, "locked_at_innings": 1, "toss_known": true}, "152108": {"team": "Punjab Kings", "prob": 0.539, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true}, "152130": {"team": "Royal Challengers Bengaluru", "prob": 0.764, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true}}
+{
+  "151998": {
+    "team": "Kolkata Knight Riders",
+    "prob": 0.318,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 2,
+    "manual": true,
+    "reason": "manual switch from dashboard"
+  },
+  "149392": {
+    "team": "Peshawar Zalmi",
+    "prob": 0.683,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152009": {
+    "team": "Gujarat Titans",
+    "prob": 0.737,
+    "locked_at_over": 3.1,
+    "locked_at_innings": 2,
+    "toss_known": true
+  },
+  "152020": {
+    "team": "Mumbai Indians",
+    "prob": 0.701,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "from_conviction": true
+  },
+  "152031": {
+    "team": "Chennai Super Kings",
+    "prob": 0.526,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152053": {
+    "team": "Royal Challengers Bengaluru",
+    "prob": 0.841,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152064": {
+    "team": "Kolkata Knight Riders",
+    "prob": 0.621,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152075": {
+    "team": "Rajasthan Royals",
+    "prob": 0.616,
+    "locked_at_over": 6.3,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152086": {
+    "team": "Lucknow Super Giants",
+    "prob": 0.553,
+    "locked_at_over": 7.2,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152097": {
+    "team": "Royal Challengers Bengaluru",
+    "prob": 0.774,
+    "locked_at_over": 0.3,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152108": {
+    "team": "Punjab Kings",
+    "prob": 0.539,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152130": {
+    "team": "Royal Challengers Bengaluru",
+    "prob": 0.764,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152141": {
+    "team": "Mumbai Indians",
+    "prob": 0.535,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  }
+}
