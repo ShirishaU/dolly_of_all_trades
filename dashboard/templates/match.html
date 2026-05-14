@@ -303,6 +303,17 @@
 </head>
 <body>
 
+<!-- Floating alert pill — bottom-right, always visible when alerts active -->
+<div id="m-alert-fab"
+  onclick="document.getElementById('match-alert-banner').scrollIntoView({behavior:'smooth',block:'center'})"
+  style="display:none;position:fixed;bottom:24px;right:16px;z-index:999;
+         background:#10d9a0;color:#000;font-size:12px;font-weight:900;
+         padding:10px 18px;border-radius:24px;cursor:pointer;
+         box-shadow:0 4px 20px rgba(16,217,160,.5);
+         animation:urgencyPulse 1.2s infinite;letter-spacing:.5px">
+  ⚡ <span id="m-alert-fab-count">0</span> ALERT<span id="m-alert-fab-s"></span>
+</div>
+
 <!-- Top navigation bar -->
 <div class="topbar">
   <a href="/" class="back-btn">← Back</a>
@@ -1264,7 +1275,18 @@ function renderMatchAlerts(m) {
   const activeInt = integrity.filter(f => !_mDismissed.has(f.trigger));
   document.getElementById('match-alert-count').textContent = active.length + activeInt.length;
 
-  if (!active.length && !activeInt.length) { banner.style.display = 'none'; return; }
+  const fab      = document.getElementById('m-alert-fab');
+  const fabCount = document.getElementById('m-alert-fab-count');
+  const fabS     = document.getElementById('m-alert-fab-s');
+  const total    = active.length + activeInt.length;
+  if (!total) {
+    banner.style.display = 'none';
+    fab.style.display = 'none';
+    return;
+  }
+  fab.style.display = 'block';
+  fabCount.textContent = total;
+  fabS.textContent = total > 1 ? 'S' : '';
   banner.style.display = 'block';
 
   // Browser notification for HIGH urgency (once per trigger)
