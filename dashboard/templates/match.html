@@ -1992,7 +1992,9 @@ function renderConviction(m) {
             const o=+inp.value, s=+document.getElementById('entry-stake-${_mid}').value||0;
             if(!o||o<=1){inp.style.borderColor='#f87171';err.textContent='Odds must be greater than 1 (e.g. 1.85)';err.style.display='block';return;}
             inp.style.borderColor='';err.style.display='none';
-            await fetch('/api/set-entry/${_mid}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({odds:o,stake:s})});
+            const res=await fetch('/api/set-entry/${_mid}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({odds:o,stake:s})});
+            const json=await res.json();
+            if(!json.ok){inp.style.borderColor='#f87171';err.textContent=json.error||'Save failed';err.style.display='block';return;}
             document.getElementById('entry-form-${_mid}').style.display='none';
           })()" style="padding:4px 10px;background:#3fb950;color:#000;border:none;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer">Save</button>
           ${_eOdds > 1 ? `<button onclick="document.getElementById('entry-form-${_mid}').style.display='none'"

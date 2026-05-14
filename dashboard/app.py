@@ -425,11 +425,10 @@ def api_set_entry(match_id):
         stake = float(body.get("stake", 0))
         if odds <= 1:
             return jsonify({"ok": False, "error": "odds must be > 1"}), 400
-        lp = _load_locked_predictions()
-        if match_id not in lp:
-            lp[match_id] = {}
-        lp[match_id]["entry_odds"]  = round(odds, 2)
-        lp[match_id]["entry_stake"] = round(stake, 2)
+        if match_id not in _locked_predictions:
+            _locked_predictions[match_id] = {}
+        _locked_predictions[match_id]["entry_odds"]  = round(odds, 2)
+        _locked_predictions[match_id]["entry_stake"] = round(stake, 2)
         _save_locked_predictions()
         return jsonify({"ok": True, "match_id": match_id, "odds": odds, "stake": stake})
     except Exception as e:
@@ -441,10 +440,9 @@ def api_set_entry(match_id):
 def api_clear_entry(match_id):
     """Remove entry odds/stake for a match."""
     try:
-        lp = _load_locked_predictions()
-        if match_id in lp:
-            lp[match_id].pop("entry_odds",  None)
-            lp[match_id].pop("entry_stake", None)
+        if match_id in _locked_predictions:
+            _locked_predictions[match_id].pop("entry_odds",  None)
+            _locked_predictions[match_id].pop("entry_stake", None)
             _save_locked_predictions()
         return jsonify({"ok": True, "match_id": match_id})
     except Exception as e:
