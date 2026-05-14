@@ -1970,11 +1970,11 @@ function renderConviction(m) {
       <div id="entry-form-${_mid}" style="display:${_eOdds > 1 ? 'none' : 'flex'};flex-direction:column;gap:6px;margin-bottom:8px">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
           <span style="font-size:11px;color:var(--muted)">Entry odds:</span>
-          <input id="entry-odds-${_mid}" type="number" min="1.01" max="1000" step="0.01"
-            value="${_eOdds > 1 ? _eOdds : ''}" placeholder="e.g. 2.10"
+          <input id="entry-odds-${_mid}" type="text" inputmode="decimal"
+            value="${_eOdds > 1 ? _eOdds : ''}" placeholder="e.g. 1.98"
             style="width:80px;padding:4px 7px;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:12px;font-family:var(--num-font)">
           <span style="font-size:11px;color:var(--muted)">Stake ₹:</span>
-          <input id="entry-stake-${_mid}" type="number" min="0" step="100"
+          <input id="entry-stake-${_mid}" type="text" inputmode="numeric"
             value="${_eStake > 0 ? _eStake : ''}" placeholder="optional"
             style="width:80px;padding:4px 7px;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:12px;font-family:var(--num-font)">
           <button onclick="(async()=>{
