@@ -1981,7 +1981,9 @@ function renderConviction(m) {
       <div style="font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px">💡 Hedging Guide</div>
       ${_eOdds > 1 ? `
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
-        <div style="font-size:12px;color:var(--text)">Entry: <b style="color:#3fb950">${_eOdds}</b>${_eStake > 0 ? ` · Stake: <b>₹${_eStake}</b>` : ''}</div>
+        <div style="font-size:12px;color:var(--text)">
+          Backed <b style="color:#3fb950">${proj.locked_team || cv.team}</b> at <b style="color:#3fb950">${_eOdds}</b>${_eStake > 0 ? ` · Stake: <b>₹${_eStake}</b>` : ''}
+        </div>
         <button onclick="document.getElementById('entry-form-${_mid}').style.display='flex';this.style.display='none'"
           style="padding:3px 9px;background:var(--border);color:var(--text);border:none;border-radius:5px;font-size:11px;cursor:pointer">✏️ Edit</button>
         <button onclick="(async()=>{
@@ -1995,7 +1997,7 @@ function renderConviction(m) {
       ` : ''}
       <div id="entry-form-${_mid}" style="display:${_eOdds > 1 ? 'none' : 'flex'};flex-direction:column;gap:6px;margin-bottom:8px">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          <span style="font-size:11px;color:var(--muted)">Entry odds:</span>
+          <span style="font-size:11px;color:var(--muted)">My <b style="color:#3fb950">${proj.locked_team || cv.team}</b> entry odds:</span>
           <input id="entry-odds-${_mid}" type="text" inputmode="decimal"
             value="${_eOdds > 1 ? _eOdds : _draftOdds}" placeholder="e.g. 1.98"
             style="width:80px;padding:4px 7px;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-size:12px;font-family:var(--num-font)">
