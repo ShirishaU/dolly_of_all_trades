@@ -1942,56 +1942,145 @@ function renderConviction(m) {
   const _draftOdds  = (_prevOddsInp  && !_eOdds)  ? _prevOddsInp.value  : '';
   const _draftStake = (_prevStakeInp && !_eStake) ? _prevStakeInp.value : '';
 
-  // Hedge maths — only meaningful once user has entered
-  let hedgeCalcHtml = '';
+  // ── Hedge maths ────────────────────────────────────────────────────────────
+  // curLay: the lay price for our pick (what we'd lay at to hedge)
+  const curLay = _cvIsT1
+    ? (_exoTa.lay || _exoTb.back || 0)
+    : (_exoTb.lay || _exoTa.back || 0);
+
+  // Entry quality: compare user's entry vs model fair price
+  const _fairNum = parseFloat(favOdds);  // model fair odds (e.g. 1.37)
+  let entryQualHtml = '';
+  if (_eOdds > 1 && _fairNum > 1) {
+    const _edge = ((_eOdds / _fairNum) - 1) * 100; // positive = value
+    const _curBackNum = _exBack ? parseFloat(_exBack) : 0;
+    let _badge, _badgeCol, _badgeBg;
+    if (_edge >= 15) {
+      _badge = '🔥 GREAT VALUE'; _badgeCol = '#10d9a0'; _badgeBg = 'rgba(16,217,160,.12)';
+    } else if (_edge >= 5) {
+      _badge = '✅ GOOD VALUE'; _badgeCol = '#3fb950'; _badgeBg = 'rgba(63,185,80,.1)';
+    } else if (_edge >= -3) {
+      _badge = '〰️ FAIR ENTRY'; _badgeCol = '#f59e0b'; _badgeBg = 'rgba(245,158,11,.1)';
+    } else {
+      _badge = '⚠️ SHORT ENTRY'; _badgeCol = '#f87171'; _badgeBg = 'rgba(248,113,113,.1)';
+    }
+    entryQualHtml = `
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <div style="padding:3px 8px;background:${_badgeBg};border-radius:5px;font-size:10px;font-weight:700;color:${_badgeCol};white-space:nowrap">${_badge}</div>
+        <div style="font-size:11px;color:var(--muted)">
+          Backed <b style="color:#3fb950">${proj.locked_team || cv.team}</b> at
+          <b style="color:#3fb950;font-family:var(--num-font)">${_eOdds}</b>
+          ${_eStake > 0 ? `· Stake <b style="font-family:var(--num-font)">₹${_eStake}</b>` : ''}
+          <span style="color:var(--border2)">|</span> fair <b style="font-family:var(--num-font)">${favOdds}</b>
+          ${_curBackNum > 1 ? `<span style="color:var(--border2)">|</span> now <b style="font-family:var(--num-font)">${_curBackNum.toFixed(2)}</b>` : ''}
+        </div>
+      </div>`;
+  }
+
+  // Position analysis
+  let positionHtml = '';
   if (_eOdds > 1) {
-    const curLay = _cvIsT1
-      ? (_exoTa.lay || _exoTb.back || 0)
-      : (_exoTb.lay || _exoTa.back || 0);
+    const _maxWin  = _eStake > 0 ? (_eStake * (_eOdds - 1)).toFixed(0) : null;
+    const _maxLoss = _eStake > 0 ? _eStake.toFixed(0) : null;
+
     if (curLay > 1 && curLay < _eOdds) {
-      const profitPct  = ((_eOdds - curLay) / _eOdds * 100).toFixed(1);
-      const layRatio   = (_eOdds / curLay).toFixed(2);
-      const layStake   = _eStake > 0 ? (_eStake * _eOdds / curLay).toFixed(2) : null;
-      const profitLock = _eStake > 0
-        ? `₹${(_eStake * (_eOdds - curLay) / curLay).toFixed(2)} guaranteed profit`
-        : `${profitPct}% locked`;
-      const urgCol = profitPct >= 20 ? '#10d9a0' : profitPct >= 8 ? '#f59e0b' : '#94a3b8';
-      hedgeCalcHtml = `
-        <div style="margin-top:8px;padding:8px 10px;background:rgba(16,217,160,.08);border:1px solid rgba(16,217,160,.25);border-radius:6px">
-          <div style="font-size:10px;font-weight:700;color:${urgCol};text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">
-            ${profitPct >= 8 ? '🔐 HEDGE NOW' : '💰 Hedge available'}
+      // Price shortened — hedge profit available
+      const _gProfit  = _eStake > 0 ? (_eStake * (_eOdds - curLay) / curLay) : 0;
+      const _layStake = _eStake > 0 ? (_eStake * _eOdds / curLay) : 0;
+      const _profitPct = ((_eOdds - curLay) / _eOdds * 100);
+      const _urgCol = _profitPct >= 20 ? '#10d9a0' : _profitPct >= 8 ? '#f59e0b' : '#94a3b8';
+      const _hedgeLabel = _profitPct >= 15 ? '🔐 LOCK IT IN' : _profitPct >= 6 ? '💰 HEDGE AVAILABLE' : '📉 TINY HEDGE';
+
+      positionHtml = `
+        <div style="margin-bottom:8px">
+          <div style="font-size:10px;font-weight:700;color:${_urgCol};text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">${_hedgeLabel}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
+            <div style="padding:7px 10px;background:rgba(16,217,160,.07);border:1px solid rgba(16,217,160,.2);border-radius:6px">
+              <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">HEDGE → Guaranteed</div>
+              <div style="font-size:16px;font-weight:800;color:${_urgCol};font-family:var(--num-font)">${_eStake > 0 ? `₹${_gProfit.toFixed(0)}` : `${_profitPct.toFixed(1)}%`}</div>
+              ${_layStake > 0 ? `<div style="font-size:10px;color:var(--muted);margin-top:2px">Lay <b style="color:var(--text);font-family:var(--num-font)">₹${_layStake.toFixed(0)}</b> at <b style="font-family:var(--num-font)">${curLay.toFixed(2)}</b></div>` : `<div style="font-size:10px;color:var(--muted);margin-top:2px">Lay at <b style="color:var(--text);font-family:var(--num-font)">${curLay.toFixed(2)}</b> (${(_eOdds/curLay).toFixed(2)}× stake)</div>`}
+              <div style="font-size:10px;color:var(--muted);margin-top:1px">whatever happens</div>
+            </div>
+            <div style="padding:7px 10px;background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18);border-radius:6px">
+              <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">HOLD → If they win</div>
+              <div style="font-size:16px;font-weight:800;color:#4f8ef7;font-family:var(--num-font)">${_maxWin ? `₹${_maxWin}` : `${((_eOdds-1)*100).toFixed(0)}%`}</div>
+              ${_maxLoss ? `<div style="font-size:10px;color:var(--muted);margin-top:2px">Risk <b style="color:#f87171;font-family:var(--num-font)">₹${_maxLoss}</b> if they lose</div>` : `<div style="font-size:10px;color:var(--muted);margin-top:2px">Model: <b style="color:var(--text)">${pct}%</b> win prob</div>`}
+              <div style="font-size:10px;color:var(--muted);margin-top:1px">model says ${pct}% chance</div>
+            </div>
           </div>
-          <div style="font-size:11px;color:var(--text);line-height:1.7">
-            Backed at <b>${_eOdds}</b> · current lay <b style="color:${urgCol}">${curLay.toFixed(2)}</b><br>
-            Lay ${layStake ? `<b>₹${layStake}</b>` : `<b>${layRatio}×</b> your stake`} at ${curLay.toFixed(2)}
-            → <b style="color:${urgCol}">${profitLock}</b> whatever happens
+          <div style="font-size:11px;color:var(--muted);padding:6px 8px;background:rgba(255,255,255,.03);border-radius:5px;border-left:2px solid ${_urgCol}">
+            ${_profitPct >= 15
+              ? `Price shortened <b style="color:var(--text)">${_eOdds} → ${curLay.toFixed(2)}</b>. Strong move in your favour — locking in ₹${_gProfit.toFixed(0)} now is the high-probability play.`
+              : _profitPct >= 6
+              ? `Price shortened <b style="color:var(--text)">${_eOdds} → ${curLay.toFixed(2)}</b>. Decent profit locked vs. potential ${_maxWin ? `₹${_maxWin}` : 'upside'} if held. Your call.`
+              : `Marginal move so far. Hold unless model conviction drops significantly.`
+            }
           </div>
         </div>`;
     } else if (curLay > 1 && curLay >= _eOdds) {
-      hedgeCalcHtml = `
-        <div style="margin-top:8px;padding:7px 10px;background:rgba(248,81,73,.06);border:1px solid rgba(248,81,73,.2);border-radius:6px;font-size:11px;color:var(--muted)">
-          Backed at <b style="color:var(--text)">${_eOdds}</b> · price drifted out (now ${curLay.toFixed(2)}).
-          No hedge profit available — hold or cut for a loss.
+      // Price drifted — in the red
+      const _breakEven = _eOdds;
+      const _curProfit  = _eStake > 0 ? (_eStake * (_eOdds - curLay) / curLay) : null; // negative
+      const _priceDiff  = (curLay - _eOdds).toFixed(2);
+      positionHtml = `
+        <div style="margin-bottom:8px">
+          <div style="font-size:10px;font-weight:700;color:#f87171;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">📉 PRICE DRIFTED — POSITION ON HOLD</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
+            <div style="padding:7px 10px;background:rgba(248,81,73,.06);border:1px solid rgba(248,81,73,.2);border-radius:6px">
+              <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">CUT NOW → P&amp;L</div>
+              <div style="font-size:16px;font-weight:800;color:#f87171;font-family:var(--num-font)">${_curProfit !== null ? `−₹${Math.abs(_curProfit).toFixed(0)}` : `−${((_priceDiff/_eOdds)*100).toFixed(1)}%`}</div>
+              <div style="font-size:10px;color:var(--muted);margin-top:2px">Lay at <b style="font-family:var(--num-font)">${curLay.toFixed(2)}</b> to exit</div>
+              <div style="font-size:10px;color:var(--muted);margin-top:1px">locks in the loss</div>
+            </div>
+            <div style="padding:7px 10px;background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18);border-radius:6px">
+              <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">HOLD → If they win</div>
+              <div style="font-size:16px;font-weight:800;color:#4f8ef7;font-family:var(--num-font)">${_maxWin ? `₹${_maxWin}` : `${((_eOdds-1)*100).toFixed(0)}%`}</div>
+              <div style="font-size:10px;color:var(--muted);margin-top:2px">Break-even: lay &lt; <b style="font-family:var(--num-font)">${_breakEven}</b></div>
+              <div style="font-size:10px;color:var(--muted);margin-top:1px">model ${pct}% win prob</div>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--muted);padding:6px 8px;background:rgba(255,255,255,.03);border-radius:5px;border-left:2px solid #f87171">
+            Price drifted out by <b style="color:var(--text)">${_priceDiff}</b> ticks. Model still has ${pct}% conviction — ${pct >= 60 ? 'hold while conviction is intact.' : 'consider cutting if conviction falls further.'}
+          </div>
+        </div>`;
+    } else if (!curLay || curLay <= 1) {
+      // No exchange data
+      positionHtml = `
+        <div style="margin-bottom:8px;padding:7px 10px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:6px;font-size:11px;color:var(--muted)">
+          No live exchange price — hedge opportunity unknown. Monitor when market updates.
         </div>`;
     }
   }
 
+  // Pre-entry guidance: what price to target
+  let preEntryHtml = '';
+  if (!(_eOdds > 1)) {
+    const _curBackNum = _exBack ? parseFloat(_exBack) : 0;
+    const _targetOdds = _curBackNum > 1 ? _curBackNum.toFixed(2) : entryPrice;
+    const _vsNote = _curBackNum > 1 ? 'live exchange' : entryNote;
+    preEntryHtml = `
+      <div style="font-size:11px;color:var(--text);line-height:1.8;padding:8px 10px;background:rgba(255,255,255,.02);border-radius:6px;margin-bottom:8px">
+        <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Entry guide — Back <span style="color:#3fb950">${proj.locked_team || cv.team}</span></div>
+        <span style="color:var(--muted)">Target:</span> back at <b style="color:#3fb950;font-family:var(--num-font)">${_targetOdds}</b>
+        <span style="color:var(--muted)">(${_vsNote} · model fair <b style="font-family:var(--num-font)">${favOdds}</b>)</span><br>
+        <span style="color:var(--muted)">Hedge exit:</span> lay them when price falls below your entry<br>
+        <span style="color:var(--muted)">Cut signal:</span> back <b>${proj.locked_team ? (proj.locked_team === cv.team ? cv.und_team : cv.team) : cv.und_team}</b> at ~<b style="font-family:var(--num-font)">${hedgePrice}</b> if model conviction drops
+      </div>`;
+  }
+
   const hedgeHtml = `
     <div style="background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18);border-radius:8px;padding:10px 12px;margin-top:8px">
-      <div style="font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px">💡 Hedging Guide</div>
+      <div style="font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px">💡 Position Tracker</div>
       ${_eOdds > 1 ? `
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
-        <div style="font-size:12px;color:var(--text)">
-          Backed <b style="color:#3fb950">${proj.locked_team || cv.team}</b> at <b style="color:#3fb950">${_eOdds}</b>${_eStake > 0 ? ` · Stake: <b>₹${_eStake}</b>` : ''}
-        </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
         <button onclick="document.getElementById('entry-form-${_mid}').style.display='flex';this.style.display='none'"
-          style="padding:3px 9px;background:var(--border);color:var(--text);border:none;border-radius:5px;font-size:11px;cursor:pointer">✏️ Edit</button>
+          style="padding:3px 9px;background:var(--border);color:var(--text);border:none;border-radius:5px;font-size:11px;cursor:pointer">✏️ Edit entry</button>
         <button onclick="(async()=>{
           await fetch('/api/clear-entry/${_mid}',{method:'POST'});
           document.getElementById('entry-form-${_mid}').style.display='flex';
           document.getElementById('entry-odds-${_mid}').value='';
           document.getElementById('entry-stake-${_mid}').value='';
-          this.closest('div').style.display='none';
+          this.closest('[style]').style.display='none';
         })()" style="padding:3px 9px;background:rgba(248,81,73,.15);color:#f87171;border:1px solid rgba(248,81,73,.3);border-radius:5px;font-size:11px;cursor:pointer">🗑 Clear</button>
       </div>
       ` : ''}
@@ -2021,19 +2110,9 @@ function renderConviction(m) {
         </div>
         <div id="entry-err-${_mid}" style="display:none;font-size:11px;color:#f87171;padding-left:2px"></div>
       </div>
-      ${hedgeCalcHtml}
-      <div style="font-size:11px;color:var(--text);line-height:1.7;${_eOdds > 1 ? 'margin-top:8px;border-top:1px solid var(--border);padding-top:8px' : ''}">
-        <b>Back</b> <b style="color:#3fb950">${proj.locked_team || cv.team}</b> at ~${_eOdds > 1 ? _eOdds : entryPrice}
-        <span style="color:var(--muted)">(${_eOdds > 1 ? 'your entry' : entryNote} · fair ${favOdds})</span><br>
-        <b>Lay</b> them if live prob rises above
-        <b style="color:#3fb950">${Math.min(pct + 15, 90)}%</b>
-        → lock profit regardless of result<br>
-        <b>Hedge</b> if they fall below
-        <b style="color:#f87171">${Math.max(pct - 20, 30)}%</b>
-        → back <b>${proj.locked_team ? (proj.locked_team === cv.team ? cv.und_team : cv.team) : cv.und_team}</b> at ~${hedgePrice} to cut exposure
-      </div>
-      <div style="font-size:10px;color:var(--muted);margin-top:7px">
-        Conviction set pre-match · venue: ${(cv.venue_key||'').replace(/_/g,' ') || 'unknown'}
+      ${_eOdds > 1 ? entryQualHtml + positionHtml : preEntryHtml}
+      <div style="font-size:10px;color:var(--muted);margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">
+        Model conviction: <b style="color:var(--text)">${pct}%</b> · fair <b style="font-family:var(--num-font)">${favOdds}</b> · venue: ${(cv.venue_key||'').replace(/_/g,' ') || 'unknown'}
       </div>
     </div>`;
 
