@@ -14101,5 +14101,18 @@
     "result": "Gujarat Titans won",
     "logged_at": "2026-05-12T00:00:00.000000",
     "note": "Market had GT at 3.00 (33%), model said 69% \u2014 +36% edge. Projection 195 was spot on. H2H 4/4 signal was key."
+  },
+  {
+    "match_id": "152141",
+    "title": "Punjab Kings vs Mumbai Indians",
+    "locked_team": "Mumbai Indians",
+    "locked_prob": 0.535,
+    "calibrated_prob": null,
+    "winner": "Mumbai Indians",
+    "correct": true,
+    "rain_affected": false,
+    "result": "Mumbai Indians won",
+    "logged_at": "2026-05-15T16:19:56.821032",
+    "note": "Toss-scenario call: PBKS batted first at Himachal (model bat-first win 46.5%), model correctly flipped to back MI at 53.5% after toss. Market had MI at 2.24 vs model 53.5% \u2014 +9% edge. MI won."
   }
 ]
