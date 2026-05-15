@@ -467,11 +467,15 @@ def api_refresh_match(match_id):
 @app.route("/api/admin/clear-conviction/<match_id>", methods=["POST"])
 @login_required
 def api_clear_conviction(match_id):
-    """Clear in-memory conviction cache for a match so it recomputes on next poll."""
-    cleared = match_id in _model_convictions
-    if cleared:
+    """Clear in-memory conviction + lock for a match so both recompute on next poll."""
+    cleared_conv = match_id in _model_convictions
+    if cleared_conv:
         del _model_convictions[match_id]
-    return jsonify({"cleared": cleared, "match_id": match_id})
+    cleared_lock = match_id in _locked_predictions
+    if cleared_lock:
+        del _locked_predictions[match_id]
+        _save_locked_predictions()
+    return jsonify({"cleared_conviction": cleared_conv, "cleared_lock": cleared_lock, "match_id": match_id})
 
 
 @app.route("/api/accuracy")

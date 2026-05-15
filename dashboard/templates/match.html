@@ -637,6 +637,20 @@ function showError(msg) {
   document.getElementById('loading').innerHTML = `<div style="color:var(--red)">${msg}</div><a href="/" class="back-btn" style="margin-top:12px">← Back to dashboard</a>`;
 }
 
+// ── Team name matching helper ─────────────────────────────────────────────
+// Generic T20 words appear in multiple team names ("Super" in LSG & CSK,
+// "Kings" in CSK & PBKS, "Royal" in RCB & RR). Using them for fuzzy
+// matching causes wrong team identification. Strip them out first.
+const _IPL_GENERIC = new Set([
+  'super','kings','royal','giants','giant','knight','knights',
+  'rider','riders','challengers','capitals','strikers','hurricanes',
+  'heat','stars','sixers','scorchers','thunder','renegades','braves',
+]);
+function _teamWords(name) {
+  return (name || '').toLowerCase().split(' ')
+    .filter(w => w.length >= 4 && !_IPL_GENERIC.has(w));
+}
+
 // ── Top nav ───────────────────────────────────────────────────────────────
 function renderNav(m) {
   const title = m.title || m.name || '—';
@@ -1607,7 +1621,7 @@ function renderLBOdds(m) {
     const cv          = m.conviction || {};
     const callTeamEx  = (m.projection?.locked_team || cv.our_call || cv.team || '').toLowerCase();
     const t1Lo        = taName.toLowerCase();
-    const callWords   = callTeamEx.split(' ').filter(w => w.length >= 3);
+    const callWords   = _teamWords(callTeamEx);
     const callIsT1    = callWords.some(w => t1Lo.includes(w));
 
     const ourPickName  = callIsT1 ? taName : tbName;
@@ -1902,7 +1916,7 @@ function renderConviction(m) {
   const _exoTb   = _exo.team_b || {};
   const _exoT1Lo = (_exo.team1_name || '').toLowerCase();
   const _cvLo2   = (proj.locked_team || cv.team).toLowerCase();
-  const _cvWords = _cvLo2.split(' ').filter(w => w.length >= 3);
+  const _cvWords = _teamWords(_cvLo2);
   const _cvIsT1  = _cvWords.some(w => _exoT1Lo.includes(w));
   const _exBack  = _cvIsT1
     ? (_exoTa.back || _exo.team1_back || _exo.cricbuzz_team1_point || 0)
@@ -2045,7 +2059,7 @@ function renderConviction(m) {
     // Determine which exchange team matches conviction team
     const t1 = (m.team1?.teamName || '').toLowerCase();
     const convLo = cv.team.toLowerCase();
-    const convWords = convLo.split(' ').filter(w => w.length >= 3);
+    const convWords = _teamWords(convLo);
     const convIsT1 = convWords.some(w => t1.includes(w));
     const mktOdds = convIsT1
       ? (m.exchange_odds?.team1_back || m.exchange_odds?.team_a?.back || 0)
@@ -2118,7 +2132,7 @@ function renderSummary(m) {
   // Use the back price for the conviction team specifically, not always team1
   const _t1Lo  = (m.team1?.teamName || '').toLowerCase();
   const _cvLo  = callTeam.toLowerCase();
-  const _cvIsT1 = _cvLo.split(' ').filter(w => w.length >= 3).some(w => _t1Lo.includes(w));
+  const _cvIsT1 = _teamWords(_cvLo).some(w => _t1Lo.includes(w));
   const exBack = _cvIsT1
     ? (ex.team1_back || ex.team_a?.back || ex.cricbuzz_team1_point || 0)
     : (ex.team2_back || ex.team_b?.back || ex.cricbuzz_team2_point || 0);
@@ -2192,7 +2206,7 @@ function renderSummary(m) {
 
     const t1 = ((m.team1 && m.team1.teamName) || m.t1 || '').toLowerCase();
     const callLo = callTeam.toLowerCase();
-    const callWords = callLo.split(' ').filter(w => w.length >= 3);
+    const callWords = _teamWords(callLo);
     const isT1 = callWords.some(w => t1.includes(w));
     const mktProb = Math.round((isT1 ? mktProb1 : mktProb2) * 100);
     const modelProb = displayProb;
