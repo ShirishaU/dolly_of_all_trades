@@ -793,7 +793,7 @@ function renderWinProb(m) {
     const conv      = m.conviction || {};
     const calProb   = conv.calibrated_prob || conv.prob;
     const convTeam  = (conv.team || '').toLowerCase();
-    const convWords = convTeam.split(' ').filter(w => w.length >= 3);
+    const convWords = _teamWords(convTeam);
     const convIsT1  = convWords.some(w => t1.toLowerCase().includes(w));
     const avgA      = (pt.if_a_bats_win + pt.if_b_bats_win) / 2;
     const calA      = calProb ? (convIsT1 ? calProb : 1 - calProb) : avgA;
@@ -816,6 +816,9 @@ function renderWinProb(m) {
       ? 'Bat-first venue — toss winner should bat (batting first wins ~' + (100-avgChasePct) + '% here)'
       : 'Balanced venue — toss less decisive';
     document.getElementById('wp-note').textContent = tossNote;
+    // Always label the win-prob bar with the correct team on each side
+    document.getElementById('wp-t1').textContent = t1;
+    document.getElementById('wp-t2').textContent = t2;
     const aIsOverallFav = pAvg1 >= 50;
     document.getElementById('pt-hdr-a').textContent = 'If ' + pt.team_a + ' bats first';
     document.getElementById('pt-hdr-b').textContent = 'If ' + pt.team_b + ' bats first';
