@@ -14114,5 +14114,18 @@
     "result": "Mumbai Indians won",
     "logged_at": "2026-05-15T16:19:56.821032",
     "note": "Toss-scenario call: PBKS batted first at Himachal (model bat-first win 46.5%), model correctly flipped to back MI at 53.5% after toss. Market had MI at 2.24 vs model 53.5% \u2014 +9% edge. MI won."
+  },
+  {
+    "match_id": "152152",
+    "title": "Chennai Super Kings vs Lucknow Super Giants",
+    "locked_team": "Chennai Super Kings",
+    "locked_prob": 0.732,
+    "calibrated_prob": 0.733,
+    "winner": "Lucknow Super Giants",
+    "correct": false,
+    "rain_affected": false,
+    "result": "Lucknow Super Giants won by 7 wkts",
+    "logged_at": "2026-05-15T23:47:47.237590",
+    "note": "Toss-scenario lock bug: original lock said LSG at 73% (wrong), fixed to CSK at 73% during innings. CSK batted first posting 187/5, LSG chased it down in 19.1 overs. Model incorrect."
   }
 ]

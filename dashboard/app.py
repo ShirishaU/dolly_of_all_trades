@@ -300,7 +300,10 @@ def api_backfill_result():
         "title":        title,
         "locked_team":  locked_team,
         "winner":       winner,
-        "correct":      any(w in winner.lower() for w in locked_team.lower().split() if len(w) >= 3),
+        "correct":      any(w in winner.lower() for w in locked_team.lower().split()
+                           if len(w) >= 4 and w not in {
+                               'super','kings','royal','giants','giant','knight','knights',
+                               'rider','riders','challengers','capitals','strikers'}),
     })
 
 
@@ -604,10 +607,16 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
     mid = str(match_id)
     if mid in _logged_outcomes:
         return
-    # Fuzzy match winner against locked_team
+    # Fuzzy match winner against locked_team — strip generic IPL words that appear
+    # in multiple team names (e.g. "super" is in both "Chennai Super Kings" and
+    # "Lucknow Super Giants") to avoid false positives.
+    _IPL_GENERIC = {
+        'super','kings','royal','giants','giant','knight','knights',
+        'rider','riders','challengers','capitals','strikers',
+    }
     locked_lo = locked_team.lower()
     winner_lo  = winner.lower()
-    words = [w for w in locked_lo.split() if len(w) >= 2]
+    words = [w for w in locked_lo.split() if len(w) >= 4 and w not in _IPL_GENERIC]
     correct = any(w in winner_lo for w in words) if words else (locked_lo == winner_lo)
 
     # Fetch market odds at outcome time for fixing detection

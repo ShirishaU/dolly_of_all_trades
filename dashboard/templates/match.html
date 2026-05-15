@@ -744,17 +744,18 @@ function renderWinProb(m) {
     f2.style.flex = 'none';
     const winnerName = m.winner || '';
     const _resultSrc = (winnerName || result).toLowerCase();
-    const _t1words   = t1.toLowerCase().split(' ').filter(w => w.length >= 2);
-    // Also check abbreviated names (first letters of each word, e.g. "LSG", "RCB")
-    const _t1abbr    = _t1words.map(w => w[0]).join('');
-    const t1Won = _t1words.some(w => _resultSrc.includes(w)) || _resultSrc.includes(_t1abbr);
+    // Use _teamWords() to strip generic IPL words (super, kings, giants…) before matching
+    const _t1sig   = _teamWords(t1);   // significant words only
+    const _t1abbr  = t1.toLowerCase().split(' ').filter(w=>w.length>=2).map(w=>w[0]).join('');
+    const t1Won = _t1sig.some(w => _resultSrc.includes(w)) || _resultSrc.includes(_t1abbr);
 
     // Show locked call verdict
     const lockedTeam = proj.locked_team || '';
     const lockedPct  = Math.round((proj.locked_prob || 0.5) * 100);
+    const _lockedSig = _teamWords(lockedTeam);
+    const _winSrc    = (winnerName ? winnerName : result).toLowerCase();
     const lockedWon  = lockedTeam
-      ? lockedTeam.toLowerCase().split(' ').some(w => w.length > 3 &&
-          (winnerName ? winnerName : result).toLowerCase().includes(w))
+      ? _lockedSig.some(w => _winSrc.includes(w))
       : false;
     _renderComebackPanel(null);  // clear comeback
     if (lockedTeam) {
@@ -2234,8 +2235,11 @@ function renderSummary(m) {
     const winner = m.winner || proj.winner || '';
     const resultText = _matchResult(m) || m.result || (m.scorecard || {}).update || m.status || '';
     const winnerSrc = (winner || resultText).toLowerCase();
-    const wasCorrect = callTeam && winnerSrc &&
-      callTeam.toLowerCase().split(' ').some(w => w.length > 3 && winnerSrc.includes(w));
+    // Use _teamWords() to strip generic IPL words (super, kings, giants…) so
+    // "Chennai Super Kings" doesn't match "Lucknow Super Giants won" via "super"
+    const _callSigWords = _teamWords(callTeam);
+    const wasCorrect = callTeam && winnerSrc && _callSigWords.length > 0
+      && _callSigWords.some(w => winnerSrc.includes(w));
     const displayWinner = winner || resultText;
     const allResultSrc = (displayWinner + ' ' + (m.update || '') + ' ' + (m.status || '')).toLowerCase();
     const isRainAffected = ['rain','dls','d/l','duckworth','due to rain','weather','revised target']
