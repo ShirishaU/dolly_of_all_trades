@@ -1950,12 +1950,17 @@ def _attach_projection(m: dict) -> dict:
                 _chs_pct = _conv_for_lock.get("chase_win_pct", 50) / 100
                 _team_a_is_bat = _conv_team_a.lower() == batting_team.lower()
                 _team_a_scen_prob = _bat_pct if _team_a_is_bat else _chs_pct
+                # team_b is always the other team in the conviction dict
+                _conv_team_b = _conv_for_lock.get("team_b", "")
                 if _team_a_scen_prob >= 0.50:
+                    # team_a is favoured in this scenario
                     initial_team = _conv_team_a
                     initial_prob = _team_a_scen_prob
                 else:
-                    # Toss flipped the call — the other team is now favoured
-                    initial_team = _conv_for_lock.get("und_team", bowling_team)
+                    # team_a loses this scenario → team_b is favoured
+                    # Use team_b directly (NOT und_team — und_team is the pre-match underdog
+                    # which may be team_a, not team_b)
+                    initial_team = _conv_team_b or _conv_for_lock.get("team", bowling_team)
                     initial_prob = round(1.0 - _team_a_scen_prob, 3)
             else:
                 initial_team = batting_team if win_prob >= 0.5 else bowling_team
