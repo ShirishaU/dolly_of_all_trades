@@ -1095,6 +1095,57 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         for n in xi_notes[:2]:
             reasons.append(n)
 
+        # ── H2H venue record ───────────────────────────────────────────────
+        # Look up how often each team wins when batting first vs chasing
+        # at THIS specific venue in H2H games between these two teams.
+        # This surfaces patterns like "CSK 0-for-3 batting first at Ekana".
+        h2h_venue_note = None
+        try:
+            _hdb_path = Path(__file__).parent.parent / "database" / "historical_matches.json"
+            with open(_hdb_path) as _hf:
+                _hdb = json.load(_hf)
+            _hmatches = _hdb.get("matches", []) if isinstance(_hdb, dict) else _hdb
+            _ta_lo, _tb_lo = team_a.lower(), team_b.lower()
+            _h2h_venue = [
+                m for m in _hmatches
+                if m.get("venue_key") == venue_key
+                and m.get("first_innings") and m.get("second_innings")
+                and (
+                    (_ta_lo in (m.get("batting_team","")+" "+m.get("bowling_team","")).lower()
+                     and _tb_lo in (m.get("batting_team","")+" "+m.get("bowling_team","")).lower())
+                )
+            ]
+            if len(_h2h_venue) >= 2:
+                # How often does team_a win batting first at this venue?
+                _ta_bat_wins = sum(
+                    1 for m in _h2h_venue
+                    if _ta_lo in m.get("batting_team","").lower()
+                    and m["first_innings"] > m["second_innings"]
+                )
+                _ta_bat_total = sum(
+                    1 for m in _h2h_venue
+                    if _ta_lo in m.get("batting_team","").lower()
+                )
+                _ta_chase_wins = sum(
+                    1 for m in _h2h_venue
+                    if _ta_lo in m.get("bowling_team","").lower()
+                    and m["second_innings"] > m["first_innings"]
+                )
+                _ta_chase_total = sum(
+                    1 for m in _h2h_venue
+                    if _ta_lo in m.get("bowling_team","").lower()
+                )
+                parts_h2h = []
+                if _ta_bat_total >= 1:
+                    parts_h2h.append(f"{team_a} batting: {_ta_bat_wins}/{_ta_bat_total}")
+                if _ta_chase_total >= 1:
+                    parts_h2h.append(f"chasing: {_ta_chase_wins}/{_ta_chase_total}")
+                if parts_h2h:
+                    h2h_venue_note = f"H2H at {venue_key.replace('_',' ')}: " + " · ".join(parts_h2h)
+                    reasons.append(h2h_venue_note)
+        except Exception:
+            pass
+
         conv = {
             "team":                  fav_team,
             "prob":                  round(fav_prob, 3),
@@ -2013,20 +2064,40 @@ def _attach_projection(m: dict) -> dict:
                     initial_prob = _team_a_scen_prob
                 else:
                     # team_a loses this scenario → team_b is favoured
-                    # Use team_b directly (NOT und_team — und_team is the pre-match underdog
-                    # which may be team_a, not team_b)
                     initial_team = _conv_team_b or _conv_for_lock.get("team", bowling_team)
                     initial_prob = round(1.0 - _team_a_scen_prob, 3)
+
+                # ── Scenario quality flags ─────────────────────────────────
+                # Did the toss put us in the model's preferred scenario?
+                # "Preferred" = the scenario where the locked team's prob is higher.
+                _locked_is_a   = initial_team.lower() == _conv_team_a.lower()
+                _locked_bat_p  = _bat_pct if _locked_is_a else (1.0 - _bat_pct)
+                _locked_chs_p  = _chs_pct if _locked_is_a else (1.0 - _chs_pct)
+                _scenario_diff = abs(_locked_bat_p - _locked_chs_p)
+                # True  = locked team is in the scenario where they're stronger
+                # False = locked team is in the weaker scenario (toss went wrong way)
+                _in_bat_scenario = initial_team.lower() == batting_team.lower()
+                _preferred_bat   = _locked_bat_p >= _locked_chs_p
+                _scenario_ok     = (_in_bat_scenario == _preferred_bat)
+                # SKIP flag: scenario prob too thin to bet confidently
+                # Threshold 0.63 ≈ minimum for meaningful edge over coin-flip after calibration
+                _skip_signal     = initial_prob < 0.63 and not _scenario_ok
             else:
                 initial_team = batting_team if win_prob >= 0.5 else bowling_team
                 initial_is_bat = initial_team.lower() == batting_team.lower()
                 initial_prob = win_prob if initial_is_bat else (1.0 - win_prob)
+                _scenario_ok  = True   # no conviction data — can't assess scenario
+                _skip_signal  = False
+                _scenario_diff = 0.0
             lock = {
                 "team":              initial_team,
                 "prob":              round(initial_prob, 3),  # frozen forever
                 "locked_at_over":    sc_over,
                 "locked_at_innings": 1 if not is_2nd else 2,
                 "toss_known":        True,
+                "scenario_ok":       _scenario_ok,      # preferred scenario?
+                "skip_signal":       _skip_signal,       # thin edge — consider skipping
+                "scenario_diff":     round(_scenario_diff, 3),  # how toss-sensitive
             }
             _locked_predictions[match_id] = lock
             _save_locked_predictions()

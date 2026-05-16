@@ -2119,22 +2119,58 @@ function renderConviction(m) {
 
   if (tossKnown) {
     // ── POST-TOSS: use the toss-scenario locked team (may differ from pre-match conviction) ──
-    // e.g. if conviction team bats first but model says they lose that way, we lock the other team
-    const lockedTeam = proj.locked_team || cv.team;
-    const lockedProb = proj.locked_prob ? Math.round(proj.locked_prob * 100) : pct;
-    const lockedOdds = lockedProb > 0 ? (100 / lockedProb).toFixed(2) : '—';
-    const lockedColor = '#10d9a0';
-    const preMachNote = '';
+    const lockedTeam  = proj.locked_team || cv.team;
+    const lockedProb  = proj.locked_prob ? Math.round(proj.locked_prob * 100) : pct;
+    const lockedOdds  = lockedProb > 0 ? (100 / lockedProb).toFixed(2) : '—';
+    const scenarioOk  = proj.scenario_ok !== false;   // default true if field absent
+    const skipSignal  = proj.skip_signal === true;
+    const scenDiff    = proj.scenario_diff || 0;
+
+    // ── Scenario quality banner ────────────────────────────────────────────
+    // GREEN: locked team is in their preferred toss scenario → back normally
+    // AMBER: wrong scenario but prob still ok → back smaller / caution
+    // RED:   wrong scenario AND thin edge → SKIP recommendation
+    let scenBanner = '';
+    if (skipSignal) {
+      scenBanner = `
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.35);border-radius:8px;margin-bottom:8px">
+          <span style="font-size:16px">🚫</span>
+          <div>
+            <div style="font-size:11px;font-weight:800;color:#f43f5e;letter-spacing:.3px">SKIP — WRONG SCENARIO</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:2px">Toss went the wrong way. Model confidence in this scenario (${lockedProb}%) is too thin to bet.</div>
+          </div>
+        </div>`;
+    } else if (!scenarioOk && scenDiff >= 0.12) {
+      scenBanner = `
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);border-radius:8px;margin-bottom:8px">
+          <span style="font-size:16px">⚠️</span>
+          <div>
+            <div style="font-size:11px;font-weight:800;color:#fbbf24;letter-spacing:.3px">WRONG SCENARIO — BET SMALLER</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:2px">Toss went against model preference. ${lockedProb}% in this scenario vs stronger alternative. Reduce stake.</div>
+          </div>
+        </div>`;
+    } else if (scenarioOk && scenDiff >= 0.12) {
+      scenBanner = `
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(16,217,160,.06);border:1px solid rgba(16,217,160,.2);border-radius:8px;margin-bottom:8px">
+          <span style="font-size:16px">✅</span>
+          <div>
+            <div style="font-size:11px;font-weight:700;color:#10d9a0;letter-spacing:.3px">PREFERRED SCENARIO</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:2px">Toss went the right way for our model call. Back with full conviction.</div>
+          </div>
+        </div>`;
+    }
+
+    const lockedColor = skipSignal ? '#f43f5e' : (!scenarioOk && scenDiff >= 0.12) ? '#fbbf24' : '#10d9a0';
     body.innerHTML = `
-      <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:rgba(16,217,160,.08);border-radius:10px;border:1px solid rgba(16,217,160,.3);margin-top:8px">
-        <div style="font-size:28px">🔒</div>
+      ${scenBanner}
+      <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:rgba(16,217,160,.08);border-radius:10px;border:1px solid rgba(16,217,160,.3)">
+        <div style="font-size:28px">${skipSignal ? '⏭️' : '🔒'}</div>
         <div>
-          <div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">Live call — back this team</div>
+          <div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">${skipSignal ? 'Model call — consider skipping' : 'Live call — back this team'}</div>
           <div style="font-size:22px;font-weight:900;color:${lockedColor}">${lockedTeam}</div>
           <div style="font-size:11px;color:var(--muted)">Locked at <b style="color:${lockedColor}">${lockedProb}%</b> · fair odds ${lockedOdds}</div>
         </div>
       </div>
-      ${preMachNote}
       ${hedgeHtml}`;
   } else {
     // ── PRE-TOSS: entry timing banner + both scenario boxes + hedge guide ──
