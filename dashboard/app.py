@@ -300,10 +300,15 @@ def api_backfill_result():
         "title":        title,
         "locked_team":  locked_team,
         "winner":       winner,
-        "correct":      any(w in winner.lower() for w in locked_team.lower().split()
-                           if len(w) >= 4 and w not in {
-                               'super','kings','royal','giants','giant','knight','knights',
-                               'rider','riders','challengers','capitals','strikers'}),
+        "correct":      (lambda _lo, _w: any(w in _w for w in _lo) if _lo else
+                         locked_team.lower() == winner.lower())(
+                            [w for w in locked_team.lower().split()
+                             if len(w) >= 4 and w not in {
+                                 'super','kings','royal','giants','giant','knight','knights',
+                                 'rider','riders','challengers','capitals','strikers',
+                                 'hurricanes','heat','stars','sixers','scorchers',
+                                 'thunder','renegades','braves'}],
+                            winner.lower()),
     })
 
 
@@ -474,6 +479,7 @@ def api_clear_conviction(match_id):
     cleared_conv = match_id in _model_convictions
     if cleared_conv:
         del _model_convictions[match_id]
+        _save_convictions()              # persist deletion — survives server restart
     cleared_lock = match_id in _locked_predictions
     if cleared_lock:
         del _locked_predictions[match_id]
@@ -613,6 +619,9 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
     _IPL_GENERIC = {
         'super','kings','royal','giants','giant','knight','knights',
         'rider','riders','challengers','capitals','strikers',
+        # BBL / other leagues
+        'hurricanes','heat','stars','sixers','scorchers',
+        'thunder','renegades','braves',
     }
     locked_lo = locked_team.lower()
     winner_lo  = winner.lower()
@@ -2263,6 +2272,13 @@ def _attach_projection(m: dict) -> dict:
             "locked_prob":      locked_prob,          # original probability — frozen
             "locked_at_over":   (lock or {}).get("locked_at_over", 0),
             "locked_at_innings":(lock or {}).get("locked_at_innings", 1),
+            # ── Scenario quality flags (set at lock time) ─────────────────
+            # scenario_ok:   True = toss gave us the model's preferred scenario
+            # skip_signal:   True = wrong scenario + thin prob → skip the bet
+            # scenario_diff: pp gap between best/worst scenario (0 = not sensitive)
+            "scenario_ok":      (lock or {}).get("scenario_ok",   True),
+            "skip_signal":      (lock or {}).get("skip_signal",   False),
+            "scenario_diff":    (lock or {}).get("scenario_diff", 0.0),
             # ── Live monitoring — updates every tick ──────────────────────
             "current_prob":     round(current_prob, 3),  # current for locked team
             "prob_delta":       prob_delta,               # +ve = improving vs call
