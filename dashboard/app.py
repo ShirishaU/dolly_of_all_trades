@@ -1082,14 +1082,32 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             f" · If B bats: {team_a} {round(chs_cal_a*100)}%"
         )
 
-        # Toss-sensitivity warning: if bat-first vs chase differ by >15 pp,
-        # the toss is crucial — flag which scenario favours our pick and which doesn't
-        _scen_diff = abs(bat_cal_a - chs_cal_a)
+        # Toss-sensitivity warning: if scenarios differ by >15 pp for the PICK,
+        # the toss is crucial — state it from the pick team's perspective
+        _fav_is_a    = (fav_team == team_a)
+        _fav_bat_cal = bat_cal_a       if _fav_is_a else (1.0 - bat_cal_a)
+        _fav_chs_cal = chs_cal_a       if _fav_is_a else (1.0 - chs_cal_a)
+        _scen_diff   = abs(_fav_bat_cal - _fav_chs_cal)
         if _scen_diff >= 0.15:
-            if bat_cal_a > chs_cal_a:
-                _good_scen = f"{team_a} must bat first (chase venue hurts them)"
+            # Express in terms of "who should bat first" — clearest for the bettor.
+            # For team_a as fav: _fav_bat_cal = fav's prob when fav bats.
+            # For team_b as fav: _fav_bat_cal = fav's prob when OPP bats (fav fields).
+            if _fav_is_a:
+                # fav = team_a
+                _bat_pct_str  = f"{round(_fav_bat_cal*100)}% batting"
+                _chs_pct_str  = f"{round(_fav_chs_cal*100)}% chasing"
+                if _fav_bat_cal > _fav_chs_cal:
+                    _good_scen = f"{fav_team} prefer to bat ({_bat_pct_str} vs {_chs_pct_str})"
+                else:
+                    _good_scen = f"{fav_team} prefer to chase ({_chs_pct_str} vs {_bat_pct_str})"
             else:
-                _good_scen = f"{team_a} better chasing ({team_b} should bat)"
+                # fav = team_b — _fav_bat_cal is fav's prob when OPPONENT (team_a) bats
+                _field_pct_str = f"{round(_fav_bat_cal*100)}% when {und_team} bats"
+                _bat_pct_str   = f"{round(_fav_chs_cal*100)}% when they bat"
+                if _fav_bat_cal > _fav_chs_cal:
+                    _good_scen = f"{fav_team} stronger bowling first ({_field_pct_str}, {_bat_pct_str})"
+                else:
+                    _good_scen = f"{fav_team} stronger batting first ({_bat_pct_str}, {_field_pct_str})"
             reasons.append(f"⚠️ TOSS-SENSITIVE: {_good_scen}")
 
         for n in xi_notes[:2]:
@@ -2071,6 +2089,8 @@ def _attach_projection(m: dict) -> dict:
                 # Did the toss put us in the model's preferred scenario?
                 # "Preferred" = the scenario where the locked team's prob is higher.
                 _locked_is_a   = initial_team.lower() == _conv_team_a.lower()
+                # _locked_bat_p: locked team's win prob when team_a bats first
+                # _locked_chs_p: locked team's win prob when team_b bats first (team_a chases)
                 _locked_bat_p  = _bat_pct if _locked_is_a else (1.0 - _bat_pct)
                 _locked_chs_p  = _chs_pct if _locked_is_a else (1.0 - _chs_pct)
                 _scenario_diff = abs(_locked_bat_p - _locked_chs_p)
@@ -2078,7 +2098,14 @@ def _attach_projection(m: dict) -> dict:
                 # False = locked team is in the weaker scenario (toss went wrong way)
                 _in_bat_scenario = initial_team.lower() == batting_team.lower()
                 _preferred_bat   = _locked_bat_p >= _locked_chs_p
-                _scenario_ok     = (_in_bat_scenario == _preferred_bat)
+                # When locked team IS team_a: _in_bat_scenario means they bat → compare directly
+                # When locked team IS team_b: _in_bat_scenario means they bat →
+                #   their preferred "bat-first" scenario (_preferred_bat=True) means team_a
+                #   bats (not them) → _in_bat_scenario must be False when preferred is True
+                if _locked_is_a:
+                    _scenario_ok = (_in_bat_scenario == _preferred_bat)
+                else:
+                    _scenario_ok = (_in_bat_scenario != _preferred_bat)
                 # SKIP flag: scenario prob too thin to bet confidently
                 # Threshold 0.63 ≈ minimum for meaningful edge over coin-flip after calibration
                 _skip_signal     = initial_prob < 0.63 and not _scenario_ok
