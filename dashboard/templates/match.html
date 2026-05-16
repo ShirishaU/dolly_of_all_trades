@@ -2169,16 +2169,28 @@ function renderConviction(m) {
     body.innerHTML = `
       ${entryBanner}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0">
-        <div style="background:var(--bg);border-radius:6px;padding:8px;text-align:center;border:1px solid var(--border)">
-          <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">If ${cv.team_a} bats</div>
-          <div style="font-size:20px;font-weight:900;color:${cv.bat_first_win_pct >= 50 ? '#3fb950' : '#f87171'};margin:4px 0">${cv.bat_first_win_pct >= 50 ? cv.bat_first_win_pct : 100 - cv.bat_first_win_pct}%</div>
-          <div style="font-size:9px;color:var(--muted)">${cv.bat_first_win_pct >= 50 ? cv.team_a : cv.team_b} wins</div>
-        </div>
-        <div style="background:var(--bg);border-radius:6px;padding:8px;text-align:center;border:1px solid var(--border)">
-          <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">If ${cv.team_b} bats</div>
-          <div style="font-size:20px;font-weight:900;color:${cv.chase_win_pct >= 50 ? '#3fb950' : '#f87171'};margin:4px 0">${cv.chase_win_pct >= 50 ? cv.chase_win_pct : 100 - cv.chase_win_pct}%</div>
-          <div style="font-size:9px;color:var(--muted)">${cv.chase_win_pct >= 50 ? cv.team_a : cv.team_b} wins</div>
-        </div>
+        ${(()=>{
+          // Use calibrated scenario probs if available (new convictions), else raw
+          const _bfp = cv.bat_first_win_pct_cal ?? cv.bat_first_win_pct;
+          const _csp = cv.chase_win_pct_cal ?? cv.chase_win_pct;
+          const _bfWinner = _bfp >= 50 ? cv.team_a : cv.team_b;
+          const _csWinner = _csp >= 50 ? cv.team_a : cv.team_b;
+          const _bfPct = _bfp >= 50 ? _bfp : 100 - _bfp;
+          const _csPct = _csp >= 50 ? _csp : 100 - _csp;
+          const _bfStrong = _bfPct >= 62;
+          const _csStrong = _csPct >= 62;
+          return `
+          <div style="background:var(--bg);border-radius:6px;padding:8px;text-align:center;border:1px solid ${_bfStrong ? 'rgba(63,185,80,.3)' : 'var(--border)'}">
+            <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">If ${cv.team_a} bats</div>
+            <div style="font-size:20px;font-weight:900;color:${_bfp >= 50 ? '#3fb950' : '#f87171'};margin:4px 0">${_bfPct}%</div>
+            <div style="font-size:9px;color:var(--muted)">${_bfWinner} wins${_bfStrong ? ' ✓' : ''}</div>
+          </div>
+          <div style="background:var(--bg);border-radius:6px;padding:8px;text-align:center;border:1px solid ${_csStrong ? 'rgba(63,185,80,.3)' : 'var(--border)'}">
+            <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">If ${cv.team_b} bats</div>
+            <div style="font-size:20px;font-weight:900;color:${_csp >= 50 ? '#3fb950' : '#f87171'};margin:4px 0">${_csPct}%</div>
+            <div style="font-size:9px;color:var(--muted)">${_csWinner} wins${_csStrong ? ' ✓' : ''}</div>
+          </div>`;
+        })()}
       </div>
       <div style="text-align:center;margin-bottom:4px">
         <span style="font-size:10px;color:var(--muted)">Toss not yet known — model favours </span>

@@ -1042,40 +1042,79 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         else:
             strength = "SLIGHT"
 
-        # Reason bullets (venue + structural + XI)
-        reasons = []
-        if venue_key != "unknown":
-            reasons.append(f"Venue: {venue_key.replace('_',' ').title()}")
-        if edge >= 0.08:
-            reasons.append(f"Model favours {fav_team} in both toss scenarios")
-        reasons.append(f"If A bats: {team_a} {round(a_if_a_bats*100)}% · If B bats: {team_a} {round(a_if_b_bats*100)}%")
-        for n in xi_notes[:2]:
-            reasons.append(n)
-
         # Calibrated probability: model is systematically underconfident.
         # Slope/intercept auto-computed from outcomes.json (refreshed hourly).
         _slope, _intercept = _get_calibration()
         cal_prob = round(max(0.52, min(0.94, _slope * fav_prob + _intercept)), 3)
         cal_und  = round(1.0 - cal_prob, 3)
 
+        # ── Calibrate EACH toss scenario independently ─────────────────────
+        # The pre-match calibrated_prob is the average across both scenarios.
+        # After toss we must use the scenario-specific calibrated probability —
+        # e.g. CSK batting first at Ekana: raw 51.3% (near coin-flip) should
+        # NOT lock at 73% just because the average calibrated probability is 73%.
+        # Apply net XI adjustment to each scenario before calibrating.
+        bat_raw_adj = max(0.20, min(0.80, a_if_a_bats + net_xi))
+        chs_raw_adj = max(0.20, min(0.80, a_if_b_bats + net_xi))
+
+        def _cal_scen(raw_a: float) -> float:
+            """Calibrate team_a's win prob for a given scenario.
+            Calibration is defined for the favoured team (prob ≥ 50%),
+            so we flip, calibrate, and flip back for the underdog side."""
+            if raw_a >= 0.50:
+                return round(max(0.51, min(0.94, _slope * raw_a + _intercept)), 3)
+            else:
+                cal_b = max(0.51, min(0.94, _slope * (1.0 - raw_a) + _intercept))
+                return round(1.0 - cal_b, 3)
+
+        bat_cal_a = _cal_scen(bat_raw_adj)   # team_a's calibrated prob if team_a bats first
+        chs_cal_a = _cal_scen(chs_raw_adj)   # team_a's calibrated prob if team_b bats first
+
+        # Reason bullets (venue + structural + XI)
+        # Show calibrated scenario probabilities so the dashboard reflects real model confidence
+        reasons = []
+        if venue_key != "unknown":
+            reasons.append(f"Venue: {venue_key.replace('_',' ').title()}")
+        if edge >= 0.08:
+            reasons.append(f"Model favours {fav_team} in both toss scenarios")
+        reasons.append(
+            f"If A bats: {team_a} {round(bat_cal_a*100)}%"
+            f" · If B bats: {team_a} {round(chs_cal_a*100)}%"
+        )
+
+        # Toss-sensitivity warning: if bat-first vs chase differ by >15 pp,
+        # the toss is crucial — flag which scenario favours our pick and which doesn't
+        _scen_diff = abs(bat_cal_a - chs_cal_a)
+        if _scen_diff >= 0.15:
+            if bat_cal_a > chs_cal_a:
+                _good_scen = f"{team_a} must bat first (chase venue hurts them)"
+            else:
+                _good_scen = f"{team_a} better chasing ({team_b} should bat)"
+            reasons.append(f"⚠️ TOSS-SENSITIVE: {_good_scen}")
+
+        for n in xi_notes[:2]:
+            reasons.append(n)
+
         conv = {
-            "team":             fav_team,
-            "prob":             round(fav_prob, 3),
-            "calibrated_prob":  cal_prob,
-            "und_team":         und_team,
-            "und_prob":         round(und_prob, 3),
-            "calibrated_und":   cal_und,
-            "strength":         strength,
-            "reasons":          reasons,
-            "bat_first_win_pct": round(a_if_a_bats * 100, 1),
-            "chase_win_pct":    round(a_if_b_bats * 100, 1),
-            "team_a":           team_a,
-            "team_b":           team_b,
-            "league":           league,
-            "venue_key":        venue_key,
-            "xi_adj_a":         round(xi_adj_a, 4),
-            "xi_adj_b":         round(xi_adj_b, 4),
-            "computed_at":      datetime.now().isoformat(),
+            "team":                  fav_team,
+            "prob":                  round(fav_prob, 3),
+            "calibrated_prob":       cal_prob,
+            "und_team":              und_team,
+            "und_prob":              round(und_prob, 3),
+            "calibrated_und":        cal_und,
+            "strength":              strength,
+            "reasons":               reasons,
+            "bat_first_win_pct":     round(a_if_a_bats * 100, 1),   # raw, team_a perspective
+            "chase_win_pct":         round(a_if_b_bats * 100, 1),   # raw, team_a perspective
+            "bat_first_win_pct_cal": round(bat_cal_a * 100, 1),     # calibrated, team_a perspective
+            "chase_win_pct_cal":     round(chs_cal_a * 100, 1),     # calibrated, team_a perspective
+            "team_a":                team_a,
+            "team_b":                team_b,
+            "league":                league,
+            "venue_key":             venue_key,
+            "xi_adj_a":              round(xi_adj_a, 4),
+            "xi_adj_b":              round(xi_adj_b, 4),
+            "computed_at":           datetime.now().isoformat(),
         }
         _model_convictions[match_id] = conv
         _save_convictions()
@@ -1955,8 +1994,15 @@ def _attach_projection(m: dict) -> dict:
                 # bat_first_win_pct / chase_win_pct are from team_a's perspective.
                 # Lock whichever team the model actually favours in THIS scenario.
                 _conv_team_a = _conv_for_lock.get("team_a", _conv_team)
-                _bat_pct = _conv_for_lock.get("bat_first_win_pct", 50) / 100
-                _chs_pct = _conv_for_lock.get("chase_win_pct", 50) / 100
+                # Prefer calibrated scenario probs — they account for post-toss
+                # context accurately (e.g. batting first at a strong chasing venue
+                # stays near 55%, not inflated to the 73% pre-match average).
+                _bat_pct = _conv_for_lock.get(
+                    "bat_first_win_pct_cal",
+                    _conv_for_lock.get("bat_first_win_pct", 50)) / 100
+                _chs_pct = _conv_for_lock.get(
+                    "chase_win_pct_cal",
+                    _conv_for_lock.get("chase_win_pct", 50)) / 100
                 _team_a_is_bat = _conv_team_a.lower() == batting_team.lower()
                 _team_a_scen_prob = _bat_pct if _team_a_is_bat else _chs_pct
                 # team_b is always the other team in the conviction dict
