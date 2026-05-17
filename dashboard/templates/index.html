@@ -968,73 +968,8 @@
       <span id="cricket-status" style="color:var(--muted)">Cricket server...</span>
     </div>
     <div style="font-size:11px;">
-      <span class="status-dot" id="lb-dot"></span>
-      <span id="lb-status" style="color:var(--muted)">LB odds...</span>
-      <button onclick="openLBModal()"
-        style="margin-left:6px;padding:2px 7px;font-size:10px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;">
-        Set cookies
-      </button>
-    </div>
-  </div>
-
-  <!-- LB Cookie Modal -->
-  <div id="lb-cookie-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;align-items:center;justify-content:center;">
-    <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px;width:520px;max-width:95vw;">
-      <div style="font-size:13px;font-weight:700;margin-bottom:12px;">Set Lotus7Book Auth</div>
-      <!-- Tabs -->
-      <div style="display:flex;gap:0;margin-bottom:16px;border:1px solid var(--border);border-radius:6px;overflow:hidden;">
-        <button id="lb-tab-auto" onclick="lbSwitchTab('auto')"
-          style="flex:1;padding:7px 0;font-size:11px;font-weight:700;cursor:pointer;border:none;background:var(--accent);color:#000;">
-          Auto Login
-        </button>
-        <button id="lb-tab-manual" onclick="lbSwitchTab('manual')"
-          style="flex:1;padding:7px 0;font-size:11px;font-weight:700;cursor:pointer;border:none;background:transparent;color:var(--muted);">
-          Paste Token
-        </button>
-      </div>
-
-      <!-- Auto login panel -->
-      <div id="lb-panel-auto">
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;">
-          Login directly from this server — JWT will be issued to <b>this machine's IP</b>, no DevTools needed.
-        </div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Username</div>
-        <input id="lb-login-user" placeholder="pearl2100nk" type="text"
-          style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text);font-size:11px;box-sizing:border-box;margin-bottom:10px;">
-        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Password</div>
-        <input id="lb-login-pass" placeholder="••••••••" type="password"
-          style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text);font-size:11px;box-sizing:border-box;">
-        <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end;">
-          <button onclick="document.getElementById('lb-cookie-modal').style.display='none'"
-            style="padding:6px 14px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-size:11px;">Cancel</button>
-          <button onclick="submitLBLogin()"
-            style="padding:6px 14px;border-radius:5px;border:none;background:var(--accent);color:#000;cursor:pointer;font-size:11px;font-weight:700;">Login</button>
-        </div>
-      </div>
-
-      <!-- Manual paste panel -->
-      <div id="lb-panel-manual" style="display:none;">
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;">
-          DevTools → Network → any exchange request → Headers → copy <b>authorization</b> value below.
-        </div>
-        <div style="font-size:11px;color:var(--accent);margin-bottom:4px;font-weight:600;">Authorization token (eyJ…)</div>
-        <textarea id="lb-auth-input" placeholder="Paste authorization header value here..." rows="3"
-          style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text);font-size:11px;resize:vertical;box-sizing:border-box;margin-bottom:10px;"></textarea>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Cookie string (optional)</div>
-        <textarea id="lb-cookie-input" placeholder="Paste cookie header value here (optional)..." rows="2"
-          style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text);font-size:11px;resize:vertical;box-sizing:border-box;margin-bottom:10px;"></textarea>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Proxy (optional)</div>
-        <input id="lb-proxy-input" placeholder="socks5://host:port  or  http://host:port" type="text"
-          style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text);font-size:11px;box-sizing:border-box;">
-        <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end;">
-          <button onclick="document.getElementById('lb-cookie-modal').style.display='none'"
-            style="padding:6px 14px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-size:11px;">Cancel</button>
-          <button onclick="submitLBCookies()"
-            style="padding:6px 14px;border-radius:5px;border:none;background:var(--accent);color:#000;cursor:pointer;font-size:11px;font-weight:700;">Save</button>
-        </div>
-      </div>
-
-      <div id="lb-cookie-msg" style="font-size:11px;margin-top:8px;text-align:center;"></div>
+      <span class="status-dot dot-yellow" id="bf-dot"></span>
+      <span id="bf-status" style="color:var(--muted)" title="">Betfair...</span>
     </div>
   </div>
   <div class="header-right">
@@ -1049,57 +984,6 @@
 </div>
 
 <div class="scroll-wrap">
-<!-- LB STATUS BLOCK — always visible below header -->
-<div id="lb-status-block" style="
-  margin:10px 16px 0;
-  border-radius:8px;
-  padding:10px 14px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:12px;
-  font-size:12px;
-  background:rgba(88,166,255,.06);
-  border:1px solid rgba(88,166,255,.18);
-">
-  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-    <span style="font-size:10px;font-weight:700;letter-spacing:.8px;color:var(--muted);text-transform:uppercase">Exchange Source</span>
-    <span id="lb-block-dot" class="status-dot dot-yellow" style="width:8px;height:8px"></span>
-    <span id="lb-block-text" style="font-weight:600;color:var(--yellow)">Checking Lotus7Book…</span>
-    <span id="lb-block-expiry" style="font-size:11px;color:var(--muted)"></span>
-  </div>
-  <button id="lb-block-btn" onclick="openLBModal()"
-    style="padding:5px 12px;font-size:11px;font-weight:700;border-radius:5px;border:none;cursor:pointer;white-space:nowrap;background:var(--accent);color:#000;display:none">
-    Update Token
-  </button>
-</div>
-
-<!-- LB EXPIRED BANNER — only shown when token is expired or missing -->
-<div id="lb-expired-banner" style="
-  display:none;
-  margin:8px 16px 0;
-  border-radius:8px;
-  padding:12px 16px;
-  background:rgba(248,81,73,.1);
-  border:1px solid rgba(248,81,73,.35);
-  display:none;
-  align-items:center;
-  justify-content:space-between;
-  gap:12px;
-">
-  <div style="display:flex;align-items:center;gap:10px">
-    <span style="font-size:18px">🔑</span>
-    <div>
-      <div id="lb-expired-title" style="font-size:12px;font-weight:700;color:#f87171">Lotus7Book token expired</div>
-      <div id="lb-expired-sub" style="font-size:11px;color:var(--muted);margin-top:2px">Exchange odds unavailable — all signals using default 1.95 prices</div>
-    </div>
-  </div>
-  <button onclick="openLBModal()"
-    style="padding:7px 16px;font-size:11px;font-weight:700;border-radius:5px;border:none;cursor:pointer;background:#f87171;color:#000;white-space:nowrap;flex-shrink:0">
-    Update Token Now
-  </button>
-</div>
-
 <!-- STATS BAR -->
 <div class="stats-bar">
   <div class="stat-cell">
@@ -1352,7 +1236,7 @@
         <div id="sc-bbb" style="display:none; margin-top:8px; align-items:center; gap:4px; flex-wrap:wrap"></div>
       </div>
 
-      <!-- EXCHANGE ODDS (Lotus7Book / Betfair) -->
+      <!-- EXCHANGE ODDS -->
       <div id="modal-lb-block" style="display:none;margin-bottom:14px">
         <div class="trade-block-title" style="display:flex;align-items:center;justify-content:space-between">
           <span>Exchange Odds</span>
@@ -1619,7 +1503,6 @@ let _modalProj   = null;
 let _modalLeague = 'IPL';
 let _team1 = '', _team2 = '';
 let _winProb1 = 0.5;   // team1 (batting first)
-let _lbState  = {};    // latest lb_connected / lb_expiry from SSE
 
 function _bankroll() {
   return parseFloat(document.getElementById('modal-bankroll-input').value) || 100000;
@@ -1676,7 +1559,7 @@ function openModal(matchData) {
     const favProb    = conv.prob ? Math.round(conv.prob * 100) : null;
     const fairOdds   = favProb ? (100 / favProb).toFixed(2) : null;
     const ex         = matchData.exchange_odds || {};
-    const exOdds     = ex.team1_back || ex.cricbuzz_team1_point || null;
+    const exOdds     = ex.team1_back || null;
     const projMid    = proj.mid || null;
     const conf       = proj.confidence ? Math.round(proj.confidence * 100) : null;
     const tossKnown  = proj.toss_known;
@@ -1980,24 +1863,18 @@ function openModal(matchData) {
   document.getElementById('sb-stake').textContent  = '';
   document.getElementById('sb-stake-lbl').textContent = '';
 
-  // ── Exchange odds (Lotus7Book / Betfair) ─────────────────────────────
-  // ── Exchange odds block — always visible ─────────────────────────────
+  // ── Exchange odds ─────────────────────────────────────────────────────
   const exo       = matchData.exchange_odds || {};
   const lbBlock   = document.getElementById('modal-lb-block');
   const lbContent = document.getElementById('modal-lb-content');
   const lbSrc     = document.getElementById('modal-lb-source');
   const ta = exo.team_a || {}, tb = exo.team_b || {};
   const hasOdds   = !!(ta.back || tb.back || exo.innings_line);
-  const lbExp2    = _lbState.lb_expiry || {};
-  const lbOk      = _lbState.lb_connected && !lbExp2.expired;
-  const lbExpired2 = lbExp2.has_cookies && lbExp2.expired;
-  const lbMissing2 = !lbExp2.has_cookies;
 
   lbBlock.style.display = 'block';
 
   if (hasOdds) {
-    // ── Live odds from LB / Betfair ───────────────────────────────────
-    const src      = (exo.source || 'lotus7book').toUpperCase();
+    const src      = (exo.source || 'exchange').toUpperCase();
     const srcColor = src.includes('BETFAIR') ? '#58a6ff' : '#3fb950';
     lbSrc.textContent   = src;
     lbSrc.style.background = src.includes('BETFAIR') ? 'rgba(88,166,255,.15)' : 'rgba(63,185,80,.15)';
@@ -2040,58 +1917,17 @@ function openModal(matchData) {
     // Pre-fill innings total line
     if (itLine) { document.getElementById('modal-line-input').value = itLine; setTimeout(calcSignal, 80); }
 
-  } else if (lbOk) {
-    // ── Connected but no market found for this match ──────────────────
-    lbSrc.textContent = 'LOTUS7BOOK';
-    lbSrc.style.background = 'rgba(245,158,11,.15)';
-    lbSrc.style.color = '#f59e0b';
-    lbContent.innerHTML = `
-      <div style="margin-top:8px;padding:10px 12px;background:rgba(245,158,11,.06);border-radius:6px;border:1px solid rgba(245,158,11,.2);display:flex;align-items:center;gap:10px">
-        <span style="font-size:16px">🔍</span>
-        <div>
-          <div style="font-size:12px;font-weight:600;color:#f59e0b">No market found on LB for this match</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:2px">LB is connected — market may open closer to start time</div>
-        </div>
-      </div>`;
-
-  } else if (lbExpired2) {
-    // ── Token expired ─────────────────────────────────────────────────
-    lbSrc.textContent = 'EXPIRED';
-    lbSrc.style.background = 'rgba(248,81,73,.15)';
-    lbSrc.style.color = '#f87171';
-    lbContent.innerHTML = `
-      <div style="margin-top:8px;padding:10px 12px;background:rgba(248,81,73,.07);border-radius:6px;border:1px solid rgba(248,81,73,.25);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <div style="display:flex;align-items:center;gap:10px">
-          <span style="font-size:18px">🔑</span>
-          <div>
-            <div style="font-size:12px;font-weight:700;color:#f87171">Lotus7Book token expired</div>
-            <div style="font-size:11px;color:var(--muted);margin-top:2px">Paste a fresh token from DevTools to see live odds</div>
-          </div>
-        </div>
-        <button onclick="closeModalDirect();openLBModal()"
-          style="padding:6px 14px;font-size:11px;font-weight:700;border-radius:5px;border:none;cursor:pointer;background:#f87171;color:#000;white-space:nowrap">
-          Update Token
-        </button>
-      </div>`;
-
   } else {
-    // ── Not configured at all ─────────────────────────────────────────
-    lbSrc.textContent = 'NOT SET';
+    lbSrc.textContent = 'NO MARKET';
     lbSrc.style.background = 'rgba(110,118,129,.15)';
     lbSrc.style.color = 'var(--muted)';
     lbContent.innerHTML = `
-      <div style="margin-top:8px;padding:10px 12px;background:rgba(110,118,129,.07);border-radius:6px;border:1px solid rgba(110,118,129,.2);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <div style="display:flex;align-items:center;gap:10px">
-          <span style="font-size:18px">🔌</span>
-          <div>
-            <div style="font-size:12px;font-weight:600;color:var(--text)">Lotus7Book not configured</div>
-            <div style="font-size:11px;color:var(--muted);margin-top:2px">Add your authorization token to see live exchange odds</div>
-          </div>
+      <div style="margin-top:8px;padding:10px 12px;background:rgba(110,118,129,.07);border-radius:6px;border:1px solid rgba(110,118,129,.2);display:flex;align-items:center;gap:10px">
+        <span style="font-size:16px">🔍</span>
+        <div>
+          <div style="font-size:12px;font-weight:600;color:var(--muted)">No market available</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px">Odds will appear once the market opens</div>
         </div>
-        <button onclick="closeModalDirect();openLBModal()"
-          style="padding:6px 14px;font-size:11px;font-weight:700;border-radius:5px;border:none;cursor:pointer;background:var(--accent);color:#000;white-space:nowrap">
-          Set Token
-        </button>
       </div>`;
   }
 
@@ -2717,16 +2553,33 @@ function renderMatches(matches) {
           <div class="player-stat" style="font-size:11px;color:var(--muted)">${venueDisp}</div>
         </div>
       </div>
-      <div class="projection-bar">
-        <div class="proj-label">PROJECTION RANGE</div>
-        <div class="proj-range">
-          <div class="proj-low">${proj.low || '—'}</div>
-          <div class="proj-divider">────</div>
-          <div class="proj-mid">${proj.mid || '—'}</div>
-          <div class="proj-divider">────</div>
-          <div class="proj-high">${proj.high || '—'}</div>
-        </div>
-      </div>
+      ${(() => {
+        const isChase = proj.is_second_innings && proj.runs_needed > 0;
+        if (isChase) {
+          const rrr = proj.chase_rrr != null ? proj.chase_rrr.toFixed(2) : '—';
+          const bl  = proj.balls_left != null ? proj.balls_left : '—';
+          const rn  = proj.runs_needed;
+          const rrrNum = parseFloat(rrr);
+          const rrrCol = rrrNum <= 8.5 ? 'var(--green)' : rrrNum <= 12 ? 'var(--yellow)' : 'var(--red)';
+          return `<div class="projection-bar">
+            <div class="proj-label">CHASE</div>
+            <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+              <div style="font-size:22px;font-weight:900;color:${rrrCol}">${rn} off ${bl} balls</div>
+              <div style="font-size:12px;color:var(--muted)">RRR <span style="color:${rrrCol};font-weight:700">${rrr}</span></div>
+            </div>
+          </div>`;
+        }
+        return `<div class="projection-bar">
+          <div class="proj-label">PROJECTION RANGE</div>
+          <div class="proj-range">
+            <div class="proj-low">${proj.low || '—'}</div>
+            <div class="proj-divider">────</div>
+            <div class="proj-mid">${proj.mid || '—'}</div>
+            <div class="proj-divider">────</div>
+            <div class="proj-high">${proj.high || '—'}</div>
+          </div>
+        </div>`;
+      })()}
       <div class="confidence-row">
         <div class="conf-bar-bg">
           <div class="conf-bar-fill" style="width:${confWidth}"></div>
@@ -2747,7 +2600,7 @@ function renderMatches(matches) {
         const ta = exo.team_a || {}, tb = exo.team_b || {};
         if (!ta.back && !tb.back) return '';
         return `<div style="margin-top:8px;display:flex;gap:8px;font-size:11px;align-items:center;">
-          <span style="color:var(--muted);font-size:10px;">LB ODDS</span>
+          <span style="color:var(--muted);font-size:10px;">EXCHANGE ODDS</span>
           <span style="background:rgba(0,200,100,.1);border:1px solid #00c864;border-radius:4px;padding:2px 7px;color:#00c864;font-weight:700;">${ta.name||'Team A'} ${ta.back||'—'}</span>
           <span style="color:var(--muted)">vs</span>
           <span style="background:rgba(0,200,100,.1);border:1px solid #00c864;border-radius:4px;padding:2px 7px;color:#00c864;font-weight:700;">${tb.name||'Team B'} ${tb.back||'—'}</span>
@@ -2757,6 +2610,9 @@ function renderMatches(matches) {
       ${(() => {
         const cv = m.conviction;
         if (!cv || !cv.team) return '';
+        // Don't show pre-match conviction if a live lock is already active —
+        // the lock + win-prob bar already communicates the position clearly.
+        if (lockedTeam) return '';
         const isSlight = cv.strength === 'SLIGHT';
         const col = cv.strength === 'STRONG' ? '#3fb950' : cv.strength === 'MODERATE' ? '#f59e0b' : '#94a3b8';
         const dispProb = (!isSlight && cv.calibrated_prob) ? Math.round(cv.calibrated_prob * 100) : Math.round(cv.prob * 100);
@@ -3121,69 +2977,27 @@ function updateModelStatus(state) {
   document.getElementById('trader-status').textContent = traderOn ? 'Live trader active' : 'Live trader idle';
   document.getElementById('trader-status').style.color = traderOn ? 'var(--green)' : 'var(--yellow)';
 
-  // ── Lotus7Book status ────────────────────────────────────────────────────
-  const lbExp = state.lb_expiry || {};
-  const lbConnected = state.lb_connected && !lbExp.expired;
-  const lbMissing   = !lbExp.has_cookies;
-  const lbExpired   = lbExp.has_cookies && lbExp.expired;
-  const lbWarning   = lbConnected && lbExp.warning;   // < 1 hr left
-
-  // ── Small header dot (unchanged) ────────────────────────────────────────
-  let lbDot   = lbConnected ? (lbWarning ? 'dot-yellow' : 'dot-green') : 'dot-red';
-  let lbText  = lbConnected ? 'LB connected' : (lbExpired ? 'LB expired' : 'LB not set');
-  let lbColor = lbConnected ? (lbWarning ? '#f59e0b' : 'var(--green)') : 'var(--red)';
-  if (lbConnected && lbExp.expires_at) lbText += ` · ${lbExp.expires_at}${lbWarning ? ' ⚠️' : ''}`;
-  document.getElementById('lb-dot').className    = 'status-dot ' + lbDot;
-  document.getElementById('lb-status').textContent = lbText;
-  document.getElementById('lb-status').style.color = lbColor;
-
-  // ── Big status block ─────────────────────────────────────────────────────
-  const blockEl    = document.getElementById('lb-status-block');
-  const blockDot   = document.getElementById('lb-block-dot');
-  const blockText  = document.getElementById('lb-block-text');
-  const blockExp   = document.getElementById('lb-block-expiry');
-  const blockBtn   = document.getElementById('lb-block-btn');
-
-  if (lbConnected) {
-    blockEl.style.borderColor = lbWarning ? 'rgba(245,158,11,.35)' : 'rgba(63,185,80,.25)';
-    blockEl.style.background  = lbWarning ? 'rgba(245,158,11,.06)' : 'rgba(63,185,80,.06)';
-    blockDot.className = 'status-dot ' + (lbWarning ? 'dot-yellow' : 'dot-green');
-    const proxyLabel = _lbState.proxy ? ` · proxy ${_lbState.proxy.replace(/.*\/\//, '')}` : '';
-    blockText.textContent = `Lotus7Book — live exchange odds active${proxyLabel}`;
-    blockText.style.color = lbWarning ? '#f59e0b' : 'var(--green)';
-    blockExp.textContent  = lbExp.expires_at
-      ? `Token expires ${lbExp.expires_at}${lbExp.expires_in_hrs != null ? ' (' + lbExp.expires_in_hrs + ' hrs left)' : ''}`
-      : '';
-    blockExp.style.color  = lbWarning ? '#f59e0b' : 'var(--muted)';
-    blockBtn.style.display = lbWarning ? 'inline-block' : 'none';
-    blockBtn.textContent   = 'Refresh Token';
+  // ── Betfair status ────────────────────────────────────────────────────────
+  const bf = state.betfair_status || {};
+  const bfDot  = document.getElementById('bf-dot');
+  const bfSpan = document.getElementById('bf-status');
+  if (bf.ok === true) {
+    bfDot.className       = 'status-dot dot-green';
+    bfSpan.textContent    = 'Betfair live';
+    bfSpan.style.color    = 'var(--green)';
+    bfSpan.title          = '';
+  } else if (bf.ok === false) {
+    bfDot.className       = 'status-dot dot-red';
+    bfSpan.textContent    = 'Betfair error';
+    bfSpan.style.color    = 'var(--red)';
+    bfSpan.title          = bf.error || 'No odds returned';
   } else {
-    blockEl.style.borderColor = 'rgba(88,166,255,.18)';
-    blockEl.style.background  = 'rgba(88,166,255,.06)';
-    blockDot.className = 'status-dot dot-red';
-    blockText.textContent = lbMissing
-      ? 'Lotus7Book — not configured (using default odds 1.95)'
-      : 'Lotus7Book — token expired (using default odds 1.95)';
-    blockText.style.color = 'var(--muted)';
-    blockExp.textContent  = '';
-    blockBtn.style.display = 'inline-block';
-    blockBtn.textContent   = lbMissing ? 'Set Token' : 'Update Token';
-    blockBtn.style.background = '#f87171';
+    bfDot.className       = 'status-dot dot-yellow';
+    bfSpan.textContent    = 'Betfair...';
+    bfSpan.style.color    = 'var(--muted)';
+    bfSpan.title          = '';
   }
 
-  // ── Full-width expired banner (only when expired/missing) ────────────────
-  const expBanner = document.getElementById('lb-expired-banner');
-  if (lbExpired || lbMissing) {
-    expBanner.style.display = 'flex';
-    document.getElementById('lb-expired-title').textContent = lbMissing
-      ? 'Lotus7Book not configured'
-      : 'Lotus7Book token expired';
-    document.getElementById('lb-expired-sub').textContent = lbMissing
-      ? 'Paste your authorization token to get live exchange odds from LB'
-      : 'Your JWT token has expired — paste a fresh one from DevTools to restore live odds';
-  } else {
-    expBanner.style.display = 'none';
-  }
 }
 
 // ── Entry alert system ────────────────────────────────────────────────────
@@ -3354,76 +3168,6 @@ function pollHedgeBooks() {
 pollHedgeBooks();
 setInterval(pollHedgeBooks, 15000);
 
-function lbSwitchTab(tab) {
-  document.getElementById('lb-panel-auto').style.display   = tab === 'auto'   ? '' : 'none';
-  document.getElementById('lb-panel-manual').style.display = tab === 'manual' ? '' : 'none';
-  document.getElementById('lb-tab-auto').style.background   = tab === 'auto'   ? 'var(--accent)' : 'transparent';
-  document.getElementById('lb-tab-auto').style.color        = tab === 'auto'   ? '#000' : 'var(--muted)';
-  document.getElementById('lb-tab-manual').style.background = tab === 'manual' ? 'var(--accent)' : 'transparent';
-  document.getElementById('lb-tab-manual').style.color      = tab === 'manual' ? '#000' : 'var(--muted)';
-  document.getElementById('lb-cookie-msg').textContent = '';
-}
-
-function openLBModal() {
-  const proxyInput = document.getElementById('lb-proxy-input');
-  if (proxyInput && _lbState.proxy) proxyInput.value = _lbState.proxy;
-  lbSwitchTab('auto');
-  document.getElementById('lb-cookie-modal').style.display = 'flex';
-}
-
-function submitLBLogin() {
-  const username = document.getElementById('lb-login-user').value.trim();
-  const password = document.getElementById('lb-login-pass').value.trim();
-  const msg = document.getElementById('lb-cookie-msg');
-  if (!username || !password) { msg.style.color='#f87171'; msg.textContent='Enter username and password.'; return; }
-  const btn = document.querySelector('#lb-panel-auto button:last-of-type');
-  btn.disabled = true; btn.textContent = 'Logging in…';
-  msg.style.color = 'var(--muted)'; msg.textContent = 'Connecting to Lotus7Book…';
-  fetch('/api/lotus7-login', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({username, password})
-  })
-  .then(r => r.json())
-  .then(d => {
-    btn.disabled = false; btn.textContent = 'Login';
-    if (d.ok) {
-      msg.style.color = '#00c864';
-      msg.textContent = '✓ Logged in! Exchange odds are now live.';
-      setTimeout(() => document.getElementById('lb-cookie-modal').style.display='none', 1800);
-    } else {
-      msg.style.color = '#f87171';
-      msg.textContent = d.error || 'Login failed.';
-    }
-  })
-  .catch(() => { btn.disabled=false; btn.textContent='Login'; msg.style.color='#f87171'; msg.textContent='Network error.'; });
-}
-
-function submitLBCookies() {
-  const cookies    = document.getElementById('lb-cookie-input').value.trim();
-  const auth_token = document.getElementById('lb-auth-input').value.trim();
-  const proxy      = document.getElementById('lb-proxy-input').value.trim();
-  const msg = document.getElementById('lb-cookie-msg');
-  if (!cookies && !auth_token && !proxy) { msg.style.color='#f87171'; msg.textContent='Paste the authorization token first.'; return; }
-  fetch('/api/set-lotus7-cookies', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({cookies, auth_token, proxy})
-  })
-  .then(r => r.json())
-  .then(d => {
-    if (d.ok) {
-      msg.style.color = '#00c864';
-      msg.textContent = 'Cookies saved! LB odds are now live.';
-      setTimeout(() => document.getElementById('lb-cookie-modal').style.display='none', 1500);
-    } else {
-      msg.style.color = '#f87171';
-      msg.textContent = d.error || 'Failed to save cookies.';
-    }
-  })
-  .catch(() => { msg.style.color='#f87171'; msg.textContent='Network error.'; });
-}
-
 // ── SSE connection ────────────────────────────────────────────────────────
 function connect() {
   const evtSource = new EventSource('/stream');
@@ -3432,7 +3176,6 @@ function connect() {
     try {
       const state = JSON.parse(e.data);
       if (state.error) return;
-      _lbState = { lb_connected: state.lb_connected, lb_expiry: state.lb_expiry || {}, proxy: state.lb_proxy || '' };
       renderMatches(state.live_matches || []);
       if ((state.all_matches || []).length) renderAllMatches(state.all_matches);
       renderSignals(state.signals || []);

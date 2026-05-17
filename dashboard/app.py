@@ -577,6 +577,7 @@ def stream():
                     ]
                 # Generate entry alerts across all matches
                 state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
+                state["betfair_status"] = _betfair_status.copy()
                 data = json.dumps(state, default=str)
                 yield f"data: {data}\n\n"
             except Exception as e:
@@ -1039,11 +1040,31 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             except Exception:
                 pass
 
+        # ── Pre-match squad fetch ──────────────────────────────────────────
+        # Fetch announced playing XI (or squad) from Cricbuzz before computing
+        # conviction so that scan_player_flags() fires on actual player data
+        # rather than an empty list.  Failures silently fall back to empty lists.
+        _pre_bat_a: list[str] = []   # team_a player names (batting in scenario 1)
+        _pre_bat_b: list[str] = []   # team_b player names (batting in scenario 2)
+        _pre_absent: list[str] = []
+        _pre_bss_a = "AVERAGE"
+        try:
+            from data.xi_scraper import get_playing_xi as _gxi, _bss_from_players
+            _xi = _gxi(match_id, slug, team_a, team_b, is_live=False)
+            _pre_bat_a = [p.name for p in _xi.get("batting_xi", [])]
+            _pre_bat_b = [p.name for p in _xi.get("bowling_xi", [])]
+            _pre_bss_a = _xi.get("batting_bss", "AVERAGE")
+            _pre_bss_b = _bss_from_players(_xi.get("bowling_xi", []))
+        except Exception:
+            _pre_bss_b = "AVERAGE"
+
         # Scenario 1: team_a bats first
         md_a = MatchData(
             league=league, venue_key=venue_key,
             batting_team=team_a, bowling_team=team_b,
-            batting_xi=[], bowling_xi=[], absent_players=[],
+            batting_xi=_pre_bat_a, bowling_xi=_pre_bat_b,
+            absent_players=_pre_absent,
+            batting_team_bss=_pre_bss_a,
             is_night_game=is_night,
             current_score=0, current_wickets=0, current_over=0.0,
             powerplay_runs=0, powerplay_wickets=0,
@@ -1052,8 +1073,12 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         )
         proj_a = calculate_projection(md_a)
 
-        # Scenario 2: team_b bats first
-        md_b = _dc.replace(md_a, batting_team=team_b, bowling_team=team_a)
+        # Scenario 2: team_b bats first — swap batting/bowling XIs and BSS
+        md_b = _dc.replace(md_a,
+            batting_team=team_b, bowling_team=team_a,
+            batting_xi=_pre_bat_b, bowling_xi=_pre_bat_a,
+            batting_team_bss=_pre_bss_b,
+        )
         proj_b = calculate_projection(md_b)
 
         # prob_a_wins in each scenario
@@ -2451,12 +2476,6 @@ def _attach_projection(m: dict) -> dict:
                 if fetched:
                     _prematch_odds[title] = {"odds": fetched, "fetched_at": time.time()}
                 exchange = fetched
-        # Merge Cricbuzz win-probability odds as a free fallback when exchange unavailable
-        cb_odds = m.get("cricbuzz_odds", {})
-        if cb_odds and not exchange.get("team1_back"):
-            exchange["cricbuzz_team1_point"] = cb_odds.get("team1_point", 0)
-            exchange["cricbuzz_team2_point"] = cb_odds.get("team2_point", 0)
-            exchange["source"] = exchange.get("source") or "cricbuzz"
         m["exchange_odds"] = exchange or None
 
         # ── Snapshot entry odds at first lock ─────────────────────────────
@@ -2505,9 +2524,14 @@ def _attach_projection(m: dict) -> dict:
     return m
 
 
-_exchange_cache: dict = {}   # title → {"odds": dict, "ts": float}
-_EXCHANGE_TTL        = 30    # seconds — pre-match (Betfair pre-match prices stable)
-_EXCHANGE_TTL_LIVE   = 3     # seconds — in-play: refresh every ball (ball ~30-40s real-time)
+_exchange_cache: dict = {}        # title → {"odds": dict, "ts": float}
+_exchange_fail_ts: dict = {}     # title → float  — last failure timestamp
+_EXCHANGE_TTL        = 30        # seconds — pre-match
+_EXCHANGE_TTL_LIVE   = 30        # seconds — in-play (delayed key: ~1 min delay anyway)
+_EXCHANGE_FAIL_TTL   = 30        # seconds — back-off after a failed fetch
+
+# Betfair connectivity status — updated on every fetch attempt, read by SSE stream
+_betfair_status: dict = {"ok": None, "error": "", "last_checked": 0.0}
 
 # Pre-match odds store: once fetched before match starts, kept until match goes live.
 # Prevents burning odds_api quota on repeated polls for a match that hasn't started.
@@ -2520,49 +2544,65 @@ _betfair_cache: dict = {}   # title → {"line": float, "ts": float}
 def _fetch_live_exchange_odds(title: str, league: str = "", live: bool = False) -> Optional[dict]:
     """
     Fetch exchange odds. Betfair preferred; odds_api as fallback.
-    live=True uses a 3s cache (in-play, ball-by-ball); False uses 30s (pre-match).
+    Both success and failure results are cached (_EXCHANGE_TTL_LIVE / _EXCHANGE_FAIL_TTL)
+    to prevent hammering the API when Betfair is temporarily unavailable.
     """
     try:
         now = time.time()
         ttl = _EXCHANGE_TTL_LIVE if live else _EXCHANGE_TTL
+
+        # Return cached success
         cached = _exchange_cache.get(title)
         if cached and now - cached["ts"] < ttl:
             return cached["odds"]
 
-        odds = None
+        # Back off after a recent failure — don't retry every 3s
+        if now - _exchange_fail_ts.get(title, 0) < _EXCHANGE_FAIL_TTL:
+            return None
 
-        # ── 1. Betfair Exchange API (live in-play) ───────────────────────────
+        odds = None
+        _bf_error = ""
+
+        # ── 1. Betfair Exchange API ──────────────────────────────────────────
         try:
             from data.betfair_client import get_match_odds as bf_match, \
-                get_innings_total_odds as bf_innings, is_configured
+                get_innings_total_odds as bf_innings, is_configured, _login
             if is_configured():
-                odds = bf_match(title)
-                if odds:
-                    it = bf_innings(title)
-                    if it:
-                        odds["innings_line"] = it["line"]
-                        odds["yes_price"]    = it["yes_price"]
-                        odds["no_price"]     = it["no_price"]
-        except Exception as _bf_err:
-            app.logger.warning("Betfair error for %r: %s", title, _bf_err)
+                if not _login():
+                    _bf_error = getattr(_login, "_last_error", "login failed")
+                else:
+                    odds = bf_match(title)
+                    if odds:
+                        it = bf_innings(title)
+                        if it:
+                            odds["innings_line"] = it["line"]
+                            odds["yes_price"]    = it["yes_price"]
+                            odds["no_price"]     = it["no_price"]
+        except Exception as _e:
+            _bf_error = str(_e)
+            app.logger.warning("Betfair error for %r: %s", title, _e)
 
-        # ── 2. odds_api live fallback (10-min cache, ~21 credits/match) ──────
-        # odds_api does return live game odds via the upcoming endpoint.
-        # Only used when Betfair is not connected. Quota-safe: 10-min cache.
+        # ── 2. odds_api live fallback ────────────────────────────────────────
         if odds is None:
             try:
                 from data.odds_api_client import get_match_odds as oa_match, \
                     is_configured as oa_ok, _requests_remaining
-                if oa_ok() and _requests_remaining > 50:  # keep 50 as reserve (400 call budget)
+                if oa_ok() and _requests_remaining > 50:
                     oa = oa_match(title, league=league, live=True)
                     if oa:
                         odds = _normalise_odds_api(oa)
             except Exception:
                 pass
 
-        # Only cache successful results — failures retry on next poll (30s)
         if odds is not None:
             _exchange_cache[title] = {"odds": odds, "ts": now}
+            _exchange_fail_ts.pop(title, None)
+            _betfair_status.update({"ok": True, "error": "", "last_checked": now})
+        else:
+            _exchange_fail_ts[title] = now
+            _betfair_status.update({"ok": False, "error": _bf_error, "last_checked": now})
+            if _bf_error:
+                app.logger.warning("Exchange odds unavailable for %r: %s", title, _bf_error)
         return odds
     except Exception:
         return None

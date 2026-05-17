@@ -381,7 +381,7 @@
       <div id="exch-body"></div>
     </div>
 
-    <!-- LOTUS7BOOK EXCHANGE ODDS -->
+    <!-- EXCHANGE ODDS -->
     <div class="card" id="lb-card">
       <div class="card-title">
         Exchange Odds
@@ -1598,10 +1598,7 @@ function renderLBOdds(m) {
   const exo   = m.exchange_odds || {};
   const ta    = exo.team_a || {};
   const tb    = exo.team_b || {};
-  // Support Betfair (team_a.back), odds_api (team1_back), and Cricbuzz live (cricbuzz_team1_point)
-  const cbBack1 = exo.cricbuzz_team1_point || 0;
-  const cbBack2 = exo.cricbuzz_team2_point || 0;
-  const hasOdds = !!(ta.back || tb.back || exo.team1_back || exo.team2_back || exo.innings_line || cbBack1);
+  const hasOdds = !!(ta.back || tb.back || exo.team1_back || exo.team2_back || exo.innings_line);
 
   const parts  = (m.title || '').split(' vs ');
   const team1  = parts[0]?.trim() || m.batting_team  || 'Team 1';
@@ -1611,19 +1608,15 @@ function renderLBOdds(m) {
 
   if (hasOdds) {
     const _rawSrc = (exo.source || '').toUpperCase();
-    const src = _rawSrc.includes('CRICBUZZ') ? 'CRICBUZZ LIVE'
-              : _rawSrc.includes('ODDS_API')  ? 'THE ODDS API'
-              : _rawSrc || (cbBack1 && !exo.team1_back ? 'CRICBUZZ LIVE' : 'BETFAIR');
+    const src = _rawSrc.includes('ODDS_API') ? 'THE ODDS API'
+              : _rawSrc || 'BETFAIR';
     badge.textContent  = src;
-    badge.style.background = src.includes('CRICBUZZ') ? 'rgba(245,158,11,.15)'
-                           : src.includes('BETFAIR')  ? 'rgba(88,166,255,.15)' : 'rgba(63,185,80,.15)';
-    badge.style.color      = src.includes('CRICBUZZ') ? '#f59e0b'
-                           : src.includes('BETFAIR')  ? 'var(--accent)' : '#3fb950';
+    badge.style.background = src.includes('BETFAIR') ? 'rgba(88,166,255,.15)' : 'rgba(63,185,80,.15)';
+    badge.style.color      = src.includes('BETFAIR') ? 'var(--accent)' : '#3fb950';
 
-    // Normalise: Betfair (team_a.back) → odds_api (team1_back) → Cricbuzz live (cricbuzz_team1_point)
-    const taBack = (ta.back || exo.team1_back || cbBack1) ? Number(ta.back || exo.team1_back || cbBack1).toFixed(2) : '—';
+    const taBack = (ta.back || exo.team1_back) ? Number(ta.back || exo.team1_back).toFixed(2) : '—';
     const taLay  = (ta.lay  || exo.team1_lay)  ? Number(ta.lay  || exo.team1_lay).toFixed(2)  : '—';
-    const tbBack = (tb.back || exo.team2_back || cbBack2) ? Number(tb.back || exo.team2_back || cbBack2).toFixed(2) : '—';
+    const tbBack = (tb.back || exo.team2_back) ? Number(tb.back || exo.team2_back).toFixed(2) : '—';
     const tbLay  = (tb.lay  || exo.team2_lay)  ? Number(tb.lay  || exo.team2_lay).toFixed(2)  : '—';
     const itLine  = exo.innings_line ? Number(exo.innings_line).toFixed(1) : null;
     const yesP    = exo.yes_price ? Number(exo.yes_price).toFixed(2) : null;
@@ -1791,39 +1784,13 @@ function renderExchangeOdds(m) {
       </td>
     </tr>` : '';
 
-  // Cricbuzz live win-prob odds (free, from winProbability.odds)
-  const exch = m.exchange_odds || {};
-  const cb1  = exch.cricbuzz_team1_point || 0;   // team1 (batting team) odds
-  const cb2  = exch.cricbuzz_team2_point || 0;
-  const cbSource = exch.source || '';
-  let cbRow = '';
-  if (cb1 && cb2) {
-    // team1 = batting_team in the context of this endpoint
-    const cb1Pct  = Math.round((1 / cb1) * 100);
-    const cb2Pct  = Math.round((1 / cb2) * 100);
-    const cbEdge1 = batFair !== '—' ? (cb1 - parseFloat(batFair)).toFixed(2) : '';
-    const edgeCol1 = cbEdge1 > 0 ? 'var(--green)' : 'var(--red)';
-    cbRow = `
-      <tr style="border-top:2px dashed var(--border)">
-        <td colspan="3" style="padding:6px 0 2px;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px">Cricbuzz live odds (free)</td>
-      </tr>
-      <tr>
-        <td style="padding:4px 0;font-weight:600;color:var(--text)">${batTeam}</td>
-        <td style="color:var(--yellow);font-weight:700;font-size:16px">${cb1.toFixed(2)}</td>
-        <td style="font-size:11px">implied ${cb1Pct}% · edge <span style="color:${edgeCol1};font-weight:700">${cbEdge1 > 0 ? '+' : ''}${cbEdge1}</span></td>
-      </tr>
-      <tr>
-        <td style="padding:4px 0;font-weight:600;color:var(--text)">${bowlTeam}</td>
-        <td style="color:var(--yellow);font-weight:700;font-size:16px">${cb2.toFixed(2)}</td>
-        <td style="font-size:11px">implied ${cb2Pct}%</td>
-      </tr>`;
-  }
   // Exchange market odds (Betfair / odds_api)
+  const exch = m.exchange_odds || {};
   const exchBack1 = exch.team1_back || exch.batting_team_back || 0;
   const exchBack2 = exch.team2_back || exch.bowling_team_back || 0;
   let exchRow = '';
   if (exchBack1 && exchBack2) {
-    const src = exch.source && exch.source !== 'cricbuzz' ? exch.source : 'exchange';
+    const src = exch.source || 'exchange';
     exchRow = `
       <tr style="border-top:2px dashed var(--border)">
         <td colspan="3" style="padding:6px 0 2px;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px">${src} market odds</td>
@@ -1858,7 +1825,6 @@ function renderExchangeOdds(m) {
         <td style="color:var(--green);font-weight:700;font-size:16px">${bowlFair}</td>
       </tr>
       ${itRow}
-      ${cbRow}
       ${exchRow}
     </table>
     <div style="margin-top:10px;font-size:11px;color:${conf.col};font-weight:600">${conf.txt}</div>
@@ -1933,11 +1899,11 @@ function renderConviction(m) {
   const _cvWords = _teamWords(_cvLo2);
   const _cvIsT1  = _cvWords.some(w => _exoT1Lo.includes(w));
   const _exBack  = _cvIsT1
-    ? (_exoTa.back || _exo.team1_back || _exo.cricbuzz_team1_point || 0)
-    : (_exoTb.back || _exo.team2_back || _exo.cricbuzz_team2_point || 0);
+    ? (_exoTa.back || _exo.team1_back || 0)
+    : (_exoTb.back || _exo.team2_back || 0);
   const _exHedge = _cvIsT1
-    ? (_exoTb.back || _exo.team2_back || _exo.cricbuzz_team2_point || 0)
-    : (_exoTa.back || _exo.team1_back || _exo.cricbuzz_team1_point || 0);
+    ? (_exoTb.back || _exo.team2_back || 0)
+    : (_exoTa.back || _exo.team1_back || 0);
   const entryPrice  = _exBack  ? Number(_exBack).toFixed(2)  : favOdds;
   const hedgePrice  = _exHedge ? Number(_exHedge).toFixed(2) : undOdds;
   const entryNote   = _exBack  ? 'exchange price' : 'model fair — no exchange data';
@@ -2332,8 +2298,8 @@ function renderSummary(m) {
   const _cvLo  = callTeam.toLowerCase();
   const _cvIsT1 = _teamWords(_cvLo).some(w => _t1Lo.includes(w));
   const exBack = _cvIsT1
-    ? (ex.team1_back || ex.team_a?.back || ex.cricbuzz_team1_point || 0)
-    : (ex.team2_back || ex.team_b?.back || ex.cricbuzz_team2_point || 0);
+    ? (ex.team1_back || ex.team_a?.back || 0)
+    : (ex.team2_back || ex.team_b?.back || 0);
   // Use calibrated probability for display (model is underconfident — empirical fit from 1,280 outcomes)
   const calProb  = conv.calibrated_prob ? Math.round(conv.calibrated_prob * 100) : callProb;
   const displayProb = (strength === 'SLIGHT') ? callProb : calProb;

@@ -5,9 +5,8 @@ Runs alongside the live_trader loop. For every active 1st-innings match it:
 
   1. Pulls REAL match state from Cricbuzz (score, wickets, overs, PP data)
   2. Gets the innings-total line from:
-        a. Lotus7Book exchange API  (if LOTUS7BOOK_COOKIES env var is set)
-        b. Betfair Exchange API     (if BETFAIR_APP_KEY / USERNAME / PASSWORD are set)
-        c. Manual line entered via dashboard → POST /api/hedge/set-line/<match_id>
+        a. Betfair Exchange API     (if BETFAIR_APP_KEY / USERNAME / PASSWORD are set)
+        b. Manual line entered via dashboard → POST /api/hedge/set-line/<match_id>
   3. Runs the projection engine for a live projection
   4. Calls HedgingEngine.recommend() → YES / NO / PASS + stake
   5. Logs every bet to the trade DB
@@ -31,10 +30,6 @@ Betfair setup (one-time):
     export BETFAIR_APP_KEY=xxx
     export BETFAIR_USERNAME=xxx
     export BETFAIR_PASSWORD=xxx
-
-Lotus7Book setup (refresh when cookies expire):
-    curl -X POST http://localhost:5050/api/set-lotus7-cookies \\
-         -d '{"cookies": "<paste from browser DevTools>"}'
 """
 
 import time
@@ -66,17 +61,7 @@ def _resolve_innings_odds(match_id: str, match_title: str) -> Optional[dict]:
     Falls back to manually entered line from the dashboard.
     Returns {"line": float, "yes_price": float, "no_price": float, "source": str} or None.
     """
-    # 1. Lotus7Book (fastest, cookie-based)
-    try:
-        from data.lotus7book_client import get_innings_total_odds as l7, has_cookies
-        if has_cookies():
-            result = l7(match_title)
-            if result:
-                return {**result, "source": "lotus7book"}
-    except Exception:
-        pass
-
-    # 2. Betfair Exchange API
+    # 1. Betfair Exchange API
     try:
         from data.betfair_client import get_innings_total_odds as bf, is_configured
         if is_configured():
@@ -86,7 +71,7 @@ def _resolve_innings_odds(match_id: str, match_title: str) -> Optional[dict]:
     except Exception:
         pass
 
-    # 3. Manual line entered through the dashboard
+    # 2. Manual line entered through the dashboard
     manual = get_hedge_line(match_id)
     if manual:
         return {
