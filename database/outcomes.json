@@ -14127,5 +14127,23 @@
     "result": "Lucknow Super Giants won by 7 wkts",
     "logged_at": "2026-05-15T23:47:47.237590",
     "note": "Toss-scenario lock bug: original lock said LSG at 73% (wrong), fixed to CSK at 73% during innings. CSK batted first posting 187/5, LSG chased it down in 19.1 overs. Model incorrect."
+  },
+  {
+    "match_id": "152185",
+    "title": "Delhi Capitals vs Rajasthan Royals",
+    "locked_team": "Delhi Capitals",
+    "locked_prob": 0.726,
+    "calibrated_prob": null,
+    "entry_back": 2.16,
+    "entry_lay": 2.18,
+    "entry_implied_prob": 0.463,
+    "entry_edge": 0.263,
+    "market_prob": null,
+    "market_divergence": null,
+    "winner": "Delhi Capitals",
+    "correct": true,
+    "rain_affected": false,
+    "result": "",
+    "logged_at": "2026-05-17T18:18:12.182701"
   }
 ]

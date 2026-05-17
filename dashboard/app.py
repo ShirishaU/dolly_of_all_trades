@@ -500,6 +500,79 @@ def api_betfair_status():
     })
 
 
+@app.route("/api/admin/betfair-test-match")
+@login_required
+def api_betfair_test_match():
+    """
+    Deep diagnostic: try to find a specific match title on Betfair and return
+    exactly where the lookup chain breaks down.
+    Query param: ?title=Rajasthan+Royals+vs+Delhi+Capitals
+    """
+    title = request.args.get("title", "").strip()
+    if not title:
+        return jsonify({"error": "title param required"}), 400
+
+    result = {
+        "title": title,
+        "login": False,
+        "login_error": "",
+        "event_id": None,
+        "markets_found": 0,
+        "market_names": [],
+        "match_odds_market": None,
+        "odds": None,
+        "error": None,
+    }
+
+    try:
+        from data.betfair_client import (
+            is_configured, _login, _find_cricket_event,
+            _get_markets, _get_runner_prices, get_match_odds,
+        )
+        if not is_configured():
+            result["error"] = "Not configured — env vars missing"
+            return jsonify(result)
+
+        result["login"] = _login()
+        result["login_error"] = getattr(_login, "_last_error", "") or ""
+        if not result["login"]:
+            return jsonify(result)
+
+        # Step 1 — find event
+        event_id = _find_cricket_event(title)
+        result["event_id"] = event_id
+        if not event_id:
+            result["error"] = "Event not found — Betfair has no cricket event matching this title"
+            return jsonify(result)
+
+        # Step 2 — list markets
+        markets = _get_markets(event_id)
+        result["markets_found"] = len(markets)
+        result["market_names"] = [
+            m.get("event", {}).get("name", "") + " | runners: " +
+            str([r.get("runnerName") for r in m.get("runners", [])])
+            for m in markets
+        ]
+
+        # Step 3 — full odds fetch
+        odds = get_match_odds(title)
+        if odds:
+            result["match_odds_market"] = odds.get("market_name", "found")
+            result["odds"] = {
+                "team_a": odds.get("team_a", {}).get("name"),
+                "team_a_back": odds.get("team_a", {}).get("back"),
+                "team_b": odds.get("team_b", {}).get("name"),
+                "team_b_back": odds.get("team_b", {}).get("back"),
+            }
+        else:
+            result["error"] = "Event found but no Match Odds market (2-runner market) available yet"
+
+    except Exception as e:
+        result["error"] = str(e)
+
+    return jsonify(result)
+
+
 @app.route("/api/admin/clear-conviction/<match_id>", methods=["POST"])
 @login_required
 def api_clear_conviction(match_id):
@@ -2430,7 +2503,7 @@ def _attach_projection(m: dict) -> dict:
                     if _start.tzinfo is None:  # API sometimes omits Z suffix — assume UTC
                         _start = _start.replace(tzinfo=_dt.timezone.utc)
                     _now   = _dt.datetime.now(_dt.timezone.utc)
-                    _worth_fetching = (_start - _now).total_seconds() <= 14400  # within 4 h
+                    _worth_fetching = (_start - _now).total_seconds() <= 86400  # within 24 h
                 except Exception:
                     _worth_fetching = False  # malformed datetime — skip rather than burn quota
             else:
