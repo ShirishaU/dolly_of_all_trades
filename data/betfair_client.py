@@ -42,7 +42,7 @@ _TOKEN_TTL = 3600 * 4  # refresh session every 4 hours
 # In-memory cache for expensive API calls
 _market_cache: dict = {}   # event_id → (ts, markets list)
 _odds_cache:   dict = {}   # market_id → (ts, runners dict)
-_MARKET_TTL = 120          # market catalogue cached 2 min (runners don't change)
+_MARKET_TTL = 300          # market catalogue cached 5 min (runners don't change)
 _ODDS_TTL   = 3            # runner prices cached 3s — refreshes every ball in-play
 
 
@@ -231,10 +231,10 @@ def _get_markets(event_id: str) -> list:
     cached = _market_cache.get(event_id)
     if cached and time.time() - cached[0] < _MARKET_TTL:
         return cached[1]
-    # MARKET_NAME projection is blocked on delayed-data app keys — use EVENT + RUNNER_DESCRIPTION only.
+    # MARKET_NAME is blocked on delayed keys; MARKET_DESCRIPTION (marketType) is allowed.
     result = _rpc("listMarketCatalogue", {
         "filter": {"eventIds": [event_id]},
-        "marketProjection": ["EVENT", "RUNNER_DESCRIPTION"],
+        "marketProjection": ["EVENT", "RUNNER_DESCRIPTION", "MARKET_DESCRIPTION"],
         "maxResults": "30",
     })
     markets = result or []
@@ -289,15 +289,24 @@ def get_match_odds(match_title: str) -> Optional[dict]:
         return None
 
     markets = _get_markets(event_id)
-    # Match Odds = exactly 2 runners, neither is a generic name ("Yes","No","Tie","Total Runs")
-    _generic = {"yes", "no", "tie", "total runs", "the draw"}
+
+    # Prefer explicit marketType == MATCH_ODDS (available via MARKET_DESCRIPTION projection)
     match_mkt = None
     for m in markets:
-        runners = m.get("runners", [])
-        names   = [r.get("runnerName", "").lower() for r in runners]
-        if len(names) == 2 and not any(n in _generic for n in names):
+        if m.get("description", {}).get("marketType") == "MATCH_ODDS":
             match_mkt = m
             break
+
+    # Fallback: 2 non-generic runners (catches delayed keys where MARKET_DESCRIPTION is unavailable)
+    if not match_mkt:
+        _generic = {"yes", "no", "tie", "total runs", "the draw", "tie/no result"}
+        for m in markets:
+            runners = m.get("runners", [])
+            names   = [r.get("runnerName", "").lower() for r in runners]
+            if len(names) == 2 and not any(n in _generic for n in names):
+                match_mkt = m
+                break
+
     if not match_mkt:
         return None
 
