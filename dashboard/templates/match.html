@@ -2499,7 +2499,7 @@ async function checkBetfairStatus() {
       out.innerHTML = '❌ Not configured — BETFAIR_APP_KEY / USERNAME / PASSWORD env vars missing';
       return;
     }
-    html += row(d.login_success ? '✅' : '❌', 'Login', d.login_success ? `OK · ${d.username}` : (d.login_error || 'failed'), d.login_success);
+    html += row(d.login_success ? '✅' : '❌', 'Login', d.login_success ? 'OK' : (d.login_error || 'failed'), d.login_success);
     if (!d.login_success) {
       const hint = d.login_error === 'BETTING_RESTRICTED_LOCATION' ? ' (IP geo-blocked)'
                  : d.login_error === 'INVALID_USERNAME_OR_PASSWORD' ? ' (bad credentials)'
