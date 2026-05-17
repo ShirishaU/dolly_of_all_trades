@@ -2310,32 +2310,57 @@ function renderSummary(m) {
 
   // ── Render ───────────────────────────────────────────────────────────────
   if (isEnded) {
-    // winner may be empty even when matchEnded=true — fall back to result/update text
     const winner = m.winner || proj.winner || '';
     const resultText = _matchResult(m) || m.result || (m.scorecard || {}).update || m.status || '';
-    const winnerSrc = (winner || resultText).toLowerCase();
-    // Use _teamWords() to strip generic IPL words (super, kings, giants…) so
-    // "Chennai Super Kings" doesn't match "Lucknow Super Giants won" via "super"
+    // Only trust resultText as a final result if it contains "won" — otherwise the
+    // text may be a live chase update ("Team needs X in Y balls") with matchEnded
+    // mis-set by the API before the actual result arrives.
+    const resultIsConfirmed = !!winner || /\bwon\b|\bwin\b|tie|no result/i.test(resultText);
+    const winnerSrc = resultIsConfirmed ? (winner || resultText).toLowerCase() : '';
     const _callSigWords = _teamWords(callTeam);
-    const wasCorrect = callTeam && winnerSrc && _callSigWords.length > 0
+    const wasCorrect = resultIsConfirmed && callTeam && winnerSrc && _callSigWords.length > 0
       && _callSigWords.some(w => winnerSrc.includes(w));
-    const displayWinner = winner || resultText;
+    const displayWinner = winner || (resultIsConfirmed ? resultText : '');
     const allResultSrc = (displayWinner + ' ' + (m.update || '') + ' ' + (m.status || '')).toLowerCase();
     const isRainAffected = ['rain','dls','d/l','duckworth','due to rain','weather','revised target']
       .some(kw => allResultSrc.includes(kw));
-    card.style.background = wasCorrect ? 'rgba(16,217,160,.08)' : isRainAffected ? 'rgba(96,165,250,.08)' : 'rgba(244,63,94,.08)';
-    card.style.borderColor = wasCorrect ? 'rgba(16,217,160,.35)' : isRainAffected ? 'rgba(96,165,250,.35)' : 'rgba(244,63,94,.35)';
-    const backfillBtn = `<button onclick="(async()=>{
-        const r=await fetch('/api/backfill-result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({match_id:'${m.id||m.matchId||''}' })});
+
+    // Extract both team names from title for manual picker
+    const _titleParts = (m.title || '').split(/\s+vs\s+/i);
+    const _teamA = _titleParts[0]?.trim() || '';
+    const _teamB = _titleParts[1]?.trim() || '';
+    const _mid   = m.id || m.matchId || '';
+
+    // Auto-log button — on failure shows inline team picker instead of going dead
+    const backfillBtn = `<button id="bf-btn-${_mid}" onclick="(async()=>{
+        const btn=document.getElementById('bf-btn-${_mid}');
+        btn.disabled=true; btn.textContent='Fetching…';
+        const r=await fetch('/api/backfill-result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({match_id:'${_mid}'})});
         const d=await r.json();
-        this.textContent=d.status==='logged'?(d.correct?'✅ Logged correct':'❌ Logged wrong'):(d.status||d.error);
-        this.disabled=true;
-      })()" style="margin-top:8px;padding:4px 12px;background:rgba(255,255,255,.07);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:11px;cursor:pointer">Log result</button>`;
-    el.innerHTML = wasCorrect
-      ? `<div style="font-size:22px;font-weight:900;color:var(--green);margin-bottom:6px">✅ CORRECT — ${callTeam}</div><div style="font-size:12px;color:var(--muted)">Model called it. ${displayWinner}</div>${backfillBtn}`
-      : isRainAffected
-        ? `<div style="font-size:22px;font-weight:900;color:#60a5fa;margin-bottom:6px">🌧️ RAIN AFFECTED — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">DLS applied — model call was structurally sound.</div>${backfillBtn}`
-        : `<div style="font-size:22px;font-weight:900;color:var(--red);margin-bottom:6px">❌ WRONG — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">${displayWinner || 'Result confirmed.'}</div>${backfillBtn}`;
+        if(d.status==='logged'){
+          btn.textContent=d.correct?'✅ Logged correct':'❌ Logged wrong';
+        } else {
+          // Auto-fetch failed — show inline team picker
+          btn.style.display='none';
+          const picker=document.getElementById('bf-picker-${_mid}');
+          if(picker) picker.style.display='flex';
+        }
+      })()" style="margin-top:8px;padding:4px 12px;background:rgba(255,255,255,.07);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:11px;cursor:pointer">Log result</button>
+      <div id="bf-picker-${_mid}" style="display:none;margin-top:8px;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="font-size:11px;color:var(--muted)">Who won?</span>
+        ${_teamA ? `<button onclick="logManualResult('${_mid}','${_teamA.replace(/'/g,"\\'")}',this)" style="padding:4px 12px;border-radius:6px;border:1px solid rgba(16,217,160,.4);background:rgba(16,217,160,.08);color:#10d9a0;font-size:11px;cursor:pointer">${_teamA}</button>` : ''}
+        ${_teamB ? `<button onclick="logManualResult('${_mid}','${_teamB.replace(/'/g,"\\'")}',this)" style="padding:4px 12px;border-radius:6px;border:1px solid rgba(88,166,255,.4);background:rgba(88,166,255,.08);color:var(--accent);font-size:11px;cursor:pointer">${_teamB}</button>` : ''}
+      </div>`;
+
+    card.style.background = wasCorrect ? 'rgba(16,217,160,.08)' : isRainAffected ? 'rgba(96,165,250,.08)' : resultIsConfirmed ? 'rgba(244,63,94,.08)' : 'rgba(245,158,11,.06)';
+    card.style.borderColor = wasCorrect ? 'rgba(16,217,160,.35)' : isRainAffected ? 'rgba(96,165,250,.35)' : resultIsConfirmed ? 'rgba(244,63,94,.35)' : 'rgba(245,158,11,.3)';
+    el.innerHTML = !resultIsConfirmed
+      ? `<div style="font-size:14px;font-weight:700;color:var(--yellow);margin-bottom:4px">⏳ Match ending — result not confirmed yet</div><div style="font-size:11px;color:var(--muted)">We called ${callTeam}. Log once the official result appears.</div>${backfillBtn}`
+      : wasCorrect
+        ? `<div style="font-size:22px;font-weight:900;color:var(--green);margin-bottom:6px">✅ CORRECT — ${callTeam}</div><div style="font-size:12px;color:var(--muted)">Model called it. ${displayWinner}</div>${backfillBtn}`
+        : isRainAffected
+          ? `<div style="font-size:22px;font-weight:900;color:#60a5fa;margin-bottom:6px">🌧️ RAIN AFFECTED — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">DLS applied — model call was structurally sound.</div>${backfillBtn}`
+          : `<div style="font-size:22px;font-weight:900;color:var(--red);margin-bottom:6px">❌ WRONG — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">${displayWinner || 'Result confirmed.'}</div>${backfillBtn}`;
     card.style.display = 'block';
     return;
   }
@@ -2445,6 +2470,33 @@ function renderSummary(m) {
   }
 
   card.style.display = 'block';
+}
+
+async function logManualResult(matchId, winner, btn) {
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+  try {
+    const r = await fetch('/api/backfill-result', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({match_id: matchId, winner})
+    });
+    const d = await r.json();
+    if (d.status === 'logged') {
+      btn.textContent = d.correct ? '✅ Logged correct' : '❌ Logged wrong';
+      // hide the whole picker row
+      const picker = btn.closest('[id^="bf-picker-"]');
+      if (picker) { picker.style.opacity = '0.5'; }
+    } else {
+      btn.disabled = false;
+      btn.textContent = winner;
+      alert(d.error || 'Failed to log');
+    }
+  } catch(e) {
+    btn.disabled = false;
+    btn.textContent = winner;
+    alert('Network error');
+  }
 }
 
 function renderAll(m) {
