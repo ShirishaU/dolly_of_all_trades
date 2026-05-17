@@ -472,6 +472,34 @@ def api_refresh_match(match_id):
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+@app.route("/api/admin/betfair-status")
+@login_required
+def api_betfair_status():
+    """Diagnostic endpoint — tests Betfair connectivity and reports credential status."""
+    import os as _os
+    from data.betfair_client import is_configured, _login, _app_key, _username, _password
+    key     = _app_key()
+    user    = _username()
+    pw      = _password()
+    cfg     = is_configured()
+    login_ok = False
+    login_err = ""
+    if cfg:
+        login_ok = _login()
+        login_err = getattr(_login, "_last_error", "")
+    return jsonify({
+        "app_key_set":    bool(key),
+        "app_key_prefix": key[:4] + "…" if key else None,
+        "username_set":   bool(user),
+        "username":       user if user else None,
+        "password_set":   bool(pw),
+        "is_configured":  cfg,
+        "login_success":  login_ok,
+        "login_error":    login_err or None,
+        "env_keys":       [k for k in _os.environ if "BETFAIR" in k],
+    })
+
+
 @app.route("/api/admin/clear-conviction/<match_id>", methods=["POST"])
 @login_required
 def api_clear_conviction(match_id):
@@ -608,7 +636,8 @@ def _load_logged_outcomes():
 
 
 def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float,
-                 winner: str, result_text: str, rain_affected: bool = False):
+                 winner: str, result_text: str, rain_affected: bool = False,
+                 calibrated_prob: float | None = None):
     """Record whether the locked prediction was correct. Runs once per match."""
     mid = str(match_id)
     if mid in _logged_outcomes:
@@ -648,11 +677,23 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
     except Exception:
         pass
 
+    # Pull entry odds that were snapshotted at lock time
+    _lock_rec     = _locked_predictions.get(mid, {})
+    entry_back    = _lock_rec.get("entry_back")
+    entry_lay     = _lock_rec.get("entry_lay")
+    entry_implied = round(1 / entry_back, 4) if entry_back and entry_back > 1 else None
+    entry_edge    = round(locked_prob - entry_implied, 3) if (entry_implied and locked_prob) else None
+
     record = {
         "match_id":          mid,
         "title":             title,
         "locked_team":       locked_team,
         "locked_prob":       round(locked_prob, 3),
+        "calibrated_prob":   round(calibrated_prob, 3) if calibrated_prob else None,
+        "entry_back":        entry_back,
+        "entry_lay":         entry_lay,
+        "entry_implied_prob":entry_implied,
+        "entry_edge":        entry_edge,
         "market_prob":       market_prob,
         "market_divergence": market_divergence,
         "winner":            winner,
@@ -984,8 +1025,19 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         if venue_key == "unknown":
             venue_key = _detect_home_venue(team_a, team_b, team_a)
 
-        is_night = league in ("IPL", "PSL", "ILT20", "SA20", "BBL", "CPL",
-                              "T20_BLAST", "THE_HUNDRED", "MLC")
+        # Determine day vs night from actual start time (dateTimeGMT).
+        # Day game = starts before 12:00 GMT (i.e. 3:30 PM IST = 10:00 GMT).
+        # Night game = starts at/after 12:00 GMT (i.e. 7:30 PM IST = 14:00 GMT).
+        # Fall back to True (night) if no time available.
+        _dt_gmt = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
+        is_night = True
+        if _dt_gmt:
+            try:
+                from datetime import datetime as _dt
+                _hour_gmt = _dt.fromisoformat(_dt_gmt.replace("Z", "+00:00")).hour
+                is_night = _hour_gmt >= 12
+            except Exception:
+                pass
 
         # Scenario 1: team_a bats first
         md_a = MatchData(
@@ -1900,7 +1952,15 @@ def _attach_projection(m: dict) -> dict:
             home_hint = m.get("tossWinner", "") or team_a
             venue_key = _detect_home_venue(batting_team, bowling_team, home_hint)
 
-        is_night = league in ("IPL", "PSL", "ILT20", "SA20", "BBL", "CPL", "T20_BLAST", "THE_HUNDRED", "MLC")
+        _dt_gmt_live = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
+        is_night = True
+        if _dt_gmt_live:
+            try:
+                from datetime import datetime as _dt_live
+                _hour_gmt_live = _dt_live.fromisoformat(_dt_gmt_live.replace("Z", "+00:00")).hour
+                is_night = _hour_gmt_live >= 12
+            except Exception:
+                pass
 
         # Parse live in-play state
         import re as _re
@@ -2187,6 +2247,7 @@ def _attach_projection(m: dict) -> dict:
                     title=m.get("title", m.get("name", "")),
                     locked_team=_log_lock.get("team", locked_team),
                     locked_prob=_log_lock.get("prob", locked_prob),
+                    calibrated_prob=_log_lock.get("calibrated_prob"),
                     winner=_winner,
                     result_text=_result_txt,
                     rain_affected=_rain,
@@ -2302,6 +2363,8 @@ def _attach_projection(m: dict) -> dict:
             # ── User entry (set manually via /api/set-entry) ──────────────
             "entry_odds":       (lock or {}).get("entry_odds", 0),
             "entry_stake":      (lock or {}).get("entry_stake", 0),
+            # ── Fix risk (pattern-based, pre-match) ──────────────────────
+            "fix_risk":         m.get("_fix_risk", {}),
         }
         # Structural pre-match conviction — computed once, never changes
         if not m.get("conviction"):
@@ -2310,6 +2373,15 @@ def _attach_projection(m: dict) -> dict:
         m["venue_detected"]  = venue_key
         m["batting_team"]    = batting_team
         m["bowling_team"]    = bowling_team
+        # ── Fix-risk assessment (pattern-based, runs once per match) ────
+        if not m.get("_fix_risk"):
+            try:
+                from data.fix_patterns import assess_fix_risk
+                _dt_raw = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
+                _match_date = _dt_raw[:10] if _dt_raw else datetime.utcnow().strftime("%Y-%m-%d")
+                m["_fix_risk"] = assess_fix_risk(title, league, _match_date)
+            except Exception:
+                m["_fix_risk"] = {}
         # Try to fetch live Betfair market line (requires credentials)
         m["betfair_line"] = _fetch_betfair_line(title)
         # Exchange odds gating — odds_api is 500 req/month, use carefully:
@@ -2386,6 +2458,28 @@ def _attach_projection(m: dict) -> dict:
             exchange["cricbuzz_team2_point"] = cb_odds.get("team2_point", 0)
             exchange["source"] = exchange.get("source") or "cricbuzz"
         m["exchange_odds"] = exchange or None
+
+        # ── Snapshot entry odds at first lock ─────────────────────────────
+        # Captures the exchange back/lay price the first time we have both
+        # a lock and live odds — used later in outcome logging.
+        _snap_lock = _locked_predictions.get(match_id)
+        if _snap_lock and not _snap_lock.get("entry_back") and exchange:
+            _ta = exchange.get("team_a", {})
+            _tb = exchange.get("team_b", {})
+            _e_back = _ta.get("back") or exchange.get("team1_back") or 0
+            _e_lay  = _ta.get("lay")  or exchange.get("team1_lay")  or 0
+            _t1_name = (_ta.get("name") or exchange.get("team1_name") or "").lower()
+            _lock_words = [w for w in _snap_lock.get("team", "").lower().split() if len(w) >= 3]
+            if _lock_words and not any(w in _t1_name for w in _lock_words):
+                _e_back = _tb.get("back") or exchange.get("team2_back") or 0
+                _e_lay  = _tb.get("lay")  or exchange.get("team2_lay")  or 0
+            if _e_back:
+                _snap_lock["entry_back"] = round(float(_e_back), 2)
+                if _e_lay:
+                    _snap_lock["entry_lay"] = round(float(_e_lay), 2)
+                _locked_predictions[match_id] = _snap_lock
+                _save_locked_predictions()
+
         # Structured live scorecard for the dashboard
         m["scorecard"] = {
             "live_score":   live_score_str,
@@ -2449,8 +2543,8 @@ def _fetch_live_exchange_odds(title: str, league: str = "", live: bool = False) 
                         odds["innings_line"] = it["line"]
                         odds["yes_price"]    = it["yes_price"]
                         odds["no_price"]     = it["no_price"]
-        except Exception:
-            pass
+        except Exception as _bf_err:
+            app.logger.warning("Betfair error for %r: %s", title, _bf_err)
 
         # ── 2. odds_api live fallback (10-min cache, ~21 credits/match) ──────
         # odds_api does return live game odds via the upcoming endpoint.

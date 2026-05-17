@@ -510,7 +510,7 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         venue_chase_adj = _raw_chase_adj * 0.80
         if venue_chase_adj != 0:
             adjustments.append(
-                f"Venue chase record ({venue.name}): chaser wins {venue.chase_win_pct:.0%} historically"
+                f"Venue chase record ({venue.name}): chaser wins {venue.chase_win_pct:.0%} historically → {-venue_chase_adj:+.0%} adj"
             )
         if match.is_night_game:
             dew_prob_adj = DEW_CHASE_BOOST.get(venue.dew_factor, 0.0)
@@ -583,6 +583,24 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         pitch_prob_adj  = 0.03    # bowling-friendly → bat-first win% slightly higher (lower target)
         adjustments.append("Pitch report: bowling-friendly surface -8 runs")
 
+    # Step 7c — static pitch character (venue pitch_type: Spin/Bounce/Variable/Flat)
+    # Distinct from the live pitch_condition above: this captures the known surface
+    # tendency at each ground, e.g. Eden Gardens is always Spin, Wankhede is Flat.
+    pitch_type_prob_adj = 0.0
+    _pitch_type_is_variable = False
+    if venue and venue.pitch_type:
+        try:
+            from data.team_stats import get_pitch_type_adj
+            pitch_type_prob_adj, _pt_note = get_pitch_type_adj(
+                match.batting_team, match.bowling_team, venue.pitch_type
+            )
+            if _pt_note == "variable":
+                _pitch_type_is_variable = True
+            elif _pt_note:
+                adjustments.append(f"Venue pitch ({venue.pitch_type}): {_pt_note}")
+        except Exception:
+            pass
+
     # Step 8 — motivation
     motiv_prob, motiv_note = get_motivation_adjustment(match)
     if motiv_note:
@@ -626,6 +644,8 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     batting_win_prob += momentum_prob_adj
     # Pitch condition: batting-friendly → chaser also benefits, so net effect is small
     batting_win_prob += pitch_prob_adj
+    # Static venue pitch character (Spin/Bounce/Variable)
+    batting_win_prob += pitch_type_prob_adj
     # Bowling quality: strong bowling attack → lower target → bat-first team more likely to win
     batting_win_prob -= bowl_quality_prob
     # Squad bowling strength (pre-match only): elite attacks suppress batting team win prob
@@ -801,12 +821,29 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
 
     batting_win_prob = max(0.05, min(0.95, batting_win_prob))
 
+    # ── IPL team-level calibration correction (backtest-derived) ─────────────
+    try:
+        from data.team_stats import get_ipl_team_bias
+        _bias, _bias_note = get_ipl_team_bias(
+            match.batting_team, match.bowling_team, match.league
+        )
+        if _bias:
+            batting_win_prob = max(0.05, min(0.95, batting_win_prob + _bias))
+            if _bias_note:
+                adjustments.append(_bias_note)
+    except Exception:
+        pass
+
     # ── Calibration shrinkage — correct severe overconfidence at extremes ──
     # Calibration: blend raw probability toward 50% baseline.
     # Pre-match (no live data): strong shrinkage to correct overconfidence.
     # Live match (past PP): lighter shrinkage so live signal has real effect.
+    # Variable pitches add extra uncertainty — shrink further toward 50%.
     is_live = match.current_over > 6.0 and match.current_score > 0
     shrink = 0.10 if is_live else 0.20   # 10% vs 20% baseline blend
+    if _pitch_type_is_variable and not is_live:
+        shrink += 0.05   # Variable surface: harder to call pre-match
+        adjustments.append("Venue pitch (Variable): +5% shrinkage toward 50% (unpredictable surface)")
     batting_win_prob = (1 - shrink) * batting_win_prob + shrink * 0.50
     batting_win_prob = max(0.05, min(0.95, batting_win_prob))
 

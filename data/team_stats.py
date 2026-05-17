@@ -398,3 +398,138 @@ def get_team_win_adj(batting_team: str, bowling_team: str, league: str,
     direction = "favours batting-first" if adj > 0 else "favours chase"
     note = f"Team strength ({', '.join(parts)}): {adj:+.0%} ({direction})"
     return adj, note
+
+
+# ---------------------------------------------------------------------------
+# IPL 2026 win-probability calibration corrections.
+# Source: backtest over 46+ outcomes per team — model avg prob vs actual win rate.
+# Applied conservatively at ~50% of the observed gap to avoid overfitting.
+# Positive = team wins more than base model expects (underrated).
+# Negative = team wins less (overrated).
+# ---------------------------------------------------------------------------
+_IPL_PROB_BIAS: dict[str, float] = {
+    "mumbai indians":               -0.05,   # actual 50.0% vs model 60.7%
+    "sunrisers hyderabad":          -0.04,   # actual 47.8% vs model 56.7%
+    "lucknow super giants":         +0.04,   # actual 47.8% vs model 40.6%
+    "kolkata knight riders":        +0.04,   # actual 53.7% vs model 45.9%
+    "punjab kings":                 +0.03,   # actual 48.9% vs model 43.0%
+    "royal challengers bengaluru":  +0.02,   # actual 60.0% vs model 55.8%
+    "royal challengers bangalore":  +0.02,
+}
+
+
+def get_ipl_team_bias(batting_team: str, bowling_team: str, league: str) -> tuple[float, str]:
+    """
+    Returns (prob_adjustment, note) — IPL 2026 recalibration based on outcomes backtest.
+    Positive = batting-first team probability should rise; negative = lower.
+    Only active for IPL matches.
+    """
+    if league != "IPL":
+        return 0.0, ""
+
+    bat_bias  = _IPL_PROB_BIAS.get(batting_team.lower().strip(),  0.0)
+    bowl_bias = _IPL_PROB_BIAS.get(bowling_team.lower().strip(), 0.0)
+
+    adj   = 0.0
+    parts = []
+
+    if abs(bat_bias) >= 0.02:
+        adj += bat_bias
+        parts.append(f"{batting_team} {'under' if bat_bias > 0 else 'over'}rated ({bat_bias:+.0%})")
+
+    if abs(bowl_bias) >= 0.02:
+        adj -= bowl_bias   # underrated bowling team → batting team less likely to win
+        parts.append(f"{bowling_team} {'under' if bowl_bias > 0 else 'over'}rated ({bowl_bias:+.0%})")
+
+    if not parts:
+        return 0.0, ""
+
+    adj = max(-0.12, min(0.12, adj))
+    return adj, f"IPL calibration ({', '.join(parts)}): {adj:+.0%}"
+
+
+# ---------------------------------------------------------------------------
+# Pitch-type bowling-attack strengths.
+# "spin"  — how much the bowling team benefits from a spin-friendly surface.
+# "pace"  — how much the bowling team benefits from a pace/bounce surface.
+# Values are win-prob deltas applied when the pitch type matches.
+# Positive means strong attack on that surface type (bowling team advantage).
+# Source: qualitative assessment of 2026-season squad compositions.
+# ---------------------------------------------------------------------------
+_PITCH_BOWL_STRENGTH: dict[str, dict[str, float]] = {
+    # IPL
+    "kolkata knight riders":    {"spin": +0.04, "pace": +0.01},  # Varun/Narine
+    "chennai super kings":      {"spin": +0.03, "pace": +0.01},  # Jadeja/Ravindra
+    "rajasthan royals":         {"spin": +0.03, "pace": +0.01},  # Chahal/Zampa
+    "royal challengers bengaluru": {"spin": +0.02, "pace": +0.02},
+    "royal challengers bangalore": {"spin": +0.02, "pace": +0.02},
+    "delhi capitals":           {"spin": +0.02, "pace": +0.02},  # Kuldeep
+    "lucknow super giants":     {"spin": +0.01, "pace": +0.02},
+    "gujarat titans":           {"spin": +0.01, "pace": +0.02},
+    "mumbai indians":           {"spin": +0.00, "pace": +0.04},  # Bumrah/Hardik
+    "sunrisers hyderabad":      {"spin": +0.00, "pace": +0.04},  # Cummins/Shaheen
+    "punjab kings":             {"spin": +0.00, "pace": +0.03},  # Arshdeep
+    # PSL
+    "islamabad united":         {"spin": +0.04, "pace": +0.01},  # Shadab/spin-heavy
+    "lahore qalandars":         {"spin": +0.02, "pace": +0.03},
+    "karachi kings":            {"spin": +0.02, "pace": +0.02},
+    "peshawar zalmi":           {"spin": +0.01, "pace": +0.03},
+    "quetta gladiators":        {"spin": +0.01, "pace": +0.03},
+    "multan sultans":           {"spin": +0.03, "pace": +0.01},
+}
+
+_PITCH_TYPE_EFFECT = {
+    "Spin":     "spin",
+    "Bounce":   "pace",
+    "Variable": None,    # handled specially — shrinkage only
+    "Flat":     None,
+    "Swing":    None,
+}
+
+
+def get_pitch_type_adj(
+    batting_team: str,
+    bowling_team: str,
+    pitch_type: str,
+) -> tuple[float, str]:
+    """
+    Returns (prob_adj, note) based on venue pitch_type and team bowling compositions.
+    Negative adj = batting-first team less likely to win (bowling team has surface advantage).
+    Positive adj = batting-first team benefits (bowling team poor on this surface).
+
+    Variable pitches return (0.0, "variable") as a signal for extra shrinkage.
+    """
+    if not pitch_type or pitch_type in ("Flat", "Swing"):
+        return 0.0, ""
+
+    if pitch_type == "Variable":
+        return 0.0, "variable"   # caller applies extra shrinkage
+
+    attack_key = _PITCH_TYPE_EFFECT.get(pitch_type)
+    if not attack_key:
+        return 0.0, ""
+
+    bowl_key = (bowling_team or "").lower().strip()
+    bat_key  = (batting_team or "").lower().strip()
+
+    bowl_strength = 0.0
+    bat_strength  = 0.0
+    for team_kw, strengths in _PITCH_BOWL_STRENGTH.items():
+        if team_kw in bowl_key or bowl_key.startswith(team_kw[:8]):
+            bowl_strength = strengths.get(attack_key, 0.0)
+        if team_kw in bat_key or bat_key.startswith(team_kw[:8]):
+            bat_strength = strengths.get(attack_key, 0.0)
+
+    # Bowling-team surface strength reduces batting-first team's win prob.
+    # Batting-team strength on that surface (when chasing) has a smaller opposing effect.
+    adj = -(bowl_strength - bat_strength * 0.5)
+    adj = max(-0.06, min(0.06, adj))
+
+    if abs(adj) < 0.01:
+        return 0.0, ""
+
+    direction = "advantage" if adj < 0 else "disadvantage"
+    return adj, (
+        f"{pitch_type} pitch: {bowling_team} bowling {direction} "
+        f"({adj:+.0%} for batting-first team)"
+    )

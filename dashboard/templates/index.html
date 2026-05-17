@@ -1249,8 +1249,27 @@
         <span class="section-title">Adjustment Key</span>
       </div>
       <div class="model-status-card">
-        <div class="model-row"><span class="model-key">Overcast Blast/Hundred</span><span class="model-value val-error">−25 runs</span></div>
+        <div class="model-row" style="opacity:0.5;font-size:11px;padding:2px 0"><span class="model-key">── Venue / Conditions ──</span></div>
         <div class="model-row"><span class="model-key">Night dew HIGH</span><span class="model-value val-active">+8% chase</span></div>
+        <div class="model-row"><span class="model-key">Day game (no dew)</span><span class="model-value val-error">dew removed</span></div>
+        <div class="model-row"><span class="model-key">Dharamsala day game</span><span class="model-value val-error">bat-first edge</span></div>
+        <div class="model-row"><span class="model-key">Chepauk (spin, bat first)</span><span class="model-value val-error">45% chase</span></div>
+        <div class="model-row"><span class="model-key">Ekana (bowler-friendly)</span><span class="model-value val-error">153 avg</span></div>
+        <div class="model-row"><span class="model-key">Chinnaswamy (alt 920m)</span><span class="model-value val-active">215 avg</span></div>
+        <div class="model-row"><span class="model-key">Arun Jaitley (high-scoring)</span><span class="model-value val-active">205 avg</span></div>
+        <div class="model-row" style="opacity:0.5;font-size:11px;padding:2px 0"><span class="model-key">── Pitch Type ──</span></div>
+        <div class="model-row"><span class="model-key">Spin pitch: strong spin bowling</span><span class="model-value val-error">up to −4% bat</span></div>
+        <div class="model-row"><span class="model-key">Bounce pitch: pace bowling</span><span class="model-value val-error">up to −4% bat</span></div>
+        <div class="model-row"><span class="model-key">Variable pitch (pre-match)</span><span class="model-value val-error">+5% shrink→50%</span></div>
+        <div class="model-row" style="opacity:0.5;font-size:11px;padding:2px 0"><span class="model-key">── IPL 2026 Calibration ──</span></div>
+        <div class="model-row"><span class="model-key">MI (overrated)</span><span class="model-value val-error">−5%</span></div>
+        <div class="model-row"><span class="model-key">SRH (overrated)</span><span class="model-value val-error">−4%</span></div>
+        <div class="model-row"><span class="model-key">LSG (underrated)</span><span class="model-value val-active">+4%</span></div>
+        <div class="model-row"><span class="model-key">KKR (underrated)</span><span class="model-value val-active">+4%</span></div>
+        <div class="model-row"><span class="model-key">PBKS (underrated)</span><span class="model-value val-active">+3%</span></div>
+        <div class="model-row"><span class="model-key">RCB (underrated)</span><span class="model-value val-active">+2%</span></div>
+        <div class="model-row" style="opacity:0.5;font-size:11px;padding:2px 0"><span class="model-key">── Player / Match ──</span></div>
+        <div class="model-row"><span class="model-key">Overcast Blast/Hundred</span><span class="model-value val-error">−25 runs</span></div>
         <div class="model-row"><span class="model-key">Debutant opener vs elite pace</span><span class="model-value val-error">−15 runs</span></div>
         <div class="model-row"><span class="model-key">Karachi worn pitch (15+ matches)</span><span class="model-value val-error">−20 runs</span></div>
         <div class="model-row"><span class="model-key">Wanderers altitude (1700m)</span><span class="model-value val-active">+10 runs</span></div>
@@ -2640,12 +2659,26 @@ function renderMatches(matches) {
       </div>`;
     }
 
+    const _fixRisk  = proj.fix_risk || {};
+    const _fixLevel = _fixRisk.level || null;
+    const _fixReason = _fixRisk.reason || '';
     return `
     <div class="match-card ${hasSig ? 'has-signal' : ''}" onclick="window.location.href='/match?title='+encodeURIComponent(_liveMatchStore[${i}].title||'')" style="margin-bottom:14px;cursor:pointer">
       <div class="match-header">
         <div class="match-title">${m.title || batTeam + ' vs ' + bowlTeam}</div>
         ${leagueTag(league)}
       </div>
+      ${_fixLevel === 'AVOID' ? `
+      <div style="margin:6px 0 4px;display:flex;align-items:center;gap:7px;padding:6px 10px;background:rgba(220,38,38,.12);border-radius:6px;border-left:3px solid #ef4444">
+        <span style="font-size:13px">🚨</span>
+        <span style="font-size:10px;font-weight:800;color:#ef4444;text-transform:uppercase;letter-spacing:.4px">AVOID · FIX RISK</span>
+        <span style="font-size:10px;color:var(--muted);margin-left:2px">${_fixReason}</span>
+      </div>` : _fixLevel === 'CAUTION' ? `
+      <div style="margin:6px 0 4px;display:flex;align-items:center;gap:7px;padding:6px 10px;background:rgba(245,158,11,.08);border-radius:6px;border-left:3px solid #f59e0b">
+        <span style="font-size:13px">⚠️</span>
+        <span style="font-size:10px;font-weight:800;color:#f59e0b;text-transform:uppercase;letter-spacing:.4px">CAUTION · FIX RISK</span>
+        <span style="font-size:10px;color:var(--muted);margin-left:2px">${_fixReason}</span>
+      </div>` : ''}
       <div class="score-row">
         <div class="live-score">${liveScore || '—'}</div>
         <div class="run-rate">RR: ${runRate.toFixed(2)}</div>

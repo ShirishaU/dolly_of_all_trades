@@ -29,10 +29,6 @@ _SSL_CTX = ssl.create_default_context()
 _SSL_CTX.check_hostname = False
 _SSL_CTX.verify_mode = ssl.CERT_NONE
 
-BETFAIR_APP_KEY  = os.environ.get("BETFAIR_APP_KEY", "")
-BETFAIR_USERNAME = os.environ.get("BETFAIR_USERNAME", "")
-BETFAIR_PASSWORD = os.environ.get("BETFAIR_PASSWORD", "")
-
 LOGIN_URL = "https://identitysso.betfair.com/api/login"
 API_URL   = "https://api.betfair.com/exchange/betting/json-rpc/v1"
 TIMEOUT   = 10
@@ -50,8 +46,19 @@ _MARKET_TTL = 120          # market catalogue cached 2 min (runners don't change
 _ODDS_TTL   = 3            # runner prices cached 3s — refreshes every ball in-play
 
 
+def _app_key() -> str:
+    return os.environ.get("BETFAIR_APP_KEY", "")
+
+def _username() -> str:
+    return os.environ.get("BETFAIR_USERNAME", "")
+
+def _password() -> str:
+    return os.environ.get("BETFAIR_PASSWORD", "")
+
+
 def is_configured() -> bool:
-    return bool(BETFAIR_APP_KEY and BETFAIR_USERNAME and BETFAIR_PASSWORD)
+    """Read env vars live each call so a server restart isn't required."""
+    return bool(_app_key() and _username() and _password())
 
 
 def _login() -> bool:
@@ -63,13 +70,13 @@ def _login() -> bool:
         return True
     try:
         payload = urllib.parse.urlencode({
-            "username": BETFAIR_USERNAME,
-            "password": BETFAIR_PASSWORD,
+            "username": _username(),
+            "password": _password(),
         }).encode()
         req = urllib.request.Request(
             LOGIN_URL, data=payload,
             headers={
-                "X-Application": BETFAIR_APP_KEY,
+                "X-Application": _app_key(),
                 "Accept": "application/json",
                 "Content-Type": "application/x-www-form-urlencoded",
             },
@@ -80,9 +87,13 @@ def _login() -> bool:
             _session_token = resp["token"]
             _token_ts = time.time()
             return True
-    except Exception:
-        pass
+        # Return the error message so callers can surface it
+        _login._last_error = resp.get("error", "UNKNOWN")
+    except Exception as e:
+        _login._last_error = str(e)
     return False
+
+_login._last_error = ""
 
 
 def _rpc(method: str, params: dict) -> Optional[list]:
@@ -97,7 +108,7 @@ def _rpc(method: str, params: dict) -> Optional[list]:
     req = urllib.request.Request(
         API_URL, data=body,
         headers={
-            "X-Application": BETFAIR_APP_KEY,
+            "X-Application": _app_key(),
             "X-Authentication": _session_token,
             "Content-Type": "application/json",
             "Accept": "application/json",
@@ -118,37 +129,98 @@ def _normalize(name: str) -> str:
     return name
 
 
+def _initials(name: str) -> str:
+    """Return uppercase initials of significant words: 'Royal Challengers Bengaluru' → 'RCB'."""
+    return "".join(w[0].upper() for w in name.split() if len(w) > 2)
+
+
 def _fuzzy_match(a: str, b: str) -> bool:
-    """True if two team/event names are likely the same match."""
+    """True if two team/event names are likely the same match.
+
+    Handles Betfair's abbreviated team names, e.g. 'RC Bengaluru' matching
+    'Royal Challengers Bengaluru', and 'v' vs 'vs' separators.
+    """
     a_n, b_n = _normalize(a), _normalize(b)
     if a_n == b_n:
         return True
-    # Check word overlap — 2+ significant words in common
+
+    # Word overlap (standard: 2+ significant words in common)
     a_words = {w for w in a_n.split() if len(w) > 3}
     b_words = {w for w in b_n.split() if len(w) > 3}
-    return len(a_words & b_words) >= 2
+    if len(a_words & b_words) >= 2:
+        return True
+
+    # Abbreviation check: a short token in b (2-3 chars, uppercase) matches
+    # initials of a multi-word chunk in a, or vice-versa.
+    # e.g. "RC" in "RC Bengaluru" matches "Royal Challengers" in our title.
+    def _abbrev_match(long_str: str, short_str: str) -> bool:
+        long_words = [w for w in long_str.split() if len(w) > 2]
+        short_tokens = short_str.upper().split()
+        for tok in short_tokens:
+            if len(tok) < 2 or len(tok) > 4:
+                continue
+            # Check if tok is initials of any consecutive group in long_words
+            for i in range(len(long_words)):
+                for j in range(i + 1, min(i + 5, len(long_words) + 1)):
+                    if _initials(" ".join(long_words[i:j])) == tok:
+                        return True
+        return False
+
+    if _abbrev_match(a_n, b_n) or _abbrev_match(b_n, a_n):
+        # Also require at least one city/place word in common to avoid false positives
+        a_all = {w for w in a_n.split() if len(w) > 4}
+        b_all = {w for w in b_n.split() if len(w) > 4}
+        if a_all & b_all:
+            return True
+
+    return False
+
+
+# Cache for the all-events fallback (refreshed every 2 min)
+_all_events_cache: tuple = (0.0, [])   # (timestamp, events)
+_ALL_EVENTS_TTL = 120
 
 
 def _find_cricket_event(match_title: str) -> Optional[str]:
-    """Find a Betfair event ID for a match title. Returns event_id or None."""
-    # Extract first team name for the text query
-    sep = " vs " if " vs " in match_title else " v "
-    team1 = match_title.split(sep)[0].strip()
+    """Find a Betfair event ID for a match title. Returns event_id or None.
 
-    result = _rpc("listEvents", {
-        "filter": {
-            "eventTypeIds": [CRICKET_EVENT_TYPE_ID],
-            "textQuery": team1,
-        }
-    })
-    if not result:
+    Strategy:
+      1. textQuery with team1 → fast, works when Betfair uses full name
+      2. textQuery with team2 → catches cases where team1 is abbreviated
+      3. Full event list (cached 2 min) → catches all abbreviation mismatches
+    """
+    global _all_events_cache
+    sep = " vs " if " vs " in match_title else " v "
+    parts = match_title.split(sep, 1)
+    team1 = parts[0].strip()
+    team2 = parts[1].strip() if len(parts) > 1 else ""
+
+    def _search(query: str) -> Optional[str]:
+        result = _rpc("listEvents", {
+            "filter": {
+                "eventTypeIds": [CRICKET_EVENT_TYPE_ID],
+                "textQuery":    query,
+            }
+        })
+        for item in (result or []):
+            event = item.get("event", {})
+            if _fuzzy_match(event.get("name", ""), match_title):
+                return event.get("id")
         return None
 
-    for item in result:
+    # Pass 1 & 2: targeted textQuery
+    event_id = _search(team1) or (team2 and _search(team2))
+    if event_id:
+        return event_id
+
+    # Pass 3: fallback — list all cricket events (2-min cache) and fuzzy scan
+    now = time.time()
+    if now - _all_events_cache[0] > _ALL_EVENTS_TTL:
+        all_evts = _rpc("listEvents", {"filter": {"eventTypeIds": [CRICKET_EVENT_TYPE_ID]}}) or []
+        _all_events_cache = (now, all_evts)
+    for item in _all_events_cache[1]:
         event = item.get("event", {})
-        event_name = event.get("name", "")
-        # Try to match both teams
-        if _fuzzy_match(event_name, match_title):
+        if _fuzzy_match(event.get("name", ""), match_title):
             return event.get("id")
 
     return None
