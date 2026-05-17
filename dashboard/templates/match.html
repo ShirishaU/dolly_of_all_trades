@@ -397,6 +397,10 @@
         </span>
       </div>
       <div id="lb-body"></div>
+      <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button onclick="checkBetfairStatus()" style="padding:4px 12px;font-size:10px;font-weight:700;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;letter-spacing:.3px">🔍 Check Betfair</button>
+        <div id="bf-diag-result" style="font-size:11px;color:var(--muted)"></div>
+      </div>
     </div>
 
     <!-- BETTING SIGNALS -->
@@ -2470,6 +2474,34 @@ function renderSummary(m) {
   }
 
   card.style.display = 'block';
+}
+
+async function checkBetfairStatus() {
+  const out = document.getElementById('bf-diag-result');
+  out.textContent = 'Checking…';
+  try {
+    const r = await fetch('/api/admin/betfair-status');
+    const d = await r.json();
+    if (!d.is_configured) {
+      out.style.color = '#f87171';
+      out.textContent = '❌ Not configured — BETFAIR_APP_KEY / USERNAME / PASSWORD env vars missing';
+      return;
+    }
+    if (d.login_success) {
+      out.style.color = '#10d9a0';
+      out.textContent = `✅ Login OK · key: ${d.app_key_prefix} · user: ${d.username}`;
+    } else {
+      out.style.color = '#f87171';
+      out.innerHTML = `❌ Login failed · <b>${d.login_error || 'unknown error'}</b>`
+        + (d.login_error === 'BETTING_RESTRICTED_LOCATION' ? ' — server IP is geo-blocked by Betfair' : '')
+        + (d.login_error === 'INVALID_USERNAME_OR_PASSWORD' ? ' — check credentials' : '')
+        + (d.login_error === 'ACCOUNT_NOW_LOCKED' ? ' — account locked, contact Betfair' : '')
+        + `<br><span style="color:var(--muted)">key set: ${d.app_key_set} · user set: ${d.username_set} · pass set: ${d.password_set}</span>`;
+    }
+  } catch(e) {
+    out.style.color = '#f87171';
+    out.textContent = '❌ Could not reach /api/admin/betfair-status — ' + e.message;
+  }
 }
 
 async function logManualResult(matchId, winner, btn) {
