@@ -290,28 +290,52 @@ def get_match_odds(match_title: str) -> Optional[dict]:
 
     markets = _get_markets(event_id)
 
-    # Prefer explicit marketType == MATCH_ODDS (available via MARKET_DESCRIPTION projection)
+    # Step 1: explicit marketType == MATCH_ODDS via MARKET_DESCRIPTION projection
     match_mkt = None
     for m in markets:
         if m.get("description", {}).get("marketType") == "MATCH_ODDS":
             match_mkt = m
             break
 
-    # Fallback: 2 non-generic runners (catches delayed keys where MARKET_DESCRIPTION is unavailable)
+    # Step 2: if MARKET_DESCRIPTION is blocked on the key, gather all 2-runner non-generic
+    # candidates and pick the most liquid one (Match Odds always has >> money than toss market)
     if not match_mkt:
         _generic = {"yes", "no", "tie", "total runs", "the draw", "tie/no result"}
+        candidates = []
         for m in markets:
             runners = m.get("runners", [])
             names   = [r.get("runnerName", "").lower() for r in runners]
             if len(names) == 2 and not any(n in _generic for n in names):
-                match_mkt = m
-                break
+                candidates.append(m)
+
+        if len(candidates) == 1:
+            match_mkt = candidates[0]
+        elif len(candidates) > 1:
+            # Bulk-fetch prices for all candidates, pick the market with most total back size
+            cand_ids = [c.get("marketId", "") for c in candidates]
+            bulk = _rpc("listMarketBook", {
+                "marketIds": cand_ids,
+                "priceProjection": {"priceData": ["EX_BEST_OFFERS"]},
+            }) or []
+            # Map marketId → total back size
+            liquidity: dict = {}
+            for book in bulk:
+                mid = book.get("marketId", "")
+                total = sum(
+                    p.get("size", 0)
+                    for r in book.get("runners", [])
+                    for p in r.get("ex", {}).get("availableToBack", [])
+                )
+                liquidity[mid] = total
+            # Pick candidate with highest liquidity
+            candidates.sort(key=lambda c: liquidity.get(c.get("marketId", ""), 0), reverse=True)
+            match_mkt = candidates[0]
 
     if not match_mkt:
         return None
 
-    market_id   = match_mkt.get("marketId", "")
-    market_name = match_mkt.get("event", {}).get("name", "Match Odds")
+    market_id    = match_mkt.get("marketId", "")
+    market_name  = match_mkt.get("event", {}).get("name", "Match Odds")
     runners_desc = match_mkt.get("runners", [])
 
     runner_prices = _get_runner_prices(market_id)
