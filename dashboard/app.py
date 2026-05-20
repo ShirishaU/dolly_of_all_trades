@@ -467,7 +467,12 @@ def api_refresh_match(match_id):
             if match_id in str(key):
                 del _score_cache[key]
         _fetch_all_matches_cache.clear()
-        return jsonify({"ok": True, "busted": match_id})
+        # Also clear the conviction so it recomputes with post-toss data
+        conviction_cleared = match_id in _model_convictions
+        if conviction_cleared:
+            del _model_convictions[match_id]
+            _save_convictions()
+        return jsonify({"ok": True, "busted": match_id, "conviction_cleared": conviction_cleared})
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
 
@@ -673,10 +678,16 @@ def api_accuracy():
 @login_required
 def api_match_data():
     from flask import request as req
-    title = req.args.get("title", "").strip()
+    title = req.args.get("title", "").strip().lower()
     matches = _fetch_all_matches()
+    # Try exact match first, then partial match so minor title differences don't break lookup
     for m in matches:
-        if (m.get("title") or m.get("matchDesc") or m.get("name") or "") == title:
+        t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
+        if t == title:
+            return jsonify(m)
+    for m in matches:
+        t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
+        if title in t or t in title:
             return jsonify(m)
     return jsonify({"error": "not found"}), 404
 
