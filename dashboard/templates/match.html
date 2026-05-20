@@ -590,6 +590,8 @@ async function loadMatch() {
     const r = await _fetchWithTimeout('/api/match-data?title=' + encodeURIComponent(_matchTitle));
     if (!r.ok) { showError('Match not found'); return; }
     const m = await r.json();
+    // Store matchId so forceRefresh can use it even when re-fetch fails (e.g. rain delay)
+    _lastMid = m.id || m.matchId || _lastMid || '';
     document.getElementById('loading').style.display = 'none';
     document.getElementById('main').style.display    = 'grid';
     renderAll(m);
@@ -607,10 +609,17 @@ async function loadMatch() {
 
 async function forceRefresh() {
   try {
-    const r = await fetch('/api/match-data?title=' + encodeURIComponent(_matchTitle));
-    if (!r.ok) { loadMatch(); return; }
-    const m = await r.json();
-    const matchId = m.id || m.matchId || '';
+    // Use stored matchId directly — re-fetching match-data can fail during rain/delays
+    let matchId = _lastMid || '';
+    if (!matchId) {
+      // Fallback: try to get it from match-data API
+      const r = await fetch('/api/match-data?title=' + encodeURIComponent(_matchTitle));
+      if (r.ok) {
+        const m = await r.json();
+        matchId = m.id || m.matchId || '';
+        _lastMid = matchId;
+      }
+    }
     if (matchId) {
       await fetch(`/api/refresh-match/${matchId}`, { method: 'POST' });
     }
