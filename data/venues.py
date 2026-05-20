@@ -32,26 +32,25 @@ class Venue:
 IPL_VENUES = {
     "chinnaswamy": Venue(
         "chinnaswamy", "M. Chinnaswamy Stadium", "Bangalore", "India", "IPL",
-        avg_first_innings=215, avg_low=200, avg_high=230,
-        pitch_type="Flat", dew_factor="MEDIUM", swing_risk="NONE",
+        avg_first_innings=210, avg_low=200, avg_high=225,
+        pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
         altitude_m=920, chase_win_pct=0.62,
-        notes="Highest-scoring IPL venue. Batter's paradise — flat pitch, short square boundaries "
-              "(67-70m), fast outfield, 920m altitude (ball carries further). Teams post 220+ regularly. "
-              "Death economy 15+ runs/over norm. Spinners ineffective (no grip/turn). "
-              "Capacity 35,000 (reduced from 38,000 post-2025 stampede protocols). "
+        notes="Batter's paradise — most batting-dominant IPL venue. Flat red soil, short square "
+              "boundaries (~65m), 920m altitude (ball travels further). Teams post 220+ regularly. "
+              "Pacers with yorkers most effective; spinners ineffective (25% influence). "
+              "HIGH DEW aids chasers. Toss: bowl first. "
               "RCB home (5/7 games here, 2 at Raipur). RCB scored 250/3 vs CSK here in IPL 2026.",
     ),
     "feroz_shah_kotla": Venue(
         "feroz_shah_kotla", "Arun Jaitley Stadium", "Delhi", "India", "IPL",
-        avg_first_innings=205, avg_low=190, avg_high=220,
-        pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
-        chase_win_pct=0.60,
-        notes="HIGH-SCORING venue post-2023 renovation. Avg 195-220 — one of highest in IPL. "
-              "Square 66-68m, straight 75-77m. Good pace and bounce. "
-              "SRH scored 278/3 here in 2025 (ground record). "
-              "IPL 2024 scoring rate 11.2 runs/over — highest of any IPL ground. "
-              "Heavy dew — teams strongly prefer bowling first. 2026: 7/8 matches chased. "
-              "DC scored 264/2, PBKS chased 265/4 here — highest successful chase in IPL history.",
+        avg_first_innings=177, avg_low=162, avg_high=192,
+        pitch_type="Variable", dew_factor="MEDIUM", swing_risk="NONE",
+        chase_win_pct=0.55,
+        notes="IPL 2026: balanced pitch, avg 170-185. Low and slow red soil — pace gets movement "
+              "early (40% influence), spin increasingly dominant on used surface (55% influence). "
+              "Short leg-side boundary (~65m square) suits six-hitters. Straight 68m. "
+              "MODERATE dew — bowl first trend. 200+ is below par target here. "
+              "DC home (55,000 cap). Batting dominance: medium (60%).",
     ),
     "wankhede": Venue(
         "wankhede", "Wankhede Stadium", "Mumbai", "India", "IPL",
@@ -65,45 +64,44 @@ IPL_VENUES = {
     ),
     "eden_gardens": Venue(
         "eden_gardens", "Eden Gardens", "Kolkata", "India", "IPL",
-        avg_first_innings=190, avg_low=175, avg_high=205,
-        pitch_type="Spin", dew_factor="MEDIUM", swing_risk="LOW",
-        chase_win_pct=0.58,
-        notes="India's oldest stadium (1864), 66,000 cap. Evolved from spin-friendly to high-scoring. "
-              "Avg 180-200, 200+ possible. Short square boundaries (63-64m), straight 73m. "
-              "New ball swings in cooler conditions near river. Dew sets in evening — teams prefer chasing. "
-              "KKR record: 55W/42L in 99 IPL matches here. Still some spin assistance in middle overs.",
+        avg_first_innings=210, avg_low=195, avg_high=225,
+        pitch_type="Flat", dew_factor="MEDIUM", swing_risk="LOW",
+        chase_win_pct=0.62,
+        notes="IPL 2026: batting-friendly (evolved). Avg 200-220, KKR posted 247 vs GT — ground record. "
+              "Boundaries 66-68m square, 76-78m straight. Fast outfield. "
+              "Mystery spinners very effective (Narine). Medium pace influence (45%), spin medium-high (50%). "
+              "MODERATE dew — bowl first trend, chasing advantage in 2nd innings. "
+              "KKR record: 55W/42L in 99 IPL matches here.",
     ),
     "ekana": Venue(
         "ekana", "Bharat Ratna Shri Atal Bihari Vajpayee Ekana Stadium", "Lucknow", "India", "IPL",
-        avg_first_innings=153, avg_low=138, avg_high=168,
+        avg_first_innings=177, avg_low=162, avg_high=192,
         pitch_type="Variable", dew_factor="HIGH", swing_risk="NONE",
         chase_win_pct=0.55,
-        notes="MOST BOWLER-FRIENDLY venue in IPL 2026. IPL 2026 avg 153 — lowest of all venues. "
-              "Low, slow pitch — ball skids through low, hard to get under for sixes. "
-              "Shot-making difficult. LSG only team yet to score 200+ here in IPL 2026. "
-              "Spinners effective as match progresses (low bounce keeps ball down). "
-              "Heavy dew in evening — aids batting side 2nd innings. Teams prefer bowling first. "
-              "2025: chasing teams won 6/8 here.",
+        notes="IPL 2026: balanced pitch, avg 170-185. Surface has pace and bounce early, "
+              "settles into a true batting track. Spinners grip in later overs. "
+              "Short square boundaries (~66m). LSG home (50,000 cap). "
+              "HEAVY DEW in evening matches — strongly aids chasers. Teams prefer bowling first.",
     ),
     "sawai_mansingh": Venue(
         "sawai_mansingh", "Sawai Mansingh Stadium", "Jaipur", "India", "IPL",
-        avg_first_innings=183, avg_low=168, avg_high=198,
-        pitch_type="Spin", dew_factor="MEDIUM", swing_risk="NONE",
-        chase_win_pct=0.55,
-        notes="Small ground (~30,000 cap). Short square boundaries (65-67m). "
-              "Avg 175-195. Balanced — good batting surface that offers turn as match progresses. "
-              "Leg-spinners particularly effective. Pace gets early movement. "
-              "Moderate dew (Rajasthan's dry climate limits it vs coastal venues). "
-              "Afternoon matches very hot (40°C+) — affects 2nd innings scoring rate. RR home fortress.",
+        avg_first_innings=172, avg_low=158, avg_high=188,
+        pitch_type="Variable", dew_factor="HIGH", swing_risk="NONE",
+        chase_win_pct=0.64,
+        notes="IPL 2026: balanced pitch, avg 165-180. One of the biggest outfields in IPL — "
+              "large boundaries (72m square, 75m straight). Sporting wicket: pacers seam early (45%), "
+              "spinners grip in middle overs (50%). 195+ needed to defend reliably. "
+              "HIGH DEW in 2nd innings — strong chase advantage (64% chase wins). Toss: bowl first. "
+              "RR home fortress. Batting dominance: medium (55%).",
     ),
     "narendra_modi": Venue(
         "narendra_modi", "Narendra Modi Stadium", "Ahmedabad", "India", "IPL",
         avg_first_innings=195, avg_low=180, avg_high=210,
         pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
         ground_size="LARGE",
-        chase_win_pct=0.50,
+        chase_win_pct=0.55,
         notes="World's largest cricket stadium (1,32,000 cap). IPL 2026 Final venue (May 31). "
-              "Blend of red+black soil — batting paradise that evolves as game progresses. Avg 195+. "
+              "Blend of red+black soil — batting paradise that evolves as game progresses. Avg 185-205. "
               "Large boundaries (sq 70-72m, str 78-82m) offset some batting advantage. "
               "HEAVY DEW — decisive factor. Temp drops from 35-40°C day to 24-26°C night. "
               "Teams strongly prefer bowling first. Rashid Khan very effective here for GT. "
@@ -111,75 +109,74 @@ IPL_VENUES = {
     ),
     "chepauk": Venue(
         "chepauk", "MA Chidambaram Stadium", "Chennai", "India", "IPL",
-        avg_first_innings=158, avg_low=143, avg_high=173,
+        avg_first_innings=157, avg_low=143, avg_high=168,
         pitch_type="Spin", dew_factor="LOW", swing_risk="NONE",
-        chase_win_pct=0.45,
-        notes="Most spin-friendly IPL venue. LOWEST-scoring aside from Ekana. Avg 150-165. "
+        chase_win_pct=0.40,
+        notes="Most spin-friendly IPL venue. Lowest-scoring venue alongside Barsapara. Avg 150-165. "
               "Black soil (clay) — significant grip and turn, especially 2nd innings. Slow outfield. "
-              "Boundaries large (sq 68-70m, str 75-77m). TOSS: teams prefer BATTING FIRST "
-              "(2nd innings harder when pitch turns). Minimal dew (Chennai dry heat). "
+              "Boundaries large (sq 68-70m, str 75-77m). TOSS: teams strongly prefer BATTING FIRST "
+              "(2nd innings turns sharply — 60% bat-first wins). Minimal dew (Chennai dry heat). "
               "Death economy ~10 runs/over — lowest any IPL ground. Only 11 sixes/match avg. "
               "Right-arm bowlers: 745 wkts here vs 277 left-arm. No team has reached 250 at Chepauk.",
     ),
     "mullanpur": Venue(
         "mullanpur", "Maharaja Yadavindra Singh International Cricket Stadium", "Mullanpur", "India", "IPL",
-        avg_first_innings=193, avg_low=178, avg_high=208,
+        avg_first_innings=185, avg_low=170, avg_high=198,
         pitch_type="Variable", dew_factor="HIGH", swing_risk="LOW",
-        chase_win_pct=0.75,
+        chase_win_pct=0.60,
         notes="PBKS primary home (New Chandigarh, 26,000 cap). Batting-friendly dual-soil pitch "
-              "(creates variation across square). Long boundaries (sq 72-75m, str 78-80m) but quick outfield. "
-              "Avg 185+. Pace gets early swing/seam. Spinners variable (dual soil — some turn, some straight). "
-              "HEAVY DEW — strongest dew effect in tournament. Toss critical. "
-              "Hosting Eliminator (May 27) and Q2 (May 29) playoffs. 2026: 75% chase wins.",
+              "(creates variation). Long boundaries but quick outfield. Avg 180-190. "
+              "Pace gets early swing/seam (45%). Spinners low-medium (30%). "
+              "HIGH DEW — significant in evening matches. Toss: bowl first. "
+              "Historical: 6 bat-first wins vs 5 chase wins, but dew gives chase edge in recent games. "
+              "Hosting Eliminator (May 27) and Q2 (May 29) playoffs.",
     ),
     "himachal": Venue(
         "himachal", "HPCA Stadium (Dharamsala)", "Dharamsala", "India", "IPL",
-        avg_first_innings=197, avg_low=182, avg_high=212,
-        pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
+        avg_first_innings=188, avg_low=173, avg_high=203,
+        pitch_type="Variable", dew_factor="LOW", swing_risk="LOW",
         altitude_m=1457, chase_win_pct=0.52,
         notes="PBKS secondary home. World's highest cricket stadium (1457m, Himalayas). "
-              "Avg 190-205 — both IPL 2026 matches crossed 200. Balanced, lively surface. "
-              "True pace, consistent bounce. High altitude: ball travels further, extra carry/bounce/swing. "
-              "Spinners gain grip as match progresses. Leg-spin effective in 2nd innings. "
+              "IPL 2026 avg 176-200 — balanced pace-assisting surface with good carry. "
+              "High altitude: ball travels further, extra bounce/swing. "
+              "Spinners grip as match progresses. Leg-spin effective in 2nd innings. "
               "Boundaries sq 68-70m, str 74-76m. Hosting Q1 playoff (May 26). "
-              "DAY GAME VENUE (3:30 PM IST = 10:00 GMT): no dew, traditional conditions. "
-              "Day games favour bat-first (5W/1L historically). 2026 chase wins were both NIGHT games. "
-              "TOSS: chasing preferred overall but day games reverse this — bat first in day games.",
+              "DAY GAME VENUE (3:30 PM IST): no dew, traditional conditions. "
+              "Day games favour bat-first. TOSS: bat first in day games, bowl first in night games.",
     ),
     "barsapara": Venue(
         "barsapara", "Barsapara Cricket Stadium", "Guwahati", "India", "IPL",
-        avg_first_innings=150, avg_low=135, avg_high=165,
+        avg_first_innings=175, avg_low=160, avg_high=188,
         pitch_type="Bounce", dew_factor="MEDIUM", swing_risk="NONE",
-        chase_win_pct=0.50,
-        notes="RR secondary home 2026 (hosts first 3 RR home fixtures, matches 3/13/16). "
-              "Low-scoring — IPL 2026 avg ~150. True pace and bounce, unpredictable surface "
-              "(still building IPL identity). Pace bowlers get early movement and carry. "
-              "Humid climate, moderate dew in evening games. No clear toss pattern yet. "
-              "Match 3: RR beat CSK by 8 wkts (CSK 127, RR 128/2). Match 13: RR beat MI by 27 runs.",
+        chase_win_pct=0.45,
+        notes="RR secondary home 2026. Pace and bounce venue — pacers dominant (65%), "
+              "spinners come into play in middle overs (40%). Big straight boundaries (~76m) "
+              "make clearing the ropes hard. Avg 170-180. Batters need time to settle. "
+              "MODERATE dew. Toss: bat first historically (55% bat-first wins). "
+              "Medium-low batting dominance (45%). Still building IPL identity.",
     ),
     "raipur": Venue(
         "raipur", "Shaheed Veer Narayan Singh International Stadium", "Raipur", "India", "IPL",
-        avg_first_innings=192, avg_low=177, avg_high=207,
-        pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
-        chase_win_pct=0.60,
+        avg_first_innings=195, avg_low=180, avg_high=210,
+        pitch_type="Flat", dew_factor="MEDIUM", swing_risk="NONE",
+        chase_win_pct=0.55,
         notes="RCB secondary home (2/7 home games — matches 54, 57). Large stadium (65,000 cap). "
-              "Batting-friendly, true bounce and even carry — stroke-makers thrive. "
-              "Avg 190-195+. Pace gets early bounce/swing but settles after 4-5 overs. "
-              "Heavy dew — major factor, strongly favours chasing in evening games. "
-              "RCB won both matches here in IPL 2026 (beat MI last ball Match 54, beat KKR Match 57).",
+              "Flat batting surface, true bounce and even carry. Avg 195+. "
+              "Pace gets early bounce/swing but surface settles after 4-5 overs. "
+              "MODERATE dew — inland Chhattisgarh climate, less severe than coastal venues. "
+              "RCB won both matches here in IPL 2026 (beat MI Match 54, beat KKR Match 57).",
     ),
     "rajiv_gandhi": Venue(
         "rajiv_gandhi", "Rajiv Gandhi International Stadium", "Hyderabad", "India", "IPL",
-        avg_first_innings=183, avg_low=168, avg_high=198,
-        pitch_type="Flat", dew_factor="MEDIUM", swing_risk="NONE",
-        chase_win_pct=0.33,
-        notes="SRH home (55,000 cap). Batting-friendly with pace assistance. Avg 175-195. "
-              "Black-cotton soil — good pace and bounce, fast outfield. "
-              "New ball gets movement but surface quickly becomes batter-friendly. "
-              "SRH scored 287/3 here in 2024 (IPL all-time record). "
-              "Dew significant in evening matches. Teams prefer bowling first. "
-              "2026: strong BAT-FIRST venue (67% bat-first wins — chase_win_pct only 33%). "
-              "SRH have made this a fortress when batting first.",
+        avg_first_innings=177, avg_low=162, avg_high=192,
+        pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
+        chase_win_pct=0.60,
+        notes="SRH home (55,000 cap). Pace-friendly with good bounce. IPL 2026 avg 170-185. "
+              "Black-cotton soil — pace and carry, surface becomes batter-friendly after 5 overs. "
+              "Fast outfield, boundaries sq 68-70m. "
+              "HEAVY DEW in evening matches — significant chasing advantage. "
+              "Teams prefer bowling first. Chase-friendly in 2026 season (60% chase wins). "
+              "SRH scored 287/3 here in 2024 (IPL all-time record) but surface harder in 2026.",
     ),
     "vizag": Venue(
         "vizag", "ACA-VDCA Stadium", "Visakhapatnam", "India", "IPL",

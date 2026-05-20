@@ -1,0 +1,25 @@
+{
+  "IPL": {
+    "eliminated": [
+      "Mumbai Indians",
+      "Lucknow Super Giants"
+    ],
+    "qualified": [
+      "Royal Challengers Bengaluru",
+      "Gujarat Titans",
+      "Sunrisers Hyderabad"
+    ],
+    "updated": "2026-05-20",
+    "_note": "E = eliminated (dead rubber, -10% motivation). Q = confirmed playoff spot. 4th spot still contested between RR/PBKS/CSK/DC/KKR. Update as positions are confirmed."
+  },
+  "PSL": {
+    "eliminated": [],
+    "qualified": [],
+    "updated": "2026-05-20"
+  },
+  "T20_BLAST": {
+    "eliminated": [],
+    "qualified": [],
+    "updated": "2026-05-20"
+  }
+}

@@ -2,13 +2,75 @@
 Projection Drift Tracker — Mechanism 3.
 Compares projection vs actual score per venue.
 Auto-corrects venue averages if consistently drifting > 8 runs.
+Also auto-calibrates from historical_matches.json at startup —
+no manual venue updates needed between seasons.
 """
+import json
 from datetime import datetime
+from pathlib import Path
 from typing import Dict, Optional
 
 from config import DRIFT_CORRECTION_THRESHOLD, DRIFT_CORRECTION_FACTOR
 from data.venues import VENUE_DATABASE, get_venue
 from learning.trade_logger import _get_conn, init_db
+
+_HIST_PATH = Path(__file__).parent.parent / "database" / "historical_matches.json"
+_MIN_SAMPLES = 3   # minimum matches needed to auto-calibrate a venue
+
+
+def calibrate_venues_from_history(min_samples: int = _MIN_SAMPLES) -> dict:
+    """
+    Read historical_matches.json and compute current-season average first
+    innings score per venue. Updates venue.adjusted_avg in-memory so the
+    projection engine always uses real season data without manual edits.
+    Only processes current year (2026) matches.
+    Returns a summary dict of what was updated.
+    """
+    from collections import defaultdict
+    import time
+
+    report = {}
+    try:
+        data    = json.loads(_HIST_PATH.read_text())
+        matches = data.get("matches", []) if isinstance(data, dict) else data
+    except Exception:
+        return report
+
+    current_year = str(datetime.utcnow().year)
+    venue_scores: dict = defaultdict(list)
+
+    for m in matches:
+        date = str(m.get("date", ""))
+        if current_year not in date:
+            continue
+        venue  = m.get("venue_key") or m.get("venue", "")
+        first  = m.get("first_innings")
+        if venue and first and int(first) > 50:
+            venue_scores[venue].append(int(first))
+
+    for venue_key, scores in venue_scores.items():
+        if len(scores) < min_samples:
+            report[venue_key] = {"status": "skip", "samples": len(scores)}
+            continue
+
+        season_avg = int(sum(scores) / len(scores))
+        venue_obj  = get_venue(venue_key)
+        if not venue_obj:
+            report[venue_key] = {"status": "unknown_venue", "samples": len(scores)}
+            continue
+
+        old_avg = venue_obj.effective_avg()
+        venue_obj.adjusted_avg = season_avg
+        report[venue_key] = {
+            "samples":    len(scores),
+            "season_avg": season_avg,
+            "base_avg":   venue_obj.avg_first_innings,
+            "old_eff":    old_avg,
+            "delta":      season_avg - venue_obj.avg_first_innings,
+            "status":     "updated",
+        }
+
+    return report
 
 
 def track_drift(limit_per_venue: int = 20) -> Dict[str, dict]:

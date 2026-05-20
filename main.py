@@ -12,7 +12,7 @@ from data.venues import VENUE_DATABASE
 from data.players import PLAYER_DATABASE
 from learning.trade_logger import init_db
 from learning.recalibrator import recalibrate, print_recalibration_report
-from learning.drift_tracker import load_venue_calibrations
+from learning.drift_tracker import load_venue_calibrations, calibrate_venues_from_history
 from learning.ml_projection import get_model_info
 from learning.daily_report import generate_daily_report
 
@@ -55,7 +55,8 @@ def show_learning_status():
 
 
 def main():
-    load_venue_calibrations()
+    calibrate_venues_from_history()   # auto-set venue avgs from 2026 match data
+    load_venue_calibrations()          # then apply any manual trade-log corrections on top
 
     print("\n" + "=" * 70)
     print("  BALLERS ANALYTICS — Global Cricket Prediction Model v2.0")

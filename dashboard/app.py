@@ -588,6 +588,55 @@ def api_clear_conviction(match_id):
     return jsonify({"cleared_conviction": cleared_conv, "cleared_lock": cleared_lock, "match_id": match_id})
 
 
+@app.route("/api/admin/standings", methods=["GET"])
+@login_required
+def api_get_standings():
+    """Return current standings (eliminated/qualified) for all leagues."""
+    return jsonify(_load_standings())
+
+
+@app.route("/api/admin/standings", methods=["POST"])
+@login_required
+def api_update_standings():
+    """
+    Update eliminated/qualified lists for a league.
+    Body: { "league": "IPL", "eliminated": [...], "qualified": [...] }
+    After updating, clears ALL convictions so they recompute with new dead rubber flags.
+    """
+    body = request.get_json(force=True, silent=True) or {}
+    league = (body.get("league") or "").upper()
+    if not league:
+        return jsonify({"error": "league required"}), 400
+
+    standings = _load_standings()
+    if league not in standings:
+        standings[league] = {}
+
+    if "eliminated" in body:
+        standings[league]["eliminated"] = body["eliminated"]
+    if "qualified" in body:
+        standings[league]["qualified"] = body["qualified"]
+    standings[league]["updated"] = datetime.utcnow().strftime("%Y-%m-%d")
+
+    _STANDINGS_DB.write_text(json.dumps(standings, indent=2))
+    # Force reload on next access
+    global _STANDINGS_MTIME
+    _STANDINGS_MTIME = 0.0
+
+    # Clear ALL convictions so they recompute with updated dead rubber flags
+    n_cleared = len(_model_convictions)
+    _model_convictions.clear()
+    _save_convictions()
+
+    return jsonify({
+        "ok": True,
+        "league": league,
+        "eliminated": standings[league].get("eliminated", []),
+        "qualified":  standings[league].get("qualified", []),
+        "convictions_cleared": n_cleared,
+    })
+
+
 @app.route("/api/accuracy")
 @login_required
 def api_accuracy():
@@ -1001,6 +1050,13 @@ def _save_convictions():
 
 _load_convictions()
 
+# Auto-calibrate venue averages from 2026 match history — no manual updates needed
+try:
+    from learning.drift_tracker import calibrate_venues_from_history as _cal_venues
+    _cal_venues()
+except Exception:
+    pass
+
 _OUTCOMES_FILE = Path(__file__).parent.parent / "database" / "outcomes.json"
 _cal_cache: dict = {"ts": 0.0, "slope": 1.465, "intercept": -0.179}
 _CAL_CACHE_TTL = 3600  # re-read outcomes.json once per hour
@@ -1037,6 +1093,67 @@ def _get_calibration() -> tuple[float, float]:
         pass
     _cal_cache["ts"] = time.time()
     return _cal_cache["slope"], _cal_cache["intercept"]
+
+
+_STANDINGS_DB = Path(__file__).parent.parent / "database" / "ipl_standings.json"
+_STANDINGS_CACHE: dict = {}
+_STANDINGS_MTIME: float = 0.0
+
+
+def _load_standings() -> dict:
+    """Load ipl_standings.json, re-reading if file changed on disk."""
+    global _STANDINGS_CACHE, _STANDINGS_MTIME
+    try:
+        mtime = _STANDINGS_DB.stat().st_mtime
+        if mtime != _STANDINGS_MTIME:
+            _STANDINGS_CACHE = json.loads(_STANDINGS_DB.read_text())
+            _STANDINGS_MTIME = mtime
+    except Exception:
+        pass
+    return _STANDINGS_CACHE
+
+
+def _get_dead_rubber_flags(league: str, team_a: str, team_b: str) -> dict:
+    """
+    Returns dead rubber flags for team_a and team_b by consulting ipl_standings.json.
+    A team is 'dead rubber batting' when it has nothing to play for and is the batting team.
+    Structure in standings file:
+      { "IPL": { "eliminated": ["Mumbai Indians", ...], "qualified": ["Kolkata Knight Riders", ...] } }
+    A team can be dead rubber if:
+      - It's already eliminated (and top-4 is not yet complete = others still can qualify)
+      - It's already qualified and all 4 spots are filled (league phase over)
+    """
+    standings = _load_standings()
+    league_data = standings.get(league, {})
+    if not league_data:
+        return {}
+
+    eliminated = [t.lower() for t in league_data.get("eliminated", [])]
+    qualified  = [t.lower() for t in league_data.get("qualified", [])]
+    # A team has "nothing to play for" if it's eliminated
+    # OR if all 4 playoff spots are filled (both could be dead rubber)
+    all_spots_filled = len(qualified) >= 4
+
+    def _is_dead(team: str) -> bool:
+        tl = team.lower()
+        # Use only long distinctive words (>=6 chars) to avoid "super"/"royal" cross-matches
+        words = [w for w in tl.split() if len(w) >= 6]
+        for entry in eliminated:
+            if tl in entry or entry in tl or any(w in entry for w in words):
+                return True
+        if all_spots_filled:
+            for entry in qualified:
+                if tl in entry or entry in tl or any(w in entry for w in words):
+                    return True
+        return False
+
+    a_dead = _is_dead(team_a)
+    b_dead = _is_dead(team_b)
+
+    return {
+        "team_a_dead": a_dead,
+        "team_b_dead": b_dead,
+    }
 
 
 def _compute_conviction(m: dict) -> Optional[dict]:
@@ -1131,6 +1248,21 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         except Exception:
             _pre_bss_b = "AVERAGE"
 
+        # ── Dead rubber detection ──────────────────────────────────────────
+        # Read database/ipl_standings.json to auto-flag eliminated/qualified teams.
+        # This ensures the motivation adjustment fires without manual input.
+        _dr_a_dead = _dr_b_dead = False  # whether each team has nothing to play for
+        _dr_a_bat = _dr_b_bat = False    # per-scenario flags passed to MatchData
+        try:
+            _dr_flags = _get_dead_rubber_flags(league, team_a, team_b)
+            _dr_a_dead = _dr_flags.get("team_a_dead", False)
+            _dr_b_dead = _dr_flags.get("team_b_dead", False)
+            # Scenario 1 (team_a bats): batting=a, bowling=b
+            _dr_a_bat  = _dr_a_dead  # team_a is dead rubber batting team
+            _dr_b_bat  = _dr_b_dead  # team_b is dead rubber bowling team
+        except Exception:
+            pass
+
         # Scenario 1: team_a bats first
         md_a = MatchData(
             league=league, venue_key=venue_key,
@@ -1143,6 +1275,8 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             powerplay_runs=0, powerplay_wickets=0,
             middle_runs=0, middle_wickets=0,
             innings_complete=False, match_id=match_id,
+            is_dead_rubber_batting=_dr_a_bat,   # team_a (batting) dead rubber?
+            is_dead_rubber_bowling=_dr_b_bat,    # team_b (bowling) dead rubber?
         )
         proj_a = calculate_projection(md_a)
 
@@ -1151,6 +1285,8 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             batting_team=team_b, bowling_team=team_a,
             batting_xi=_pre_bat_b, bowling_xi=_pre_bat_a,
             batting_team_bss=_pre_bss_b,
+            is_dead_rubber_batting=_dr_b_dead,   # team_b (now batting) dead rubber?
+            is_dead_rubber_bowling=_dr_a_dead,   # team_a (now bowling) dead rubber?
         )
         proj_b = calculate_projection(md_b)
 
@@ -1271,6 +1407,14 @@ def _compute_conviction(m: dict) -> Optional[dict]:
 
         for n in xi_notes[:2]:
             reasons.append(n)
+
+        # ── Dead rubber note ───────────────────────────────────────────────
+        if _dr_a_dead and not _dr_b_dead:
+            reasons.append(f"☠️ Dead rubber: {team_a} eliminated — motivation adj applied")
+        elif _dr_b_dead and not _dr_a_dead:
+            reasons.append(f"☠️ Dead rubber: {team_b} eliminated — motivation adj applied")
+        elif _dr_a_dead and _dr_b_dead:
+            reasons.append("☠️ Both teams dead rubber — no motivation adjustment")
 
         # ── H2H venue record ───────────────────────────────────────────────
         # Look up how often each team wins when batting first vs chasing
@@ -2808,6 +2952,7 @@ def jsonify(data):
     return R(json.dumps(data, default=str), mimetype="application/json")
 
 
+# ─────────────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     import os as _os
     port = int(_os.environ.get("PORT", 5050))   # Railway/Render/Heroku inject PORT

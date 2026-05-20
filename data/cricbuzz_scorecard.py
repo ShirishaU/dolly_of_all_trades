@@ -111,18 +111,90 @@ def get_playing_xi(match_id: str) -> dict:
 
 
 def _fuzzy_match(name: str) -> Optional[dict]:
-    """Match a player name against _PLAYER_STATS keys (surname match)."""
+    """
+    Match a player name against _PLAYER_STATS keys.
+    Priority order:
+      1. Exact key match (case-insensitive)
+      2. Full name substring match
+      3. Initial + surname: "RG Sharma" matches "Rohit Sharma"
+         — surname equal AND first character of query matches first char of initials block
+      4. First name match: handles "CV Varun" vs "Varun Chakaravarthy"
+         — query's first name matches key's last word (some keys are "Initials Firstname")
+      5. Unique surname match
+    Avoids collisions like "Rohit Sharma" → "Kartik Sharma".
+    """
     if not _PLAYER_STATS:
         return None
-    name_lo = name.lower()
-    # Exact match first
+
+    name_lo  = name.lower().strip()
+    parts    = name_lo.split()
+    if not parts:
+        return None
+
+    surname   = parts[-1]
+    firstname = parts[0]
+    first_ch  = firstname[0]   # first character only — NOT "in" check
+
+    # 1. Exact key match
     if name_lo in _PLAYER_STATS:
         return _PLAYER_STATS[name_lo]
-    # Surname match
-    surname = name_lo.split()[-1] if name_lo.split() else ""
+
+    # 2. Full name substring match
     for key, val in _PLAYER_STATS.items():
-        if surname and surname in key.lower():
+        key_lo = key.lower()
+        if name_lo in key_lo or key_lo in name_lo:
             return val
+
+    # 3. Initial + surname match
+    # Key format "XY Surname": key_parts[-1] == surname AND key_parts[0][0] == first_ch
+    # Key format "Firstname Surname": key_parts[-1] == surname AND key_parts[0][0] == first_ch
+    initial_surname_matches = []
+    for key, val in _PLAYER_STATS.items():
+        key_lo    = key.lower()
+        key_parts = key_lo.split()
+        if len(key_parts) < 2:
+            continue
+        key_surname   = key_parts[-1]
+        key_first_blk = key_parts[0]       # "rg" or "rohit"
+        if key_surname == surname and key_first_blk[0] == first_ch:
+            initial_surname_matches.append((key, val))
+
+    if len(initial_surname_matches) == 1:
+        return initial_surname_matches[0][1]
+    if len(initial_surname_matches) > 1:
+        # Priority 1: full first name match (e.g. "rohit" == "rohit" in "Rohit Sharma")
+        for key, val in initial_surname_matches:
+            if key.lower().startswith(firstname + " "):
+                return val
+        # Priority 2: initials-format key preferred when query first name doesn't match
+        # any key's full first name — initials keys have short first blocks (1-3 chars)
+        # while full-name keys have long first blocks (4+ chars)
+        initials_keys = [(k, v) for k, v in initial_surname_matches
+                         if len(k.split()[0]) <= 3]
+        fullname_keys = [(k, v) for k, v in initial_surname_matches
+                         if len(k.split()[0]) > 3]
+        # If the query first name doesn't match any full-name key's first name, prefer initials
+        fullname_first_match = [k for k, v in fullname_keys
+                                 if k.lower().split()[0] == firstname]
+        if not fullname_first_match and initials_keys:
+            return initials_keys[0][1]
+        # Otherwise return first full-name match or first overall
+        return (fullname_keys[0][1] if fullname_first_match
+                else initial_surname_matches[0][1])
+
+    # 4. First-name match: handles "CV Varun" where key's LAST word is the first name
+    # e.g. query "Varun Chakaravarthy" → firstname="varun" → matches key "CV Varun"
+    firstname_as_last = [(k, v) for k, v in _PLAYER_STATS.items()
+                         if k.lower().split()[-1] == firstname]
+    if len(firstname_as_last) == 1:
+        return firstname_as_last[0][1]
+
+    # 5. Unique surname match
+    surname_matches = [(k, v) for k, v in _PLAYER_STATS.items()
+                       if k.lower().endswith(surname)]
+    if len(surname_matches) == 1:
+        return surname_matches[0][1]
+
     return None
 
 

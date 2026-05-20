@@ -31,7 +31,7 @@ from models.projection_engine import calculate_projection
 from models.signal_generator import scan_all_signals
 from models.risk_engine import calculate_stake, get_league_multiplier
 from learning.trade_logger import init_db, log_trade
-from learning.drift_tracker import load_venue_calibrations
+from learning.drift_tracker import load_venue_calibrations, calibrate_venues_from_history
 from dashboard.state import update as state_update, push_match, push_signal
 from learning.backtester import record_match
 from live_hedger import process_hedge_for_match
@@ -211,6 +211,7 @@ def run():
     print(f"\n  Bankroll: ₹{BANKROLL:,.0f}  |  Poll interval: {POLL_INTERVAL}s")
 
     init_db()
+    calibrate_venues_from_history()
     load_venue_calibrations()
 
     seen_match_ids = set()
