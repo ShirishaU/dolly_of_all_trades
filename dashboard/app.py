@@ -2345,6 +2345,32 @@ def _attach_live_score(m: dict) -> dict:
             m["liveScore"] = f"Need {runs_needed} off {balls_left} balls (RRR {rrr:.1f})"
             m["isLive"] = True
 
+    # Synthesise liveScore from scorecard when the feed left it empty (T20 Blast / county gap).
+    # This ensures _is_live_match() and _classifyMatch() correctly identify the match as live,
+    # and the win probability bar displays a score string rather than blank.
+    if not m.get("liveScore") and m.get("matchStarted") and not m.get("matchEnded"):
+        _sc_syn = m.get("scorecard") or {}
+        # Try explicit score field first, then reconstruct from batter data
+        _syn_score = _sc_syn.get("score", 0)
+        _syn_wkts  = _sc_syn.get("wickets", 0)
+        _syn_over  = _sc_syn.get("over", 0.0)
+        if not (_syn_score > 0 or _syn_over > 0):
+            _sb1 = _sc_syn.get("batter1") or {}
+            _sb2 = _sc_syn.get("batter2") or {}
+            _sb1r = int(_sb1.get("runs", 0) or 0)
+            _sb2r = int(_sb2.get("runs", 0) or 0)
+            _sb1b = int(_sb1.get("balls", 0) or 0)
+            _sb2b = int(_sb2.get("balls", 0) or 0)
+            if _sb1r + _sb2r > 0:
+                _syn_score = _sb1r + _sb2r
+                _syn_wkts  = 0
+                _syn_over  = round((_sb1b + _sb2b) / 6, 1) if (_sb1b + _sb2b) > 0 else 0.0
+        if _syn_score > 0 or _syn_over > 0:
+            _rr_syn = float(_sc_syn.get("run_rate", 0) or 0)
+            _rr_str = f"  RR {_rr_syn:.1f}" if _rr_syn > 0 else ""
+            m["liveScore"] = f"{_syn_score}/{_syn_wkts} ({_syn_over} ov){_rr_str}"
+            m["isLive"] = True
+
     return m
 
 
@@ -2555,6 +2581,39 @@ def _attach_projection(m: dict) -> dict:
                 current_score   = int(_m.group(1))
                 current_wickets = int(_m.group(2))
                 current_over    = float(_m.group(3))
+
+        # Fallback: use scorecard dict when liveScore is empty.
+        # T20 Blast / county feed: Cricbuzz livescore API sometimes omits batTeamName so
+        # liveScore is never built, even though batter1/batter2/run_rate are populated.
+        # Reconstruct score/overs from what IS available so win probability is correct.
+        if current_score == 0 and current_over == 0.0:
+            _sc_fb = m.get("scorecard") or {}
+            # Primary: explicit score/over fields (set when liveScore was parseable)
+            if _sc_fb.get("score", 0) > 0 or _sc_fb.get("over", 0.0) > 0:
+                current_score   = int(_sc_fb.get("score",   0))
+                current_wickets = int(_sc_fb.get("wickets", 0))
+                current_over    = float(_sc_fb.get("over",  0.0))
+            else:
+                # Secondary: reconstruct from batter1+batter2 (both still at crease).
+                # Balls faced by both = total deliveries → overs = balls / 6.
+                # Score = runs (ignores extras ~3-5 runs, acceptable for win prob).
+                _b1 = _sc_fb.get("batter1") or {}
+                _b2 = _sc_fb.get("batter2") or {}
+                _b1r = int(_b1.get("runs",  0) or 0)
+                _b2r = int(_b2.get("runs",  0) or 0)
+                _b1b = int(_b1.get("balls", 0) or 0)
+                _b2b = int(_b2.get("balls", 0) or 0)
+                _rr  = float(_sc_fb.get("run_rate", 0) or 0)
+                if _b1r + _b2r > 0:
+                    current_score   = _b1r + _b2r
+                    current_wickets = 0   # both batters active → no wickets lost yet
+                    # Use balls-faced for overs (most accurate); fall back to score/RR
+                    _tot_balls = _b1b + _b2b
+                    current_over = (
+                        round(_tot_balls / 6, 1) if _tot_balls > 0
+                        else round(current_score / _rr, 1) if _rr > 0
+                        else 0.0
+                    )
 
         # Auto-fetch playing XI from Cricbuzz — fills BSS, player lists
         batting_xi_players: list = []

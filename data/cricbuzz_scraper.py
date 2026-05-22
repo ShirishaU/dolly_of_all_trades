@@ -477,8 +477,14 @@ def get_miniscore(match_id: str) -> dict:
             overs   = latest_inn.get("overs", overs)
 
         ov_str = f"{overs:.1f}" if overs else "0.0"
-        if bat_team_name:
-            result["liveScore"] = f"{bat_team_name}: {score}/{wickets} ({ov_str} ov)"
+        # Also try to get team name from batTeam directly (county/Blast API omits batTeamName
+        # from inningsScoreList, leaving bat_team_name empty and liveScore blank).
+        if not bat_team_name:
+            bat_team_name = (bat.get("teamName", "") or bat.get("teamShortName", "")
+                             or bat.get("batTeamName", ""))
+        if score > 0 or overs > 0:
+            _prefix = f"{bat_team_name}: " if bat_team_name else ""
+            result["liveScore"] = f"{_prefix}{score}/{wickets} ({ov_str} ov)"
 
         result["runRate"] = str(rr)
         result["update"]  = ms.get("status", "") or msd.get("customStatus", "")
