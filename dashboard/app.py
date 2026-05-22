@@ -1896,6 +1896,8 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             "matchFormat":     "T20",
             "matchStarted":    match_started,
             "matchEnded":      match_ended,
+            "ms":              ("live" if match_started and not match_ended
+                                else "result" if match_ended else "preview"),
             "dateTimeGMT":     start_iso,
             "liveScore":       live_score,
             "tossWinner":      toss_winner,
