@@ -1840,7 +1840,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                 if start.tzinfo is None:
                     start = start.replace(tzinfo=_dt.timezone.utc)
                 secs = (start - now_utc).total_seconds()
-                if -300 <= secs <= 7200:   # -5 min to +2 h of start
+                if -14400 <= secs <= 7200:   # -4 h (in-play) to +2 h (pre-match) of start
                     needs_mini.add(mid)
             except Exception:
                 needs_mini.add(mid)   # parse error → check anyway
