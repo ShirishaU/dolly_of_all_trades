@@ -342,7 +342,7 @@ TEAM_BOWLING_STRENGTH: Dict[str, int] = {
     "essex":                        -7,  # Mohammad Amir + Shardul Thakur
     "lancashire":                   -6,  # Saqib Mahmood + depth pace
     "lancashire lightning":         -6,
-    "surrey":                       -5,  # Adam Zampa + Rahul Chahar — spin duo
+    "surrey":                       -4,  # Sean Abbott (overseas pace) + Reece Topley + Sam/Tom Curran — solid but not elite
     "hampshire":                    -4,  # Washington Sundar all-round
     "hampshire hawks":              -4,
     "leicestershire":               -3,  # Rehan Ahmed
@@ -393,7 +393,7 @@ TEAM_BOWLING_WIN_ADJ: Dict[str, float] = {
     "essex":                       -0.04,  # Amir + Thakur
     "lancashire":                  -0.03,
     "lancashire lightning":        -0.03,
-    "surrey":                      -0.03,  # Zampa + Chahar
+    "surrey":                      -0.02,  # Abbott + Topley — solid pace, not elite duo
     "hampshire":                   -0.02,
     "hampshire hawks":             -0.02,
     "leicestershire":              -0.02,
