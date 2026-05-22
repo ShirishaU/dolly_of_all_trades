@@ -213,6 +213,118 @@ def api_backtest_saved():
     return jsonify({"summary": {}, "results": []})
 
 
+@app.route("/api/history")
+@login_required
+def api_history():
+    """
+    Return completed matches for a given date.
+    Query param: date=YYYY-MM-DD  (defaults to today UTC)
+    Sources: database/historical_matches.json + database/backtest.json (for projections).
+    """
+    date_str = request.args.get("date", datetime.utcnow().strftime("%Y-%m-%d"))
+
+    # ── Load historical matches ───────────────────────────────────────────
+    hist_path = Path(__file__).parent.parent / "database" / "historical_matches.json"
+    bt_path   = Path(__file__).parent.parent / "database" / "backtest.json"
+
+    all_hist = []
+    if hist_path.exists():
+        try:
+            all_hist = json.loads(hist_path.read_text()).get("matches", [])
+        except Exception:
+            pass
+
+    bt_by_id: dict = {}
+    if bt_path.exists():
+        try:
+            for r in json.loads(bt_path.read_text()).get("results", []):
+                bt_by_id[str(r.get("match_id", ""))] = r
+        except Exception:
+            pass
+
+    # ── Filter by date ────────────────────────────────────────────────────
+    day = [m for m in all_hist if m.get("date", "") == date_str]
+
+    result = []
+    for m in day:
+        mid     = str(m.get("match_id", ""))
+        batting = m.get("batting_team", "?")
+        bowling = m.get("bowling_team", "?")
+        fi      = m.get("first_innings",  0) or 0
+        si      = m.get("second_innings", 0) or 0
+        wkts    = m.get("wickets", 0) or 0
+        league  = m.get("league", "UNKNOWN")
+        venue   = m.get("venue_key", "unknown")
+        series  = m.get("event_name", league)
+
+        # Derive result text
+        if si > fi:
+            result_text = f"{bowling} won by {10 - wkts} wickets"
+        elif fi > si:
+            result_text = f"{batting} won by {fi - si} runs"
+        elif fi == si:
+            result_text = "Super Over / Tied"
+        else:
+            result_text = "No result"
+
+        live_score = f"{batting}: {fi} (20 ov)  |  {bowling}: {si}/{wkts} (20 ov)"
+        title      = f"{batting} vs {bowling}"
+
+        # Phase breakdown
+        pp_runs  = m.get("pp_runs", 0) or 0
+        pp_wkts  = m.get("pp_wickets", 0) or 0
+        mid_runs = m.get("middle_runs", 0) or 0
+        dth_runs = m.get("death_runs", 0) or 0
+
+        # Backtest projection data (if available)
+        bt = bt_by_id.get(mid, {})
+        proj = None
+        if bt:
+            proj = {
+                "low":          bt.get("proj_low",  0),
+                "mid":          bt.get("proj_mid",  0),
+                "high":         bt.get("proj_high", 0),
+                "actual":       fi,
+                "in_range":     bt.get("in_range",  False),
+                "abs_error":    bt.get("abs_error",  0),
+                "fix_risk":     {},
+                "confidence":   0,
+                "win_prob":     0,
+                "toss_known":   False,
+                "is_second_innings": False,
+            }
+
+        entry = {
+            "matchId":         mid,
+            "id":              mid,
+            "title":           title,
+            "name":            title,
+            "seriesName":      series,
+            "league_detected": league,
+            "venue_detected":  venue,
+            "matchType":       "T20",
+            "matchStarted":    True,
+            "matchEnded":      True,
+            "dateTimeGMT":     date_str + "T14:00:00Z",
+            "liveScore":       live_score,
+            "update_text":     result_text,
+            "scorecard": {
+                "update":     result_text,
+                "live_score": live_score,
+                "pp_runs":    pp_runs,
+                "pp_wickets": pp_wkts,
+            },
+            "phase_stats": {
+                "pp_runs":   pp_runs,  "pp_wkts":  pp_wkts,
+                "mid_runs":  mid_runs, "dth_runs": dth_runs,
+            },
+            "projection": proj,
+        }
+        result.append(entry)
+
+    return jsonify({"date": date_str, "matches": result})
+
+
 # ── SSE stream — pushes full state every 2 seconds ────────────────────────
 
 @app.route("/match")

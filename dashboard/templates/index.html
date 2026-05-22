@@ -398,6 +398,17 @@
   .match-group.completed-group .am-row { opacity: 0.55; }
   .match-group.completed-group .am-row:hover { opacity: 1; }
 
+  /* Completed date picker */
+  .hist-date-wrap { display:flex; align-items:center; gap:6px; margin-left:auto; }
+  .hist-date-input {
+    background: var(--card); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); font-size: 10px; padding: 3px 7px; cursor: pointer;
+    font-family: var(--num-font); outline: none;
+  }
+  .hist-date-input:focus { border-color: var(--accent); }
+  .hist-date-label { font-size: 9px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+  .hist-loading { font-size: 10px; color: var(--muted); font-style: italic; }
+
   /* ── MATCH DETAIL MODAL ── */
   .modal-overlay {
     display: none;
@@ -1065,6 +1076,13 @@
           <span class="mg-dot completed"></span>
           <span class="mg-title">Completed</span>
           <span class="mg-count completed" id="gc-completed">0</span>
+          <div class="hist-date-wrap" onclick="event.stopPropagation()">
+            <span class="hist-date-label">Date</span>
+            <input type="date" class="hist-date-input" id="hist-date-picker"
+              title="Browse completed matches by date"
+              onchange="loadHistoryDate(this.value)">
+            <span class="hist-loading" id="hist-loading" style="display:none">loading…</span>
+          </div>
           <span class="mg-chevron collapsed" id="gv-completed">▾</span>
         </div>
         <div class="match-group-body hidden" id="gb-completed"></div>
@@ -2849,6 +2867,8 @@ function renderAllMatches(matches) {
   });
 
   ['live', 'upcoming', 'completed'].forEach(g => {
+    // Don't overwrite completed group when user is browsing a history date
+    if (g === 'completed' && _histDateActive) return;
     const body = document.getElementById('gb-' + g);
     const count = document.getElementById('gc-' + g);
     count.textContent = groups[g].length;
@@ -3178,6 +3198,71 @@ function pollHedgeBooks() {
 }
 pollHedgeBooks();
 setInterval(pollHedgeBooks, 15000);
+
+// ── Historical date browser ───────────────────────────────────────────────
+let _histDateActive = null;   // null = showing live data, "YYYY-MM-DD" = history mode
+
+function loadHistoryDate(dateStr) {
+  if (!dateStr) {
+    // Cleared — revert to live data
+    _histDateActive = null;
+    renderAllMatches(_lastAllMatches);
+    return;
+  }
+
+  // Check if it's today (IST) — treat as live
+  const todayIST = new Date(new Date().toLocaleString('en-US', {timeZone:'Asia/Kolkata'}));
+  const todayStr = `${todayIST.getFullYear()}-${String(todayIST.getMonth()+1).padStart(2,'0')}-${String(todayIST.getDate()).padStart(2,'0')}`;
+  if (dateStr === todayStr) {
+    _histDateActive = null;
+    renderAllMatches(_lastAllMatches);
+    return;
+  }
+
+  _histDateActive = dateStr;
+  document.getElementById('hist-loading').style.display = '';
+
+  fetch(`/api/history?date=${dateStr}`)
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('hist-loading').style.display = 'none';
+      const matches = data.matches || [];
+
+      // Open the completed group if closed
+      const body  = document.getElementById('gb-completed');
+      const grpEl = document.getElementById('group-completed');
+      const chev  = document.getElementById('gv-completed');
+      grpEl.style.display = '';
+      body.classList.remove('hidden');
+      chev.classList.remove('collapsed');
+
+      // Show history count
+      document.getElementById('gc-completed').textContent = matches.length;
+
+      if (!matches.length) {
+        body.innerHTML = `<div style="padding:12px;text-align:center;color:var(--muted);font-size:11px">No matches found for ${dateStr}</div>`;
+        return;
+      }
+
+      // Add to _matchStore with offset so they don't collide with live indices
+      const offset = 10000;
+      matches.forEach((m, i) => { _matchStore[offset + i] = m; });
+      body.innerHTML = matches.map((m, i) => _buildMatchRow(m, offset + i)).join('');
+    })
+    .catch(() => {
+      document.getElementById('hist-loading').style.display = 'none';
+      document.getElementById('gb-completed').innerHTML =
+        `<div style="padding:12px;text-align:center;color:var(--red);font-size:11px">Failed to load history</div>`;
+    });
+}
+
+// Reset date picker when live data refreshes (only if not in history mode)
+function _maybeResetHistDate() {
+  if (_histDateActive) return;   // stay in history mode
+  const picker = document.getElementById('hist-date-picker');
+  if (picker && !picker.value) return;
+  // live data refreshed — completed group already re-rendered by renderAllMatches
+}
 
 // ── SSE connection ────────────────────────────────────────────────────────
 function connect() {
