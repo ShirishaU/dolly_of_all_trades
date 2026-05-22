@@ -1673,10 +1673,17 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
     Cricbuzz /api/home omits county T20 Blast matches.
     Pull them from the slug cache (populated from /cricket-match/live-scores)
     and build minimal match entries so they appear in Upcoming.
+
+    All per-match HTTP calls (get_match_start_time + get_miniscore) are
+    parallelised with ThreadPoolExecutor so 9 matches take ~3s not ~45s.
     """
     import re as _re2
+    import datetime as _dt
+    from concurrent.futures import ThreadPoolExecutor, as_completed
     from data.cricbuzz_scraper import get_match_start_time, get_miniscore
-    results = []
+
+    # ── Pass 1: collect blast candidates from slug cache ──────────────────
+    candidates = []   # (mid, slug, t1, t2, a1, a2)
     for mid, slug in list(slug_cache.items()):
         if mid in existing_ids:
             continue
@@ -1691,55 +1698,97 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
         a1, a2 = tm.group(1), tm.group(2)
         t1 = _BLAST_ABBR.get(a1, a1.upper())
         t2 = _BLAST_ABBR.get(a2, a2.upper())
+        candidates.append((mid, slug, t1, t2, a1, a2))
 
-        # Fetch start time — pass slug so HTML fallback works for county matches
-        start_iso = ""
-        try:
-            start_iso = get_match_start_time(mid, slug) or ""
-        except Exception:
-            pass
+    if not candidates:
+        return []
 
-        # Check if match is live/in-toss-window
+    # ── Pass 2: fetch all start times in parallel ─────────────────────────
+    start_times: dict = {}
+    with ThreadPoolExecutor(max_workers=min(len(candidates), 10)) as ex:
+        futs = {ex.submit(get_match_start_time, mid, slug): mid
+                for mid, slug, _, _, _, _ in candidates}
+        for fut in as_completed(futs):
+            mid = futs[fut]
+            try:
+                start_times[mid] = fut.result() or ""
+            except Exception:
+                start_times[mid] = ""
+
+    # ── Pass 3: decide which matches need a miniscore check ───────────────
+    # Only fetch for matches within 2 h of start (live / toss window).
+    # Purely future matches don't need it — saves most of the HTTP calls.
+    now_utc = _dt.datetime.now(_dt.timezone.utc)
+    needs_mini: set = set()
+    for mid, _, _, _, _, _ in candidates:
+        iso = start_times.get(mid, "")
+        if iso:
+            try:
+                start = _dt.datetime.fromisoformat(iso.replace("Z", "+00:00"))
+                if start.tzinfo is None:
+                    start = start.replace(tzinfo=_dt.timezone.utc)
+                secs = (start - now_utc).total_seconds()
+                if -300 <= secs <= 7200:   # -5 min to +2 h of start
+                    needs_mini.add(mid)
+            except Exception:
+                needs_mini.add(mid)   # parse error → check anyway
+        else:
+            needs_mini.add(mid)   # no start time known → might already be live
+
+    # ── Pass 4: fetch miniscores in parallel (only near-live matches) ─────
+    miniscores: dict = {}
+    if needs_mini:
+        with ThreadPoolExecutor(max_workers=min(len(needs_mini), 10)) as ex:
+            futs = {ex.submit(get_miniscore, mid): mid for mid in needs_mini}
+            for fut in as_completed(futs):
+                mid = futs[fut]
+                try:
+                    miniscores[mid] = fut.result()
+                except Exception:
+                    miniscores[mid] = None
+
+    # ── Pass 5: build match dicts ─────────────────────────────────────────
+    results = []
+    for mid, slug, t1, t2, a1, a2 in candidates:
+        start_iso     = start_times.get(mid, "")
+        score         = miniscores.get(mid)
         match_started = False
         match_ended   = False
         live_score    = ""
         toss_winner   = ""
         toss_choice   = ""
         batting_first = ""
-        try:
-            score = get_miniscore(mid)
-            if score:
-                ls = score.get("liveScore", "")
-                upd = score.get("update", "")
-                if ls or upd:
-                    match_started = True
-                    live_score    = ls
-                    toss_winner   = score.get("tossWinner", "")
-                    toss_choice   = score.get("tossChoice", "")
-                if any(w in upd.lower() for w in ("won by", "tied", "no result", "abandoned")):
-                    match_ended = True
-        except Exception:
-            pass
+
+        if score:
+            ls  = score.get("liveScore", "")
+            upd = score.get("update", "")
+            if ls or upd:
+                match_started = True
+                live_score    = ls
+                toss_winner   = score.get("tossWinner", "")
+                toss_choice   = score.get("tossChoice", "")
+            if any(w in upd.lower() for w in ("won by", "tied", "no result", "abandoned")):
+                match_ended = True
 
         m = {
-            "matchId":        mid,
-            "id":             mid,
-            "slug":           slug,
-            "title":          f"{t1} vs {t2}",
-            "name":           f"{t1} vs {t2}",
-            "team1":          {"teamName": t1, "teamSName": a1.upper()},
-            "team2":          {"teamName": t2, "teamSName": a2.upper()},
-            "seriesName":     "Vitality Blast 2026",
+            "matchId":         mid,
+            "id":              mid,
+            "slug":            slug,
+            "title":           f"{t1} vs {t2}",
+            "name":            f"{t1} vs {t2}",
+            "team1":           {"teamName": t1, "teamSName": a1.upper()},
+            "team2":           {"teamName": t2, "teamSName": a2.upper()},
+            "seriesName":      "Vitality Blast 2026",
             "league_detected": "T20_BLAST",
-            "matchType":      "T20",
-            "matchFormat":    "T20",
-            "matchStarted":   match_started,
-            "matchEnded":     match_ended,
-            "dateTimeGMT":    start_iso,
-            "liveScore":      live_score,
-            "tossWinner":     toss_winner,
-            "tossChoice":     toss_choice,
-            "battingFirst":   batting_first,
+            "matchType":       "T20",
+            "matchFormat":     "T20",
+            "matchStarted":    match_started,
+            "matchEnded":      match_ended,
+            "dateTimeGMT":     start_iso,
+            "liveScore":       live_score,
+            "tossWinner":      toss_winner,
+            "tossChoice":      toss_choice,
+            "battingFirst":    batting_first,
         }
         results.append(m)
     return results
@@ -1757,6 +1806,22 @@ def _fetch_all_matches() -> list:
 
         raw = get_home_matches()
         if raw:
+            # ── Pre-fetch comm states in parallel (win prob odds) ─────────
+            # get_comm_state has its own cache (15s live / 60s idle) so hits
+            # are instant — parallelism only matters on cold-cache cycles.
+            from concurrent.futures import ThreadPoolExecutor as _TPE, as_completed as _asc
+            _raw_ids = [str(m.get("matchId", "")) for m in raw if m.get("matchId")]
+            _comm_prefetch: dict = {}
+            if _raw_ids:
+                with _TPE(max_workers=min(len(_raw_ids), 8)) as _ex:
+                    _futs = {_ex.submit(get_comm_state, mid): mid for mid in _raw_ids}
+                    for _fut in _asc(_futs):
+                        _mid = _futs[_fut]
+                        try:
+                            _comm_prefetch[_mid] = _fut.result()
+                        except Exception:
+                            pass
+
             enriched = []
             for m in raw:
                 try:
@@ -1766,9 +1831,9 @@ def _fetch_all_matches() -> list:
                     if not m.get("slug"):
                         m["slug"] = _cb_slugs.get(match_id, "")
 
-                    # Comm API — only for winProbability.odds (state already in m)
+                    # Comm API — use pre-fetched result (parallel batch above)
                     try:
-                        comm = get_comm_state(match_id)
+                        comm = _comm_prefetch.get(match_id) or get_comm_state(match_id)
                         if comm.get("win_prob_odds"):
                             m["cricbuzz_odds"] = comm["win_prob_odds"]
                     except Exception:
