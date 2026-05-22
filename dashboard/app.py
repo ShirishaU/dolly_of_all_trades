@@ -2794,6 +2794,19 @@ def _attach_projection(m: dict) -> dict:
             elif prob_delta > 0.08:
                 comeback_note = f"{locked_team} ahead of original call — +{round(prob_delta*100)}% swing"
 
+        # ── Fix-risk assessment (MUST run before projection dict is built) ──
+        # assess_fix_risk is pattern-based/CPU-only — no HTTP calls.
+        # Previously this was placed AFTER m["projection"], so fix_risk was
+        # always {} on the first call (ordering bug).
+        if not m.get("_fix_risk"):
+            try:
+                from data.fix_patterns import assess_fix_risk
+                _dt_raw = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
+                _match_date = _dt_raw[:10] if _dt_raw else datetime.utcnow().strftime("%Y-%m-%d")
+                m["_fix_risk"] = assess_fix_risk(title, league, _match_date)
+            except Exception:
+                m["_fix_risk"] = {}
+
         m["projection"] = {
             "low":              proj.low,
             "mid":              proj.midpoint,
@@ -2835,7 +2848,7 @@ def _attach_projection(m: dict) -> dict:
             # ── User entry (set manually via /api/set-entry) ──────────────
             "entry_odds":       (lock or {}).get("entry_odds", 0),
             "entry_stake":      (lock or {}).get("entry_stake", 0),
-            # ── Fix risk (pattern-based, pre-match) ──────────────────────
+            # ── Fix risk — populated above before this dict is built ──────
             "fix_risk":         m.get("_fix_risk", {}),
         }
         # Structural pre-match conviction — computed once, never changes
@@ -2845,15 +2858,6 @@ def _attach_projection(m: dict) -> dict:
         m["venue_detected"]  = venue_key
         m["batting_team"]    = batting_team
         m["bowling_team"]    = bowling_team
-        # ── Fix-risk assessment (pattern-based, runs once per match) ────
-        if not m.get("_fix_risk"):
-            try:
-                from data.fix_patterns import assess_fix_risk
-                _dt_raw = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
-                _match_date = _dt_raw[:10] if _dt_raw else datetime.utcnow().strftime("%Y-%m-%d")
-                m["_fix_risk"] = assess_fix_risk(title, league, _match_date)
-            except Exception:
-                m["_fix_risk"] = {}
         # Try to fetch live Betfair market line (requires credentials)
         m["betfair_line"] = _fetch_betfair_line(title)
         # Exchange odds gating — odds_api is 500 req/month, use carefully:
