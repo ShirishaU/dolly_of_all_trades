@@ -1822,7 +1822,10 @@ def _fetch_all_matches() -> list:
                         except Exception:
                             pass
 
-            enriched = []
+            # ── Phase 1: sequential per-match state enrichment ────────────
+            # (comm state, miniscore, toss — all depend on match-specific state;
+            #  _attach_projection is NOT called here, collected for parallel Phase 2)
+            pre_proj = []
             for m in raw:
                 try:
                     match_id = m["matchId"]
@@ -1935,27 +1938,34 @@ def _fetch_all_matches() -> list:
                     if m.get("league_detected", "UNKNOWN") == "UNKNOWN":
                         continue
 
-                    m = _attach_projection(m)
-                    m["conviction"] = _compute_conviction(m)
-                    enriched.append(m)
+                    pre_proj.append(m)   # ready for projection
                 except Exception:
                     continue
 
             # ── Supplement: T20 Blast from slug cache ────────────────────
             # /api/home omits county cricket — pull Blast matches from the
             # slug cache (populated from /cricket-match/live-scores above).
-            existing_ids = {str(m.get("matchId") or m.get("id", "")) for m in enriched}
+            existing_ids = {str(m.get("matchId") or m.get("id", "")) for m in pre_proj}
             try:
                 blast_extras = _supplement_blast_from_slugs(existing_ids, _cb_slugs)
-                for m in blast_extras:
-                    try:
-                        m = _attach_projection(m)
-                        m["conviction"] = _compute_conviction(m)
-                        enriched.append(m)
-                    except Exception:
-                        enriched.append(m)
+                pre_proj.extend(blast_extras)
             except Exception:
                 pass
+
+            # ── Phase 2: parallel projection (get_playing_xi is the slow step) ─
+            # _attach_projection calls get_playing_xi (HTML scrape, ~3-5s each).
+            # Running 13 matches sequentially = ~50s; in parallel = ~5s.
+            def _do_proj(m: dict) -> dict:
+                try:
+                    m = _attach_projection(m)
+                    m["conviction"] = _compute_conviction(m)
+                except Exception:
+                    pass
+                return m
+
+            from concurrent.futures import ThreadPoolExecutor as _ProjTPE
+            with _ProjTPE(max_workers=min(len(pre_proj), 12)) as _px:
+                enriched = list(_px.map(_do_proj, pre_proj))
 
             if enriched:
                 _fetch_all_matches_cache[:] = enriched
