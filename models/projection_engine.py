@@ -615,7 +615,7 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     from config import ERA_ADJUSTMENT
     era_adj = ERA_ADJUSTMENT.get(match.league, ERA_ADJUSTMENT.get("UNKNOWN", 0))
     base = (venue_avg + bss_adj + team_score_adj + bowl_quality_adj + squad_bowl_score_adj + player_adj + weather_adj + wear_adj + momentum_score_adj + pitch_score_adj) * fmt_mult + era_adj
-    adjustments.append(f"Era adjustment ({match.league}): +{era_adj} runs")
+    adjustments.append(f"Era adjustment ({match.league}): {era_adj:+d} runs")
     half_w = PROJ_HALF_WIDTH.get(match.league, 25)
     # Widen further for known high-variance teams (erratic batting sides)
     bat_lower = (match.batting_team or "").lower()

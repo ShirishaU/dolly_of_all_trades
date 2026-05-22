@@ -6,17 +6,19 @@ from typing import Dict
 #    Applied per-league; update after every 20+ match backtest run.
 ERA_ADJUSTMENT: Dict[str, int] = {
     # Residual bias after full venue recalibration from 1284-match dataset (Apr 2026).
-    # Updated May 2026 from 500-match backtest: ERA += observed_bias per league.
+    # Updated May 2026 from 800-match backtest post-weather-fix: ERA += round(observed_bias).
+    # Prior values had weather-bug masking effect (live cloud-cover was suppressing projections
+    # during backtest, making leagues look calibrated when they weren't). Now corrected.
     # Formula: new_ERA = old_ERA + round(observed_bias). Rerun after every 100+ match backtest.
-    "IPL":          0,   # bias +0.1 — well-calibrated
-    "PSL":          0,   # was -2, bias +2.3 → corrected to 0
-    "T20_BLAST":    4,   # venue-level fixes (headingley/old_trafford/sophia_gardens) cover the bias
-    "THE_HUNDRED":  8,   # same venues used — venue fixes apply via 0.833 format multiplier
-    "CPL":         -4,   # bias -3.7 → Caribbean pitches over-predicted
-    "ILT20":        0,   # bias +0.4 — well-calibrated
-    "SA20":         0,   # bias -0.9 — near zero, leave unchanged
-    "BBL":         -2,   # bias +0.3 with ERA=-2 → effectively near zero, keep
-    "MLC":          8,   # bias +7.8 → USA pitches significantly underestimated
+    "IPL":         13,   # bias +13.1 (was 0, but weather-bug was masking gap; IPL 2026 avg ~189)
+    "PSL":          2,   # bias +2.5 — small, bump to 2
+    "T20_BLAST":    5,   # bias +1.5 with ERA=4 → bump to 5
+    "THE_HUNDRED": -5,   # bias -12.8 with ERA=8 → 8-13=-5 (100-ball format scoring lower than modelled)
+    "CPL":         17,   # bias +21.4 with ERA=-4 → -4+21=17 (Caribbean scoring inflated)
+    "ILT20":       12,   # bias +12.0 with ERA=0 → UAE flat tracks underestimated
+    "SA20":         3,   # bias +2.7 — small, bump to 3
+    "BBL":          9,   # bias +10.5 with ERA=-2 → -2+11=9 (Aus scoring higher than historical)
+    "MLC":          5,   # bias -3.3 with ERA=8 → 8-3=5 (USA pitches corrected)
     "UNKNOWN":      0,
 }
 
@@ -163,6 +165,25 @@ VENUE_HOME_TEAM: Dict[str, str] = {
     "dubai_international":       "dubai capitals",
     "sharjah":                   "sharjah warriors",
     "zayed_abu_dhabi":           "abu dhabi knight riders",
+    # T20 Blast 2026 — county/franchise keyword that appears in Cricbuzz team names
+    "edgbaston":                 "warwickshire",   # Warwickshire / Birmingham Bears
+    "old_trafford":              "lancashire",
+    "headingley":                "yorkshire",
+    "kia_oval":                  "surrey",
+    "lords":                     "middlesex",
+    "trent_bridge":              "notts",            # matches both "Notts Outlaws" and "Nottinghamshire"
+    "taunton":                   "somerset",
+    "sophia_gardens":            "glamorgan",
+    "rose_bowl":                 "hampshire",
+    "hove":                      "sussex",
+    "chelmsford":                "essex",
+    "spitfire_ground":           "kent",
+    "worcester":                 "worcestershire",
+    "northampton":               "northamptonshire",
+    "riverside":                 "durham",
+    "grace_road":                "leicestershire",
+    "county_bristol":            "gloucestershire",
+    "county_derby":              "derbyshire",
 }
 
 # ── Per-team home advantage: bat-first vs chasing ─────────────────────────────
@@ -256,17 +277,17 @@ LEAGUE_PHASE_AVERAGES: Dict[str, Dict[str, int]] = {
 # Based on backtest in_range_pct: ±20 gives ~47% coverage across all leagues.
 # Widen slightly for high-variance leagues. Used as base before live narrowing.
 PROJ_HALF_WIDTH: Dict[str, int] = {
-    # Calibrated May 2026: target ~55% in_range_pct. Formula: widen when in_range_pct < 50%.
-    # IPL in_range was 44.9% at hw=30 → widen to 35. PSL was 45.2% at hw=24 → widen to 30.
-    "IPL":        35,  # MAE=29.6, in_range 44.9% → widened for high-variance era
-    "PSL":        30,  # MAE=29.9, in_range 45.2% → widened (Karachi extremes + new franchises)
-    "T20_BLAST":  22,  # MAE=26.3, in_range 47.0% — bias fix should improve, keep width
-    "THE_HUNDRED":20,
-    "CPL":        22,
-    "ILT20":      20,  # MAE=22.5, in_range 58.8% — well calibrated, no change
-    "SA20":       26,  # Newlands/Wanderers huge variance
-    "BBL":        24,  # Melbourne Renegades high variance
-    "MLC":        28,  # MAE=29.2, bias +7.8 fixed via ERA — also widen slightly for sparse data
+    # Calibrated May 2026 from 800-match post-weather-fix backtest.
+    # Target ~55% in_range_pct. ERA adjustments shift midpoint; half-width controls band coverage.
+    "IPL":        35,  # MAE=33.6, in_range 63.3% — wide bands needed; SRH/DC explosions (+112/+94)
+    "PSL":        30,  # MAE=30.6, in_range 57.1% — keep (Karachi extremes)
+    "T20_BLAST":  22,  # MAE=26.0, in_range 50.3% — ERA fix brings to ~52-53%
+    "THE_HUNDRED":22,  # MAE=25.0, in_range 50.0% — slight widen
+    "CPL":        30,  # MAE=32.5, in_range 40.9% → widen; Caribbean scores highly variable
+    "ILT20":      26,  # MAE=25.2, in_range 44.1% → widen; ERA fix + wider band targets 55%
+    "SA20":       26,  # MAE=29.4, in_range 54.0% — keep (Newlands/Wanderers variance)
+    "BBL":        24,  # MAE=27.4, in_range 57.1% — good after ERA fix
+    "MLC":        28,  # MAE=27.1, in_range 61.1% — ERA correction + keep width
     "UNKNOWN":    25,
 }
 
@@ -313,6 +334,36 @@ TEAM_BOWLING_STRENGTH: Dict[str, int] = {
     "quetta gladiators":            -4,
     "hyderabad kingsmen":           -2,  # new franchise, unproven
     "rawalpindiz":                  -3,
+    # T20 Blast 2026  (50% pre-match discount applied; bowl_quality_adj caps at ±8)
+    "sussex":                      -10,  # Jofra Archer — elite pace
+    "sussex sharks":               -10,  # alternate key
+    "northamptonshire":             -8,  # Yuzvendra Chahal — elite legspinner
+    "northamptonshire steelbacks":  -8,
+    "essex":                        -7,  # Mohammad Amir + Shardul Thakur
+    "lancashire":                   -6,  # Saqib Mahmood + depth pace
+    "lancashire lightning":         -6,
+    "surrey":                       -5,  # Adam Zampa + Rahul Chahar — spin duo
+    "hampshire":                    -4,  # Washington Sundar all-round
+    "hampshire hawks":              -4,
+    "leicestershire":               -3,  # Rehan Ahmed
+    "leicestershire foxes":         -3,
+    "nottinghamshire":              -3,  # Moises Henriques + domestic depth
+    "notts outlaws":                -3,
+    "glamorgan":                    -3,  # Imad Wasim
+    "yorkshire":                    -2,  # No elite overseas bowler
+    "warwickshire":                 -2,
+    "birmingham bears":             -2,
+    "warwickshire bears":           -2,
+    "derbyshire":                   -2,
+    "derbyshire falcons":           -2,
+    "durham":                       -2,  # Bas de Leede / Jimmy Neesham
+    "gloucestershire":              -2,  # Cameron Green all-round
+    "kent":                         -2,
+    "kent spitfires":               -2,
+    "middlesex":                    -2,
+    "somerset":                     -2,
+    "worcestershire":               -2,
+    "worcestershire rapids":        -2,
 }
 
 # Win probability adjustment from bowling attack quality.
@@ -334,6 +385,20 @@ TEAM_BOWLING_WIN_ADJ: Dict[str, float] = {
     "peshawar zalmi":              -0.03,
     "islamabad united":            -0.02,
     "multan sultans":              -0.02,
+    # T20 Blast 2026
+    "sussex":                      -0.06,  # Jofra Archer — match-winning impact
+    "sussex sharks":               -0.06,
+    "northamptonshire":            -0.05,  # Chahal — elite legspinner in English conditions
+    "northamptonshire steelbacks": -0.05,
+    "essex":                       -0.04,  # Amir + Thakur
+    "lancashire":                  -0.03,
+    "lancashire lightning":        -0.03,
+    "surrey":                      -0.03,  # Zampa + Chahar
+    "hampshire":                   -0.02,
+    "hampshire hawks":             -0.02,
+    "leicestershire":              -0.02,
+    "leicestershire foxes":        -0.02,
+    "glamorgan":                   -0.02,
 }
 
 # ── Stake sizing limits ───────────────────────────────────────────────────────

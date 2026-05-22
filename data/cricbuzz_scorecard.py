@@ -27,9 +27,8 @@ _TTL  = 120   # 2 min — playing XI doesn't change mid-match
 
 # Player stats loaded once
 _STATS_PATH  = Path(__file__).parent.parent / "database" / "player_stats_2026.json"
-_SQUADS_PATH = Path(__file__).parent.parent / "database" / "ipl_squads.json"
 _PLAYER_STATS: dict = {}
-_SQUADS: dict = {}   # team_name → [player_name, ...]
+_SQUADS: dict = {}   # normalised_team_name → [player_name, ...]
 
 def _load_player_stats():
     global _PLAYER_STATS
@@ -39,13 +38,25 @@ def _load_player_stats():
         _PLAYER_STATS = {}
 
 def _load_squads():
+    """Load squads for all leagues via the unified squad_loader."""
     global _SQUADS
     try:
-        raw = json.loads(_SQUADS_PATH.read_text())
-        sq  = raw.get("squads", raw) if isinstance(raw, dict) else {}
-        _SQUADS = {k.lower(): [p["name"] for p in v] for k, v in sq.items()}
+        from data.squad_loader import _ensure_loaded, _SQUADS as _sl_squads
+        _ensure_loaded()
+        merged: dict[str, list[str]] = {}
+        for league_squads in _sl_squads.values():
+            for team_key, players in league_squads.items():
+                merged[team_key] = players
+        _SQUADS = merged
     except Exception:
-        _SQUADS = {}
+        # Fallback: try the old IPL-only path
+        try:
+            path = Path(__file__).parent.parent / "database" / "ipl_squads.json"
+            raw = json.loads(path.read_text())
+            sq  = raw.get("squads", raw) if isinstance(raw, dict) else {}
+            _SQUADS = {k.lower(): [p["name"] for p in v] for k, v in sq.items()}
+        except Exception:
+            _SQUADS = {}
 
 _load_player_stats()
 _load_squads()

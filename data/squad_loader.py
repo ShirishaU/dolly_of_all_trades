@@ -1,0 +1,150 @@
+"""
+Unified squad loader for all supported leagues (2026 season).
+
+Provides:
+  get_squad(team, league)  → list of player name strings
+  get_key_players(team)    → list of overseas/star players with roles
+  squad_contains(team, player_name) → bool
+
+Data sources:
+  database/t20_blast_2026_squads.json  — 18 T20 Blast teams, player names + overseas stars
+  database/ipl_2026_squads.json        — 10 IPL teams, player names + roles + captain
+  database/ipl_squads.json             — IPL Cricbuzz API format (fallback)
+"""
+import json
+import logging
+from pathlib import Path
+from typing import Optional
+
+logger = logging.getLogger(__name__)
+
+_DB = Path(__file__).parent.parent / "database"
+
+# league_key → {normalised_team_name → [player_names]}
+_SQUADS: dict[str, dict[str, list[str]]] = {}
+# normalised_team_name → [{"name": str, "role": str, "country": str}]
+_KEY_PLAYERS: dict[str, list[dict]] = {}
+
+
+def _norm(s: str) -> str:
+    return s.lower().strip()
+
+
+def _load_t20_blast():
+    path = _DB / "t20_blast_2026_squads.json"
+    if not path.exists():
+        return
+    try:
+        raw = json.loads(path.read_text())
+        teams = raw.get("teams", {})
+        result: dict[str, list[str]] = {}
+        for team_name, data in teams.items():
+            result[_norm(team_name)] = data.get("squad", [])
+        _SQUADS["T20_BLAST"] = result
+
+        # Overseas/key players
+        for team_name, stars in raw.get("overseas_stars_by_team", {}).items():
+            _KEY_PLAYERS[_norm(team_name)] = stars
+    except Exception as e:
+        logger.warning(f"T20 Blast squad load failed: {e}")
+
+
+def _load_ipl():
+    # Prefer ipl_2026_squads.json (has roles)
+    for fname in ("ipl_2026_squads.json", "ipl_squads.json"):
+        path = _DB / fname
+        if not path.exists():
+            continue
+        try:
+            raw = json.loads(path.read_text())
+            teams = raw.get("teams", raw.get("squads", {}))
+            result: dict[str, list[str]] = {}
+            for team_name, data in teams.items():
+                if isinstance(data, list):
+                    # ipl_squads.json format: list of player dicts
+                    result[_norm(team_name)] = [p["name"] for p in data if isinstance(p, dict)]
+                elif isinstance(data, dict):
+                    # ipl_2026_squads.json format: {captain, coach, players}
+                    players = data.get("players", [])
+                    result[_norm(team_name)] = [p["name"] for p in players if isinstance(p, dict)]
+            if result:
+                _SQUADS["IPL"] = result
+                return
+        except Exception as e:
+            logger.warning(f"IPL squad load ({fname}) failed: {e}")
+
+
+def _ensure_loaded():
+    if not _SQUADS:
+        _load_t20_blast()
+        _load_ipl()
+
+
+def _fuzzy_find(team: str, league_squads: dict[str, list[str]]) -> Optional[list[str]]:
+    """Case-insensitive fuzzy lookup within a single league's squad dict."""
+    key = _norm(team)
+    if key in league_squads:
+        return league_squads[key]
+    # Substring match (both directions)
+    for stored_key, players in league_squads.items():
+        if key in stored_key or stored_key in key:
+            return players
+        # Word overlap — whole-word match only (e.g. "Bears" → "warwickshire bears")
+        # Use stored_words split to avoid substring false positives (e.g. "fire" ≠ "spitfires")
+        words = [w for w in key.split() if len(w) > 3]
+        stored_words = stored_key.split()
+        if words and any(w in stored_words for w in words):
+            return players
+    return None
+
+
+def get_squad(team: str, league: str = "") -> list[str]:
+    """
+    Return registered 2026 squad for a team.
+    Searches the specified league first, then all leagues.
+    Returns empty list if not found.
+    """
+    _ensure_loaded()
+    league_up = league.upper()
+
+    # Try specified league first
+    if league_up in _SQUADS:
+        result = _fuzzy_find(team, _SQUADS[league_up])
+        if result:
+            return result
+
+    # Fall back to any league
+    for lg, squads in _SQUADS.items():
+        result = _fuzzy_find(team, squads)
+        if result:
+            return result
+
+    return []
+
+
+def get_key_players(team: str) -> list[dict]:
+    """Return overseas/star players for a team with name, role, country."""
+    _ensure_loaded()
+    key = _norm(team)
+    if key in _KEY_PLAYERS:
+        return _KEY_PLAYERS[key]
+    # Fuzzy match
+    words = [w for w in key.split() if len(w) > 3]
+    for stored_key, players in _KEY_PLAYERS.items():
+        if key in stored_key or stored_key in key:
+            return players
+        if words and any(w in stored_key for w in words):
+            return players
+    return []
+
+
+def squad_contains(team: str, player_name: str, league: str = "") -> bool:
+    """Return True if the player is in the team's registered squad."""
+    squad = get_squad(team, league)
+    pl = player_name.lower()
+    return any(p.lower() == pl or pl in p.lower() or p.lower() in pl for p in squad)
+
+
+def all_leagues() -> list[str]:
+    _ensure_loaded()
+    return list(_SQUADS.keys())

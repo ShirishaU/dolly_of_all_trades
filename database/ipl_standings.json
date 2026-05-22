@@ -18,8 +18,43 @@
     "updated": "2026-05-20"
   },
   "T20_BLAST": {
-    "eliminated": [],
-    "qualified": [],
-    "updated": "2026-05-20"
+    "north": {
+      "teams": [
+        "Derbyshire Falcons",
+        "Durham",
+        "Lancashire Lightning",
+        "Leicestershire Foxes",
+        "Notts Outlaws",
+        "Yorkshire"
+      ],
+      "eliminated": [],
+      "qualified": []
+    },
+    "central": {
+      "teams": [
+        "Glamorgan",
+        "Gloucestershire",
+        "Northamptonshire Steelbacks",
+        "Somerset",
+        "Warwickshire Bears",
+        "Worcestershire Rapids"
+      ],
+      "eliminated": [],
+      "qualified": []
+    },
+    "south": {
+      "teams": [
+        "Essex",
+        "Hampshire Hawks",
+        "Kent Spitfires",
+        "Middlesex",
+        "Surrey",
+        "Sussex Sharks"
+      ],
+      "eliminated": [],
+      "qualified": []
+    },
+    "updated": "2026-05-21",
+    "_note": "T20 Blast: 3 groups of 6. Top 2 each group + 2 best 3rd-place = 8 QF spots. Update eliminated/qualified per group as positions are confirmed. Finals Day: 18 Jul, Edgbaston. Defending champions: Somerset."
   }
 }

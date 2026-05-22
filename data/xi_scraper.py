@@ -260,6 +260,19 @@ def get_playing_xi(
         except Exception:
             pass
 
+    # --- Fallback: local 2026 squad database ---
+    if not raw_bat:
+        try:
+            from data.squad_loader import get_squad
+            bat_sq  = get_squad(batting_team)
+            bowl_sq = get_squad(bowling_team)
+            if bat_sq or bowl_sq:
+                raw_bat  = bat_sq[:15]
+                raw_bowl = bowl_sq[:15]
+                source   = "local_squad_db"
+        except Exception:
+            pass
+
     # --- Match raw names → Player objects ---
     bat_players:  list[Player] = []
     bowl_players: list[Player] = []

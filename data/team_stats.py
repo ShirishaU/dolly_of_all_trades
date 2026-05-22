@@ -70,28 +70,28 @@ TEAM_STATS: dict[str, dict] = {
     "brisbane heat":                dict(avg=166.8, bat_w=0.562, chs_w=0.500, n_bat=16, n_chs=14),
     "chennai super kings":          dict(avg=181.5, bat_w=0.458, chs_w=0.389, n_bat=24, n_chs=18),
     "delhi capitals":               dict(avg=190.3, bat_w=0.500, chs_w=0.440, n_bat=16, n_chs=25),
-    "derbyshire":                   dict(avg=175.3, bat_w=0.412, chs_w=0.417, n_bat=17, n_chs=24),
+    "derbyshire":                   dict(avg=165.5, bat_w=0.355, chs_w=0.422, n_bat=62, n_chs=90),
     "desert vipers":                dict(avg=169.5, bat_w=0.308, chs_w=0.818, n_bat=13, n_chs=22),
     "dubai capitals":               dict(avg=161.6, bat_w=0.412, chs_w=0.684, n_bat=17, n_chs=19),
     "durban's super giants":        dict(avg=173.5, bat_w=0.579, chs_w=0.222, n_bat=19, n_chs=9),
     "durban super giants":          dict(avg=173.5, bat_w=0.579, chs_w=0.222, n_bat=19, n_chs=9),
-    "durham":                       dict(avg=163.7, bat_w=0.444, chs_w=0.571, n_bat=27, n_chs=14),
-    "essex":                        dict(avg=182.0, bat_w=0.353, chs_w=0.519, n_bat=17, n_chs=27),
-    "glamorgan":                    dict(avg=178.5, bat_w=0.571, chs_w=0.300, n_bat=21, n_chs=20),
-    "gloucestershire":              dict(avg=161.0, bat_w=0.333, chs_w=0.500, n_bat=21, n_chs=24),
+    "durham":                       dict(avg=162.3, bat_w=0.478, chs_w=0.371, n_bat=90, n_chs=62),
+    "essex":                        dict(avg=176.9, bat_w=0.418, chs_w=0.540, n_bat=67, n_chs=87),
+    "glamorgan":                    dict(avg=168.6, bat_w=0.493, chs_w=0.417, n_bat=73, n_chs=72),
+    "gloucestershire":              dict(avg=165.8, bat_w=0.493, chs_w=0.575, n_bat=71, n_chs=80),
     "gujarat titans":               dict(avg=194.6, bat_w=0.579, chs_w=0.480, n_bat=19, n_chs=25),
     "gulf giants":                  dict(avg=157.9, bat_w=0.263, chs_w=0.615, n_bat=19, n_chs=13),
     "guyana amazon warriors":       dict(avg=178.0, bat_w=0.636, chs_w=0.733, n_bat=22, n_chs=15),
-    "hampshire":                    dict(avg=168.7, bat_w=0.458, chs_w=0.600, n_bat=24, n_chs=20),
+    "hampshire":                    dict(avg=164.5, bat_w=0.538, chs_w=0.457, n_bat=93, n_chs=70),
     "hobart hurricanes":            dict(avg=157.9, bat_w=0.538, chs_w=0.737, n_bat=13, n_chs=19),
     "islamabad united":             dict(avg=175.8, bat_w=0.417, chs_w=0.682, n_bat=12, n_chs=22),
     "joburg super kings":           dict(avg=148.0, bat_w=0.273, chs_w=0.389, n_bat=11, n_chs=18),
     "karachi kings":                dict(avg=176.2, bat_w=0.333, chs_w=0.579, n_bat=12, n_chs=19),
-    "kent":                         dict(avg=177.5, bat_w=0.400, chs_w=0.476, n_bat=20, n_chs=21),
+    "kent":                         dict(avg=172.5, bat_w=0.558, chs_w=0.431, n_bat=86, n_chs=72),
     "kolkata knight riders":        dict(avg=191.4, bat_w=0.476, chs_w=0.556, n_bat=21, n_chs=18),
     "lahore qalandars":             dict(avg=173.4, bat_w=0.435, chs_w=0.500, n_bat=23, n_chs=8),
-    "lancashire":                   dict(avg=171.5, bat_w=0.571, chs_w=0.619, n_bat=21, n_chs=21),
-    "leicestershire":               dict(avg=164.7, bat_w=0.222, chs_w=0.500, n_bat=18, n_chs=22),
+    "lancashire":                   dict(avg=168.8, bat_w=0.632, chs_w=0.589, n_bat=87, n_chs=73),
+    "leicestershire":               dict(avg=158.8, bat_w=0.385, chs_w=0.449, n_bat=78, n_chs=69),
     "london spirit":                dict(avg=138.1, bat_w=0.400, chs_w=0.143, n_bat=15, n_chs=7),
     "los angeles knight riders":    dict(avg=174.1, bat_w=0.200, chs_w=0.273, n_bat=10, n_chs=11),
     "lucknow super giants":         dict(avg=184.5, bat_w=0.435, chs_w=0.500, n_bat=23, n_chs=18),
@@ -101,12 +101,13 @@ TEAM_STATS: dict[str, dict] = {
     "mi cape town":                 dict(avg=178.6, bat_w=0.688, chs_w=0.429, n_bat=16, n_chs=14),
     "mi emirates":                  dict(avg=173.8, bat_w=0.611, chs_w=0.556, n_bat=18, n_chs=18),
     "mi new york":                  dict(avg=168.0, bat_w=0.455, chs_w=0.529, n_bat=11, n_chs=17),
-    "middlesex":                    dict(avg=166.0, bat_w=0.267, chs_w=0.261, n_bat=15, n_chs=23),
+    "middlesex":                    dict(avg=163.4, bat_w=0.329, chs_w=0.284, n_bat=85, n_chs=67),
     "multan sultans":               dict(avg=185.2, bat_w=0.412, chs_w=0.533, n_bat=17, n_chs=15),
     "mumbai indians":               dict(avg=185.6, bat_w=0.550, chs_w=0.400, n_bat=20, n_chs=25),
-    "northamptonshire":             dict(avg=181.9, bat_w=0.615, chs_w=0.500, n_bat=26, n_chs=18),
+    "northamptonshire":             dict(avg=169.7, bat_w=0.457, chs_w=0.500, n_bat=70, n_chs=82),
     "northern superchargers":       dict(avg=151.7, bat_w=0.636, chs_w=0.417, n_bat=11, n_chs=12),
-    "nottinghamshire":              dict(avg=166.5, bat_w=0.467, chs_w=0.360, n_bat=15, n_chs=25),
+    "nottinghamshire":              dict(avg=171.9, bat_w=0.672, chs_w=0.554, n_bat=64, n_chs=92),
+    "notts outlaws":                dict(avg=171.9, bat_w=0.672, chs_w=0.554, n_bat=64, n_chs=92),
     "oval invincibles":             dict(avg=165.8, bat_w=0.846, chs_w=0.786, n_bat=13, n_chs=14),
     "paarl royals":                 dict(avg=164.2, bat_w=0.500, chs_w=0.545, n_bat=12, n_chs=22),
     "perth scorchers":              dict(avg=178.1, bat_w=0.526, chs_w=0.692, n_bat=19, n_chs=13),
@@ -120,14 +121,14 @@ TEAM_STATS: dict[str, dict] = {
     "san francisco unicorns":       dict(avg=182.7, bat_w=0.667, chs_w=0.500, n_bat=15, n_chs=10),
     "seattle orcas":                dict(avg=150.9, bat_w=0.091, chs_w=0.615, n_bat=11, n_chs=13),
     "sharjah warriorz":             dict(avg=147.3, bat_w=0.182, chs_w=0.636, n_bat=11, n_chs=11),
-    "somerset":                     dict(avg=187.9, bat_w=0.778, chs_w=0.774, n_bat=18, n_chs=31),
+    "somerset":                     dict(avg=176.2, bat_w=0.603, chs_w=0.579, n_bat=73, n_chs=95),
     "southern brave":               dict(avg=145.8, bat_w=0.417, chs_w=0.571, n_bat=12, n_chs=14),
     "st kitts and nevis patriots":  dict(avg=166.9, bat_w=0.188, chs_w=0.250, n_bat=16, n_chs=12),
     "st lucia kings":               dict(avg=171.9, bat_w=0.571, chs_w=0.588, n_bat=14, n_chs=17),
     "sunrisers eastern cape":       dict(avg=163.7, bat_w=0.619, chs_w=0.692, n_bat=21, n_chs=13),
     "sunrisers hyderabad":          dict(avg=200.8, bat_w=0.464, chs_w=0.533, n_bat=28, n_chs=15),
-    "surrey":                       dict(avg=184.1, bat_w=0.719, chs_w=0.643, n_bat=32, n_chs=14),
-    "sussex":                       dict(avg=179.5, bat_w=0.556, chs_w=0.412, n_bat=27, n_chs=17),
+    "surrey":                       dict(avg=173.8, bat_w=0.602, chs_w=0.614, n_bat=88, n_chs=70),
+    "sussex":                       dict(avg=175.2, bat_w=0.531, chs_w=0.506, n_bat=64, n_chs=85),
     "sydney sixers":                dict(avg=160.2, bat_w=0.571, chs_w=0.684, n_bat=14, n_chs=19),
     "sydney thunder":               dict(avg=166.6, bat_w=0.316, chs_w=0.364, n_bat=19, n_chs=11),
     "texas super kings":            dict(avg=172.2, bat_w=0.667, chs_w=0.375, n_bat=18, n_chs=8),
@@ -135,15 +136,17 @@ TEAM_STATS: dict[str, dict] = {
     "trinbago knight riders":       dict(avg=175.2, bat_w=0.611, chs_w=0.765, n_bat=18, n_chs=17),
     "washington freedom":           dict(avg=174.6, bat_w=0.700, chs_w=0.625, n_bat=10, n_chs=16),
     "welsh fire":                   dict(avg=129.9, bat_w=0.400, chs_w=0.385, n_bat=10, n_chs=13),
-    "worcestershire":               dict(avg=172.7, bat_w=0.522, chs_w=0.400, n_bat=23, n_chs=20),
-    "yorkshire":                    dict(avg=178.7, bat_w=0.556, chs_w=0.333, n_bat=18, n_chs=21),
+    "warwickshire":                 dict(avg=176.1, bat_w=0.649, chs_w=0.506, n_bat=77, n_chs=87),
+    "birmingham bears":             dict(avg=176.1, bat_w=0.649, chs_w=0.506, n_bat=77, n_chs=87),
+    "worcestershire":               dict(avg=168.2, bat_w=0.487, chs_w=0.450, n_bat=78, n_chs=80),
+    "yorkshire":                    dict(avg=177.8, bat_w=0.563, chs_w=0.367, n_bat=87, n_chs=60),
 }
 
 # League average first-innings scores (same 1,284-match dataset)
 LEAGUE_BATTING_AVG: dict[str, float] = {
     "IPL":         189.4,
     "PSL":         180.6,
-    "T20_BLAST":   175.5,
+    "T20_BLAST":   172.0,  # Cricsheet 2022-25: 1444 matches, mean first-innings 172
     "CPL":         171.1,
     "MLC":         171.1,
     "SA20":        167.5,
@@ -239,13 +242,21 @@ def _compute_season_stats(league: str, year: int) -> dict:
 
 
 def _fuzzy_lookup(table: dict, name: str) -> dict | None:
-    """Case-insensitive substring lookup for team name variants in a stats table."""
+    """Case-insensitive fuzzy lookup for team name variants in a stats table."""
     key = name.lower().strip()
     if key in table:
         return table[key]
+    # Pass 1: substring match — stored key contained in input or vice versa
+    # Handles "sussex" → "sussex sharks", "lancashire" → "lancashire lightning", etc.
     for k, v in table.items():
-        words = [w for w in k.split() if len(w) > 3]
-        if any(w in key for w in words):
+        if k in key or key in k:
+            return v
+    # Pass 2: first-meaningful-word match — avoids mascot-word false positives
+    # e.g. "falcons" in "antigua and barbuda falcons" MUST NOT match "derbyshire falcons"
+    key_words = set(key.split())
+    for k, v in table.items():
+        primary = next((w for w in k.split() if len(w) > 3), None)
+        if primary and primary in key_words:
             return v
     return None
 

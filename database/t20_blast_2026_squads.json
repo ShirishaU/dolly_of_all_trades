@@ -1,0 +1,1090 @@
+{
+  "league": "T20_BLAST",
+  "season": 2026,
+  "teams": {
+    "Derbyshire Falcons": {
+      "group": "North",
+      "squad": [
+        "Ben Aitchison",
+        "Martin Andersson",
+        "Amrit Basra",
+        "Yousaf Bin Naeem",
+        "Pat Brown",
+        "Harry Came",
+        "Zak Chappell",
+        "Anuj Dal",
+        "Aneurin Donald",
+        "AM Ghazanfar",
+        "Brooke Guest",
+        "Joe Hawkins",
+        "Rory Haydon",
+        "Fynn Hudson-Prentice",
+        "Caleb Jewell",
+        "David Lloyd",
+        "Wayne Madsen",
+        "Matthew Montgomery",
+        "Harry Moore",
+        "Jack Morley",
+        "Samit Patel",
+        "Nick Potts",
+        "Luis Reece",
+        "Alex Thomson",
+        "Blair Tickner",
+        "Mitch Wagstaff",
+        "Ross Whiteley"
+      ]
+    },
+    "Durham": {
+      "group": "North",
+      "squad": [
+        "Colin Ackermann",
+        "Kasey Aldridge",
+        "Will Alexander",
+        "Archie Bailey",
+        "Jake Ball",
+        "David Bedingham",
+        "Jack Blatherwick",
+        "Scott Borthwick",
+        "Brydon Carse",
+        "Graham Clark",
+        "Sam Conners",
+        "Paul Coughlin",
+        "Bas de Leede",
+        "Brendan Doggett",
+        "George Drissell",
+        "Zak Foulkes",
+        "Emilio Gay",
+        "Shafiqullah Ghafari",
+        "Daniel Hogg",
+        "Mitch Killeen",
+        "Alex Lees",
+        "Stanley McAlindon",
+        "Ben McKinney",
+        "James Minto",
+        "Jimmy Neesham",
+        "Callum Parkinson",
+        "Matthew Potts",
+        "Ben Raine",
+        "Will Rhodes",
+        "Luke Robinson",
+        "Ollie Robinson",
+        "Nathan Sowter",
+        "Ben Stokes",
+        "Neil Wagner",
+        "Mark Wood",
+        "Codi Yusuf"
+      ],
+      "overseas_stars": [
+        {
+          "name": "Bas de Leede",
+          "country": "Netherlands",
+          "role": "All-rounder",
+          "group": "North"
+        },
+        {
+          "name": "Jimmy Neesham",
+          "country": "New Zealand",
+          "role": "All-rounder",
+          "group": "North"
+        }
+      ]
+    },
+    "Lancashire Lightning": {
+      "group": "North",
+      "squad": [
+        "James Anderson",
+        "Tom Aspinwall",
+        "Tom Bailey",
+        "George Balderson",
+        "Charlie Barnard",
+        "George Bell",
+        "Jack Blatherwick",
+        "Josh Bohannon",
+        "Josh Boyden",
+        "Jos Buttler",
+        "Rocky Flintoff",
+        "Kesh Fonseka",
+        "Chris Green",
+        "Luke Hands",
+        "Marcus Harris",
+        "Tom Hartley",
+        "Matty Hurst",
+        "Keaton Jennings",
+        "Michael Jones",
+        "Liam Livingstone",
+        "Saqib Mahmood",
+        "Joe Moores",
+        "Anderson Phillip",
+        "Phil Salt",
+        "Arav Shetty",
+        "Harry Singh",
+        "Mitch Stanley",
+        "Ollie Sutton",
+        "Ashton Turner",
+        "John Turner",
+        "Luke Wells",
+        "Will Williams",
+        "Luke Wood"
+      ],
+      "overseas_stars": [
+        {
+          "name": "Ashton Turner",
+          "country": "Australia",
+          "role": "Batter",
+          "group": "North"
+        },
+        {
+          "name": "Liam Livingstone",
+          "country": "England",
+          "role": "All-rounder",
+          "group": "North"
+        },
+        {
+          "name": "Jos Buttler",
+          "country": "England",
+          "role": "WK-Batter",
+          "group": "North"
+        }
+      ]
+    },
+    "Leicestershire Foxes": {
+      "group": "North",
+      "squad": [
+        "Rehan Ahmed",
+        "Sol Budinger",
+        "Ben Cox",
+        "Stephen Eskinazi",
+        "Alex Green",
+        "Ben Green",
+        "Peter Handscomb",
+        "Lewis Hill",
+        "Ian Holland",
+        "Josh Hull",
+        "Louis Kimber",
+        "Ben Mike",
+        "Rishi Patel",
+        "Matt Salisbury",
+        "Tom Scriven",
+        "Shan Masood",
+        "Jonty Tattersall",
+        "Josh Thomas",
+        "Liam Trevaskis",
+        "Logan van Beek",
+        "Roman Walker",
+        "Sam Wood",
+        "Chris Wright"
+      ],
+      "overseas_stars": [
+        {
+          "name": "Shan Masood",
+          "country": "Pakistan",
+          "role": "Batter",
+          "group": "North"
+        },
+        {
+          "name": "Peter Handscomb",
+          "country": "Australia",
+          "role": "WK-Batter",
+          "group": "North"
+        },
+        {
+          "name": "Rehan Ahmed",
+          "country": "England",
+          "role": "Spinner",
+          "group": "North"
+        }
+      ]
+    },
+    "Notts Outlaws": {
+      "group": "North",
+      "squad": [
+        "Muhammad Abbas",
+        "Farhan Ahmed",
+        "Joe Clarke",
+        "Ben Duckett",
+        "Tom Giles",
+        "Haseeb Hameed",
+        "Calvin Harrison",
+        "Byron Hatton-Lowe",
+        "James Hayes",
+        "Jack Haynes",
+        "Moises Henriques",
+        "Travis Holland",
+        "Brett Hutton",
+        "Lyndon James",
+        "Sammy King",
+        "Ishan Kishan",
+        "Rob Lord",
+        "Freddie McCann",
+        "Conor McKerr",
+        "Ben Martindale",
+        "Matthew Montgomery",
+        "Francis Moore",
+        "Fergus O'Neill",
+        "Liam Patterson-White",
+        "Dillon Pennington",
+        "Joe Pocklington",
+        "Daniel Sams",
+        "Dane Schadendorf",
+        "Sam Seecharan",
+        "Ben Slater",
+        "Olly Stone",
+        "Josh Tongue",
+        "Kyle Verreynne"
+      ],
+      "overseas_stars": [
+        {
+          "name": "Ishan Kishan",
+          "country": "India",
+          "role": "WK-Batter",
+          "group": "North"
+        },
+        {
+          "name": "Moises Henriques",
+          "country": "Australia",
+          "role": "All-rounder",
+          "group": "North"
+        },
+        {
+          "name": "Ben Duckett",
+          "country": "England",
+          "role": "Batter",
+          "group": "North"
+        }
+      ]
+    },
+    "Yorkshire": {
+      "group": "North",
+      "squad": [
+        "Abdullah Shafique",
+        "Mayank Agarwal",
+        "Jawad Akhtar",
+        "Jonny Bairstow",
+        "Finlay Bean",
+        "Will Bennison",
+        "Dom Bess",
+        "Harry Brook",
+        "Jordan Buckingham",
+        "Jafer Chohan",
+        "Ben Cliff",
+        "Ben Coad",
+        "Harry Duke",
+        "Matthew Firbank",
+        "Ruturaj Gaikwad",
+        "George Hill",
+        "Imam-ul-Haq",
+        "Noah Kelly",
+        "Will Luxton",
+        "Adam Lyth",
+        "Dawid Malan",
+        "Matt Milnes",
+        "Dan Moriarty",
+        "Will O'Rourke",
+        "Adil Rashid",
+        "Matthew Revis",
+        "Joe Root",
+        "Ben Sears",
+        "Will Sutherland",
+        "Jonny Tattersall",
+        "Jordan Thompson",
+        "Yash Vagadia",
+        "Alex Wade",
+        "James Wharton",
+        "Jack White"
+      ],
+      "overseas_stars": [
+        {
+          "name": "Ruturaj Gaikwad",
+          "country": "India",
+          "role": "Batter",
+          "group": "North"
+        },
+        {
+          "name": "Mayank Agarwal",
+          "country": "India",
+          "role": "Batter",
+          "group": "North"
+        },
+        {
+          "name": "Imam-ul-Haq",
+          "country": "Pakistan",
+          "role": "Batter",
+          "group": "North"
+        }
+      ]
+    },
+    "Glamorgan": {
+      "group": "Central",
+      "squad": [
+        "Shoaib Bashir",
+        "Tom Bevan",
+        "Eddie Byrom",
+        "Kiran Carlson",
+        "Chris Cooke",
+        "Mason Crane",
+        "Dan Douthwaite",
+        "Asitha Fernando",
+        "Romano Franco",
+        "Andy Gorvin",
+        "James Harris",
+        "Henry Hurle",
+        "Imad Wasim",
+        "Colin Ingram",
+        "Ben Kellaway",
+        "Hayden Kerr",
+        "Matt Kuhnemann",
+        "Marnus Labuschagne",
+        "Ned Leonard",
+        "Jamie McIlroy",
+        "Ben Morris",
+        "Callum Nicholls",
+        "Sam Northeast",
+        "Tom Norton",
+        "Billy Root",
+        "Will Smale",
+        "Asa Tribe",
+        "Zain ul Hassan",
+        "Timm van der Gugten"
+      ],
+      "overseas_stars": [
+        {
+          "name": "Marnus Labuschagne",
+          "country": "Australia",
+          "role": "Batter",
+          "group": "Central"
+        },
+        {
+          "name": "Imad Wasim",
+          "country": "Pakistan",
+          "role": "All-rounder",
+          "group": "Central"
+        }
+      ]
+    },
+    "Gloucestershire": {
+      "group": "Central",
+      "squad": [
+        "Daz Ahmed",
+        "Zaman Akhter",
+        "Archie Bailey",
+        "Cameron Bancroft",
+        "Tommy Boorman",
+        "James Bracey",
+        "Ben Charlesworth",
+        "Luke Charlesworth",
+        "Marchant de Lange",
+        "Chris Dent",
+        "Kamran Dhariwal",
+        "Dylan Driscoll",
+        "Dom Goodman",
+        "Cameron Green",
+        "Miles Hammond",
+        "Alfie Johnson",
+        "Ed Middleton",
+        "Craig Miles",
+        "Todd Murphy",
+        "Robbie O'Donnell",
+        "David Payne",
+        "Luke Pearson-Taylor",
+        "Joe Phillips",
+        "Ollie Price",
+        "Tom Price",
+        "Aman Rao",
+        "Josh Shaw",
+        "D'Arcy Short",
+        "Ajeet Singh Dale",
+        "Tom Smith",
+        "Ahmed Syed",
+        "Jack Taylor",
+        "Matt Taylor",
+        "James Trodd",
+        "Graeme van Buuren"
+      ],
+      "overseas_stars": [
+        {
+          "name": "Cameron Green",
+          "country": "Australia",
+          "role": "All-rounder",
+          "group": "Central"
+        },
+        {
+          "name": "Dawid Malan",
+          "country": "South Africa",
+          "role": "Batter",
+          "group": "Central"
+        }
+      ]
+    },
+    "Northamptonshire Steelbacks": {
+      "group": "Central",
+      "squad": [
+        "Ashton Agar",
+        "George Bartlett",
+        "Ravi Bopara",
+        "Matthew Breetzke",
+        "Justin Broad",
+        "Arush Buchake",
+        "Yuzvendra Chahal",
+        "Harry Conway",
+        "Liam Guthrie",
+        "Calvin Harrison",
+        "Freddie Heldreich",
+        "Rob Keogh",
+        "Dom Leech",
+        "Tiaan Louw",
+        "Gus Miller",
+        "Krish Patel",
+        "Lloyd Pope",
+        "Luke Procter",
+        "Nirvan Ramesh",
+        "Kaif Ramzan",
+        "Lewis Reeder",
+        "Tim Robinson",
+        "James Sales",
+        "Ben Sanderson",
+        "George Scrimshaw",
+        "Aadi Sharma",
+        "Jordan Strydom",
+        "Stuart van der Merwe",
+        "Aryaman Varma",
+        "Ricardo Vasconcelos",
+        "Raphy Weatherall",
+        "Ben Whitehouse",
+        "David Willey",
+        "Saif Zaib"
+      ],
+      "overseas_stars": [
+        {
+          "name": "Yuzvendra Chahal",
+          "country": "India",
+          "role": "Spinner",
+          "group": "Central"
+        }
+      ]
+    },
+    "Warwickshire Bears": {
+      "group": "Central",
+      "squad": [
+        "Moeen Ali",
+        "Taz Ali",
+        "Ethan Bamber",
+        "Ed Barnard",
+        "Jacob Bethell",
+        "Ben Blakemore",
+        "Michael Booth",
+        "Danny Briggs",
+        "Alex Davies",
+        "Vishwa Fernando",
+        "George Garton",
+        "Levi Gekis",
+        "Nathan Gilchrist",
+        "Richard Gleeson",
+        "Sam Hain",
+        "Olly Hannon-Dalby",
+        "Hassan Ali",
+        "Vansh Jani",
+        "Tom Latham",
+        "Jake Lintott",
+        "Zen Malik",
+        "Craig Miles",
+        "Dan Mousley",
+        "Corey Rocchiccioli",
+        "Chris Rushworth",
+        "Hamza Shaikh",
+        "Che Simmons",
+        "Kai Smith",
+        "Adam Sylvester",
+        "Beau Webster",
+        "Chris Woakes",
+        "Theo Wylie",
+        "Rob Yates",
+        "Will Young"
+      ],
+      "overseas_stars": [
+        {
+          "name": "Jacob Bethell",
+          "country": "England",
+          "role": "All-rounder",
+          "group": "Central"
+        }
+      ]
+    },
+    "Worcestershire Rapids": {
+      "group": "Central",
+      "squad": [
+        "Ben Allison",
+        "Ethan Brookes",
+        "Yadvinder Singh",
+        "Toby Cox",
+        "Henry Cullen",
+        "Harry Darley",
+        "Brett D'Oliveira",
+        "Jacob Duffy",
+        "Ben Dwarshuis",
+        "Rehaan Edavalath",
+        "Adam Finch",
+        "Bernie Foreman",
+        "Ben Gibbon",
+        "Henry Hawes",
+        "Tom Hinley",
+        "Jack Home",
+        "Adam Hose",
+        "Rob Jones",
+        "Kashif Ali",
+        "Khurram Shahzad",
+        "Dan Lategan",
+        "Jake Libby",
+        "Isaac Mohammed",
+        "Henry Nicholls",
+        "Callum Parkinson",
+        "Ed Pollock",
+        "Gareth Roderick",
+        "Fateh Singh",
+        "Tom Taylor",
+        "Matthew Waite"
+      ]
+    },
+    "Essex": {
+      "group": "South",
+      "squad": [
+        "Khaleel Ahmed",
+        "Charlie Allison",
+        "Mohammad Amir",
+        "Luc Benkenstein",
+        "Charlie Bennett",
+        "Doug Bracewell",
+        "Nick Browne",
+        "Curtis Campher",
+        "Sam Cook",
+        "Jordan Cox",
+        "Matt Critchley",
+        "Robin Das",
+        "Dean Elgar",
+        "Simon Fernandes",
+        "Daniel Gladwell",
+        "Simon Harmer",
+        "Mackenzie Jones",
+        "Michael Pepper",
+        "Jamie Porter",
+        "Kasun Rajitha",
+        "Jamal Richards",
+        "Adam Rossington",
+        "Shane Snater",
+        "Noah Thain",
+        "Shardul Thakur",
+        "Paul Walter",
+        "Tom Westley"
+      ],
+      "overseas_stars": [
+        {
+          "name": "Mohammad Amir",
+          "country": "Pakistan",
+          "role": "Pacer",
+          "group": "South"
+        },
+        {
+          "name": "Shardul Thakur",
+          "country": "India",
+          "role": "All-rounder",
+          "group": "South"
+        }
+      ]
+    },
+    "Hampshire Hawks": {
+      "group": "South",
+      "squad": [
+        "Kyle Abbott",
+        "Toby Albert",
+        "Sonny Baker",
+        "Keith Barker",
+        "Dewald Brevis",
+        "Ben Brown",
+        "Hilton Cartwright",
+        "Scott Currie",
+        "Liam Dawson",
+        "Joseph Eckland",
+        "Jack Edwards",
+        "Bjorn Fortuin",
+        "James Fuller",
+        "Nick Gubbins",
+        "Brett Hampton",
+        "Benny Howell",
+        "Eddie Jack",
+        "Dom Kelly",
+        "Chris Lynn",
+        "Brandon McMullen",
+        "Ben Mayes",
+        "Reicha Middleton",
+        "Andrew Neal",
+        "Felix Organ",
+        "Ali Orr",
+        "Tom Prest",
+        "Lhuan-dre Pretorius",
+        "Mark Stoneman",
+        "Tilak Varma",
+        "John Turner",
+        "James Vince",
+        "Washington Sundar",
+        "Joe Weatherley",
+        "Brad Wheal",
+        "Chris Wood"
+      ],
+      "overseas_stars": [
+        {
+          "name": "Tilak Varma",
+          "country": "India",
+          "role": "Batter",
+          "group": "South"
+        },
+        {
+          "name": "Dewald Brevis",
+          "country": "South Africa",
+          "role": "Batter",
+          "group": "South"
+        },
+        {
+          "name": "Washington Sundar",
+          "country": "India",
+          "role": "All-rounder",
+          "group": "South"
+        }
+      ]
+    },
+    "Kent Spitfires": {
+      "group": "South",
+      "squad": [
+        "Wes Agar",
+        "Jake Ball",
+        "Daniel Bell-Drummond",
+        "Chris Benjamin",
+        "Mikey Cohen",
+        "Ben Compton",
+        "Zak Crawley",
+        "Olly Curtiss",
+        "Ben Dawkins",
+        "Jaydn Denly",
+        "Joe Denly",
+        "Keith Dudgeon",
+        "Joey Evison",
+        "Harry Finch",
+        "Corey Flintoff",
+        "George Garrett",
+        "Nathan Gilchrist",
+        "Kashif Ali",
+        "Fred Klaassen",
+        "Jack Leaning",
+        "Tawanda Muyeye",
+        "Alfie Ogborne",
+        "Marcus O'Riordan",
+        "Matt Parkinson",
+        "Matt Quinn",
+        "Jamal Richards",
+        "Mo Rizvi",
+        "Tom Rogers",
+        "Ekansh Singh",
+        "Jas Singh",
+        "Grant Stewart"
+      ]
+    },
+    "Middlesex": {
+      "group": "South",
+      "squad": [
+        "Henry Brookes",
+        "Noah Cornwell",
+        "Joe Cracknell",
+        "Blake Cullen",
+        "Josh de Caires",
+        "Leus du Plooy",
+        "Stephen Eskinazi",
+        "Jamie Feldman",
+        "Nathan Fernandes",
+        "Ben Geddes",
+        "Nathan Gilchrist",
+        "Zafar Gohar",
+        "Tom Helm",
+        "Ryan Higgins",
+        "Max Holden",
+        "Luke Hollman",
+        "Ishaan Kaushal",
+        "Josh Little",
+        "Seb Morgan",
+        "Dane Paterson",
+        "Sam Robson",
+        "Toby Roland-Jones",
+        "Aaryan Sawant",
+        "Naavya Sharma",
+        "Olly Stone",
+        "Kane Williamson"
+      ],
+      "overseas_stars": [
+        {
+          "name": "Kane Williamson",
+          "country": "New Zealand",
+          "role": "Batter",
+          "group": "South"
+        }
+      ]
+    },
+    "Surrey": {
+      "group": "South",
+      "squad": [
+        "Ralphie Albert",
+        "Gus Atkinson",
+        "Nathan Barnwell",
+        "Josh Blake",
+        "Rory Burns",
+        "Rahul Chahar",
+        "Jordan Clark",
+        "Sam Curran",
+        "Tom Curran",
+        "Matt Dunn",
+        "Tommy Falham",
+        "Laurie Evans",
+        "Matt Fisher",
+        "Ben Foakes",
+        "Alex French",
+        "Nikhil Gorantla",
+        "Luke Griffiths",
+        "Ollie Hunt",
+        "Will Jacks",
+        "Chris Jordan",
+        "Ari Karvelas",
+        "Tom Lawes",
+        "Dan Lawrence",
+        "Yousef Majid",
+        "Jamie Overton",
+        "Oliver Pascall",
+        "Ryan Patel",
+        "Kurtis Patterson",
+        "Ollie Pope",
+        "Kemar Roach",
+        "Jason Roy",
+        "Sai Kishore",
+        "Mitch Santner",
+        "Dom Sibley",
+        "Jamie Smith",
+        "Nathan Smith",
+        "Cameron Steel",
+        "Seb Stuart-Reckling",
+        "Ollie Sykes",
+        "James Taylor",
+        "Adam Thomas",
+        "Reece Topley",
+        "Dan Worrall",
+        "Adam Zampa"
+      ],
+      "overseas_stars": [
+        {
+          "name": "Adam Zampa",
+          "country": "Australia",
+          "role": "Spinner",
+          "group": "South"
+        },
+        {
+          "name": "Rahul Chahar",
+          "country": "India",
+          "role": "Spinner",
+          "group": "South"
+        },
+        {
+          "name": "Mitch Santner",
+          "country": "New Zealand",
+          "role": "All-rounder",
+          "group": "South"
+        }
+      ]
+    },
+    "Sussex Sharks": {
+      "group": "South",
+      "squad": [
+        "Tom Alsop",
+        "Jofra Archer",
+        "Jack Carson",
+        "Tom Clark",
+        "James Coles",
+        "Henry Crocombe",
+        "Brad Currie",
+        "Bertie Foreman",
+        "Tom Haines",
+        "James Hayes",
+        "Troy Henry",
+        "Fynn Hudson-Prentice",
+        "Daniel Hughes",
+        "Sean Hunt",
+        "Danial Ibrahim",
+        "Ari Karvelas",
+        "Danny Lamb",
+        "Archie Lenham",
+        "Zach Lion-Cachet",
+        "Nathan McAndrew",
+        "Tymal Mills",
+        "Ollie Moore",
+        "Nantes Oosthuizen",
+        "Ollie Robinson",
+        "Henry Rogers",
+        "Gurinder Sandhu",
+        "Jayden Seales",
+        "John Simpson",
+        "Charlie Tear",
+        "George Thomas",
+        "Jaydev Unadkat",
+        "Harrison Ward"
+      ],
+      "overseas_stars": [
+        {
+          "name": "Jofra Archer",
+          "country": "England",
+          "role": "Pacer",
+          "group": "South"
+        }
+      ]
+    },
+    "Somerset": {
+      "group": "Central",
+      "squad": [
+        "Tom Abell",
+        "Kasey Aldridge",
+        "Jake Ball",
+        "Tom Banton",
+        "Shoaib Bashir",
+        "Oscar Coleman",
+        "Josh Davey",
+        "Sean Dickson",
+        "Lewis Goldsworthy",
+        "Ben Green",
+        "Lewis Gregory",
+        "Matt Henry",
+        "Fin Hill",
+        "Tom Kohler-Cadmore",
+        "Tom Lammonby",
+        "Jack Leach",
+        "Seb Linnitt",
+        "Riley Meredith",
+        "Bertie Michael",
+        "Alfie Ogborne",
+        "Craig Overton",
+        "Migael Pretorius",
+        "James Rew",
+        "Thomas Rew",
+        "Kian Roberts",
+        "Will Smeed",
+        "James Theedom",
+        "Josh Thomas",
+        "Andy Umeed",
+        "Archie Vaughan",
+        "Zach Vukusic"
+      ]
+    }
+  },
+  "overseas_stars_by_team": {
+    "middlesex": [
+      {
+        "name": "Kane Williamson",
+        "country": "New Zealand",
+        "role": "Batter",
+        "group": "South"
+      }
+    ],
+    "gloucestershire": [
+      {
+        "name": "Cameron Green",
+        "country": "Australia",
+        "role": "All-rounder",
+        "group": "Central"
+      },
+      {
+        "name": "Dawid Malan",
+        "country": "South Africa",
+        "role": "Batter",
+        "group": "Central"
+      }
+    ],
+    "yorkshire": [
+      {
+        "name": "Ruturaj Gaikwad",
+        "country": "India",
+        "role": "Batter",
+        "group": "North"
+      },
+      {
+        "name": "Mayank Agarwal",
+        "country": "India",
+        "role": "Batter",
+        "group": "North"
+      },
+      {
+        "name": "Imam-ul-Haq",
+        "country": "Pakistan",
+        "role": "Batter",
+        "group": "North"
+      }
+    ],
+    "hampshire hawks": [
+      {
+        "name": "Tilak Varma",
+        "country": "India",
+        "role": "Batter",
+        "group": "South"
+      },
+      {
+        "name": "Dewald Brevis",
+        "country": "South Africa",
+        "role": "Batter",
+        "group": "South"
+      },
+      {
+        "name": "Washington Sundar",
+        "country": "India",
+        "role": "All-rounder",
+        "group": "South"
+      }
+    ],
+    "northamptonshire": [
+      {
+        "name": "Yuzvendra Chahal",
+        "country": "India",
+        "role": "Spinner",
+        "group": "Central"
+      }
+    ],
+    "essex": [
+      {
+        "name": "Mohammad Amir",
+        "country": "Pakistan",
+        "role": "Pacer",
+        "group": "South"
+      },
+      {
+        "name": "Shardul Thakur",
+        "country": "India",
+        "role": "All-rounder",
+        "group": "South"
+      }
+    ],
+    "glamorgan": [
+      {
+        "name": "Marnus Labuschagne",
+        "country": "Australia",
+        "role": "Batter",
+        "group": "Central"
+      },
+      {
+        "name": "Imad Wasim",
+        "country": "Pakistan",
+        "role": "All-rounder",
+        "group": "Central"
+      }
+    ],
+    "surrey": [
+      {
+        "name": "Adam Zampa",
+        "country": "Australia",
+        "role": "Spinner",
+        "group": "South"
+      },
+      {
+        "name": "Rahul Chahar",
+        "country": "India",
+        "role": "Spinner",
+        "group": "South"
+      },
+      {
+        "name": "Mitch Santner",
+        "country": "New Zealand",
+        "role": "All-rounder",
+        "group": "South"
+      }
+    ],
+    "notts outlaws": [
+      {
+        "name": "Ishan Kishan",
+        "country": "India",
+        "role": "WK-Batter",
+        "group": "North"
+      },
+      {
+        "name": "Moises Henriques",
+        "country": "Australia",
+        "role": "All-rounder",
+        "group": "North"
+      },
+      {
+        "name": "Ben Duckett",
+        "country": "England",
+        "role": "Batter",
+        "group": "North"
+      }
+    ],
+    "sussex sharks": [
+      {
+        "name": "Jofra Archer",
+        "country": "England",
+        "role": "Pacer",
+        "group": "South"
+      }
+    ],
+    "durham": [
+      {
+        "name": "Bas de Leede",
+        "country": "Netherlands",
+        "role": "All-rounder",
+        "group": "North"
+      },
+      {
+        "name": "Jimmy Neesham",
+        "country": "New Zealand",
+        "role": "All-rounder",
+        "group": "North"
+      }
+    ],
+    "leicestershire foxes": [
+      {
+        "name": "Shan Masood",
+        "country": "Pakistan",
+        "role": "Batter",
+        "group": "North"
+      },
+      {
+        "name": "Peter Handscomb",
+        "country": "Australia",
+        "role": "WK-Batter",
+        "group": "North"
+      },
+      {
+        "name": "Rehan Ahmed",
+        "country": "England",
+        "role": "Spinner",
+        "group": "North"
+      }
+    ],
+    "lancashire lightning": [
+      {
+        "name": "Ashton Turner",
+        "country": "Australia",
+        "role": "Batter",
+        "group": "North"
+      },
+      {
+        "name": "Liam Livingstone",
+        "country": "England",
+        "role": "All-rounder",
+        "group": "North"
+      },
+      {
+        "name": "Jos Buttler",
+        "country": "England",
+        "role": "WK-Batter",
+        "group": "North"
+      }
+    ],
+    "warwickshire bears": [
+      {
+        "name": "Jacob Bethell",
+        "country": "England",
+        "role": "All-rounder",
+        "group": "Central"
+      }
+    ]
+  },
+  "_note": "Squads from T20_Blast_2026_Complete_Guide.xlsx. Overseas stars list covers 30 key international players."
+}

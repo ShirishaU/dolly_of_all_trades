@@ -130,6 +130,7 @@
   .tag-sa20     { background: rgba(16,217,160,.08); color: #34d399; border: 1px solid rgba(52,211,153,.2); }
   .tag-bbl      { background: rgba(56,189,248,.1);  color: #38bdf8; border: 1px solid rgba(56,189,248,.25); }
   .tag-default  { background: rgba(93,122,150,.1);  color: var(--muted); border: 1px solid var(--border); }
+  .tag-women    { background: rgba(236,72,153,.1);  color: #f472b6; border: 1px solid rgba(236,72,153,.25); }
 
   .score-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
   .live-score { font-size: 24px; font-weight: 800; color: var(--text); font-family: var(--num-font); }
@@ -2405,11 +2406,15 @@ const fmtPnl = n => {
   const sign = n >= 0 ? '+' : '';
   return `${sign}₹${Math.abs(n).toLocaleString('en-IN')}`;
 };
-const leagueTag = l => {
+const leagueTag = (l, m) => {
   const map = {IPL:'tag-ipl', PSL:'tag-psl', T20_BLAST:'tag-blast',
     THE_HUNDRED:'tag-blast', CPL:'tag-cpl', ILT20:'tag-ilt20',
     SA20:'tag-sa20', BBL:'tag-bbl'};
-  return `<span class="league-tag ${map[l]||'tag-default'}">${l||'?'}</span>`;
+  const isWomen = (m && m.is_women) ||
+    (m && (m.seriesName||m.series||'').toLowerCase().includes('women')) ||
+    (m && (m.title||'').toLowerCase().includes('women'));
+  const wTag = isWomen ? `<span class="league-tag tag-women">♀ Women</span>` : '';
+  return `<span class="league-tag ${map[l]||'tag-default'}">${l||'?'}</span>${wTag}`;
 };
 const dirTag = d => {
   const map = {YES:'dir-yes', NO:'dir-no', BACK:'dir-back', LAY:'dir-lay'};
@@ -2482,7 +2487,7 @@ function renderMatches(matches) {
       <div class="match-card" onclick="window.location.href='/match?title='+encodeURIComponent(_liveMatchStore[${i}].title||'')" style="margin-bottom:14px;opacity:0.85;cursor:pointer">
         <div class="match-header">
           <div class="match-title">${m.title || batTeam + ' vs ' + bowlTeam}</div>
-          ${leagueTag(league)}
+          ${leagueTag(league, m)}
         </div>
         <div style="margin:10px 0 8px;display:flex;flex-direction:column;align-items:flex-start;gap:3px">
           ${inningsHtml}
@@ -2502,7 +2507,7 @@ function renderMatches(matches) {
     <div class="match-card ${hasSig ? 'has-signal' : ''}" onclick="window.location.href='/match?title='+encodeURIComponent(_liveMatchStore[${i}].title||'')" style="margin-bottom:14px;cursor:pointer">
       <div class="match-header">
         <div class="match-title">${m.title || batTeam + ' vs ' + bowlTeam}</div>
-        ${leagueTag(league)}
+        ${leagueTag(league, m)}
       </div>
       ${_fixLevel === 'AVOID' ? `
       <div style="margin:6px 0 4px;display:flex;align-items:center;gap:7px;padding:6px 10px;background:rgba(220,38,38,.12);border-radius:6px;border-left:3px solid #ef4444">
@@ -2715,6 +2720,9 @@ function _buildMatchRow(m, i) {
   const proj   = m.projection;
   const league = m.league_detected || '';
   const venue  = (m.venue_detected || '').replace(/_/g, ' ');
+  const isWomen = m.is_women ||
+    title.toLowerCase().includes('women') ||
+    series.toLowerCase().includes('women');
 
   // New-ball flash class
   const isNewBall = cls === 'live' && proj && proj.new_ball;
@@ -2806,7 +2814,10 @@ function _buildMatchRow(m, i) {
     </div>
     ${projHtml}
     <div class="am-status">${status}</div>
-    <div class="am-type type-${type}">${league && league !== 'UNKNOWN' ? league.replace('_', ' ') : type.toUpperCase()}</div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">
+      <div class="am-type type-${type}">${league && league !== 'UNKNOWN' ? league.replace('_', ' ') : type.toUpperCase()}</div>
+      ${isWomen ? '<span class="league-tag tag-women" style="font-size:9px;padding:1px 6px">♀ Women</span>' : ''}
+    </div>
   </div>`;
 }
 

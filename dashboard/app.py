@@ -679,16 +679,30 @@ def api_accuracy():
 def api_match_data():
     from flask import request as req
     title = req.args.get("title", "").strip().lower()
+
+    def _search(matches):
+        for m in matches:
+            t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
+            if t == title:
+                return m
+        for m in matches:
+            t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
+            if title in t or t in title:
+                return m
+        return None
+
+    # Serve from SSE cache first — it's always warm and avoids a slow re-fetch
+    cached = _fetch_all_matches_cache[:]
+    if cached:
+        hit = _search(cached)
+        if hit:
+            return jsonify(hit)
+
+    # Cache miss (server just started) — do a full fetch
     matches = _fetch_all_matches()
-    # Try exact match first, then partial match so minor title differences don't break lookup
-    for m in matches:
-        t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
-        if t == title:
-            return jsonify(m)
-    for m in matches:
-        t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
-        if title in t or t in title:
-            return jsonify(m)
+    hit = _search(matches)
+    if hit:
+        return jsonify(hit)
     return jsonify({"error": "not found"}), 404
 
 
@@ -1129,21 +1143,35 @@ def _get_dead_rubber_flags(league: str, team_a: str, team_b: str) -> dict:
     Returns dead rubber flags for team_a and team_b by consulting ipl_standings.json.
     A team is 'dead rubber batting' when it has nothing to play for and is the batting team.
     Structure in standings file:
-      { "IPL": { "eliminated": ["Mumbai Indians", ...], "qualified": ["Kolkata Knight Riders", ...] } }
+      { "IPL": { "eliminated": [...], "qualified": [...] } }
+      { "T20_BLAST": { "north": {...}, "central": {...}, "south": {...} } }
     A team can be dead rubber if:
-      - It's already eliminated (and top-4 is not yet complete = others still can qualify)
-      - It's already qualified and all 4 spots are filled (league phase over)
+      - It's already eliminated
+      - It's already qualified and all knockout spots are filled (league phase over)
+    T20 Blast: 3 groups × top-2 + 2 best 3rd-place = 8 QF spots.
     """
+    # Number of knockout spots per league (once filled, qualified teams become dead rubbers too)
+    KNOCKOUT_SPOTS = {"T20_BLAST": 8, "THE_HUNDRED": 4}
+
     standings = _load_standings()
     league_data = standings.get(league, {})
     if not league_data:
         return {}
 
-    eliminated = [t.lower() for t in league_data.get("eliminated", [])]
-    qualified  = [t.lower() for t in league_data.get("qualified", [])]
-    # A team has "nothing to play for" if it's eliminated
-    # OR if all 4 playoff spots are filled (both could be dead rubber)
-    all_spots_filled = len(qualified) >= 4
+    # T20 Blast uses per-group sub-dicts; flatten for dead-rubber check
+    if league == "T20_BLAST" and any(isinstance(v, dict) for v in league_data.values()):
+        eliminated = []
+        qualified  = []
+        for grp in ("north", "central", "south"):
+            g = league_data.get(grp, {})
+            eliminated += [t.lower() for t in g.get("eliminated", [])]
+            qualified  += [t.lower() for t in g.get("qualified", [])]
+    else:
+        eliminated = [t.lower() for t in league_data.get("eliminated", [])]
+        qualified  = [t.lower() for t in league_data.get("qualified", [])]
+
+    spots = KNOCKOUT_SPOTS.get(league, 4)
+    all_spots_filled = len(qualified) >= spots
 
     def _is_dead(team: str) -> bool:
         tl = team.lower()
@@ -1617,6 +1645,106 @@ def _is_tradeable_match(m: dict) -> bool:
     return False
 
 
+# Cricbuzz slug abbreviations → full T20 Blast team names
+_BLAST_ABBR: dict[str, str] = {
+    "mdx":    "Middlesex",
+    "kent":   "Kent Spitfires",
+    "leic":   "Leicestershire Foxes",
+    "worcs":  "Worcestershire Rapids",
+    "nhnts":  "Northamptonshire Steelbacks",
+    "glam":   "Glamorgan",
+    "notts":  "Notts Outlaws",
+    "yorks":  "Yorkshire",
+    "som":    "Somerset",
+    "ham":    "Hampshire Hawks",
+    "sur":    "Surrey",
+    "lancs":  "Lancashire Lightning",
+    "derby":  "Derbyshire Falcons",
+    "dur":    "Durham",
+    "ess":    "Essex",
+    "sus":    "Sussex Sharks",
+    "gloucs": "Gloucestershire",
+    "warks":  "Warwickshire Bears",
+}
+
+
+def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
+    """
+    Cricbuzz /api/home omits county T20 Blast matches.
+    Pull them from the slug cache (populated from /cricket-match/live-scores)
+    and build minimal match entries so they appear in Upcoming.
+    """
+    import re as _re2
+    from data.cricbuzz_scraper import get_match_start_time, get_miniscore
+    results = []
+    for mid, slug in list(slug_cache.items()):
+        if mid in existing_ids:
+            continue
+        sl = slug.lower()
+        if not ("blast" in sl or "vitality" in sl):
+            continue
+        if "women" in sl:
+            continue
+        tm = _re2.match(r'^([a-z]+)-vs-([a-z]+)-', sl)
+        if not tm:
+            continue
+        a1, a2 = tm.group(1), tm.group(2)
+        t1 = _BLAST_ABBR.get(a1, a1.upper())
+        t2 = _BLAST_ABBR.get(a2, a2.upper())
+
+        # Fetch start time — pass slug so HTML fallback works for county matches
+        start_iso = ""
+        try:
+            start_iso = get_match_start_time(mid, slug) or ""
+        except Exception:
+            pass
+
+        # Check if match is live/in-toss-window
+        match_started = False
+        match_ended   = False
+        live_score    = ""
+        toss_winner   = ""
+        toss_choice   = ""
+        batting_first = ""
+        try:
+            score = get_miniscore(mid)
+            if score:
+                ls = score.get("liveScore", "")
+                upd = score.get("update", "")
+                if ls or upd:
+                    match_started = True
+                    live_score    = ls
+                    toss_winner   = score.get("tossWinner", "")
+                    toss_choice   = score.get("tossChoice", "")
+                if any(w in upd.lower() for w in ("won by", "tied", "no result", "abandoned")):
+                    match_ended = True
+        except Exception:
+            pass
+
+        m = {
+            "matchId":        mid,
+            "id":             mid,
+            "slug":           slug,
+            "title":          f"{t1} vs {t2}",
+            "name":           f"{t1} vs {t2}",
+            "team1":          {"teamName": t1, "teamSName": a1.upper()},
+            "team2":          {"teamName": t2, "teamSName": a2.upper()},
+            "seriesName":     "Vitality Blast 2026",
+            "league_detected": "T20_BLAST",
+            "matchType":      "T20",
+            "matchFormat":    "T20",
+            "matchStarted":   match_started,
+            "matchEnded":     match_ended,
+            "dateTimeGMT":    start_iso,
+            "liveScore":      live_score,
+            "tossWinner":     toss_winner,
+            "tossChoice":     toss_choice,
+            "battingFirst":   batting_first,
+        }
+        results.append(m)
+    return results
+
+
 def _fetch_all_matches() -> list:
     # ── Primary: Cricbuzz /api/home  (clean JSON, state inline, no scraping) ──
     try:
@@ -1747,6 +1875,22 @@ def _fetch_all_matches() -> list:
                     enriched.append(m)
                 except Exception:
                     continue
+
+            # ── Supplement: T20 Blast from slug cache ────────────────────
+            # /api/home omits county cricket — pull Blast matches from the
+            # slug cache (populated from /cricket-match/live-scores above).
+            existing_ids = {str(m.get("matchId") or m.get("id", "")) for m in enriched}
+            try:
+                blast_extras = _supplement_blast_from_slugs(existing_ids, _cb_slugs)
+                for m in blast_extras:
+                    try:
+                        m = _attach_projection(m)
+                        m["conviction"] = _compute_conviction(m)
+                        enriched.append(m)
+                    except Exception:
+                        enriched.append(m)
+            except Exception:
+                pass
 
             if enriched:
                 _fetch_all_matches_cache[:] = enriched

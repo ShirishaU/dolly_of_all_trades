@@ -772,6 +772,7 @@ def get_home_matches() -> list:
                 "bowling_team":     bowling,
                 "scorecard_inline": scorecard_inline,
                 "league_detected":  league,
+                "is_women":         "women" in series_name.lower() or "women" in title.lower(),
                 "_source":          "cricbuzz_home",
             })
 
@@ -896,35 +897,54 @@ _match_info_cache: dict = {}  # match_id → {"startTimeEpoch": int, "ts": float
 _MATCH_INFO_TTL = 3600  # 1 hour — start times don't change
 
 
-def get_match_start_time(match_id: str) -> Optional[str]:
+def get_match_start_time(match_id: str, slug: str = "") -> Optional[str]:
     """
     Returns ISO UTC datetime string for match start, or None.
-    Calls Cricbuzz's matchinfo API (cached 1 hour).
+    Primary: Cricbuzz matchinfo API.
+    Fallback: scrape the match page HTML (works for county/T20 Blast matches
+              where the API returns nothing).
+    Results cached 1 hour.
     """
     match_id = str(match_id)
     cached = _match_info_cache.get(match_id)
     if cached and (time.time() - cached["ts"]) < _MATCH_INFO_TTL:
         return cached.get("startTimeISO")
+
+    iso: Optional[str] = None
+
+    # ── Primary: matchinfo API ────────────────────────────────────────────
     try:
         url = f"{BASE}/api/mcenter/matchinfo/{match_id}"
         req = urllib.request.Request(url, headers=HEADERS)
         with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
             data = json.loads(r.read())
         mi = data.get("matchInfo", {}) or data.get("matchHeader", {}) or {}
-        # Cricbuzz returns epoch ms in startDate or matchStartTimestamp
         epoch_ms = (mi.get("startDate") or mi.get("matchStartTimestamp")
                     or mi.get("startTimestamp") or 0)
         if epoch_ms:
-            epoch_ms = int(epoch_ms)
             from datetime import datetime, timezone
-            dt = datetime.fromtimestamp(epoch_ms / 1000, tz=timezone.utc)
+            dt = datetime.fromtimestamp(int(epoch_ms) / 1000, tz=timezone.utc)
             iso = dt.strftime("%Y-%m-%dT%H:%M:%S")
-            _match_info_cache[match_id] = {"startTimeISO": iso, "ts": time.time()}
-            return iso
     except Exception:
         pass
-    _match_info_cache[match_id] = {"startTimeISO": None, "ts": time.time()}
-    return None
+
+    # ── Fallback: scrape match page HTML (T20 Blast / county matches) ────
+    if not iso and slug:
+        try:
+            import re as _re
+            page_url = f"{BASE}/live-cricket-scores/{match_id}/{slug}"
+            req = urllib.request.Request(page_url, headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
+                html = r.read().decode("utf-8", errors="replace")
+            # Cricbuzz embeds ISO start time as "startDate":"2026-05-22T17:15:00.000Z"
+            m = _re.search(r'"startDate"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})', html)
+            if m:
+                iso = m.group(1)
+        except Exception:
+            pass
+
+    _match_info_cache[match_id] = {"startTimeISO": iso, "ts": time.time()}
+    return iso
 
 
 def get_live_matches_list() -> list:

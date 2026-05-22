@@ -287,6 +287,9 @@ def run_backtest(max_matches: int = 500, years: int = 3,
             powerplay_wickets=m.get("pp_wickets", 0),
             middle_runs=m.get("middle_runs", 0),
             middle_wickets=m.get("middle_wickets", 0),
+            # Neutral weather for backtesting — do NOT fetch today's live weather for
+            # historical matches (today's cloud cover would corrupt all historical projections).
+            weather_cloud_cover=0.30,
         )
 
         try:
@@ -356,7 +359,8 @@ def _run_live_backtest(max_matches: int, verbose: bool) -> list[BacktestResult]:
                        batting_team=innings.get("batting_team",""),
                        bowling_team=innings.get("bowling_team",""),
                        batting_xi=[], bowling_xi=[], absent_players=[],
-                       is_night_game=_is_night_game(slug, m.get("seriesName","")))
+                       is_night_game=_is_night_game(slug, m.get("seriesName","")),
+                       weather_cloud_cover=0.30)
         try:
             proj = calculate_projection(md)
             err  = actual - proj.midpoint
