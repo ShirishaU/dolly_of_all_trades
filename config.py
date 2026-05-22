@@ -340,30 +340,32 @@ TEAM_BOWLING_STRENGTH: Dict[str, int] = {
     "northamptonshire":             -8,  # Yuzvendra Chahal — elite legspinner
     "northamptonshire steelbacks":  -8,
     "essex":                        -7,  # Mohammad Amir + Shardul Thakur
-    "lancashire":                   -6,  # Saqib Mahmood + depth pace
-    "lancashire lightning":         -6,
-    "surrey":                       -4,  # Sean Abbott (overseas pace) + Reece Topley + Sam/Tom Curran — solid but not elite
-    "hampshire":                    -4,  # Washington Sundar all-round
-    "hampshire hawks":              -4,
-    "leicestershire":               -3,  # Rehan Ahmed
+    "surrey":                       -9,  # Zampa + Rahul Chahar + Mitch Santner = elite spin trio; Topley + Atkinson pace
+    "lancashire":                   -7,  # Saqib Mahmood + Liam Livingstone (legspin) + Anderson Phillip
+    "lancashire lightning":         -7,
+    "durham":                       -6,  # Mark Wood (express) + Brydon Carse + Stokes
+    "yorkshire":                    -6,  # Adil Rashid (elite legspin) + England depth
+    "warwickshire":                 -5,  # Moeen Ali off-spin + Chris Woakes seam
+    "warwickshire bears":           -5,
+    "birmingham bears":             -5,
+    "hampshire":                    -5,  # Washington Sundar off-spin + Brad Wheal pace
+    "hampshire hawks":              -5,
+    "glamorgan":                    -4,  # Imad Wasim left-arm + Asitha Fernando pace
+    "gloucestershire":              -4,  # Cameron Green pace all-round + David Payne
+    "leicestershire":               -3,  # Rehan Ahmed + van Beek
     "leicestershire foxes":         -3,
     "nottinghamshire":              -3,  # Moises Henriques + domestic depth
     "notts outlaws":                -3,
-    "glamorgan":                    -3,  # Imad Wasim
-    "yorkshire":                    -2,  # No elite overseas bowler
-    "warwickshire":                 -2,
-    "birmingham bears":             -2,
-    "warwickshire bears":           -2,
+    "middlesex":                    -3,  # Josh Little left-arm swing
     "derbyshire":                   -2,
     "derbyshire falcons":           -2,
-    "durham":                       -2,  # Bas de Leede / Jimmy Neesham
-    "gloucestershire":              -2,  # Cameron Green all-round
     "kent":                         -2,
     "kent spitfires":               -2,
-    "middlesex":                    -2,
     "somerset":                     -2,
     "worcestershire":               -2,
     "worcestershire rapids":        -2,
+    "sussex":                       -2,  # Jofra Archer (absence signal captured separately)
+    "sussex sharks":                -2,
 }
 
 # Win probability adjustment from bowling attack quality.
@@ -391,11 +393,18 @@ TEAM_BOWLING_WIN_ADJ: Dict[str, float] = {
     "northamptonshire":            -0.05,  # Chahal — elite legspinner in English conditions
     "northamptonshire steelbacks": -0.05,
     "essex":                       -0.04,  # Amir + Thakur
-    "lancashire":                  -0.03,
-    "lancashire lightning":        -0.03,
-    "surrey":                      -0.02,  # Abbott + Topley — solid pace, not elite duo
-    "hampshire":                   -0.02,
-    "hampshire hawks":             -0.02,
+    "surrey":                      -0.06,  # Zampa + Chahar + Santner — three overseas spinners elite spin trio
+    "lancashire":                  -0.04,  # Mahmood + Livingstone spin + Phillip
+    "lancashire lightning":        -0.04,
+    "durham":                      -0.04,  # Mark Wood express pace
+    "yorkshire":                   -0.04,  # Adil Rashid elite legspin
+    "warwickshire":                -0.03,  # Moeen Ali + Woakes
+    "warwickshire bears":          -0.03,
+    "birmingham bears":            -0.03,
+    "hampshire":                   -0.03,  # Washington Sundar + depth
+    "hampshire hawks":             -0.03,
+    "glamorgan":                   -0.02,
+    "gloucestershire":             -0.02,  # Cameron Green pace
     "leicestershire":              -0.02,
     "leicestershire foxes":        -0.02,
     "glamorgan":                   -0.02,

@@ -595,24 +595,84 @@ TIER1_BOWLERS = {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# T20 BLAST / COUNTY PLAYERS  (added May 2026 — Surrey vs Lancashire XI audit)
-# Covers key overseas stars + England internationals active in the 2026 Blast.
+# T20 BLAST / COUNTY PLAYERS  (comprehensive audit vs t20_blast_2026_squads.json)
+# Covers all 18 squads: overseas stars + key England internationals.
+# Last updated: May 2026 — full squad reconciliation.
 # ─────────────────────────────────────────────────────────────────────────────
 T20_BLAST_PLAYERS = {
-    # ── Surrey ────────────────────────────────────────────────────────────────
-    "sean_abbott": Player(
-        "sean_abbott", "Sean Abbott", "Australia", "BOWLER", "BOWLER",
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # SURREY  (overseas: Adam Zampa, Rahul Chahar, Mitch Santner)
+    # ══════════════════════════════════════════════════════════════════════════
+    "jason_roy": Player(
+        "jason_roy", "Jason Roy", "England", "OPENER", "T1_EXPLOSIVE",
+        t20_sr=158, batting_adj=18, batting_sr_trigger=148, batting_cut_no_sr=158, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-18, absence_bowling_adj=0, absence_prob_adj=-0.14,
+        teams=["Surrey", "England", "GT"], flags=["POWERPLAY_SPECIALIST", "BLAST_SPECIALIST"],
+        notes="Surrey #1 opener. England franchise superstar. SR 158+, 40-ball 70s a specialty.",
+    ),
+    "sam_curran": Player(
+        "sam_curran", "Sam Curran", "England", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=140, batting_adj=10, batting_sr_trigger=138, batting_cut_no_sr=152, over_trigger=14,
+        bowling_adj=-10, absence_batting_adj=-10, absence_bowling_adj=8, absence_prob_adj=-0.08,
+        teams=["Surrey", "England", "PBKS"], flags=["DUAL_THREAT", "SWING_BOWLER"],
+        notes="Surrey IPL megastar pace all-rounder. Left-arm swing + explosive lower-order bat. SR 140.",
+    ),
+    "mitch_santner": Player(
+        "mitch_santner", "Mitch Santner", "New Zealand", "ALL_ROUNDER", "T2",
+        t20_sr=125, batting_adj=5, batting_sr_trigger=128, batting_cut_no_sr=142, over_trigger=15,
+        bowling_adj=-10, absence_batting_adj=-5, absence_bowling_adj=8, absence_prob_adj=0.06,
+        teams=["Surrey", "New Zealand", "CSK"], flags=["DUAL_THREAT"],
+        notes="Surrey NZ overseas. Left-arm spin all-rounder. Economy ~7.5, key powerplay/death option.",
+    ),
+    "adam_zampa": Player(
+        "adam_zampa", "Adam Zampa", "Australia", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
-        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.06,
-        teams=["Surrey", "NSW", "Australia"], flags=["SWING_BOWLER"],
-        notes="Surrey overseas pace. BBL regular. Swing + seam in English conditions. -9 runs when firing.",
+        bowling_adj=-12, absence_batting_adj=0, absence_bowling_adj=10, absence_prob_adj=0.08,
+        teams=["Surrey", "RCB", "Australia"], flags=["WORN_PITCH_DEVASTATOR"],
+        notes="Surrey overseas legspinner. Economy ~7. Key wicket-taker on county pitches. -12 runs.",
+    ),
+    "rahul_chahar": Player(
+        "rahul_chahar", "Rahul Chahar", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.06,
+        teams=["Surrey", "MI", "India"], flags=["MYSTERY_SPIN"],
+        notes="Surrey India overseas legspinner. Mystery action, googly threat. County debut 2026.",
+    ),
+    "ben_foakes": Player(
+        "ben_foakes", "Ben Foakes", "England", "WK_BATTER", "KEEPER",
+        t20_sr=122, batting_adj=3, batting_sr_trigger=128, batting_cut_no_sr=145, over_trigger=13,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["Surrey", "England"], flags=[],
+        notes="Surrey England WK. World's best test keeper. T20 anchor #5-6, useful accumulator.",
+    ),
+    "gus_atkinson": Player(
+        "gus_atkinson", "Gus Atkinson", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.06,
+        teams=["Surrey", "England"], flags=["SWING_BOWLER"],
+        notes="Surrey England pace. Rapid swing + seam at 88+mph. Strong powerplay/death option.",
+    ),
+    "kemar_roach": Player(
+        "kemar_roach", "Kemar Roach", "West Indies", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.04,
+        teams=["Surrey", "West Indies"], flags=[],
+        notes="Surrey WI pace veteran. Experienced county operator. Economy ~8.5.",
+    ),
+    "chris_jordan": Player(
+        "chris_jordan", "Chris Jordan", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.05,
+        teams=["Surrey", "England", "RCB"], flags=["DEATH_SPECIALIST"],
+        notes="Surrey franchise death specialist. Yorker expert. Economy ~9 but wickets at death.",
     ),
     "daniel_worrall": Player(
         "daniel_worrall", "Daniel Worrall", "Australia", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
         bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.05,
         teams=["Surrey", "South Australia", "Australia"], flags=[],
-        notes="Surrey overseas seamer. Economy ~7.5 county T20. Quality second pace option.",
+        notes="Surrey overseas seamer. Economy ~7.5 county T20. Quality powerplay option.",
     ),
     "reece_topley": Player(
         "reece_topley", "Reece Topley", "England", "BOWLER", "BOWLER",
@@ -621,33 +681,12 @@ T20_BLAST_PLAYERS = {
         teams=["Surrey", "England"], flags=["SWING_BOWLER"],
         notes="Left-arm swing. England international. Powerplay specialist for Surrey.",
     ),
-    "tom_curran": Player(
-        "tom_curran", "Tom Curran", "England", "ALL_ROUNDER", "T2",
-        t20_sr=135, batting_adj=5, batting_sr_trigger=138, batting_cut_no_sr=152, over_trigger=15,
-        bowling_adj=-6, absence_batting_adj=-3, absence_bowling_adj=5, absence_prob_adj=-0.03,
-        teams=["Surrey", "England"], flags=[],
-        notes="Surrey pace all-rounder. Lower-order hitting + death bowling. Economy ~8.5.",
-    ),
-    "rory_burns": Player(
-        "rory_burns", "Rory Burns", "England", "OPENER", "T2",
-        t20_sr=130, batting_adj=5, batting_sr_trigger=135, batting_cut_no_sr=148, over_trigger=6,
-        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
-        teams=["Surrey"], flags=[],
-        notes="Surrey county opener. Left-hand. Steadier than explosive — anchor role.",
-    ),
     "will_jacks": Player(
         "will_jacks", "Will Jacks", "England", "TOP_ORDER", "T2",
         t20_sr=152, batting_adj=10, batting_sr_trigger=148, batting_cut_no_sr=158, over_trigger=8,
         bowling_adj=-5, absence_batting_adj=-8, absence_bowling_adj=4, absence_prob_adj=-0.06,
         teams=["Surrey", "England"], flags=["BLAST_SPECIALIST"],
         notes="Surrey #3. Off-spin part-timer + explosive middle-order bat. T20 Blast regular.",
-    ),
-    "dan_lawrence": Player(
-        "dan_lawrence", "Dan Lawrence", "England", "TOP_ORDER", "T2",
-        t20_sr=142, batting_adj=8, batting_sr_trigger=140, batting_cut_no_sr=152, over_trigger=8,
-        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
-        teams=["Surrey", "England"], flags=[],
-        notes="Surrey batter. England international. Consistent 30-50 scorer in county T20.",
     ),
     "ollie_pope": Player(
         "ollie_pope", "Ollie Pope", "England", "TOP_ORDER", "T2",
@@ -656,18 +695,32 @@ T20_BLAST_PLAYERS = {
         teams=["Surrey", "England"], flags=[],
         notes="Surrey #3-4. England test star. When available in Blast = quality middle order.",
     ),
-    "matthew_hurst": Player(
-        "matthew_hurst", "Matthew Hurst", "England", "WK_BATTER", "KEEPER",
-        t20_sr=128, batting_adj=0, batting_sr_trigger=135, batting_cut_no_sr=150, over_trigger=12,
-        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+    "dan_lawrence": Player(
+        "dan_lawrence", "Dan Lawrence", "England", "TOP_ORDER", "T2",
+        t20_sr=142, batting_adj=8, batting_sr_trigger=140, batting_cut_no_sr=152, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["Surrey", "England"], flags=[],
+        notes="Surrey batter. England international. Consistent 30-50 scorer in county T20.",
+    ),
+    "rory_burns": Player(
+        "rory_burns", "Rory Burns", "England", "OPENER", "T2",
+        t20_sr=130, batting_adj=5, batting_sr_trigger=135, batting_cut_no_sr=148, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
         teams=["Surrey"], flags=[],
-        notes="Surrey wicketkeeper. Lower-middle order. Limited T20 impact.",
+        notes="Surrey county opener. Left-hand. Steadier than explosive — anchor role.",
+    ),
+    "tom_curran": Player(
+        "tom_curran", "Tom Curran", "England", "ALL_ROUNDER", "T2",
+        t20_sr=135, batting_adj=5, batting_sr_trigger=138, batting_cut_no_sr=152, over_trigger=15,
+        bowling_adj=-6, absence_batting_adj=-3, absence_bowling_adj=5, absence_prob_adj=-0.03,
+        teams=["Surrey", "England"], flags=[],
+        notes="Surrey pace all-rounder. Lower-order hitting + death bowling. Economy ~8.5.",
     ),
     "jordan_clark": Player(
         "jordan_clark", "Jordan Clark", "England", "ALL_ROUNDER", "T2",
         t20_sr=140, batting_adj=6, batting_sr_trigger=140, batting_cut_no_sr=155, over_trigger=14,
         bowling_adj=-5, absence_batting_adj=-4, absence_bowling_adj=4, absence_prob_adj=-0.03,
-        teams=["Surrey", "England"], flags=[],
+        teams=["Surrey"], flags=[],
         notes="Surrey seam all-rounder. Death bowling + lower-order hitting. Economy ~9.",
     ),
     "laurie_evans": Player(
@@ -677,72 +730,361 @@ T20_BLAST_PLAYERS = {
         teams=["Surrey"], flags=[],
         notes="Surrey middle order. County T20 specialist. Reliable 25-45 scorer.",
     ),
+    "jamie_smith": Player(
+        "jamie_smith", "Jamie Smith", "England", "WK_BATTER", "KEEPER",
+        t20_sr=135, batting_adj=5, batting_sr_trigger=135, batting_cut_no_sr=150, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["Surrey", "England"], flags=[],
+        notes="Surrey WK opener. Young England star. Emerging franchise talent.",
+    ),
 
-    # ── Lancashire ────────────────────────────────────────────────────────────
-    "ben_mcdermott": Player(
-        "ben_mcdermott", "Ben McDermott", "Australia", "OPENER", "T1_POWER",
-        t20_sr=150, batting_adj=15, batting_sr_trigger=145, batting_cut_no_sr=152, over_trigger=5,
-        bowling_adj=0, absence_batting_adj=-15, absence_bowling_adj=0, absence_prob_adj=-0.12,
-        teams=["Lancashire", "Hobart Hurricanes", "Australia"], flags=["BLAST_SPECIALIST"],
-        notes="Lancashire overseas opener. BBL superstar. Franchise T20 specialist. SR 150+. Key absence signal.",
+    # ══════════════════════════════════════════════════════════════════════════
+    # LANCASHIRE  (overseas: Jos Buttler, Liam Livingstone, Ashton Turner)
+    # ══════════════════════════════════════════════════════════════════════════
+    "jos_buttler": Player(
+        "jos_buttler", "Jos Buttler", "England", "OPENER", "T1_EXPLOSIVE",
+        t20_sr=150, batting_adj=20, batting_sr_trigger=145, batting_cut_no_sr=158, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-20, absence_bowling_adj=0, absence_prob_adj=-0.16,
+        teams=["Lancashire", "England", "RR"], flags=["POWERPLAY_SPECIALIST", "BLAST_SPECIALIST"],
+        notes="Lancashire #1. World's best T20 batter and WK. Any big total starts with Buttler.",
+    ),
+    "liam_livingstone": Player(
+        "liam_livingstone", "Liam Livingstone", "England", "MIDDLE_ORDER", "T1_POWER",
+        t20_sr=162, batting_adj=18, batting_sr_trigger=152, batting_cut_no_sr=165, over_trigger=10,
+        bowling_adj=-8, absence_batting_adj=-15, absence_bowling_adj=6, absence_prob_adj=-0.12,
+        teams=["Lancashire", "England", "PBKS"], flags=["DUAL_THREAT", "BLAST_SPECIALIST"],
+        notes="Lancashire #3-4. Elite T20 power hitter + legspin/off-spin. SR 162+. Missing = -12% prob.",
+    ),
+    "phil_salt": Player(
+        "phil_salt", "Phil Salt", "England", "OPENER", "T1_EXPLOSIVE",
+        t20_sr=155, batting_adj=16, batting_sr_trigger=148, batting_cut_no_sr=158, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.11,
+        teams=["Lancashire", "England", "DC"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Lancashire WK opener. England T20I regular. Franchise powerplay destroyer. SR 155+.",
+    ),
+    "ashton_turner": Player(
+        "ashton_turner", "Ashton Turner", "Australia", "MIDDLE_ORDER", "T2",
+        t20_sr=142, batting_adj=10, batting_sr_trigger=140, batting_cut_no_sr=155, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["Lancashire", "Australia"], flags=["BLAST_SPECIALIST"],
+        notes="Lancashire Australia overseas finisher. T20 specialist batter. Death overs expert.",
     ),
     "saqib_mahmood": Player(
         "saqib_mahmood", "Saqib Mahmood", "England", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
         bowling_adj=-12, absence_batting_adj=0, absence_bowling_adj=10, absence_prob_adj=0.08,
         teams=["Lancashire", "England"], flags=["SWING_BOWLER", "POWERPLAY_SPECIALIST"],
-        notes="Lancashire #1 pace. England international. Key powerplay wicket threat. -12 runs when firing.",
+        notes="Lancashire #1 pace. England international. Key powerplay wicket threat. -12 runs.",
     ),
     "joseph_moores": Player(
         "joseph_moores", "Joseph Moores", "England", "WK_BATTER", "KEEPER",
         t20_sr=130, batting_adj=3, batting_sr_trigger=135, batting_cut_no_sr=148, over_trigger=12,
         bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
         teams=["Lancashire"], flags=[],
-        notes="Lancashire wicketkeeper-batter. Steady lower-middle order contribution.",
+        notes="Lancashire reserve WK-batter. Steady lower-middle order contribution.",
+    ),
+    "matthew_hurst": Player(
+        "matthew_hurst", "Matty Hurst", "England", "WK_BATTER", "KEEPER",
+        t20_sr=128, batting_adj=0, batting_sr_trigger=135, batting_cut_no_sr=150, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["Lancashire"], flags=[],
+        notes="Lancashire wicketkeeper. Lower-middle order. Limited T20 impact.",
+    ),
+    "anderson_phillip": Player(
+        "anderson_phillip", "Anderson Phillip", "West Indies", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.04,
+        teams=["Lancashire", "West Indies"], flags=[],
+        notes="Lancashire WI pace. Right-arm express. County T20 economy ~8.5.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # YORKSHIRE  (overseas: Ruturaj Gaikwad, Mayank Agarwal, Imam-ul-Haq)
+    # ══════════════════════════════════════════════════════════════════════════
+    "harry_brook": Player(
+        "harry_brook", "Harry Brook", "England", "TOP_ORDER", "T1_POWER",
+        t20_sr=155, batting_adj=16, batting_sr_trigger=148, batting_cut_no_sr=160, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.11,
+        teams=["Yorkshire", "England"], flags=["BLAST_SPECIALIST"],
+        notes="Yorkshire England #3. Elite power batter. SR 155+, big match temperament.",
+    ),
+    "adil_rashid": Player(
+        "adil_rashid", "Adil Rashid", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-12, absence_batting_adj=0, absence_bowling_adj=10, absence_prob_adj=0.08,
+        teams=["Yorkshire", "England"], flags=["WORN_PITCH_DEVASTATOR"],
+        notes="Yorkshire England legspin. Elite county T20 wicket-taker. Economy ~7.5. -12 runs.",
+    ),
+    "ruturaj_gaikwad": Player(
+        "ruturaj_gaikwad", "Ruturaj Gaikwad", "India", "OPENER", "T2",
+        t20_sr=138, batting_adj=10, batting_sr_trigger=135, batting_cut_no_sr=148, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["Yorkshire", "India", "CSK"], flags=["BLAST_SPECIALIST"],
+        notes="Yorkshire India overseas opener. IPL 2021 Orange Cap. Elegant stroke-maker SR 138.",
+    ),
+    "mayank_agarwal": Player(
+        "mayank_agarwal", "Mayank Agarwal", "India", "OPENER", "T2",
+        t20_sr=145, batting_adj=10, batting_sr_trigger=140, batting_cut_no_sr=152, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["Yorkshire", "India"], flags=[],
+        notes="Yorkshire India overseas opener. Power hitter, SR 145. IPL franchise regular.",
+    ),
+    "imam_ul_haq": Player(
+        "imam_ul_haq", "Imam-ul-Haq", "Pakistan", "OPENER", "T2",
+        t20_sr=128, batting_adj=6, batting_sr_trigger=130, batting_cut_no_sr=145, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["Yorkshire", "Pakistan"], flags=[],
+        notes="Yorkshire Pakistan overseas opener. Left-hand anchor. SR 128, steady accumulator.",
+    ),
+    "joe_root": Player(
+        "joe_root", "Joe Root", "England", "TOP_ORDER", "T2",
+        t20_sr=128, batting_adj=6, batting_sr_trigger=130, batting_cut_no_sr=145, over_trigger=9,
+        bowling_adj=-4, absence_batting_adj=-6, absence_bowling_adj=3, absence_prob_adj=-0.04,
+        teams=["Yorkshire", "England"], flags=[],
+        notes="Yorkshire England #3. World's best batter. T20 not his format — anchor not destroyer.",
+    ),
+    "jonny_bairstow": Player(
+        "jonny_bairstow", "Jonny Bairstow", "England", "OPENER", "T1_POWER",
+        t20_sr=145, batting_adj=14, batting_sr_trigger=140, batting_cut_no_sr=155, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.09,
+        teams=["Yorkshire", "England", "SRH"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Yorkshire WK opener. Franchise superstar. Powerplay destroyer SR 145+.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # DURHAM  (overseas: Bas de Leede, Jimmy Neesham)
+    # ══════════════════════════════════════════════════════════════════════════
+    "ben_stokes": Player(
+        "ben_stokes", "Ben Stokes", "England", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=145, batting_adj=12, batting_sr_trigger=142, batting_cut_no_sr=158, over_trigger=12,
+        bowling_adj=-8, absence_batting_adj=-10, absence_bowling_adj=6, absence_prob_adj=-0.08,
+        teams=["Durham", "England", "RR"], flags=["DUAL_THREAT"],
+        notes="Durham England captain. Aggressive finisher + seam bowling. Test-focused so availability varies.",
+    ),
+    "mark_wood": Player(
+        "mark_wood", "Mark Wood", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-14, absence_batting_adj=0, absence_bowling_adj=12, absence_prob_adj=0.10,
+        teams=["Durham", "England", "LSG"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Durham England express pace. 95mph+ thunderbolts. Elite powerplay weapon. -14 runs.",
+    ),
+    "brydon_carse": Player(
+        "brydon_carse", "Brydon Carse", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.05,
+        teams=["Durham", "England"], flags=["SWING_BOWLER"],
+        notes="Durham England pace. Right-arm seam, good economy. Rising county star.",
+    ),
+    "jimmy_neesham": Player(
+        "jimmy_neesham", "Jimmy Neesham", "New Zealand", "ALL_ROUNDER", "T2",
+        t20_sr=148, batting_adj=10, batting_sr_trigger=142, batting_cut_no_sr=158, over_trigger=13,
+        bowling_adj=-7, absence_batting_adj=-8, absence_bowling_adj=5, absence_prob_adj=-0.06,
+        teams=["Durham", "New Zealand"], flags=["DUAL_THREAT"],
+        notes="Durham NZ overseas all-rounder. Big-hitting finisher SR 148 + medium-pace. Power hitter.",
     ),
     "paul_coughlin": Player(
         "paul_coughlin", "Paul Coughlin", "England", "ALL_ROUNDER", "T2",
         t20_sr=138, batting_adj=5, batting_sr_trigger=138, batting_cut_no_sr=152, over_trigger=14,
         bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.03,
-        teams=["Lancashire"], flags=[],
-        notes="Lancashire seam all-rounder. Death bowling + useful lower-order bat.",
+        teams=["Durham"], flags=[],
+        notes="Durham seam all-rounder. Death bowling + useful lower-order bat.",
     ),
 
-    # ── Other key Blast overseas / England internationals ─────────────────────
-    "jofra_archer": Player(
-        "jofra_archer", "Jofra Archer", "England", "BOWLER", "BOWLER",
-        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
-        bowling_adj=-18, absence_batting_adj=0, absence_bowling_adj=15, absence_prob_adj=0.12,
-        teams=["Sussex", "MI", "England"], flags=["SWING_BOWLER", "POWERPLAY_SPECIALIST"],
-        notes="Sussex #1 overseas. England T20I #1 pace. Elite powerplay + death threat. -18 runs.",
+    # ══════════════════════════════════════════════════════════════════════════
+    # NOTTS OUTLAWS  (overseas: Ishan Kishan, Moises Henriques, Ben Duckett)
+    # ══════════════════════════════════════════════════════════════════════════
+    "ishan_kishan": Player(
+        "ishan_kishan", "Ishan Kishan", "India", "OPENER", "T1_POWER",
+        t20_sr=148, batting_adj=16, batting_sr_trigger=145, batting_cut_no_sr=155, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.11,
+        teams=["Notts", "India", "MI"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Notts India WK opener. Elite franchise batter. Powerplay destroyer, SR 148+.",
     ),
-    "yuzvendra_chahal": Player(
-        "yuzvendra_chahal", "Yuzvendra Chahal", "India", "BOWLER", "BOWLER",
-        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
-        bowling_adj=-14, absence_batting_adj=0, absence_bowling_adj=12, absence_prob_adj=0.10,
-        teams=["Northamptonshire", "RR", "India"], flags=["WORN_PITCH_DEVASTATOR"],
-        notes="Northants overseas legspin. Elite on wearing English pitches. Economy sub-7. -14 runs.",
+    "ben_duckett": Player(
+        "ben_duckett", "Ben Duckett", "England", "OPENER", "T1_POWER",
+        t20_sr=152, batting_adj=16, batting_sr_trigger=148, batting_cut_no_sr=158, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.11,
+        teams=["Notts", "England"], flags=["POWERPLAY_SPECIALIST", "BLAST_SPECIALIST"],
+        notes="Notts England opener. Left-hand aggressive batter. SR 152, England T20I opener.",
     ),
-    "adam_zampa": Player(
-        "adam_zampa", "Adam Zampa", "Australia", "BOWLER", "BOWLER",
-        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
-        bowling_adj=-12, absence_batting_adj=0, absence_bowling_adj=10, absence_prob_adj=0.08,
-        teams=["Hampshire", "RCB", "Australia"], flags=["WORN_PITCH_DEVASTATOR"],
-        notes="Hampshire overseas legspinner. Economy ~7. Key wicket-taker on county pitches.",
+    "moises_henriques": Player(
+        "moises_henriques", "Moises Henriques", "Australia", "ALL_ROUNDER", "T2",
+        t20_sr=135, batting_adj=8, batting_sr_trigger=135, batting_cut_no_sr=150, over_trigger=13,
+        bowling_adj=-6, absence_batting_adj=-6, absence_bowling_adj=5, absence_prob_adj=-0.04,
+        teams=["Notts", "Australia"], flags=["DUAL_THREAT"],
+        notes="Notts Australia overseas all-rounder. Death bat + medium-pace. BBL veteran.",
     ),
-    "rahul_chahar": Player(
-        "rahul_chahar", "Rahul Chahar", "India", "BOWLER", "BOWLER",
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # WARWICKSHIRE BEARS  (overseas: Jacob Bethell)
+    # ══════════════════════════════════════════════════════════════════════════
+    "moeen_ali": Player(
+        "moeen_ali", "Moeen Ali", "England", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=148, batting_adj=14, batting_sr_trigger=145, batting_cut_no_sr=158, over_trigger=10,
+        bowling_adj=-10, absence_batting_adj=-12, absence_bowling_adj=8, absence_prob_adj=-0.09,
+        teams=["Warwickshire", "England", "CSK"], flags=["DUAL_THREAT"],
+        notes="Warwickshire England star. Off-spin + explosive bat. SR 148, franchise legend.",
+    ),
+    "jacob_bethell": Player(
+        "jacob_bethell", "Jacob Bethell", "England", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=155, batting_adj=15, batting_sr_trigger=148, batting_cut_no_sr=160, over_trigger=9,
+        bowling_adj=-7, absence_batting_adj=-12, absence_bowling_adj=5, absence_prob_adj=-0.09,
+        teams=["Warwickshire", "England", "RCB"], flags=["DUAL_THREAT", "BLAST_SPECIALIST"],
+        notes="Warwickshire RCB star. Young England phenom. SR 155+, left-arm spin. Massive 2026 hype.",
+    ),
+    "chris_woakes": Player(
+        "chris_woakes", "Chris Woakes", "England", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
-        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.05,
-        teams=["MI", "India"], flags=[],
-        notes="IPL legspinner. Not in any Blast 2026 squad — kept for IPL record accuracy.",
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.06,
+        teams=["Warwickshire", "England"], flags=["SWING_BOWLER"],
+        notes="Warwickshire England pace. Swing both ways, economy ~8. Powerplay/death option.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # HAMPSHIRE HAWKS  (overseas: Tilak Varma, Dewald Brevis, Washington Sundar)
+    # ══════════════════════════════════════════════════════════════════════════
+    "tilak_varma": Player(
+        "tilak_varma", "Tilak Varma", "India", "MIDDLE_ORDER", "T1_POWER",
+        t20_sr=152, batting_adj=15, batting_sr_trigger=148, batting_cut_no_sr=158, over_trigger=9,
+        bowling_adj=0, absence_batting_adj=-13, absence_bowling_adj=0, absence_prob_adj=-0.10,
+        teams=["Hampshire", "India", "MI"], flags=["BLAST_SPECIALIST"],
+        notes="Hampshire India overseas #4. MI and India T20I star. SR 152+, consistent big scorer.",
+    ),
+    "dewald_brevis": Player(
+        "dewald_brevis", "Dewald Brevis", "South Africa", "TOP_ORDER", "T1_EXPLOSIVE",
+        t20_sr=172, batting_adj=18, batting_sr_trigger=162, batting_cut_no_sr=172, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-16, absence_bowling_adj=0, absence_prob_adj=-0.13,
+        teams=["Hampshire", "South Africa", "MI"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Hampshire SA overseas. Baby AB de Villiers. SR 172+. One of world's best T20 hitters.",
+    ),
+    "washington_sundar": Player(
+        "washington_sundar", "Washington Sundar", "India", "ALL_ROUNDER", "T2",
+        t20_sr=132, batting_adj=8, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=14,
+        bowling_adj=-9, absence_batting_adj=-6, absence_bowling_adj=7, absence_prob_adj=-0.05,
+        teams=["Hampshire", "India", "SRH"], flags=["DUAL_THREAT"],
+        notes="Hampshire India overseas off-spin all-rounder. Economy ~7, lower-order hitting SR 132.",
+    ),
+    "james_vince": Player(
+        "james_vince", "James Vince", "England", "OPENER", "T2",
+        t20_sr=138, batting_adj=8, batting_sr_trigger=135, batting_cut_no_sr=150, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["Hampshire", "England"], flags=["BLAST_SPECIALIST"],
+        notes="Hampshire captain. Elegant opener, big Blast presence. SR 138, consistent 40-60 scorer.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # ESSEX  (overseas: Mohammad Amir, Shardul Thakur)
+    # ══════════════════════════════════════════════════════════════════════════
+    "mohammad_amir": Player(
+        "mohammad_amir", "Mohammad Amir", "Pakistan", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-14, absence_batting_adj=0, absence_bowling_adj=11, absence_prob_adj=0.09,
+        teams=["Essex", "Pakistan"], flags=["SWING_BOWLER", "POWERPLAY_SPECIALIST"],
+        notes="Essex Pakistan overseas. Left-arm swing legend. PP destroyer, economy ~7. -14 runs.",
+    ),
+    "shardul_thakur": Player(
+        "shardul_thakur", "Shardul Thakur", "India", "ALL_ROUNDER", "T2",
+        t20_sr=130, batting_adj=6, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=15,
+        bowling_adj=-8, absence_batting_adj=-5, absence_bowling_adj=6, absence_prob_adj=-0.05,
+        teams=["Essex", "India", "DC"], flags=["DUAL_THREAT"],
+        notes="Essex India overseas. Lord Shardul — wickets anywhere in innings. Economy ~9.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # GLOUCESTERSHIRE  (overseas: Cameron Green, Dawid Malan)
+    # ══════════════════════════════════════════════════════════════════════════
+    "cameron_green": Player(
+        "cameron_green", "Cameron Green", "Australia", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=158, batting_adj=16, batting_sr_trigger=150, batting_cut_no_sr=162, over_trigger=10,
+        bowling_adj=-8, absence_batting_adj=-14, absence_bowling_adj=6, absence_prob_adj=-0.11,
+        teams=["Gloucestershire", "Australia", "MI"], flags=["DUAL_THREAT", "BLAST_SPECIALIST"],
+        notes="Gloucestershire Australia overseas. MI record buy. SR 158+ big hitter + seam. Major signal.",
+    ),
+    "dawid_malan": Player(
+        "dawid_malan", "Dawid Malan", "South Africa", "OPENER", "T2",
+        t20_sr=132, batting_adj=7, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["Gloucestershire", "England"], flags=[],
+        notes="Gloucestershire SA opener. Former world #1 T20I batter. SR 132, methodical.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # GLAMORGAN  (overseas: Marnus Labuschagne, Imad Wasim)
+    # ══════════════════════════════════════════════════════════════════════════
+    "marnus_labuschagne": Player(
+        "marnus_labuschagne", "Marnus Labuschagne", "Australia", "TOP_ORDER", "T2",
+        t20_sr=128, batting_adj=6, batting_sr_trigger=130, batting_cut_no_sr=145, over_trigger=9,
+        bowling_adj=-4, absence_batting_adj=-6, absence_bowling_adj=3, absence_prob_adj=-0.04,
+        teams=["Glamorgan", "Australia"], flags=[],
+        notes="Glamorgan Australia overseas. World #1 test batter. T20 steady rather than explosive.",
     ),
     "imad_wasim": Player(
         "imad_wasim", "Imad Wasim", "Pakistan", "ALL_ROUNDER", "T2",
         t20_sr=128, batting_adj=5, batting_sr_trigger=130, batting_cut_no_sr=145, over_trigger=14,
         bowling_adj=-7, absence_batting_adj=-3, absence_bowling_adj=6, absence_prob_adj=-0.04,
         teams=["Glamorgan", "Pakistan"], flags=["DUAL_THREAT"],
-        notes="Glamorgan overseas left-arm spin all-rounder. Economy ~7. Wicket-taker on turning pitches.",
+        notes="Glamorgan Pakistan overseas. Left-arm spin all-rounder. Economy ~7. Wicket-taker.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # NORTHAMPTONSHIRE STEELBACKS  (overseas: Yuzvendra Chahal)
+    # ══════════════════════════════════════════════════════════════════════════
+    "yuzvendra_chahal": Player(
+        "yuzvendra_chahal", "Yuzvendra Chahal", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-14, absence_batting_adj=0, absence_bowling_adj=12, absence_prob_adj=0.10,
+        teams=["Northamptonshire", "RR", "India"], flags=["WORN_PITCH_DEVASTATOR"],
+        notes="Northants India overseas legspin. Elite on wearing English pitches. Economy sub-7.",
+    ),
+    "david_willey": Player(
+        "david_willey", "David Willey", "England", "ALL_ROUNDER", "T2",
+        t20_sr=135, batting_adj=7, batting_sr_trigger=135, batting_cut_no_sr=150, over_trigger=14,
+        bowling_adj=-8, absence_batting_adj=-5, absence_bowling_adj=6, absence_prob_adj=-0.05,
+        teams=["Northamptonshire", "England"], flags=["SWING_BOWLER", "DUAL_THREAT"],
+        notes="Northants captain. Left-arm swing + lower-order slog. County T20 stalwart.",
+    ),
+    "ashton_agar": Player(
+        "ashton_agar", "Ashton Agar", "Australia", "ALL_ROUNDER", "T2",
+        t20_sr=130, batting_adj=5, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=14,
+        bowling_adj=-8, absence_batting_adj=-4, absence_bowling_adj=6, absence_prob_adj=-0.04,
+        teams=["Northamptonshire", "Australia"], flags=["DUAL_THREAT"],
+        notes="Northants Australia overseas. Left-arm spin + useful bat. Economy ~7.5. Key county pick.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # MIDDLESEX  (overseas: Kane Williamson)
+    # ══════════════════════════════════════════════════════════════════════════
+    "kane_williamson": Player(
+        "kane_williamson", "Kane Williamson", "New Zealand", "TOP_ORDER", "T2",
+        t20_sr=128, batting_adj=8, batting_sr_trigger=128, batting_cut_no_sr=142, over_trigger=9,
+        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["Middlesex", "New Zealand", "GT"], flags=[],
+        notes="Middlesex NZ overseas. World-class #3-4. Technically superb, SR 128 but consistent.",
+    ),
+    "josh_little": Player(
+        "josh_little", "Josh Little", "Ireland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.05,
+        teams=["Middlesex", "Ireland"], flags=["SWING_BOWLER"],
+        notes="Middlesex Ireland left-arm pace. Powerplay swing threat. IPL franchise regular.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # LEICESTERSHIRE FOXES  (overseas: Shan Masood, Peter Handscomb, Rehan Ahmed)
+    # ══════════════════════════════════════════════════════════════════════════
+    "shan_masood": Player(
+        "shan_masood", "Shan Masood", "Pakistan", "OPENER", "T2",
+        t20_sr=126, batting_adj=6, batting_sr_trigger=128, batting_cut_no_sr=142, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["Leicestershire", "Pakistan"], flags=[],
+        notes="Leicestershire Pakistan overseas. Pakistan T20I captain. Left-hand opener SR 126.",
+    ),
+    "peter_handscomb": Player(
+        "peter_handscomb", "Peter Handscomb", "Australia", "WK_BATTER", "KEEPER",
+        t20_sr=132, batting_adj=6, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["Leicestershire", "Australia"], flags=[],
+        notes="Leicestershire Australia WK overseas. Useful middle-order contribution. SR 132.",
     ),
     "rehan_ahmed": Player(
         "rehan_ahmed", "Rehan Ahmed", "England", "BOWLER", "BOWLER",
@@ -750,6 +1092,24 @@ T20_BLAST_PLAYERS = {
         bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.05,
         teams=["Leicestershire", "England"], flags=["MYSTERY_SPIN"],
         notes="Leicestershire legspinner. England youngest T20I bowler. Mystery action.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # SUSSEX SHARKS  (overseas: Jofra Archer)
+    # ══════════════════════════════════════════════════════════════════════════
+    "jofra_archer": Player(
+        "jofra_archer", "Jofra Archer", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-18, absence_batting_adj=0, absence_bowling_adj=15, absence_prob_adj=0.12,
+        teams=["Sussex", "MI", "England"], flags=["SWING_BOWLER", "POWERPLAY_SPECIALIST"],
+        notes="Sussex England T20I #1 pace. Elite powerplay + death threat. -18 runs when firing.",
+    ),
+    "tymal_mills": Player(
+        "tymal_mills", "Tymal Mills", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.07,
+        teams=["Sussex", "England"], flags=["DEATH_SPECIALIST"],
+        notes="Sussex left-arm express pace. Death specialist, toe-crushers and wide yorkers.",
     ),
 }
 
