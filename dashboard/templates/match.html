@@ -1895,13 +1895,18 @@ function renderConviction(m) {
   const rawPct  = Math.round(cv.prob * 100);
   // Use calibrated probability for display — model is underconfident (empirical fit, 1,280 outcomes)
   const calPct  = cv.calibrated_prob ? Math.round(cv.calibrated_prob * 100) : rawPct;
-  const pct     = cv.strength === 'SLIGHT' ? rawPct : calPct;
-  const undPct  = 100 - pct;
-  const favOdds = pct > 0 ? (100 / pct).toFixed(2) : '—';
-  const undOdds = undPct > 0 ? (100 / undPct).toFixed(2) : '—';
 
   const proj      = m.projection || {};
   const tossKnown = proj.toss_known || m.tossWinner;
+
+  // After toss: locked_prob is the scenario-specific calibrated probability (more precise).
+  // Override pct/favOdds/undOdds so all downstream displays (entry guide, position tracker,
+  // cut signal, bottom bar) are consistent with the lock banner's "Locked at X% · fair Y".
+  const _lockPct  = (tossKnown && proj.locked_prob) ? Math.round(proj.locked_prob * 100) : null;
+  let pct     = _lockPct ?? (cv.strength === 'SLIGHT' ? rawPct : calPct);
+  let undPct  = 100 - pct;
+  let favOdds = pct > 0 ? (100 / pct).toFixed(2) : '—';
+  let undOdds = undPct > 0 ? (100 / undPct).toFixed(2) : '—';
 
   // ── Resolve actual exchange back price for the active call (toss-adjusted) ──
   const _exo     = m.exchange_odds || {};
@@ -2315,7 +2320,9 @@ function renderSummary(m) {
     : (ex.team2_back || ex.team_b?.back || 0);
   // Use calibrated probability for display (model is underconfident — empirical fit from 1,280 outcomes)
   const calProb  = conv.calibrated_prob ? Math.round(conv.calibrated_prob * 100) : callProb;
-  const displayProb = (strength === 'SLIGHT') ? callProb : calProb;
+  // After toss: locked_prob is the authoritative scenario-specific value — use it for the big call display
+  // so "BACK SURREY X%" is always consistent with "Locked at X% · fair odds Y"
+  const displayProb = lockedTeam ? lockedProb : (strength === 'SLIGHT' ? callProb : calProb);
   const callOdds = displayProb ? (100 / displayProb).toFixed(2) : null;
   const livePct  = currentProb ? Math.round(currentProb * 100) : callProb;
   const trend    = lockedTeam && currentProb && Math.abs(livePct - lockedProb) >= 4
