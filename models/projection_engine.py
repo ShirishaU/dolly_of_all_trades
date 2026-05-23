@@ -192,6 +192,69 @@ def scan_player_flags(match: MatchData) -> tuple[int, float, List[str]]:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# PP wickets-in-hand multiplier
+# ─────────────────────────────────────────────────────────────────────────────
+def _pp_0wkt_multiplier(match: MatchData, pp_runs: int) -> tuple[float, str]:
+    """
+    Tier-aware powerplay wickets-in-hand multiplier.
+    Captures the structural advantage of two set openers carrying momentum
+    into the middle overs. Applied to middle-overs projection ONLY.
+
+    Returns (multiplier, note_string). multiplier=1.0 means no boost.
+    """
+    from data.players import get_player
+
+    if match.powerplay_wickets > 1:
+        return 1.0, ""
+
+    # Base multiplier from PP run rate (runs per 6 overs)
+    pp_rr = pp_runs / 6.0
+    if pp_rr >= 12.0:       # 72+ runs: dominant PP
+        base = 1.08
+    elif pp_rr >= 10.0:     # 60–71 runs: strong PP
+        base = 1.05
+    elif pp_rr >= 8.5:      # 51–59 runs: solid PP
+        base = 1.02
+    else:
+        return 1.0, ""      # below 51 runs — no boost warranted
+
+    # Wickets modifier: 0 wkts = full boost, 1 wkt = half (one new batter)
+    wicket_mult = 1.0 if match.powerplay_wickets == 0 else 0.5
+
+    # Tier modifier: boost scales with quality of the two openers
+    tier_score = 0.0
+    checked = 0
+    for name in (match.batting_xi or []):
+        if checked >= 2:
+            break
+        p = get_player(name)
+        if p is None:
+            tier_score += 0.5          # assume T2 when unknown
+        elif p.tier == "T1_EXPLOSIVE":
+            tier_score += 1.0
+        elif p.tier == "T1_POWER":
+            tier_score += 0.8
+        elif p.tier == "T2":
+            tier_score += 0.5
+        else:
+            tier_score += 0.2          # BOWLER/KEEPER as opener — minimal boost
+        checked += 1
+    if checked == 0:
+        tier_score = 1.0               # fallback: two T2 batters
+
+    tier_mult = 0.7 + (tier_score * 0.15)   # range ~0.84–1.00
+    multiplier = 1.0 + ((base - 1.0) * wicket_mult * tier_mult)
+    multiplier = min(multiplier, 1.12)       # hard cap
+
+    wkt_label = f"{match.powerplay_wickets}-wkt"
+    note = (
+        f"PP {wkt_label} boost ({pp_runs} runs, rr={pp_rr:.1f}): "
+        f"base×{base} × wkt×{wicket_mult} × tier×{tier_mult:.2f} → ×{multiplier:.3f} on middle overs"
+    )
+    return multiplier, note
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Phase-aware live projection
 # ─────────────────────────────────────────────────────────────────────────────
 def calculate_live_projection(match: MatchData) -> LiveAdjustment:
@@ -251,6 +314,18 @@ def calculate_live_projection(match: MatchData) -> LiveAdjustment:
         pp_factor     = max(0.85, min(1.15, 1.0 + (pp_diff / pp_avg) * 0.3))
         projected_death = death_avg * wicket_factor * pp_factor
         projected_total = match.current_score + projected_remaining_mid + projected_death
+
+        # ── PP wickets-in-hand boost: set openers accelerate through middle overs ──
+        # Applied ONLY to projected_remaining_mid, not death overs — by over 16
+        # team composition changes regardless of who opened.
+        mult, mult_note = _pp_0wkt_multiplier(match, actual_pp)
+        if mult > 1.0:
+            old_mid = projected_remaining_mid
+            projected_remaining_mid *= mult
+            mid_boost = projected_remaining_mid - old_mid
+            projected_total = match.current_score + projected_remaining_mid + projected_death
+            notes.append(f"{mult_note} (+{mid_boost:.0f} runs to middle overs)")
+
         notes.append(f"Middle overs (PP was {actual_pp}, {match.current_wickets}w): "
                      f"proj total ~{projected_total:.0f}")
 
@@ -435,7 +510,7 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     momentum_score_adj = 0
     momentum_prob_adj  = 0.0
     try:
-        from data.cricapi_client import get_team_recent_form
+        from data.team_form import get_team_recent_form
         form = get_team_recent_form(match.batting_team)
         if form["matches"] >= 3:
             m_str = f"{form['wins']}/{form['matches']}"
@@ -567,13 +642,7 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     pitch_score_adj = 0
     pitch_prob_adj  = 0.0
     cond = match.pitch_condition
-    if cond == "unknown" and match.match_id:
-        try:
-            from data.cricapi_client import get_match_info
-            info = get_match_info(match.match_id)
-            cond = info.get("pitch_condition", "unknown")
-        except Exception:
-            pass
+    # pitch_condition can be set on MatchData directly; no live API fetch
     if cond == "batting_friendly":
         pitch_score_adj = 8
         pitch_prob_adj  = -0.03   # batting-friendly → chaser also benefits → bat-first slightly lower win

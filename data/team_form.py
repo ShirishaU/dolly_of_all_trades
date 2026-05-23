@@ -1,0 +1,82 @@
+"""
+Team recent-form lookup from local historical_matches.json.
+Replaces the CricAPI-based get_team_recent_form — zero API calls.
+"""
+import json
+import os
+
+_DB_PATH = os.path.join(os.path.dirname(__file__), "..", "database", "historical_matches.json")
+_EMPTY   = {"wins": 0, "losses": 0, "matches": 0, "win_rate": 0.5, "streak": 0, "momentum": "unknown"}
+
+
+def get_team_recent_form(team_name: str, n: int = 5, league: str = None) -> dict:
+    """
+    Compute recent form for a team from historical match data.
+    Returns: wins, losses, matches, win_rate, streak, momentum
+    """
+    try:
+        with open(_DB_PATH) as f:
+            data = json.load(f)
+        matches = data.get("matches", [])
+    except Exception:
+        return _EMPTY
+
+    team_lower = team_name.lower().strip()
+    team_words = [w for w in team_lower.split() if len(w) >= 3]
+    if not team_words:
+        return _EMPTY
+
+    def _matches_team(name: str) -> bool:
+        nl = name.lower()
+        return any(w in nl for w in team_words)
+
+    results: list[bool] = []
+    for m in reversed(matches):  # most recent first
+        if league and m.get("league") != league:
+            continue
+        bat  = m.get("batting_team", "")
+        bowl = m.get("bowling_team", "")
+        fi   = m.get("first_innings") or 0
+        si   = m.get("second_innings") or 0
+        if not (fi or si):
+            continue
+        if _matches_team(bat):
+            results.append(fi > si)  # batting_team won if they scored more
+        elif _matches_team(bowl):
+            results.append(si > fi)  # bowling_team won if chase succeeded
+        else:
+            continue
+        if len(results) >= n:
+            break
+
+    if len(results) < 2:
+        return _EMPTY
+
+    wins  = sum(results)
+    total = len(results)
+    wr    = wins / total
+
+    streak = 0
+    for res in results:
+        if res and streak >= 0:
+            streak += 1
+        elif not res and streak <= 0:
+            streak -= 1
+        else:
+            break
+
+    momentum = (
+        "hot"     if wr >= 0.70 else
+        "warm"    if wr >= 0.55 else
+        "cold"    if wr <= 0.30 else
+        "neutral"
+    )
+
+    return {
+        "wins":     wins,
+        "losses":   total - wins,
+        "matches":  total,
+        "win_rate": round(wr, 3),
+        "streak":   streak,
+        "momentum": momentum,
+    }

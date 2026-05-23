@@ -355,33 +355,30 @@ def api_backfill_result():
     result_text = body.get("result", "").strip()
     title       = body.get("title",  "").strip()
 
-    # Auto-fetch from API if winner not provided
+    # Auto-fetch winner from Cricbuzz scraper if not provided
     if not winner:
         try:
-            import urllib.request as _ur, ssl as _ssl
-            _ctx = _ssl.create_default_context()
-            _ctx.check_hostname = False
-            _ctx.verify_mode = _ssl.CERT_NONE
-            from data.cricapi_client import CRICAPI_KEY
-            url = f"https://api.cricapi.com/v1/match_info?apikey={CRICAPI_KEY}&id={match_id}"
-            r = _ur.urlopen(url, timeout=10, context=_ctx)
-            d = json.loads(r.read()).get("data", {})
-            status = d.get("status", "")
-            if not title:
-                title = d.get("name", "")
-            # Parse winner from status e.g. "Gujarat Titans won by 6 runs"
-            for team in [d.get("teams", [{}])[0] if d.get("teams") else {},
-                         d.get("teams", [{},{}])[1] if len(d.get("teams",[])) > 1 else {}]:
-                tname = team.get("name", "") if isinstance(team, dict) else ""
-                if tname and tname.lower() in status.lower():
-                    winner = tname
-                    result_text = result_text or status
-                    break
-            if not winner and "won" in status.lower():
-                result_text = result_text or status
-                winner = status.split(" won")[0].strip()
-        except Exception as e:
-            return jsonify({"error": f"API fetch failed: {e}"}), 500
+            from data.cricbuzz_scraper import get_live_score
+            from data.cricket_client import _slug_cache as _sc
+            slug = _sc.get(str(match_id), "")
+            score = get_live_score(str(match_id), slug)
+            if score:
+                # "winner" key set when match ended
+                winner = score.get("winner", "")
+                if not winner:
+                    # fall back: parse "Team won by X" from result/update text
+                    import re as _re
+                    for field in ("result", "update"):
+                        m_res = _re.search(r'^(.+?)\s+won\s+by', score.get(field, ""), _re.I)
+                        if m_res:
+                            winner = m_res.group(1).strip()
+                            break
+                if not result_text:
+                    result_text = score.get("result", "") or score.get("update", "")
+                if not title and score.get("title"):
+                    title = score["title"]
+        except Exception:
+            pass
 
     if not winner:
         return jsonify({"error": "Could not determine winner — pass it manually"}), 400
@@ -2016,6 +2013,14 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                 toss_choice   = score.get("tossChoice", "")
             if any(w in upd.lower() for w in ("won by", "tied", "no result", "abandoned")):
                 match_ended = True
+            # Derive battingFirst from toss
+            if toss_winner and toss_choice:
+                if toss_choice.lower() == "bat":
+                    batting_first = toss_winner
+                else:
+                    # toss winner chose to bowl → other team bats first
+                    tw_lo = toss_winner.lower()
+                    batting_first = t2 if any(w in t1.lower() for w in tw_lo.split() if len(w) > 3) else t1
 
         m = {
             "matchId":         mid,
@@ -2035,10 +2040,57 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                                 else "result" if match_ended else "preview"),
             "dateTimeGMT":     start_iso,
             "liveScore":       live_score,
+            "update_text":     score.get("update", "") if score else "",
             "tossWinner":      toss_winner,
             "tossChoice":      toss_choice,
             "battingFirst":    batting_first,
+            "batting_team":    score.get("batting_team", "") if score else "",
         }
+
+        # Full live scorecard — batter/bowler/phase stats from miniscore
+        if score:
+            _b1 = score.get("batter1", {})
+            _b2 = score.get("batter2", {})
+            _w1 = score.get("bowler1", {})
+            _w2 = score.get("bowler2", {})
+            m["batsmanOne"]       = _b1.get("name", "")
+            m["batsmanOneRun"]    = str(_b1.get("runs", ""))
+            m["batsmanOneBall"]   = str(_b1.get("balls", ""))
+            m["batsmanOneSR"]     = str(_b1.get("sr", ""))
+            m["batsmanTwo"]       = _b2.get("name", "")
+            m["batsmanTwoRun"]    = str(_b2.get("runs", ""))
+            m["batsmanTwoBall"]   = str(_b2.get("balls", ""))
+            m["batsmanTwoSR"]     = str(_b2.get("sr", ""))
+            m["bowlerOne"]        = _w1.get("name", "")
+            m["bowlerOneOver"]    = _w1.get("overs", "")
+            m["bowlerOneRun"]     = str(_w1.get("runs", ""))
+            m["bowlerOneWickets"] = str(_w1.get("wkts", ""))
+            m["bowlerOneEconomy"] = str(_w1.get("eco", ""))
+            m["bowlerTwo"]        = _w2.get("name", "")
+            m["bowlerTwoEconomy"] = str(_w2.get("eco", ""))
+            m["runRate"]          = score.get("runRate", "")
+            m["scorecard"] = {
+                "batter1":    _b1,
+                "batter2":    _b2,
+                "bowler1":    _w1,
+                "live_score": live_score,
+                "run_rate":   score.get("runRate", 0),
+                "update":     score.get("update", ""),
+                "ball_by_ball": score.get("ballByBall", []),
+                "pp_runs":    score.get("pp_runs", 0),
+                "pp_wickets": score.get("pp_wickets", 0),
+            }
+            # Parse current score/wickets/overs from liveScore string for projection
+            _sm = _re2.search(r'(\d+)/(\d+)\s*\((\d+\.?\d*)\s*ov', live_score)
+            if _sm:
+                m["scorecard"]["score"]   = int(_sm.group(1))
+                m["scorecard"]["wickets"] = int(_sm.group(2))
+                m["scorecard"]["over"]    = float(_sm.group(3))
+            if score.get("result") or score.get("winner"):
+                m["result"]  = score.get("result", "")
+                m["winner"]  = score.get("winner", "")
+                m["cricapiStatus"] = score.get("result", "")
+
         results.append(m)
     return results
 
