@@ -705,6 +705,136 @@ def api_clear_conviction(match_id):
     return jsonify({"cleared_conviction": cleared_conv, "cleared_lock": cleared_lock, "match_id": match_id})
 
 
+@app.route("/api/admin/toss-override/<match_id>", methods=["POST"])
+@login_required
+def api_toss_override(match_id):
+    """
+    Recompute conviction post-toss with confirmed batting order + absent players.
+
+    POST body:
+      {
+        "batting_first": "Glamorgan",          # team name batting first
+        "absent_players": ["Colin Ingram"],    # optional absent key players
+        "cloud_cover": 0.60                    # optional, default 0.30
+      }
+
+    Deletes the stale pre-toss conviction and recomputes using the actual toss
+    result and the confirmed playing XI. The new conviction is locked as
+    toss_override=true so the polling loop never overwrites it.
+    """
+    body = request.get_json(force=True) or {}
+    batting_first   = (body.get("batting_first") or "").strip()
+    absent_players  = body.get("absent_players") or []
+    cloud_cover     = float(body.get("cloud_cover", 0.30))
+
+    # Look up existing conviction for team names / venue
+    conv = _model_convictions.get(match_id)
+    if not conv:
+        return jsonify({"error": "No existing conviction — match not known"}), 404
+
+    team_a    = conv.get("team_a", "")
+    team_b    = conv.get("team_b", "")
+    venue_key = conv.get("venue_key", "unknown")
+    league    = conv.get("league", "T20_BLAST")
+
+    if not team_a or not team_b:
+        return jsonify({"error": "Cannot determine team names from stored conviction"}), 400
+
+    # Determine batting / bowling teams from user input
+    def _name_match(name: str, candidate: str) -> bool:
+        return any(w in candidate.lower() for w in name.lower().split() if len(w) >= 3)
+
+    if batting_first and _name_match(batting_first, team_b):
+        bat_team, bowl_team = team_b, team_a
+    else:
+        bat_team, bowl_team = team_a, team_b
+
+    try:
+        import dataclasses as _dc
+        from models.projection_engine import calculate_projection, MatchData
+        from data.xi_scraper import get_playing_xi as _gxi
+
+        # Fetch confirmed playing XIs from Cricbuzz scorecard
+        _xi = _gxi(match_id, conv.get("slug", ""), team_a, team_b, is_live=True)
+        bat_xi  = [p.name for p in _xi.get("batting_xi", [])]
+        bowl_xi = [p.name for p in _xi.get("bowling_xi", [])]
+
+        if bat_team == team_b:
+            bat_xi, bowl_xi = bowl_xi, bat_xi
+
+    except Exception:
+        bat_xi = bowl_xi = []
+
+    # Run projection for the actual toss scenario
+    md = MatchData(
+        league=league, venue_key=venue_key,
+        batting_team=bat_team, bowling_team=bowl_team,
+        batting_xi=bat_xi, bowling_xi=bowl_xi,
+        absent_players=absent_players,
+        is_night_game=False,
+        weather_cloud_cover=cloud_cover,
+    )
+    proj = calculate_projection(md)
+
+    bat_win  = proj.batting_team_win_prob
+    bowl_win = 1.0 - bat_win
+
+    # Calibrate
+    _slope, _intercept = _get_calibration()
+    def _cal(raw):
+        if raw >= 0.50:
+            return round(max(0.51, min(0.94, _slope * raw + _intercept)), 3)
+        cal_b = max(0.51, min(0.94, _slope * (1.0 - raw) + _intercept))
+        return round(1.0 - cal_b, 3)
+
+    fav_team = bat_team if bat_win >= bowl_win else bowl_team
+    fav_raw  = bat_win  if bat_win >= bowl_win else bowl_win
+    und_team = bowl_team if bat_win >= bowl_win else bat_team
+    und_raw  = 1.0 - fav_raw
+    cal_fav  = _cal(fav_raw)
+    cal_und  = round(1.0 - cal_fav, 3)
+
+    edge     = fav_raw - 0.50
+    strength = "STRONG" if edge >= 0.15 else "MODERATE" if edge >= 0.05 else "SLIGHT"
+
+    absent_note = f"Absent: {', '.join(absent_players)}" if absent_players else ""
+    new_conv = {
+        **conv,
+        "team":              fav_team,
+        "prob":              round(fav_raw, 3),
+        "calibrated_prob":   cal_fav,
+        "und_team":          und_team,
+        "und_prob":          round(und_raw, 3),
+        "calibrated_und":    cal_und,
+        "strength":          strength,
+        "reasons": [
+            f"Venue: {venue_key.replace('_',' ').title()}",
+            f"✅ TOSS: {bowl_team} opt to bowl — {bat_team} bat first",
+        ] + ([absent_note] if absent_note else []) + [
+            f"1st innings projection: {proj.low}–{proj.high} mid={proj.midpoint}",
+            f"Model: {bat_team} {round(bat_win*100,1)}% / {bowl_team} {round(bowl_win*100,1)}%",
+            "⚠️ Pre-toss conviction overridden with confirmed toss + XI data",
+        ],
+        "toss_override":   True,
+        "batting_first":   bat_team,
+        "absent_override": absent_players,
+        "computed_at":     datetime.now().isoformat(),
+    }
+
+    _model_convictions[match_id] = new_conv
+    _save_convictions()
+
+    return jsonify({
+        "ok":       True,
+        "match_id": match_id,
+        "pick":     fav_team,
+        "prob":     round(fav_raw, 3),
+        "cal_prob": cal_fav,
+        "strength": strength,
+        "proj":     f"{proj.low}–{proj.high} mid={proj.midpoint}",
+    })
+
+
 @app.route("/api/admin/standings", methods=["GET"])
 @login_required
 def api_get_standings():
@@ -1828,11 +1958,16 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                 start_times[mid] = ""
 
     # ── Pass 3: decide which matches need a miniscore check ───────────────
-    # Only fetch for matches within 2 h of start (live / toss window).
-    # Purely future matches don't need it — saves most of the HTTP calls.
+    # Fetch for: (a) matches within 2 h of start (upcoming), (b) matches up to
+    # 24 h in the past (completed yesterday still show on dashboard), and
+    # (c) any match that already has a locked prediction (always show real result).
     now_utc = _dt.datetime.now(_dt.timezone.utc)
     needs_mini: set = set()
     for mid, _, _, _, _, _ in candidates:
+        # Always refresh locked matches so result/toss shows correctly
+        if str(mid) in _locked_predictions:
+            needs_mini.add(mid)
+            continue
         iso = start_times.get(mid, "")
         if iso:
             try:
@@ -1840,7 +1975,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                 if start.tzinfo is None:
                     start = start.replace(tzinfo=_dt.timezone.utc)
                 secs = (start - now_utc).total_seconds()
-                if -14400 <= secs <= 7200:   # -4 h (in-play) to +2 h (pre-match) of start
+                if -86400 <= secs <= 7200:   # -24 h (yesterday) to +2 h (pre-match) of start
                     needs_mini.add(mid)
             except Exception:
                 needs_mini.add(mid)   # parse error → check anyway
@@ -2820,9 +2955,42 @@ def _attach_projection(m: dict) -> dict:
                     _scenario_ok = (_in_bat_scenario == _preferred_bat)
                 else:
                     _scenario_ok = (_in_bat_scenario != _preferred_bat)
-                # SKIP flag: scenario prob too thin to bet confidently
-                # Threshold 0.63 ≈ minimum for meaningful edge over coin-flip after calibration
-                _skip_signal     = initial_prob < 0.63 and not _scenario_ok
+                # ── Scenario sensitivity guards ──────────────────────────
+                # Guard 1: Over-0 hard cap — no match is 94% certain from
+                # the toss. First-innings variance alone can swing ±30 runs.
+                # 0.82 is the ceiling any model should ever assert at ball 0.
+                if sc_over == 0.0:
+                    initial_prob = min(initial_prob, 0.82)
+
+                # Guard 2: Sensitivity dampener for large scenario swings.
+                # Large scenario_diff means the outcome flips 35-65 pp on toss.
+                # Even in the "right" scenario the batting team can post a
+                # monster (SRH 255, KKR vs GT etc.) and blow up the assumption.
+                # Formula: cap = max(0.76, 0.88 - diff × 0.35)
+                #   diff=0.22 → cap 0.80  diff=0.35 → cap 0.76  diff≥0.50 → skip
+                if _scenario_diff >= 0.35:
+                    _sens_cap    = max(0.76, round(0.88 - _scenario_diff * 0.35, 3))
+                    initial_prob = min(initial_prob, _sens_cap)
+
+                # Guard 3: Toss inversion — locked team got the WRONG scenario
+                # and the swing between scenarios is meaningful (≥ 0.25).
+                # They are competing from structural disadvantage (e.g. built
+                # to bat but bowling first). Dampen and skip — don't bet a
+                # team out of position regardless of how high the raw prob was.
+                _toss_inversion = not _scenario_ok and _scenario_diff >= 0.25
+                if _toss_inversion:
+                    _inv_cap     = max(0.56, round(0.72 - _scenario_diff * 0.35, 3))
+                    initial_prob = min(initial_prob, _inv_cap)
+
+                # SKIP only when genuinely unsure:
+                #   • Wrong scenario AND prob still thin after dampening (< 0.65)
+                #   • Toss inversion (wrong position + meaningful structural diff)
+                # High-confidence calls (≥ 0.65 after all guards) are kept even if
+                # scenario_diff is large — the model is still saying "this team wins."
+                _skip_signal = (
+                    (initial_prob < 0.65 and not _scenario_ok) or
+                    _toss_inversion
+                )
             else:
                 initial_team = batting_team if win_prob >= 0.5 else bowling_team
                 initial_is_bat = initial_team.lower() == batting_team.lower()
