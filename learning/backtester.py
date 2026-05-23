@@ -171,7 +171,7 @@ def _scrape_first_innings(match_id: str, slug: str) -> Optional[dict]:
         # Collect all unique reasonable T20 scores (80–280 range)
         all_scores = re.findall(r'(\d{2,3})/(\d{1})\b', html)
         valid_runs = sorted(
-            set(int(r) for r, w in all_scores if 80 <= int(r) <= 280),
+            set(int(runs) for runs, w in all_scores if 80 <= int(runs) <= 280),
             reverse=True,
         )
         if not valid_runs:
@@ -218,7 +218,10 @@ def _scrape_first_innings(match_id: str, slug: str) -> Optional[dict]:
             team_a = team_names[0][0].strip()
             team_b = team_names[0][1].strip()
 
-            # Find the winning team: look for "TeamName won by" in raw HTML
+            # Find the winning team: look for "TeamName won by" in raw HTML.
+            # We use the FIRST match — Cricbuzz renders the current match result
+            # prominently at the top of the page; other match results appear later
+            # in embedded JSON blobs, so the first hit is reliably the current match.
             winning_team_match = re.findall(r'([A-Z][a-z]+(?: [A-Z][a-z]+){0,3}) won by', html)
             winning_team = winning_team_match[0].strip() if winning_team_match else None
 

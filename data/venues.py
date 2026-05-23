@@ -321,8 +321,9 @@ BLAST_VENUES = {
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
         chase_win_pct=0.57,  # Cricsheet 2022-25 n=28: avg 173.9, 57% chase — chase-friendly
         notes="Cricsheet 2022-25 n=28: avg 173.9, chase-friendly (57%). Canterbury ground. "
-              "Band widened May 2026: high 189→205 (small sample n=28, opening day 2026 Kent scored 208). "
-              "Low widened 159→155 to reflect symmetric variance.",
+              "Band widened May 2026: high 189→205 (small sample n=28; opening day 2026 Kent scored 208). "
+              "Low nudged 159→155. Band is intentionally asymmetric (T20 scores are right-skewed; "
+              "avg=174 sits below band midpoint=180). Monitor — revisit after n≥50.",
     ),
     "worcester": Venue(
         "worcester", "County Ground New Road", "Worcester", "England", "T20_BLAST",
