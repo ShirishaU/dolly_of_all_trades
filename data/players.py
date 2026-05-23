@@ -882,6 +882,13 @@ T20_BLAST_PLAYERS = {
         teams=["Durham", "New Zealand"], flags=["DUAL_THREAT"],
         notes="Durham NZ overseas all-rounder. Big-hitting finisher SR 148 + medium-pace. Power hitter.",
     ),
+    "bas_de_leede": Player(
+        "bas_de_leede", "Bas de Leede", "Netherlands", "ALL_ROUNDER", "T2",
+        t20_sr=130, batting_adj=6, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=14,
+        bowling_adj=-7, absence_batting_adj=-5, absence_bowling_adj=5, absence_prob_adj=-0.04,
+        teams=["Durham", "Netherlands"], flags=["DUAL_THREAT"],
+        notes="Durham Netherlands overseas. Right-arm pace all-rounder. Economy ~8, aggressive bat.",
+    ),
     "paul_coughlin": Player(
         "paul_coughlin", "Paul Coughlin", "England", "ALL_ROUNDER", "T2",
         t20_sr=138, batting_adj=5, batting_sr_trigger=138, batting_cut_no_sr=152, over_trigger=14,
@@ -1004,7 +1011,7 @@ T20_BLAST_PLAYERS = {
         "dawid_malan", "Dawid Malan", "South Africa", "OPENER", "T2",
         t20_sr=132, batting_adj=7, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=7,
         bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.04,
-        teams=["Gloucestershire", "England"], flags=[],
+        teams=["Yorkshire", "South Africa", "England"], flags=[],  # All Squads tab: Yorkshire (not Gloucestershire)
         notes="Gloucestershire SA opener. Former world #1 T20I batter. SR 132, methodical.",
     ),
 
@@ -1110,6 +1117,125 @@ T20_BLAST_PLAYERS = {
         bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.07,
         teams=["Sussex", "England"], flags=["DEATH_SPECIALIST"],
         notes="Sussex left-arm express pace. Death specialist, toe-crushers and wide yorkers.",
+    ),
+    "jaydev_unadkat": Player(
+        "jaydev_unadkat", "Jaydev Unadkat", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.05,
+        teams=["Sussex", "India"], flags=["SWING_BOWLER"],
+        notes="Sussex India overseas. Left-arm swing, experienced IPL bowler. Economy ~8.5.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # HAMPSHIRE HAWKS — additional squad members
+    # ══════════════════════════════════════════════════════════════════════════
+    "kyle_abbott": Player(
+        "kyle_abbott", "Kyle Abbott", "South Africa", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.05,
+        teams=["Hampshire", "South Africa"], flags=["SWING_BOWLER"],
+        notes="Hampshire SA pace. County veteran, swing + seam. Economy ~8 in T20. Reliable option.",
+    ),
+    "chris_lynn": Player(
+        "chris_lynn", "Chris Lynn", "Australia", "OPENER", "T1_EXPLOSIVE",
+        t20_sr=165, batting_adj=16, batting_sr_trigger=158, batting_cut_no_sr=168, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.11,
+        teams=["Hampshire", "Australia"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Hampshire Australia opener. One of world's biggest T20 hitters. SR 165+, 6s every 3rd ball.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # WARWICKSHIRE BEARS — additional squad members
+    # ══════════════════════════════════════════════════════════════════════════
+    "beau_webster": Player(
+        "beau_webster", "Beau Webster", "Australia", "ALL_ROUNDER", "T2",
+        t20_sr=140, batting_adj=8, batting_sr_trigger=138, batting_cut_no_sr=152, over_trigger=13,
+        bowling_adj=-6, absence_batting_adj=-6, absence_bowling_adj=5, absence_prob_adj=-0.04,
+        teams=["Warwickshire", "Australia"], flags=["DUAL_THREAT"],
+        notes="Warwickshire Australia all-rounder. Right-arm seam + aggressive bat. Franchise circuit regular.",
+    ),
+    "tom_latham": Player(
+        "tom_latham", "Tom Latham", "New Zealand", "WK_BATTER", "KEEPER",
+        t20_sr=128, batting_adj=5, batting_sr_trigger=130, batting_cut_no_sr=145, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["Warwickshire", "New Zealand"], flags=[],
+        notes="Warwickshire NZ WK captain. Technically excellent. T20 steady accumulator SR 128.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # GLOUCESTERSHIRE — additional squad members
+    # ══════════════════════════════════════════════════════════════════════════
+    "darcy_short": Player(
+        "darcy_short", "D'Arcy Short", "Australia", "OPENER", "T1_EXPLOSIVE",
+        t20_sr=158, batting_adj=15, batting_sr_trigger=150, batting_cut_no_sr=162, over_trigger=5,
+        bowling_adj=-5, absence_batting_adj=-13, absence_bowling_adj=4, absence_prob_adj=-0.10,
+        teams=["Gloucestershire", "Australia"], flags=["POWERPLAY_SPECIALIST", "DUAL_THREAT"],
+        notes="Gloucestershire Australia opener. BBL superstar. Left-arm spin + explosive bat SR 158+.",
+    ),
+    "todd_murphy": Player(
+        "todd_murphy", "Todd Murphy", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.04,
+        teams=["Gloucestershire", "Australia"], flags=[],
+        notes="Gloucestershire Australia off-spinner. Test debutant 2023. Accurate economy ~7.5.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # GLAMORGAN — additional squad members
+    # ══════════════════════════════════════════════════════════════════════════
+    "colin_ingram": Player(
+        "colin_ingram", "Colin Ingram", "South Africa", "MIDDLE_ORDER", "T1_POWER",
+        t20_sr=148, batting_adj=12, batting_sr_trigger=145, batting_cut_no_sr=158, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.08,
+        teams=["Glamorgan", "South Africa"], flags=["BLAST_SPECIALIST"],
+        notes="Glamorgan SA power hitter. Blast legend, 1000s of county T20 runs. SR 148+.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # LANCASHIRE — additional squad members
+    # ══════════════════════════════════════════════════════════════════════════
+    "chris_green": Player(
+        "chris_green", "Chris Green", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.04,
+        teams=["Lancashire", "Australia"], flags=[],
+        notes="Lancashire Australia off-spinner. Economy ~7.5 in T20. Wicket-taker on helpful surfaces.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # KENT SPITFIRES
+    # ══════════════════════════════════════════════════════════════════════════
+    "matt_parkinson": Player(
+        "matt_parkinson", "Matt Parkinson", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.05,
+        teams=["Kent", "England"], flags=["WORN_PITCH_DEVASTATOR"],
+        notes="Kent England legspin. Googly specialist. Economy ~8 but quality wicket-taker.",
+    ),
+    "zak_crawley": Player(
+        "zak_crawley", "Zak Crawley", "England", "OPENER", "T2",
+        t20_sr=138, batting_adj=7, batting_sr_trigger=135, batting_cut_no_sr=150, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["Kent", "England"], flags=[],
+        notes="Kent England opener. Test #1 batter, elegant style. T20 useful rather than explosive.",
+    ),
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # SOMERSET
+    # ══════════════════════════════════════════════════════════════════════════
+    "will_smeed": Player(
+        "will_smeed", "Will Smeed", "England", "OPENER", "T1_EXPLOSIVE",
+        t20_sr=160, batting_adj=16, batting_sr_trigger=152, batting_cut_no_sr=162, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.11,
+        teams=["Somerset", "England"], flags=["POWERPLAY_SPECIALIST", "BLAST_SPECIALIST"],
+        notes="Somerset explosive opener. England T20I star. SR 160+, one of Blast's best hitters.",
+    ),
+    "tom_banton": Player(
+        "tom_banton", "Tom Banton", "England", "OPENER", "T1_POWER",
+        t20_sr=148, batting_adj=14, batting_sr_trigger=145, batting_cut_no_sr=158, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-11, absence_bowling_adj=0, absence_prob_adj=-0.09,
+        teams=["Somerset", "England"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Somerset WK opener. England T20I, IPL franchise batter. SR 148+, power and flair.",
     ),
 }
 
