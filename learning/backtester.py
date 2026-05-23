@@ -170,27 +170,80 @@ def _scrape_first_innings(match_id: str, slug: str) -> Optional[dict]:
         # Extract scores — look for patterns like "228/4" "229/6"
         # Collect all unique reasonable T20 scores (80–280 range)
         all_scores = re.findall(r'(\d{2,3})/(\d{1})\b', html)
-        valid = [(int(r), int(w)) for r, w in all_scores if 80 <= int(r) <= 280]
-        if not valid:
+        valid_runs = sorted(
+            set(int(r) for r, w in all_scores if 80 <= int(r) <= 280),
+            reverse=True,
+        )
+        if not valid_runs:
             return None
 
-        # Deduplicate — take first two unique run totals
-        seen_runs = []
-        for runs, wkts in valid:
-            if runs not in seen_runs:
-                seen_runs.append(runs)
-            if len(seen_runs) == 2:
-                break
+        # Take the two highest unique scores — these are most likely the two innings
+        # totals (intermediate scores like "100/3 after 12 overs" are lower than
+        # the final totals in most cases).
+        top2 = valid_runs[:2]
 
-        if not seen_runs:
-            return None
+        # Determine first innings using result type + score gap heuristic:
+        #
+        #   "won by X runs"  → batting-first team won → first innings = HIGHER score
+        #
+        #   "won by X wkts" → chasing team won:
+        #       • Normal chase: scores differ by ≤ 15 (e.g. 192 chased 191)
+        #                       → first innings = LOWER of top 2
+        #       • D/L or rain: scores differ by > 15 (e.g. Somerset 160, Hants 108)
+        #                       → first innings = HIGHER of top 2 (the full innings)
+        #
+        # This handles both normal chases and rain-affected matches.
+        result_lower = result.lower()
+        by_runs = "run" in result_lower and "wicket" not in result_lower and "wkt" not in result_lower
+        by_wkts = "wicket" in result_lower or "wkt" in result_lower
 
-        first_innings = seen_runs[0]
+        if len(top2) == 2:
+            gap = top2[0] - top2[1]
+            if by_runs:
+                first_innings = top2[0]                      # higher score always first innings
+            elif by_wkts:
+                if gap <= 15:
+                    first_innings = top2[1]                  # normal chase: lower score defended
+                else:
+                    first_innings = top2[0]                  # D/L: higher score is full 1st innings
+            else:
+                first_innings = top2[0]                      # innings break — use higher
+        else:
+            first_innings = top2[0]
 
         # Try to extract team names from the page title area
         team_names = re.findall(r'([A-Z][a-z]+(?: [A-Z][a-z]+){0,3}) vs ([A-Z][a-z]+(?: [A-Z][a-z]+){0,3})', html)
-        batting_team = team_names[0][0] if team_names else slug.split('-vs-')[0].replace('-', ' ').title()
-        bowling_team = team_names[0][1] if team_names else slug.split('-vs-')[1].replace('-', ' ').title() if '-vs-' in slug else "?"
+
+        if team_names:
+            team_a = team_names[0][0].strip()
+            team_b = team_names[0][1].strip()
+
+            # Find the winning team: look for "TeamName won by" in raw HTML
+            winning_team_match = re.findall(r'([A-Z][a-z]+(?: [A-Z][a-z]+){0,3}) won by', html)
+            winning_team = winning_team_match[0].strip() if winning_team_match else None
+
+            def _names_match(a: str, b: str) -> bool:
+                a, b = a.lower().strip(), b.lower().strip()
+                return a == b or a in b or b in a
+
+            if by_wkts and winning_team:
+                # Winning team chased (batted SECOND) → batting-first = the other team
+                if _names_match(winning_team, team_a):
+                    batting_team, bowling_team = team_b, team_a
+                else:
+                    batting_team, bowling_team = team_a, team_b
+            elif by_runs and winning_team:
+                # Winning team set the target (batted FIRST)
+                if _names_match(winning_team, team_a):
+                    batting_team, bowling_team = team_a, team_b
+                else:
+                    batting_team, bowling_team = team_b, team_a
+            else:
+                # Innings break or unknown result — default to HTML/slug order
+                batting_team, bowling_team = team_a, team_b
+        else:
+            batting_team = slug.split('-vs-')[0].replace('-', ' ').title()
+            bowling_team = slug.split('-vs-')[1].replace('-', ' ').title() if '-vs-' in slug else "?"
 
         venue_match = re.findall(r'at ([A-Z][a-zA-Z ]{4,40}),', html)
         venue_hint = venue_match[0] if venue_match else ""
@@ -199,7 +252,7 @@ def _scrape_first_innings(match_id: str, slug: str) -> Optional[dict]:
             "batting_team": batting_team.strip(),
             "bowling_team": bowling_team.strip(),
             "first_innings": first_innings,
-            "second_innings": seen_runs[1] if len(seen_runs) > 1 else 0,
+            "second_innings": top2[1] if len(top2) > 1 else 0,
             "result": result,
             "venue_hint": venue_hint,
         }

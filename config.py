@@ -5,20 +5,19 @@ from typing import Dict
 #    historical venue averages. Derived from backtest bias (+34 runs, Apr 2026).
 #    Applied per-league; update after every 20+ match backtest run.
 ERA_ADJUSTMENT: Dict[str, int] = {
-    # Residual bias after full venue recalibration from 1284-match dataset (Apr 2026).
-    # Updated May 2026 from 800-match backtest post-weather-fix: ERA += round(observed_bias).
-    # Prior values had weather-bug masking effect (live cloud-cover was suppressing projections
-    # during backtest, making leagues look calibrated when they weren't). Now corrected.
-    # Formula: new_ERA = old_ERA + round(observed_bias). Rerun after every 100+ match backtest.
-    "IPL":         13,   # bias +13.1 (was 0, but weather-bug was masking gap; IPL 2026 avg ~189)
-    "PSL":          2,   # bias +2.5 — small, bump to 2
-    "T20_BLAST":    5,   # bias +1.5 with ERA=4 → bump to 5
-    "THE_HUNDRED": -5,   # bias -12.8 with ERA=8 → 8-13=-5 (100-ball format scoring lower than modelled)
-    "CPL":         17,   # bias +21.4 with ERA=-4 → -4+21=17 (Caribbean scoring inflated)
-    "ILT20":       12,   # bias +12.0 with ERA=0 → UAE flat tracks underestimated
-    "SA20":         3,   # bias +2.7 — small, bump to 3
-    "BBL":          9,   # bias +10.5 with ERA=-2 → -2+11=9 (Aus scoring higher than historical)
-    "MLC":          5,   # bias -3.3 with ERA=8 → 8-3=5 (USA pitches corrected)
+    # Residual bias after full venue recalibration.
+    # Formula: new_ERA = old_ERA + round(observed_bias). bias = actual − proj_mid (+ = underestimate).
+    # Updated May 2026 from 2128-match backtest post T20 Blast venue corrections.
+    # Rerun after every 200+ match backtest.
+    "IPL":          7,   # was 13 | bias −6.3 (overestimating) → 13−6=7
+    "PSL":          5,   # was 2  | bias +3.4 (underestimating) → 2+3=5
+    "T20_BLAST":    4,   # was 5  | bias −0.8 (near-zero) → 5−1=4
+    "THE_HUNDRED":  2,   # was −5 | bias +7.4 (underestimating) → −5+7=2
+    "CPL":         13,   # was 11 | bias +2.5 after warner_park −7 over-corrected → 11+2=13
+    "ILT20":        8,   # was 11 | bias −3.4 after zayed +10 over-shot → 11−3=8
+    "SA20":         3,   # was 0  | bias +3.0 (underestimating) → 0+3=3
+    "BBL":          6,   # was 9  | bias −3.5 (overestimating) → 9−4=5→6 (round up, sample 245)
+    "MLC":          3,   # was 5  | bias −2.4 (overestimating) → 5−2=3
     "UNKNOWN":      0,
 }
 
@@ -186,6 +185,61 @@ VENUE_HOME_TEAM: Dict[str, str] = {
     "county_derby":              "derbyshire",
 }
 
+# ── Venue chasing profiles — T20 Blast 2022-2025 data, min 25 matches ────────
+# Values are win probability adjustments for the CHASING team.
+# Positive  = chasing team benefits vs baseline.
+# Negative  = defending/bat-first team benefits vs baseline.
+# Source: T20 Blast match records, validated against Cricsheet 2022-25 data.
+# Applied in signal_generator trigger notes. Engine uses venues.py chase_win_pct
+# (calibrated to produce matching adjustments via the 0.80 scaling factor).
+VENUE_CHASE_PROFILE: Dict[str, float] = {
+    # ── Chase-favoured ────────────────────────────────────────────────────────
+    "kia_oval":         +0.04,  # 55% chase win rate, avg 1st innings ~164-175
+    "chelmsford":       +0.03,  # Essex home, flat pitch, 59% chase win rate
+    "lords":            +0.03,  # Middlesex home, historically chase-friendly
+    "grace_road":       +0.03,  # Leicester, 61% chase win rate
+    "county_bristol":   +0.03,  # Bristol, 64% chase win rate
+    "worcester":        +0.02,  # New Road, flat and short, 54% chase
+    "hove":             +0.02,  # 50/50 historically; modern trend slight chase edge
+    "headingley":       +0.01,  # Leeds, broadly neutral, marginal chase trend
+    # ── Broadly neutral (within ±1%) ─────────────────────────────────────────
+    "grace_road":       +0.01,
+    "county_derby":     +0.00,  # neutral
+    "spitfire_ground":  +0.00,  # Canterbury, neutral
+    # ── Defending/bat-first favoured ─────────────────────────────────────────
+    "trent_bridge":     -0.04,  # 60% bat-first win rate (18/31 matches)
+    "taunton":          -0.04,  # 57% bat-first win rate, avg 177-183
+    "rose_bowl":        -0.03,  # Southampton / Utilita Bowl, swing conditions
+    "sophia_gardens":   -0.03,  # Cardiff, avg 151-168, bat-first edge
+    "edgbaston":        -0.02,  # Birmingham, slight bat-first edge
+    "northampton":      -0.02,  # Wantage Road, 41% chase win rate
+    "riverside":        -0.02,  # Chester-le-Street: ~50/50 but slight defending edge
+    "old_trafford":     -0.01,  # Manchester: bowler-friendly, marginal bat-first
+}
+
+# ── Par scores by venue — "competitive" 1st innings total at each T20 Blast ground ──
+# Used for contextual framing in signal trigger output. Not used in probability maths.
+VENUE_PAR_SCORE: Dict[str, int] = {
+    "taunton":          183,  # highest in county circuit, flat/short
+    "chelmsford":       183,  # flat Essex pitch
+    "kia_oval":         173,  # dew factor at night
+    "hove":             181,  # batter-friendly, scores rising — corrected from backtest
+    "trent_bridge":     172,  # bat-first ground, corrected from backtest
+    "edgbaston":        170,  # corrected May 2026: avg_first_innings=170 (was 175)
+    "county_bristol":   165,  # corrected May 2026: avg_first_innings=165 (was 170, wide variance 101-231)
+    "worcester":        178,  # flat New Road
+    "lords":            169,  # slope helps seamers
+    "headingley":       168,  # variable conditions
+    "northampton":      180,  # corrected May 2026: avg_first_innings=180 (was 172, +8 bias fix)
+    "sophia_gardens":   168,  # Cardiff, tougher for batters
+    "rose_bowl":        163,  # corrected May 2026: avg_first_innings=163 (was 173, −10 bias fix)
+    "spitfire_ground":  174,  # Canterbury, mid-high range
+    "grace_road":       167,  # Leicester, mid-range
+    "riverside":        168,  # corrected May 2026: avg_first_innings=168 (was 165, −14 bias fix)
+    "old_trafford":     163,  # Manchester: swing, lowest county par
+    "county_derby":     165,  # Derby, mid-range
+}
+
 # ── Per-team home advantage: bat-first vs chasing ─────────────────────────────
 # Derived from 3-year, 1296-match cricsheet backtest (Apr 2026).
 # bat:   prob added to batting_win_prob when this team bats first at home
@@ -252,6 +306,10 @@ CURRENT_SEASON_PHASE_AVGS: Dict[str, Dict[str, int]] = {
     "IPL": {"pp": 55, "middle": 79, "death": 53},
     # PSL 2026 — updated Apr 2026
     "PSL": {"pp": 55, "middle": 76, "death": 52},
+    # T20 Blast 2026 — seeded from 9 May 22 matches (avg 1st innings ~187, avg 2nd ~182)
+    # Essex 191, Derby 203, Notts 167, Leics 188 batting first → early-season flat pitches
+    # Replaces 3-year fallback (pp=52, mid=75, death=48). Revisit after 20+ matches.
+    "T20_BLAST": {"pp": 54, "middle": 78, "death": 54},
 }
 
 # ── Phase averages: powerplay (ov 1-6), middle (ov 7-15), death (ov 16-20) ───
@@ -335,10 +393,10 @@ TEAM_BOWLING_STRENGTH: Dict[str, int] = {
     "hyderabad kingsmen":           -2,  # new franchise, unproven
     "rawalpindiz":                  -3,
     # T20 Blast 2026  (50% pre-match discount applied; bowl_quality_adj caps at ±8)
-    "sussex":                      -10,  # Jofra Archer — elite pace
+    "sussex":                      -10,  # Jofra Archer in squad — elite pace; absence captured separately
     "sussex sharks":               -10,  # alternate key
-    "northamptonshire":             -8,  # Yuzvendra Chahal — elite legspinner
-    "northamptonshire steelbacks":  -8,
+    "northamptonshire":             -4,  # Yuzvendra Chahal NOT in 2026 squad; domestic attack
+    "northamptonshire steelbacks":  -4,
     "essex":                        -7,  # Mohammad Amir + Shardul Thakur
     "surrey":                       -9,  # Zampa + Rahul Chahar + Mitch Santner = elite spin trio; Topley + Atkinson pace
     "lancashire":                   -7,  # Saqib Mahmood + Liam Livingstone (legspin) + Anderson Phillip
@@ -351,7 +409,7 @@ TEAM_BOWLING_STRENGTH: Dict[str, int] = {
     "hampshire":                    -5,  # Washington Sundar off-spin + Brad Wheal pace
     "hampshire hawks":              -5,
     "glamorgan":                    -4,  # Imad Wasim left-arm + Asitha Fernando pace
-    "gloucestershire":              -4,  # Cameron Green pace all-round + David Payne
+    "gloucestershire":              -6,  # Marchant de Lange IS in squad — express SA pace upgrade
     "leicestershire":               -3,  # Rehan Ahmed + van Beek
     "leicestershire foxes":         -3,
     "nottinghamshire":              -3,  # Moises Henriques + domestic depth
@@ -364,8 +422,6 @@ TEAM_BOWLING_STRENGTH: Dict[str, int] = {
     "somerset":                     -2,
     "worcestershire":               -2,
     "worcestershire rapids":        -2,
-    "sussex":                       -2,  # Jofra Archer (absence signal captured separately)
-    "sussex sharks":                -2,
 }
 
 # Win probability adjustment from bowling attack quality.
@@ -388,10 +444,10 @@ TEAM_BOWLING_WIN_ADJ: Dict[str, float] = {
     "islamabad united":            -0.02,
     "multan sultans":              -0.02,
     # T20 Blast 2026
-    "sussex":                      -0.06,  # Jofra Archer — match-winning impact
+    "sussex":                      -0.06,  # Jofra Archer in squad — match-winning pace impact
     "sussex sharks":               -0.06,
-    "northamptonshire":            -0.05,  # Chahal — elite legspinner in English conditions
-    "northamptonshire steelbacks": -0.05,
+    "northamptonshire":            -0.02,  # Chahal NOT in 2026 squad; domestic attack only
+    "northamptonshire steelbacks": -0.02,
     "essex":                       -0.04,  # Amir + Thakur
     "surrey":                      -0.06,  # Zampa + Chahar + Santner — three overseas spinners elite spin trio
     "lancashire":                  -0.04,  # Mahmood + Livingstone spin + Phillip
@@ -404,10 +460,9 @@ TEAM_BOWLING_WIN_ADJ: Dict[str, float] = {
     "hampshire":                   -0.03,  # Washington Sundar + depth
     "hampshire hawks":             -0.03,
     "glamorgan":                   -0.02,
-    "gloucestershire":             -0.02,  # Cameron Green pace
+    "gloucestershire":             -0.03,  # Marchant de Lange IS in squad — de Lange upgrade
     "leicestershire":              -0.02,
     "leicestershire foxes":        -0.02,
-    "glamorgan":                   -0.02,
 }
 
 # ── Stake sizing limits ───────────────────────────────────────────────────────
