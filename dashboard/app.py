@@ -181,47 +181,87 @@ def _infer_league(match_id: str, title: str) -> str:
 @app.route("/api/outcomes/by-date")
 @login_required
 def api_outcomes_by_date():
-    """Return IPL + T20 Blast (men's) live predictions grouped by date, newest-first.
+    """Return IPL + T20 Blast (men's) predictions grouped by match date, newest-first.
 
-    'Live' = match_id exists in locked_predictions (manually entered via
-    the platform). Excludes the 1 000+ retroactive calibration rows.
+    Includes BOTH settled outcomes and pending (locked but not yet resolved) predictions.
+    Date is taken from conviction computed_at so it reflects the match day, not log time.
+    Women's matches are excluded by checking for 'women' in the title.
     """
     try:
-        if not _OUTCOMES_FILE.exists():
-            return jsonify({"dates": []})
-        records = json.loads(_OUTCOMES_FILE.read_text())
-        live_ids = set(_locked_predictions.keys())
-
-        # Filter to live predictions in target leagues only
-        live = []
-        for r in records:
-            if str(r.get("match_id", "")) not in live_ids:
-                continue
-            league = _infer_league(r.get("match_id", ""), r.get("title", ""))
-            if league not in ("IPL", "T20_BLAST"):
-                continue
-            r = dict(r)          # don't mutate the original
-            r["league"] = league
-            live.append(r)
+        # Build settled-outcome lookup keyed by match_id.
+        # Keep the EARLIEST logged_at per match — the retroactive bulk log runs
+        # at startup and can create a duplicate with a later timestamp that would
+        # otherwise overwrite the real manual entry and shift its date.
+        settled: dict = {}
+        if _OUTCOMES_FILE.exists():
+            for r in sorted(json.loads(_OUTCOMES_FILE.read_text()),
+                            key=lambda x: x.get("logged_at") or ""):
+                mid = str(r.get("match_id", ""))
+                if mid not in settled:
+                    settled[mid] = r
 
         from collections import defaultdict
         by_date: dict = defaultdict(list)
-        for r in live:
-            date = (r.get("logged_at") or "")[:10]
-            if date:
-                by_date[date].append(r)
+
+        for mid, lk in _locked_predictions.items():
+            conv   = _model_convictions.get(str(mid), {})
+            league = _infer_league(mid, conv.get("team_a", "") + " vs " + conv.get("team_b", ""))
+
+            # IPL + T20 Blast men's only
+            if league not in ("IPL", "T20_BLAST"):
+                continue
+
+            # Build title from conviction or outcome record
+            out_rec = settled.get(mid, {})
+            title   = out_rec.get("title") or (
+                f"{conv.get('team_a','?')} vs {conv.get('team_b','?')}"
+            )
+
+            # Skip women's — check title and conviction team names
+            if "women" in title.lower():
+                continue
+
+            # Use conviction computed_at date as the match date (most accurate)
+            date = (conv.get("computed_at") or out_rec.get("logged_at") or "")[:10]
+            if not date:
+                continue
+
+            if mid in settled:
+                # Settled prediction
+                row = dict(out_rec)
+                row["league"]  = league
+                row["pending"] = False
+            else:
+                # Pending prediction (match not yet resolved)
+                row = {
+                    "match_id":    mid,
+                    "title":       title,
+                    "locked_team": lk.get("team", ""),
+                    "locked_prob": lk.get("prob"),
+                    "league":      league,
+                    "pending":     True,
+                    "correct":     None,
+                    "rain_affected": False,
+                    "result":      None,
+                }
+
+            by_date[date].append(row)
 
         dates = []
         for date in sorted(by_date.keys(), reverse=True):
-            items = by_date[date]
-            correct = sum(1 for x in items if x.get("correct"))
-            rain    = sum(1 for x in items if x.get("rain_affected"))
+            items   = by_date[date]
+            settled_items = [x for x in items if not x.get("pending")]
+            correct = sum(1 for x in settled_items if x.get("correct"))
+            rain    = sum(1 for x in settled_items if x.get("rain_affected"))
+            # Sort: pending first within each date, then by logged_at desc
+            items.sort(key=lambda x: (not x.get("pending"), x.get("logged_at","") or ""), reverse=False)
             dates.append({
                 "date":        date,
-                "total":       len(items),
+                "total":       len(settled_items),   # only count settled in accuracy
                 "correct":     correct,
                 "rain":        rain,
-                "predictions": sorted(items, key=lambda x: x.get("logged_at",""), reverse=True),
+                "pending":     len(items) - len(settled_items),
+                "predictions": items,
             })
 
         return jsonify({"dates": dates})

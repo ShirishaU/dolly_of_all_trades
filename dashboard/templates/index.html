@@ -3570,30 +3570,46 @@ function renderPredHistory(data) {
 
   const totalPreds   = dates.reduce((s, d) => s + d.total,   0);
   const totalCorrect = dates.reduce((s, d) => s + d.correct, 0);
-  const totalRain    = dates.reduce((s, d) => s + (d.rain || 0), 0);
   const overallAcc   = totalPreds ? Math.round(totalCorrect / totalPreds * 100) : 0;
   if (badge) badge.textContent = `${totalCorrect}/${totalPreds} correct · ${overallAcc}%`;
 
   grid.innerHTML = dates.map((d, i) => {
-    const acc      = d.total ? Math.round(d.correct / d.total * 100) : 0;
-    const accClass = acc >= 65 ? 'pred-acc-green' : acc >= 50 ? 'pred-acc-yellow' : 'pred-acc-red';
-    const isOpen   = i === 0;  // auto-open most recent date
+    const pendingCount = d.pending || 0;
+    const settled      = d.total;  // only settled ones counted in accuracy
+    const acc          = settled ? Math.round(d.correct / settled * 100) : null;
+    const accClass     = acc === null ? 'pred-acc-yellow'
+                       : acc >= 65   ? 'pred-acc-green'
+                       : acc >= 50   ? 'pred-acc-yellow'
+                       : 'pred-acc-red';
+    const accLabel     = acc !== null
+      ? `${d.correct}/${settled} &nbsp;${acc}%`
+      : `${pendingCount} pending`;
+    const isOpen = i === 0;  // auto-open most recent date
 
     const rows = (d.predictions || []).map(p => {
-      let tick, tickColor;
-      if (p.rain_affected) {
-        tick = '☂'; tickColor = 'var(--yellow)';
-      } else if (p.correct) {
-        tick = '✓'; tickColor = 'var(--green)';
-      } else {
-        tick = '✗'; tickColor = 'var(--red)';
-      }
-      const prob  = p.locked_prob ? Math.round(p.locked_prob * 100) + '%' : '—';
       const leagueTag = p.league === 'IPL'
         ? '<span class="pred-league-tag pred-league-ipl">IPL</span>'
-        : p.league === 'T20_BLAST'
-        ? '<span class="pred-league-tag pred-league-blast">Blast</span>'
-        : '';
+        : '<span class="pred-league-tag pred-league-blast">Blast</span>';
+
+      if (p.pending) {
+        const prob = p.locked_prob ? Math.round(p.locked_prob * 100) + '%' : '—';
+        return `<div class="pred-row" style="opacity:.65">
+          <span class="pred-tick" style="color:var(--muted)">⏳</span>
+          <div>
+            <div class="pred-match-title">${leagueTag}${p.title || '—'}</div>
+            <div class="pred-match-result" style="color:var(--yellow)">Awaiting result</div>
+          </div>
+          <div class="pred-team">${p.locked_team || '—'}</div>
+          <div class="pred-prob">${prob}</div>
+        </div>`;
+      }
+
+      let tick, tickColor;
+      if (p.rain_affected) { tick = '☂'; tickColor = 'var(--yellow)'; }
+      else if (p.correct)  { tick = '✓'; tickColor = 'var(--green)'; }
+      else                 { tick = '✗'; tickColor = 'var(--red)'; }
+      const prob = p.locked_prob ? Math.round(p.locked_prob * 100) + '%' : '—';
+
       return `<div class="pred-row">
         <span class="pred-tick" style="color:${tickColor}">${tick}</span>
         <div>
@@ -3605,11 +3621,16 @@ function renderPredHistory(data) {
       </div>`;
     }).join('');
 
+    // Date header: show pending badge if any
+    const pendingBit = pendingCount
+      ? `<span style="font-size:10px;color:var(--yellow);font-weight:600">${pendingCount} pending</span>`
+      : '';
+
     return `<div class="pred-date-card">
-      <div class="pred-date-hdr" onclick="this.nextElementSibling.classList.toggle('hidden')">
+      <div class="pred-date-hdr" onclick="this.nextElementSibling.classList.toggle('hidden');this.querySelector('.pred-chevron').textContent=this.nextElementSibling.classList.contains('hidden')?'▸':'▾'">
         <span class="pred-date-label">${_phFmtDate(d.date)}</span>
-        <span class="pred-date-matches">${d.total} match${d.total !== 1 ? 'es' : ''}</span>
-        <span class="pred-acc-badge ${accClass}">${d.correct}/${d.total} &nbsp;${acc}%</span>
+        ${pendingBit}
+        ${settled ? `<span class="pred-acc-badge ${accClass}">${accLabel}</span>` : ''}
         <span class="pred-chevron">${isOpen ? '▾' : '▸'}</span>
       </div>
       <div class="pred-date-body${isOpen ? '' : ' hidden'}">${rows}</div>
