@@ -98,7 +98,10 @@ dolly_of_all_trades/
 │   └── daily_report.py        # P&L and accuracy summary
 │
 └── database/
-    ├── historical_matches.json   # 1,296 matches (2024–2026) for backtesting
+    ├── historical_matches.json   # SOURCE OF TRUTH — all completed matches (committed to git)
+    ├── outcomes.json             # SOURCE OF TRUTH — all prediction outcomes (committed to git)
+    ├── db.py                     # SQLite wrapper — init, migration, query helpers
+    ├── cricket.db                # Read-cache (gitignored — rebuilt from JSON on every startup)
     ├── backtest.json             # Latest backtest run results
     └── cricsheet_cache/          # Raw cricsheet zip files (gitignored)
 ```
@@ -162,6 +165,42 @@ python3 -m learning.backtester
 # Save results to database/backtest.json
 python3 -m learning.backtester --save --max 500
 ```
+
+---
+
+## Database Architecture
+
+The app uses a **dual-write, JSON-as-source-of-truth** pattern designed for AWS App Runner (stateless containers).
+
+```
+JSON files (git) ──► SQLite (runtime cache)
+     ▲                      │
+     │                      ▼
+  every write          fast reads
+  goes here          (H2H, form, calibration)
+```
+
+| File | Role | Committed? |
+|------|------|-----------|
+| `database/outcomes.json` | All prediction outcomes — durable store | Yes |
+| `database/historical_matches.json` | All completed matches — durable store | Yes |
+| `database/cricket.db` | SQLite read-cache — fast queries via index | No (gitignored) |
+
+**How it works:**
+
+1. **On startup** — `database/db.py` always syncs JSON → SQLite (`INSERT OR IGNORE` is idempotent, takes ~50ms for 2000 rows). No manual setup needed.
+2. **On every write** — new outcomes and matches are written to **both** SQLite (so reads are fast this session) and the JSON file (so the next deploy sees them).
+3. **On deploy** — App Runner starts a fresh container, JSON files are in the image (committed to git), SQLite is rebuilt automatically.
+
+**Deploy routine** — nothing special, just `git push`:
+```bash
+git add database/outcomes.json database/historical_matches.json
+git commit -m "sync outcomes"
+git push
+# App Runner picks up new JSON → rebuilds SQLite on startup ✓
+```
+
+**Why not PostgreSQL / RDS?** — At 2000–3000 rows the SQLite + JSON pattern has zero infra cost, zero connection overhead, and survives cold-start restarts cleanly. Revisit if row count exceeds ~50k or concurrent writes become a bottleneck.
 
 ---
 
