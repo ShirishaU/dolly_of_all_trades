@@ -193,12 +193,15 @@ def api_outcomes_by_date():
         # at startup and can create a duplicate with a later timestamp that would
         # otherwise overwrite the real manual entry and shift its date.
         settled: dict = {}
-        if _OUTCOMES_FILE.exists():
-            for r in sorted(json.loads(_OUTCOMES_FILE.read_text()),
-                            key=lambda x: x.get("logged_at") or ""):
-                mid = str(r.get("match_id", ""))
-                if mid not in settled:
-                    settled[mid] = r
+        try:
+            from database.db import get_all_outcomes
+            raw_outcomes = get_all_outcomes()
+        except Exception:
+            raw_outcomes = json.loads(_OUTCOMES_FILE.read_text()) if _OUTCOMES_FILE.exists() else []
+        for r in sorted(raw_outcomes, key=lambda x: x.get("logged_at") or ""):
+            mid = str(r.get("match_id", ""))
+            if mid not in settled:
+                settled[mid] = r
 
         from collections import defaultdict
         by_date: dict = defaultdict(list)
@@ -1136,9 +1139,13 @@ def api_update_standings():
 def api_accuracy():
     """Return model accuracy stats from logged outcomes."""
     try:
-        if not _OUTCOMES_FILE.exists():
-            return jsonify({"total": 0, "correct": 0, "accuracy": None, "records": []})
-        records = json.loads(_OUTCOMES_FILE.read_text())
+        try:
+            from database.db import get_all_outcomes
+            records = get_all_outcomes()
+        except Exception:
+            if not _OUTCOMES_FILE.exists():
+                return jsonify({"total": 0, "correct": 0, "accuracy": None, "records": []})
+            records = json.loads(_OUTCOMES_FILE.read_text())
         total   = len(records)
         correct = sum(1 for r in records if r.get("correct"))
         # Rain-adjusted: exclude rain-affected matches from accuracy calc
@@ -1265,11 +1272,15 @@ _logged_outcomes: set = set()   # match_ids already logged this session
 def _load_logged_outcomes():
     global _logged_outcomes
     try:
-        if _OUTCOMES_FILE.exists():
-            data = json.loads(_OUTCOMES_FILE.read_text())
-            _logged_outcomes = {str(r["match_id"]) for r in data}
+        from database.db import get_logged_match_ids
+        _logged_outcomes = get_logged_match_ids()
     except Exception:
-        pass
+        try:
+            if _OUTCOMES_FILE.exists():
+                data = json.loads(_OUTCOMES_FILE.read_text())
+                _logged_outcomes = {str(r["match_id"]) for r in data}
+        except Exception:
+            pass
 
 
 def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float,
@@ -1340,14 +1351,19 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
         "logged_at":         datetime.utcnow().isoformat(),
     }
     try:
-        existing = []
-        if _OUTCOMES_FILE.exists():
-            existing = json.loads(_OUTCOMES_FILE.read_text())
-        existing.append(record)
-        _OUTCOMES_FILE.write_text(json.dumps(existing, indent=2))
+        from database.db import insert_outcome
+        insert_outcome(record)
         _logged_outcomes.add(mid)
     except Exception:
-        pass
+        try:
+            existing = []
+            if _OUTCOMES_FILE.exists():
+                existing = json.loads(_OUTCOMES_FILE.read_text())
+            existing.append(record)
+            _OUTCOMES_FILE.write_text(json.dumps(existing, indent=2))
+            _logged_outcomes.add(mid)
+        except Exception:
+            pass
 
 
 _load_logged_outcomes()
@@ -1362,11 +1378,15 @@ def _retroactive_outcome_log():
     ILT20, CPL, T20_BLAST, THE_HUNDRED, MLC) so model accuracy spans all leagues.
     """
     try:
-        hist_path = Path(__file__).parent.parent / "database" / "historical_matches.json"
-        if not hist_path.exists():
-            return
-        hist_data    = json.loads(hist_path.read_text())
-        hist_matches = hist_data.get("matches", [])
+        try:
+            from database.db import get_historical_matches
+            hist_matches = get_historical_matches()
+        except Exception:
+            hist_path = Path(__file__).parent.parent / "database" / "historical_matches.json"
+            if not hist_path.exists():
+                return
+            hist_data    = json.loads(hist_path.read_text())
+            hist_matches = hist_data.get("matches", [])
 
         for hm in hist_matches:
             try:
@@ -1447,11 +1467,15 @@ _recorded_matches: set = set()   # match_ids already appended this session
 def _load_recorded_matches():
     global _recorded_matches
     try:
-        if _HIST_FILE.exists():
-            data = json.loads(_HIST_FILE.read_text())
-            _recorded_matches = {str(m["match_id"]) for m in data.get("matches", [])}
+        from database.db import get_all_match_ids
+        _recorded_matches = get_all_match_ids()
     except Exception:
-        pass
+        try:
+            if _HIST_FILE.exists():
+                data = json.loads(_HIST_FILE.read_text())
+                _recorded_matches = {str(m["match_id"]) for m in data.get("matches", [])}
+        except Exception:
+            pass
 
 
 def _record_completed_match(match_id: str, m: dict):
@@ -1518,12 +1542,8 @@ def _record_completed_match(match_id: str, m: dict):
     }
 
     try:
-        data = {"generated": "", "years": 3, "total": 0, "leagues": [], "matches": []}
-        if _HIST_FILE.exists():
-            data = json.loads(_HIST_FILE.read_text())
-        data["matches"].append(record)
-        data["total"] = len(data["matches"])
-        _HIST_FILE.write_text(json.dumps(data))
+        from database.db import insert_historical_match
+        insert_historical_match(record)
         _recorded_matches.add(mid)
         # Reload H2H model so it picks up the new match immediately
         try:
@@ -1532,7 +1552,16 @@ def _record_completed_match(match_id: str, m: dict):
         except Exception:
             pass
     except Exception:
-        pass
+        try:
+            data = {"generated": "", "years": 3, "total": 0, "leagues": [], "matches": []}
+            if _HIST_FILE.exists():
+                data = json.loads(_HIST_FILE.read_text())
+            data["matches"].append(record)
+            data["total"] = len(data["matches"])
+            _HIST_FILE.write_text(json.dumps(data))
+            _recorded_matches.add(mid)
+        except Exception:
+            pass
 
 
 _load_recorded_matches()
@@ -1586,7 +1615,11 @@ def _get_calibration() -> tuple[float, float]:
     if time.time() - _cal_cache["ts"] < _CAL_CACHE_TTL:
         return _cal_cache["slope"], _cal_cache["intercept"]
     try:
-        data = json.loads(_OUTCOMES_FILE.read_text())
+        try:
+            from database.db import get_all_outcomes
+            data = get_all_outcomes()
+        except Exception:
+            data = json.loads(_OUTCOMES_FILE.read_text())
         probs   = [o["locked_prob"] for o in data if "locked_prob" in o]
         actuals = [1.0 if o.get("correct") else 0.0 for o in data if "locked_prob" in o]
         n = len(probs)

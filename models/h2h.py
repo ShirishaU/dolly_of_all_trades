@@ -12,12 +12,17 @@ _H2H: dict = {}   # (team_a, team_b, league) → {"team_a_wins": int, "total": i
 
 def _load():
     global _H2H
-    path = Path(__file__).parent.parent / "database" / "historical_matches.json"
     try:
-        data = json.loads(path.read_text())
-        matches = data.get("matches", [])
+        from database.db import get_historical_matches
+        matches = get_historical_matches()
     except Exception:
-        return
+        # Fallback: read JSON directly if DB unavailable
+        path = Path(__file__).parent.parent / "database" / "historical_matches.json"
+        try:
+            data = json.loads(path.read_text())
+            matches = data.get("matches", [])
+        except Exception:
+            return
 
     store = defaultdict(lambda: {"team_a_wins": 0, "total": 0})
     for m in matches:

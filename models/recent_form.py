@@ -15,48 +15,59 @@ def _load():
     global _FORM
     store = defaultdict(list)
 
-    # Primary: historical_matches.json
-    path = Path(__file__).parent.parent / "database" / "historical_matches.json"
+    # Primary: historical_matches table (SQLite)
     try:
-        data = json.loads(path.read_text())
-        for m in data.get("matches", []):
-            first  = m.get("first_innings") or 0
-            second = m.get("second_innings") or 0
-            if not first or not second:
-                continue
-            date   = m.get("date", "")
-            league = m["league"]
-            bat    = m["batting_team"]
-            bowl   = m["bowling_team"]
-            bat_won = first > second
-            store[(bat, league)].append((date, bat_won))
-            store[(bowl, league)].append((date, not bat_won))
+        from database.db import get_historical_matches
+        hist_matches = get_historical_matches()
     except Exception:
-        pass
+        # Fallback: read JSON directly if DB unavailable
+        path = Path(__file__).parent.parent / "database" / "historical_matches.json"
+        try:
+            data = json.loads(path.read_text())
+            hist_matches = data.get("matches", [])
+        except Exception:
+            hist_matches = []
 
-    # Supplement: outcomes.json — captures most recent live results not yet in historical
-    out_path = Path(__file__).parent.parent / "database" / "outcomes.json"
+    for m in hist_matches:
+        first  = m.get("first_innings") or 0
+        second = m.get("second_innings") or 0
+        if not first or not second:
+            continue
+        date   = m.get("date", "")
+        league = m["league"]
+        bat    = m["batting_team"]
+        bowl   = m["bowling_team"]
+        bat_won = first > second
+        store[(bat, league)].append((date, bat_won))
+        store[(bowl, league)].append((date, not bat_won))
+
+    # Supplement: outcomes table — captures most recent live results not yet in historical
     try:
-        outcomes = json.loads(out_path.read_text())
-        for o in outcomes:
-            logged = o.get("logged_at", "")[:10]  # YYYY-MM-DD
-            winner = o.get("winner", "")
-            title  = o.get("title", "")
-            if not winner or not title or not logged:
-                continue
-            parts = title.split(" vs ")
-            if len(parts) != 2:
-                continue
-            team_a = parts[0].strip()
-            team_b = parts[1].strip()
-            winner_lo = winner.lower()
-            # Determine which team won using fuzzy word match
-            team_a_won = any(w in winner_lo for w in team_a.lower().split() if len(w) > 3)
-            league = "IPL"  # safe default — form weight is small so league mismatch is tolerable
-            store[(team_a, league)].append((logged, team_a_won))
-            store[(team_b, league)].append((logged, not team_a_won))
+        from database.db import get_all_outcomes
+        outcomes = get_all_outcomes()
     except Exception:
-        pass
+        out_path = Path(__file__).parent.parent / "database" / "outcomes.json"
+        try:
+            outcomes = json.loads(out_path.read_text())
+        except Exception:
+            outcomes = []
+    for o in outcomes:
+        logged = o.get("logged_at", "")[:10]  # YYYY-MM-DD
+        winner = o.get("winner", "")
+        title  = o.get("title", "")
+        if not winner or not title or not logged:
+            continue
+        parts = title.split(" vs ")
+        if len(parts) != 2:
+            continue
+        team_a = parts[0].strip()
+        team_b = parts[1].strip()
+        winner_lo = winner.lower()
+        # Determine which team won using fuzzy word match
+        team_a_won = any(w in winner_lo for w in team_a.lower().split() if len(w) > 3)
+        league = "IPL"  # safe default — form weight is small so league mismatch is tolerable
+        store[(team_a, league)].append((logged, team_a_won))
+        store[(team_b, league)].append((logged, not team_a_won))
 
     # Sort each team's history newest-first
     for key in store:

@@ -191,16 +191,20 @@ def _compute_season_stats(league: str, year: int) -> dict:
         return cached[0]
 
     try:
-        raw = json.loads(_DB_PATH.read_text())
-        matches = raw.get("matches", [])
+        from database.db import get_historical_matches
+        subset = get_historical_matches(league=league, year=year)
     except Exception:
-        return {}
+        # Fallback: read JSON directly if DB unavailable
+        try:
+            raw = json.loads(_DB_PATH.read_text())
+            year_str = str(year)
+            subset = [
+                m for m in raw.get("matches", [])
+                if m.get("league") == league and str(m.get("date", "")).startswith(year_str)
+            ]
+        except Exception:
+            return {}
 
-    year_str = str(year)
-    subset = [
-        m for m in matches
-        if m.get("league") == league and str(m.get("date", "")).startswith(year_str)
-    ]
     if not subset:
         return {}
 
