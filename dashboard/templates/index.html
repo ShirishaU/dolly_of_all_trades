@@ -815,6 +815,55 @@
   .mob-tab.active { color: var(--accent); }
   .mob-tab.active .tab-icon { filter: drop-shadow(0 0 6px var(--accent)); }
 
+  /* ── PREDICTION HISTORY ── */
+  .pred-history-wrap {
+    padding: 0 20px 32px;
+    border-top: 1px solid var(--border);
+  }
+  .pred-history-hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 0 14px;
+  }
+  .pred-history-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); }
+  .pred-date-grid { display: flex; flex-direction: column; gap: 10px; }
+  .pred-date-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .pred-date-hdr {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 16px; cursor: pointer; user-select: none;
+  }
+  .pred-date-hdr:hover { background: rgba(255,255,255,.025); }
+  .pred-date-label { font-size: 13px; font-weight: 700; color: var(--text); flex: 1; }
+  .pred-date-matches { font-size: 10px; color: var(--muted); white-space: nowrap; }
+  .pred-acc-badge {
+    font-size: 11px; font-weight: 700; font-family: var(--num-font);
+    padding: 2px 9px; border-radius: 6px; white-space: nowrap;
+  }
+  .pred-acc-green  { background: rgba(16,217,160,.12);  color: var(--green);  border: 1px solid rgba(16,217,160,.3); }
+  .pred-acc-yellow { background: rgba(251,191,36,.12);  color: var(--yellow); border: 1px solid rgba(251,191,36,.3); }
+  .pred-acc-red    { background: rgba(244,63,94,.12);   color: var(--red);    border: 1px solid rgba(244,63,94,.3); }
+  .pred-chevron { font-size: 11px; color: var(--muted); flex-shrink: 0; }
+  .pred-date-body { border-top: 1px solid var(--border); }
+  .pred-date-body.hidden { display: none; }
+  .pred-row {
+    display: grid;
+    grid-template-columns: 18px 1fr auto auto;
+    gap: 8px; align-items: center;
+    padding: 9px 16px;
+    border-bottom: 1px solid #131c28;
+    font-size: 11px;
+  }
+  .pred-row:last-child { border-bottom: none; }
+  .pred-tick { font-size: 14px; line-height: 1; }
+  .pred-match-title { font-weight: 600; color: var(--text); line-height: 1.35; }
+  .pred-match-result { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .pred-team { font-size: 10px; font-weight: 700; color: var(--accent); text-align: right; max-width: 100px; line-height: 1.3; }
+  .pred-prob { font-family: var(--num-font); font-size: 11px; color: var(--muted); text-align: right; white-space: nowrap; }
+
   /* ── MOBILE RESPONSIVE ── */
   @media (max-width: 768px) {
     /* Full-height flex column: header + scrollable content + fixed tab bar */
@@ -1186,6 +1235,17 @@
       </div>
     </div>
 
+  </div>
+</div>
+
+<!-- PREDICTION HISTORY -->
+<div class="pred-history-wrap">
+  <div class="pred-history-hdr">
+    <span class="pred-history-title">Prediction History</span>
+    <span class="count-badge" id="pred-history-badge" style="font-size:10px">loading…</span>
+  </div>
+  <div class="pred-date-grid" id="pred-date-grid">
+    <div style="text-align:center;color:var(--muted);font-size:11px;padding:24px 0">Loading…</div>
   </div>
 </div>
 
@@ -1792,6 +1852,57 @@ function openModal(matchData) {
     switchEl.innerHTML = switchHtml;
   }
 
+  // ── Set Playing XI panel ──────────────────────────────────────────────
+  {
+    const matchId = matchData.id || matchData.matchId || '';
+    let xiEl = document.getElementById('modal-set-xi');
+    if (!xiEl) {
+      xiEl = document.createElement('div');
+      xiEl.id = 'modal-set-xi';
+      xiEl.style.cssText = 'margin-top:10px';
+      const swEl = document.getElementById('modal-switch-call');
+      swEl && swEl.parentNode.insertBefore(xiEl, swEl.nextSibling);
+    }
+    const xiSrc = proj.xi_source || '';
+    const xiTag = xiSrc === 'manual_override'
+      ? `<span style="color:var(--green);font-size:10px;font-weight:700">✓ XI set manually</span>`
+      : `<span style="color:var(--yellow);font-size:10px">XI: ${xiSrc || 'squad fallback'}</span>`;
+    xiEl.innerHTML = `
+      <div style="border:1px solid var(--border);border-radius:7px;overflow:hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;
+                    padding:7px 12px;background:var(--surface);cursor:pointer"
+             onclick="document.getElementById('xi-form-${matchId}').style.display=
+                      document.getElementById('xi-form-${matchId}').style.display==='none'?'block':'none'">
+          <span style="font-size:11px;font-weight:700;color:var(--text)">🏏 Playing XI</span>
+          <div style="display:flex;align-items:center;gap:8px">
+            ${xiTag}
+            <span style="color:var(--muted);font-size:11px">▾</span>
+          </div>
+        </div>
+        <div id="xi-form-${matchId}" style="display:none;padding:10px 12px;background:#0d1117">
+          <div style="font-size:10px;color:var(--muted);margin-bottom:8px">
+            Paste comma-separated names from the toss announcement. Brackets like (w) and (c) are stripped automatically.
+          </div>
+          <label style="font-size:10px;color:var(--accent);font-weight:700">${_team1} XI</label>
+          <textarea id="xi-a-${matchId}" rows="2"
+            style="width:100%;margin:4px 0 8px;padding:6px;background:#161b22;border:1px solid var(--border);
+                   border-radius:5px;color:var(--text);font-size:11px;resize:vertical"
+            placeholder="Name 1, Name 2(w), Name 3(c), ..."></textarea>
+          <label style="font-size:10px;color:var(--accent);font-weight:700">${_team2} XI</label>
+          <textarea id="xi-b-${matchId}" rows="2"
+            style="width:100%;margin:4px 0 8px;padding:6px;background:#161b22;border:1px solid var(--border);
+                   border-radius:5px;color:var(--text);font-size:11px;resize:vertical"
+            placeholder="Name 1, Name 2(w), Name 3(c), ..."></textarea>
+          <button onclick="submitXI('${matchId}','${_team1}','${_team2}')"
+            style="width:100%;padding:7px;background:var(--accent);border:none;border-radius:6px;
+                   color:#000;font-size:12px;font-weight:700;cursor:pointer">
+            Set XI &amp; Re-run Model
+          </button>
+          <div id="xi-result-${matchId}" style="margin-top:6px;font-size:10px;color:var(--muted)"></div>
+        </div>
+      </div>`;
+  }
+
   // ── Projection block ──────────────────────────────────────────────────
   document.getElementById('modal-proj-block').style.display = 'block';
   const projTitleEl  = document.getElementById('modal-proj-title');
@@ -2151,6 +2262,60 @@ async function modalSwitchCall(matchId, team) {
   } catch(e) { alert('Switch failed: ' + e); }
 }
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModalDirect(); });
+
+async function submitXI(matchId, teamAName, teamBName) {
+  const aRaw  = (document.getElementById(`xi-a-${matchId}`) || {}).value || '';
+  const bRaw  = (document.getElementById(`xi-b-${matchId}`) || {}).value || '';
+  const resEl = document.getElementById(`xi-result-${matchId}`);
+  if (!aRaw.trim() && !bRaw.trim()) {
+    if (resEl) resEl.textContent = 'Paste at least one team\'s XI first.';
+    return;
+  }
+  if (resEl) resEl.innerHTML = '<span style="color:var(--muted)">Saving…</span>';
+  try {
+    const r = await fetch(`/api/set-xi/${matchId}`, {
+      method:  'POST',
+      headers: {'Content-Type': 'application/json'},
+      body:    JSON.stringify({
+        team_a_name: teamAName,
+        team_a_xi:   aRaw,
+        team_b_name: teamBName,
+        team_b_xi:   bRaw,
+      }),
+    });
+    const data = await r.json();
+    if (!r.ok) {
+      if (resEl) resEl.innerHTML = `<span style="color:var(--red)">${data.error || 'Error saving XI'}</span>`;
+      return;
+    }
+    const aM = (data.team_a_matched  || []).length;
+    const bM = (data.team_b_matched  || []).length;
+    const aU = data.team_a_unmatched || [];
+    const bU = data.team_b_unmatched || [];
+    let html = `<span style="color:var(--green)">✓ Saved — ${teamAName}: ${aM} matched, ${teamBName}: ${bM} matched.</span>`;
+    if (aU.length || bU.length) {
+      const missed = [...aU, ...bU].join(', ');
+      html += `<br><span style="color:var(--yellow)">Unmatched (check spelling): ${missed}</span>`;
+    }
+    html += `<br><span style="color:var(--muted)">Model will use this XI on next poll (~30 s).</span>`;
+    if (resEl) resEl.innerHTML = html;
+    // Refresh match data so the "✓ XI set manually" badge appears immediately
+    try {
+      const allR = await fetch('/api/all_matches');
+      const matches = await allR.json();
+      const updated = matches.find(mm => String(mm.id || mm.matchId) === String(matchId));
+      if (updated) {
+        Object.keys(_liveMatchStore).forEach(k => {
+          const mm = _liveMatchStore[k];
+          if (String(mm.id || mm.matchId) === String(matchId)) _liveMatchStore[k] = updated;
+        });
+        goToMatch(updated);
+      }
+    } catch(_) {}
+  } catch(e) {
+    if (resEl) resEl.innerHTML = `<span style="color:var(--red)">Network error: ${e.message}</span>`;
+  }
+}
 
 function _renderLiveScorecard(sc, matchData) {
   const el = document.getElementById('modal-scorecard');
@@ -3372,6 +3537,86 @@ window.addEventListener('resize', handleResize);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/static/sw.js').catch(() => {});
 }
+
+// ── Prediction History ────────────────────────────────────────────────────
+
+function _phFmtDate(d) {
+  // "2026-05-22" → "22 May 2026"
+  try {
+    return new Date(d + 'T12:00:00').toLocaleDateString('en-GB', {
+      day: 'numeric', month: 'short', year: 'numeric'
+    });
+  } catch(e) { return d; }
+}
+
+function renderPredHistory(data) {
+  const dates  = data.dates  || [];
+  const grid   = document.getElementById('pred-date-grid');
+  const badge  = document.getElementById('pred-history-badge');
+  if (!grid) return;
+
+  if (!dates.length) {
+    grid.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:11px;padding:24px 0">No predictions logged yet.</div>';
+    if (badge) badge.textContent = '0 predictions';
+    return;
+  }
+
+  const totalPreds   = dates.reduce((s, d) => s + d.total,   0);
+  const totalCorrect = dates.reduce((s, d) => s + d.correct, 0);
+  const totalRain    = dates.reduce((s, d) => s + (d.rain || 0), 0);
+  const overallAcc   = totalPreds ? Math.round(totalCorrect / totalPreds * 100) : 0;
+  if (badge) badge.textContent = `${totalCorrect}/${totalPreds} correct · ${overallAcc}%`;
+
+  grid.innerHTML = dates.map((d, i) => {
+    const acc      = d.total ? Math.round(d.correct / d.total * 100) : 0;
+    const accClass = acc >= 65 ? 'pred-acc-green' : acc >= 50 ? 'pred-acc-yellow' : 'pred-acc-red';
+    const isOpen   = i === 0;  // auto-open most recent date
+
+    const rows = (d.predictions || []).map(p => {
+      let tick, tickColor;
+      if (p.rain_affected) {
+        tick = '☂'; tickColor = 'var(--yellow)';
+      } else if (p.correct) {
+        tick = '✓'; tickColor = 'var(--green)';
+      } else {
+        tick = '✗'; tickColor = 'var(--red)';
+      }
+      const prob  = p.locked_prob ? Math.round(p.locked_prob * 100) + '%' : '—';
+      return `<div class="pred-row">
+        <span class="pred-tick" style="color:${tickColor}">${tick}</span>
+        <div>
+          <div class="pred-match-title">${p.title || '—'}</div>
+          <div class="pred-match-result">${p.result || '—'}</div>
+        </div>
+        <div class="pred-team">${p.locked_team || '—'}</div>
+        <div class="pred-prob">${prob}</div>
+      </div>`;
+    }).join('');
+
+    return `<div class="pred-date-card">
+      <div class="pred-date-hdr" onclick="this.nextElementSibling.classList.toggle('hidden')">
+        <span class="pred-date-label">${_phFmtDate(d.date)}</span>
+        <span class="pred-date-matches">${d.total} match${d.total !== 1 ? 'es' : ''}</span>
+        <span class="pred-acc-badge ${accClass}">${d.correct}/${d.total} &nbsp;${acc}%</span>
+        <span class="pred-chevron">${isOpen ? '▾' : '▸'}</span>
+      </div>
+      <div class="pred-date-body${isOpen ? '' : ' hidden'}">${rows}</div>
+    </div>`;
+  }).join('');
+}
+
+function fetchPredHistory() {
+  fetch('/api/outcomes/by-date')
+    .then(r => r.json())
+    .then(renderPredHistory)
+    .catch(() => {
+      const grid = document.getElementById('pred-date-grid');
+      if (grid) grid.innerHTML = '<div style="text-align:center;color:var(--red);font-size:11px;padding:16px">Failed to load history</div>';
+    });
+}
+
+fetchPredHistory();
+setInterval(fetchPredHistory, 300000);   // refresh every 5 min
 </script>
 </body>
 </html>

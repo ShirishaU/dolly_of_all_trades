@@ -146,6 +146,46 @@ def api_stats():
     return jsonify(_build_stats())
 
 
+@app.route("/api/outcomes/by-date")
+@login_required
+def api_outcomes_by_date():
+    """Return live predictions grouped by date, newest-first.
+
+    'Live' = match_id exists in locked_predictions (manually entered via
+    the platform). Excludes the 1 000+ retroactive calibration rows.
+    """
+    try:
+        if not _OUTCOMES_FILE.exists():
+            return jsonify({"dates": []})
+        records = json.loads(_OUTCOMES_FILE.read_text())
+        live_ids = set(_locked_predictions.keys())
+        live = [r for r in records if str(r.get("match_id", "")) in live_ids]
+
+        from collections import defaultdict
+        by_date: dict = defaultdict(list)
+        for r in live:
+            date = (r.get("logged_at") or "")[:10]
+            if date:
+                by_date[date].append(r)
+
+        dates = []
+        for date in sorted(by_date.keys(), reverse=True):
+            items = by_date[date]
+            correct = sum(1 for x in items if x.get("correct"))
+            rain    = sum(1 for x in items if x.get("rain_affected"))
+            dates.append({
+                "date":        date,
+                "total":       len(items),
+                "correct":     correct,
+                "rain":        rain,
+                "predictions": sorted(items, key=lambda x: x.get("logged_at",""), reverse=True),
+            })
+
+        return jsonify({"dates": dates})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 @app.route("/api/trades")
 @login_required
 def api_trades():
@@ -688,6 +728,35 @@ def api_betfair_test_match():
     return jsonify(result)
 
 
+@app.route("/api/admin/lock-prediction/<match_id>", methods=["POST"])
+@login_required
+def api_lock_prediction(match_id: str):
+    """
+    Manually lock a prediction for a match — used by the edge-analysis counter-model button.
+    POST body: { "team": "Northamptonshire Steelbacks", "prob": 0.58, "manual": true, "reason": "..." }
+    """
+    body = request.get_json(force=True) or {}
+    team   = (body.get("team") or "").strip()
+    prob   = float(body.get("prob", 0.5))
+    reason = body.get("reason", "manual lock from dashboard")
+    if not team:
+        return jsonify({"error": "team required"}), 400
+    lock = {
+        "team":              team,
+        "prob":              round(prob, 3),
+        "locked_at_over":    0.0,
+        "locked_at_innings": 1,
+        "toss_known":        True,
+        "manual":            True,
+        "scenario_ok":       False,
+        "skip_signal":       False,
+        "reason":            reason,
+    }
+    _locked_predictions[match_id] = lock
+    _save_locked_predictions()
+    return jsonify({"ok": True, "match_id": match_id, "team": team, "prob": prob})
+
+
 @app.route("/api/admin/clear-conviction/<match_id>", methods=["POST"])
 @login_required
 def api_clear_conviction(match_id):
@@ -724,6 +793,8 @@ def api_toss_override(match_id):
     batting_first   = (body.get("batting_first") or "").strip()
     absent_players  = body.get("absent_players") or []
     cloud_cover     = float(body.get("cloud_cover", 0.30))
+    manual_xi_bat   = body.get("xi_bat")   or []   # list of player name strings, batting team
+    manual_xi_bowl  = body.get("xi_bowl")  or []   # list of player name strings, bowling team
 
     # Look up existing conviction for team names / venue
     conv = _model_convictions.get(match_id)
@@ -750,15 +821,30 @@ def api_toss_override(match_id):
     try:
         import dataclasses as _dc
         from models.projection_engine import calculate_projection, MatchData
-        from data.xi_scraper import get_playing_xi as _gxi
+        from data.xi_scraper import get_playing_xi as _gxi, _clean_name
 
-        # Fetch confirmed playing XIs from Cricbuzz scorecard
-        _xi = _gxi(match_id, conv.get("slug", ""), team_a, team_b, is_live=True)
-        bat_xi  = [p.name for p in _xi.get("batting_xi", [])]
-        bowl_xi = [p.name for p in _xi.get("bowling_xi", [])]
-
-        if bat_team == team_b:
-            bat_xi, bowl_xi = bowl_xi, bat_xi
+        # Use manually provided XI if given, else fetch from Cricbuzz
+        if manual_xi_bat and manual_xi_bowl:
+            from data.xi_store import set_xi as _set_xi, parse_xi_string
+            def _parse_xi(raw) -> list[str]:
+                if isinstance(raw, list):
+                    return [_clean_name(n) for n in raw if n]
+                return parse_xi_string(str(raw or ""))
+            bat_xi  = _parse_xi(manual_xi_bat)
+            bowl_xi = _parse_xi(manual_xi_bowl)
+            # Persist to manual_xi store so the polling loop uses it too
+            _set_xi(match_id, bat_team, bat_xi, bowl_team, bowl_xi)
+            try:
+                from data.xi_scraper import _xi_cache
+                _xi_cache.pop(match_id, None)
+            except Exception:
+                pass
+        else:
+            _xi = _gxi(match_id, conv.get("slug", ""), team_a, team_b, is_live=True)
+            bat_xi  = [p.name for p in _xi.get("batting_xi", [])]
+            bowl_xi = [p.name for p in _xi.get("bowling_xi", [])]
+            if bat_team == team_b:
+                bat_xi, bowl_xi = bowl_xi, bat_xi
 
     except Exception:
         bat_xi = bowl_xi = []
@@ -771,7 +857,7 @@ def api_toss_override(match_id):
         absent_players=absent_players,
         is_night_game=False,
         weather_cloud_cover=cloud_cover,
-        toss_winner=m.get("tossWinner", ""),
+        toss_winner=bat_team,
     )
     proj = calculate_projection(md)
 
@@ -823,14 +909,93 @@ def api_toss_override(match_id):
     _model_convictions[match_id] = new_conv
     _save_convictions()
 
+    # Run post-toss edge analysis
+    edge = _compute_edge_analysis(bat_team, bowl_team, venue_key, league, fav_team, cal_fav)
+
+    # Attach edge analysis to conviction so dashboard can render it
+    new_conv["edge_analysis"] = edge
+    _model_convictions[match_id] = new_conv
+    _save_convictions()
+
     return jsonify({
-        "ok":       True,
-        "match_id": match_id,
-        "pick":     fav_team,
-        "prob":     round(fav_raw, 3),
-        "cal_prob": cal_fav,
-        "strength": strength,
-        "proj":     f"{proj.low}–{proj.high} mid={proj.midpoint}",
+        "ok":           True,
+        "match_id":     match_id,
+        "pick":         fav_team,
+        "prob":         round(fav_raw, 3),
+        "cal_prob":     cal_fav,
+        "strength":     strength,
+        "proj":         f"{proj.low}–{proj.high} mid={proj.midpoint}",
+        "edge_analysis": edge,
+    })
+
+
+@app.route("/api/set-xi/<match_id>", methods=["POST"])
+@login_required
+def api_set_xi(match_id: str):
+    """
+    Manually set the confirmed Playing XI for a live match.
+
+    POST body:
+      {
+        "team_a_name": "Rajasthan Royals",
+        "team_a_xi":   "Yashasvi Jaiswal, Vaibhav Sooryavanshi, Dhruv Jurel(w), ...",
+        "team_b_name": "Mumbai Indians",
+        "team_b_xi":   "Ryan Rickelton(w), Naman Dhir, Suryakumar Yadav, ..."
+      }
+
+    team_a_xi / team_b_xi can be either:
+      - a comma-separated string (copied from toss announcement)
+      - or already a list of names
+
+    The store is checked first by xi_scraper.get_playing_xi() on every
+    projection run, so the model immediately uses the confirmed XI.
+    Persisted to database/manual_xi.json so it survives server restarts.
+    """
+    body = request.get_json(force=True) or {}
+
+    team_a_name = (body.get("team_a_name") or "").strip()
+    team_b_name = (body.get("team_b_name") or "").strip()
+
+    from data.xi_store import set_xi as _set_xi, parse_xi_string
+
+    def _parse(raw) -> list[str]:
+        if isinstance(raw, list):
+            from data.xi_store import _clean_name
+            return [_clean_name(n) for n in raw if n]
+        return parse_xi_string(str(raw or ""))
+
+    team_a_xi = _parse(body.get("team_a_xi", ""))
+    team_b_xi = _parse(body.get("team_b_xi", ""))
+
+    if not team_a_xi and not team_b_xi:
+        return jsonify({"error": "No player names found in team_a_xi / team_b_xi"}), 400
+
+    _set_xi(match_id, team_a_name, team_a_xi, team_b_name, team_b_xi)
+
+    # Invalidate xi_scraper cache so next poll picks up the new XI
+    try:
+        from data.xi_scraper import _xi_cache
+        _xi_cache.pop(match_id, None)
+    except Exception:
+        pass
+
+    # Match player names against the DB for immediate feedback
+    from data.xi_scraper import _match_player
+    a_matched = [p.name for name in team_a_xi if (p := _match_player(name))]
+    b_matched = [p.name for name in team_b_xi if (p := _match_player(name))]
+    a_unmatched = [n for n in team_a_xi if not _match_player(n)]
+    b_unmatched = [n for n in team_b_xi if not _match_player(n)]
+
+    return jsonify({
+        "ok":          True,
+        "match_id":    match_id,
+        "team_a_name": team_a_name,
+        "team_b_name": team_b_name,
+        "team_a_matched":   a_matched,
+        "team_b_matched":   b_matched,
+        "team_a_unmatched": a_unmatched,
+        "team_b_unmatched": b_unmatched,
+        "note": "XI stored. Model will use it on next poll (~30s) or toss-override call.",
     })
 
 
@@ -1747,6 +1912,19 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         except Exception:
             pass
 
+        # toss_pending: suppress pre-toss call when the toss can FLIP the winner.
+        # Two conditions both required:
+        #   1. The favoured team does NOT win in both scenarios (winner flips on toss)
+        #   2. The scenario swing is >= 25pp (meaningful sensitivity, not noise)
+        # If the same team wins in both scenarios (e.g. Surrey 93% / 76%) we keep
+        # the conviction visible even if the margin varies — toss doesn't change who to back.
+        _fav_wins_bat = (_fav_bat_cal >= 0.50)   # fav wins when in their preferred bat scenario
+        _fav_wins_chs = (_fav_chs_cal >= 0.50)   # fav wins in the chase scenario
+        _winner_flips = (_fav_wins_bat != _fav_wins_chs)
+        _toss_pending = _winner_flips and _scen_diff >= 0.25
+        if _toss_pending:
+            strength = "TOSS-PENDING"
+
         conv = {
             "team":                  fav_team,
             "prob":                  round(fav_prob, 3),
@@ -1755,6 +1933,8 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             "und_prob":              round(und_prob, 3),
             "calibrated_und":        cal_und,
             "strength":              strength,
+            "toss_pending":          _toss_pending,   # True = do NOT show pre-toss call
+            "scenario_diff":         round(_scen_diff, 3),
             "reasons":               reasons,
             "bat_first_win_pct":     round(a_if_a_bats * 100, 1),   # raw, team_a perspective
             "chase_win_pct":         round(a_if_b_bats * 100, 1),   # raw, team_a perspective
@@ -1773,6 +1953,143 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         return conv
     except Exception:
         return None
+
+
+def _compute_edge_analysis(batting_team: str, bowling_team: str, venue_key: str, league: str, model_pick: str, model_prob: float) -> dict:
+    """
+    Post-toss edge analysis: checks whether the empirical H2H / venue / target-range
+    data disagrees with the mechanical model pick.
+
+    Returns a dict with batting stats, bowling chase rates, H2H record, and a
+    counter_model flag + recommended team when evidence strongly favours the other side.
+    """
+    try:
+        _hdb_path = Path(__file__).parent.parent / "database" / "historical_matches.json"
+        with open(_hdb_path) as _hf:
+            _hdb = json.load(_hf)
+        all_matches = _hdb if isinstance(_hdb, list) else _hdb.get("matches", [])
+        blast_ipl = [m for m in all_matches if m.get("league") in ("T20_BLAST", "IPL", "PSL") and m.get("first_innings") and m.get("second_innings")]
+
+        bat_lo  = batting_team.lower()
+        bowl_lo = bowling_team.lower()
+
+        # ── Batting team: avg score / 160+ / 180+ when batting first ─────────
+        bat_first_matches = [m for m in blast_ipl if bat_lo in m.get("batting_team", "").lower()]
+        bat_scores = [m["first_innings"] for m in bat_first_matches]
+        bat_avg        = round(sum(bat_scores) / len(bat_scores)) if bat_scores else 0
+        bat_160plus    = round(sum(1 for s in bat_scores if s >= 160) / len(bat_scores) * 100) if bat_scores else 0
+        bat_180plus    = round(sum(1 for s in bat_scores if s >= 180) / len(bat_scores) * 100) if bat_scores else 0
+
+        # ── Bowling team: runs conceded at THIS venue ─────────────────────────
+        bowl_home = [m for m in blast_ipl if m.get("venue_key") == venue_key and bowl_lo in m.get("bowling_team", "").lower()]
+        bowl_conceded = [m["first_innings"] for m in bowl_home]
+        bowl_avg_conceded   = round(sum(bowl_conceded) / len(bowl_conceded)) if bowl_conceded else 0
+        bowl_160plus_pct    = round(sum(1 for s in bowl_conceded if s >= 160) / len(bowl_conceded) * 100) if bowl_conceded else 0
+        bowl_180plus_pct    = round(sum(1 for s in bowl_conceded if s >= 180) / len(bowl_conceded) * 100) if bowl_conceded else 0
+
+        # ── Expected first innings score ──────────────────────────────────────
+        expected_score = round((bat_avg + bowl_avg_conceded) / 2) if bat_avg and bowl_avg_conceded else bat_avg or bowl_avg_conceded
+
+        # ── Bowling team chase success at venue by target range ───────────────
+        chase_matches = [m for m in blast_ipl if m.get("venue_key") == venue_key and bowl_lo in m.get("bowling_team", "").lower()]
+        def _chase_stats(lo, hi):
+            bucket = [m for m in chase_matches if lo <= m["first_innings"] < hi]
+            wins   = sum(1 for m in bucket if m["second_innings"] > m["first_innings"])
+            return {"w": wins, "total": len(bucket), "pct": round(wins / len(bucket) * 100) if bucket else 0}
+
+        chase_rates = {
+            "under_170": _chase_stats(0, 170),
+            "170_179":   _chase_stats(170, 180),
+            "180_plus":  _chase_stats(180, 9999),
+        }
+
+        # ── H2H at this venue when batting team bats ──────────────────────────
+        h2h = [m for m in blast_ipl if
+               m.get("venue_key") == venue_key and
+               bat_lo  in m.get("batting_team",  "").lower() and
+               bowl_lo in m.get("bowling_team",  "").lower()]
+        h2h_wins  = sum(1 for m in h2h if m["first_innings"] > m["second_innings"])
+        h2h_total = len(h2h)
+        h2h_pct   = round(h2h_wins / h2h_total * 100) if h2h_total else 0
+
+        # ── Counter-model assessment ──────────────────────────────────────────
+        # Flag when MULTIPLE signals point against the model pick
+        counter_reasons = []
+        counter_score   = 0   # how many signals disagree with model
+
+        model_backs_bowling_team = (model_pick.lower() == bowl_lo or
+                                    any(w in model_pick.lower() for w in bowl_lo.split() if len(w) > 3))
+
+        # Signal 1: H2H at venue — batting team wins ≥ 75% when they bat
+        if h2h_total >= 2 and h2h_pct >= 75:
+            counter_reasons.append(f"H2H at {venue_key}: {batting_team} batting {h2h_wins}/{h2h_total} ({h2h_pct}%) — consistent edge")
+            if model_backs_bowling_team:
+                counter_score += 2
+
+        # Signal 2: Bowling team struggles to chase high totals at venue
+        c180 = chase_rates["180_plus"]
+        if c180["total"] >= 2 and c180["pct"] == 0:
+            counter_reasons.append(f"{bowling_team} 0/{c180['total']} chasing 180+ at {venue_key} — can't chase big")
+            if model_backs_bowling_team:
+                counter_score += 2
+        elif c180["total"] >= 2 and c180["pct"] <= 33:
+            counter_reasons.append(f"{bowling_team} {c180['w']}/{c180['total']} chasing 180+ at {venue_key}")
+            if model_backs_bowling_team:
+                counter_score += 1
+
+        # Signal 3: Expected score > bowling team's typical chase success range
+        successful_chases = [m["first_innings"] for m in chase_matches if m["second_innings"] > m["first_innings"]]
+        max_successful_chase = max(successful_chases) if successful_chases else 0
+        if expected_score > 0 and max_successful_chase > 0 and expected_score > max_successful_chase:
+            counter_reasons.append(f"Expected target {expected_score} exceeds {bowling_team}'s best successful chase here ({max_successful_chase})")
+            if model_backs_bowling_team:
+                counter_score += 1
+
+        # Signal 4: Batting team avg is significantly above venue bowling avg
+        if bat_avg > 0 and bowl_avg_conceded > 0 and bat_avg > bowl_avg_conceded + 10:
+            counter_reasons.append(f"{batting_team} avg {bat_avg} batting first vs {bowl_avg_conceded} avg conceded at {venue_key} (+{bat_avg - bowl_avg_conceded} runs)")
+            if model_backs_bowling_team:
+                counter_score += 1
+
+        # Counter-model fires when score >= 3 AND at least 2 distinct reasons
+        counter_model   = counter_score >= 3 and len(counter_reasons) >= 2
+        counter_team    = batting_team if counter_model else ""
+        counter_prob    = 0.58 if counter_model else 0.0
+        edge_strength   = "STRONG" if counter_score >= 5 else "MODERATE" if counter_score >= 3 else "SLIGHT"
+
+        return {
+            "batting_team":           batting_team,
+            "bowling_team":           bowling_team,
+            "venue_key":              venue_key,
+            # batting stats
+            "bat_avg_first":          bat_avg,
+            "bat_160plus_pct":        bat_160plus,
+            "bat_180plus_pct":        bat_180plus,
+            "bat_sample":             len(bat_scores),
+            # bowling stats at venue
+            "bowl_avg_conceded":      bowl_avg_conceded,
+            "bowl_160plus_pct":       bowl_160plus_pct,
+            "bowl_180plus_pct":       bowl_180plus_pct,
+            "bowl_sample":            len(bowl_conceded),
+            # expected score
+            "expected_score":         expected_score,
+            # chase rates by target range
+            "chase_rates":            chase_rates,
+            "max_successful_chase":   max_successful_chase,
+            # H2H
+            "h2h_bat_at_venue":       {"w": h2h_wins, "total": h2h_total, "pct": h2h_pct},
+            # counter-model
+            "model_pick":             model_pick,
+            "model_prob":             model_prob,
+            "counter_model":          counter_model,
+            "counter_team":           counter_team,
+            "counter_prob":           counter_prob,
+            "counter_score":          counter_score,
+            "counter_reasons":        counter_reasons,
+            "edge_strength":          edge_strength,
+        }
+    except Exception as _e:
+        return {"error": str(_e), "counter_model": False}
 
 
 # Team keyword → league — used when CricAPI match title has no explicit league name
@@ -2811,6 +3128,7 @@ def _attach_projection(m: dict) -> dict:
         bowling_xi_players: list = []
         absent_list:        list = []
         bss_auto = "AVERAGE"
+        xi_source_str = "none"
         match_id = str(m.get("id", ""))
         if match_id and slug:
             try:
@@ -2824,6 +3142,7 @@ def _attach_projection(m: dict) -> dict:
                 batting_xi_players = [p.name for p in xi.get("batting_xi", [])]
                 bowling_xi_players = [p.name for p in xi.get("bowling_xi", [])]
                 bss_auto = xi.get("batting_bss", "AVERAGE")
+                xi_source_str = xi.get("source", "none")
             except Exception:
                 pass   # XI scrape failed — fall through to defaults
 
@@ -3088,9 +3407,13 @@ def _attach_projection(m: dict) -> dict:
                 _save_locked_predictions()
 
         # Fall back to conviction when no lock — never show batting_team as the "call"
+        # Exception: if conviction is toss_pending (scenario_diff >= 0.25) and the
+        # toss hasn't happened yet, do NOT expose the pre-toss team/prob — it's a
+        # coin-flip dressed as a call (e.g. RR 66% pre-toss but only valid if they bowl first).
         _conv          = _model_convictions.get(match_id, {})
-        locked_team    = (lock or {}).get("team") or _conv.get("team") or batting_team
-        locked_prob    = (lock or {}).get("prob")  or _conv.get("prob")  or 0.5
+        _conv_suppressed = _conv.get("toss_pending") and not toss_known
+        locked_team    = (lock or {}).get("team") or (None if _conv_suppressed else _conv.get("team")) or batting_team
+        locked_prob    = (lock or {}).get("prob")  or (None if _conv_suppressed else _conv.get("prob"))  or 0.5
 
         # ── Outcome logging + self-learning — runs once when match ends ───
         # Fall back to conviction when no lock was set (e.g. dashboard was offline during match)
@@ -3249,6 +3572,10 @@ def _attach_projection(m: dict) -> dict:
             "entry_stake":      (lock or {}).get("entry_stake", 0),
             # ── Fix risk — populated above before this dict is built ──────
             "fix_risk":         m.get("_fix_risk", {}),
+            # ── Playing XI source (manual_override / squad_page / local_squad_db / none) ──
+            "xi_source":        xi_source_str,
+            "batting_xi":       batting_xi_players,
+            "bowling_xi":       bowling_xi_players,
         }
         # Structural pre-match conviction — computed once, never changes
         if not m.get("conviction"):
