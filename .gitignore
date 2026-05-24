@@ -32,6 +32,8 @@ logs/*.log
 logs/
 
 # ── Database / local state ────────────────────────────────────────────────
+# SQLite cache — always rebuilt from JSON on startup, no need to commit
+database/cricket.db
 # personal trade history — never commit
 database/trades.db
 # ephemeral live state files

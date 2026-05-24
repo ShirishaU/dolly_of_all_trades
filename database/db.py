@@ -82,24 +82,23 @@ CREATE INDEX IF NOT EXISTS idx_outcomes_logged_at ON outcomes(logged_at);
 
 
 def init_db():
-    """Create tables (idempotent) and run one-time JSON migration if DB is empty."""
+    """Create tables and sync from JSON on every startup (JSON is source of truth)."""
     conn = get_conn()
     conn.executescript(_DDL)
     conn.commit()
-    _migrate_json_if_needed(conn)
+    _sync_from_json(conn)
 
 
-# ── One-time migration ────────────────────────────────────────────────────────
+# ── Startup sync: JSON → SQLite (always runs, INSERT OR IGNORE is idempotent) ─
 
-def _migrate_json_if_needed(conn: sqlite3.Connection):
-    n_hm  = conn.execute("SELECT COUNT(*) FROM historical_matches").fetchone()[0]
-    n_out = conn.execute("SELECT COUNT(*) FROM outcomes").fetchone()[0]
-
-    if n_hm == 0:
-        _migrate_historical_matches(conn)
-
-    if n_out == 0:
-        _migrate_outcomes(conn)
+def _sync_from_json(conn: sqlite3.Connection):
+    """Always sync from JSON files into SQLite on startup.
+    INSERT OR IGNORE means re-running is safe — only new rows are added.
+    This ensures a fresh App Runner container is always up-to-date with the
+    JSON files (which are the durable source of truth committed to git).
+    """
+    _migrate_historical_matches(conn)
+    _migrate_outcomes(conn)
 
 
 def _migrate_historical_matches(conn: sqlite3.Connection):
@@ -132,7 +131,9 @@ def _migrate_historical_matches(conn: sqlite3.Connection):
             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """, rows)
         conn.commit()
-        print(f"[db] Migrated {len(rows)} historical matches from JSON → SQLite")
+        n_new = conn.execute("SELECT COUNT(*) FROM historical_matches").fetchone()[0]
+        if n_new > 0:
+            print(f"[db] Synced historical_matches from JSON: {n_new} total rows")
     except Exception as e:
         print(f"[db] Warning: historical_matches migration failed: {e}")
 

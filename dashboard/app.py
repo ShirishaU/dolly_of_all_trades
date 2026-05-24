@@ -1355,15 +1355,17 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
         insert_outcome(record)
         _logged_outcomes.add(mid)
     except Exception:
-        try:
-            existing = []
-            if _OUTCOMES_FILE.exists():
-                existing = json.loads(_OUTCOMES_FILE.read_text())
-            existing.append(record)
-            _OUTCOMES_FILE.write_text(json.dumps(existing, indent=2))
-            _logged_outcomes.add(mid)
-        except Exception:
-            pass
+        pass
+    # Always write-back to JSON — it is the durable source of truth on App Runner
+    try:
+        existing = []
+        if _OUTCOMES_FILE.exists():
+            existing = json.loads(_OUTCOMES_FILE.read_text())
+        existing.append(record)
+        _OUTCOMES_FILE.write_text(json.dumps(existing, indent=2))
+        _logged_outcomes.add(mid)
+    except Exception:
+        pass
 
 
 _load_logged_outcomes()
@@ -1552,16 +1554,19 @@ def _record_completed_match(match_id: str, m: dict):
         except Exception:
             pass
     except Exception:
-        try:
-            data = {"generated": "", "years": 3, "total": 0, "leagues": [], "matches": []}
-            if _HIST_FILE.exists():
-                data = json.loads(_HIST_FILE.read_text())
+        pass
+    # Always write-back to JSON — it is the durable source of truth on App Runner
+    try:
+        data = {"generated": "", "years": 3, "total": 0, "leagues": [], "matches": []}
+        if _HIST_FILE.exists():
+            data = json.loads(_HIST_FILE.read_text())
+        if not any(str(m.get("match_id")) == mid for m in data.get("matches", [])):
             data["matches"].append(record)
             data["total"] = len(data["matches"])
             _HIST_FILE.write_text(json.dumps(data))
-            _recorded_matches.add(mid)
-        except Exception:
-            pass
+        _recorded_matches.add(mid)
+    except Exception:
+        pass
 
 
 _load_recorded_matches()
