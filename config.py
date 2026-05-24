@@ -213,27 +213,26 @@ VENUE_HOME_TEAM: Dict[str, str] = {
 # (calibrated to produce matching adjustments via the 0.80 scaling factor).
 VENUE_CHASE_PROFILE: Dict[str, float] = {
     # ── Chase-favoured ────────────────────────────────────────────────────────
-    "kia_oval":         +0.04,  # 55% chase win rate, avg 1st innings ~164-175
-    "chelmsford":       +0.03,  # Essex home, flat pitch, 59% chase win rate
-    "lords":            +0.03,  # Middlesex home, historically chase-friendly
-    "grace_road":       +0.03,  # Leicester, 61% chase win rate
-    "county_bristol":   +0.03,  # Bristol, 64% chase win rate
-    "worcester":        +0.02,  # New Road, flat and short, 54% chase
-    "hove":             -0.06,  # Recalibrated May 2026: 61% bat-first (20/33 matches). Previous +0.02 from small sample was wrong.
-    "headingley":       +0.01,  # Leeds, broadly neutral, marginal chase trend
-    # ── Broadly neutral (within ±1%) ─────────────────────────────────────────
-    "grace_road":       +0.01,
-    "county_derby":     +0.00,  # neutral
-    "spitfire_ground":  +0.00,  # Canterbury, neutral
-    # ── Defending/bat-first favoured ─────────────────────────────────────────
-    "trent_bridge":     -0.04,  # 60% bat-first win rate (18/31 matches)
-    "taunton":          -0.04,  # 57% bat-first win rate, avg 177-183
-    "rose_bowl":        -0.03,  # Southampton / Utilita Bowl, swing conditions
-    "sophia_gardens":   -0.03,  # Cardiff, avg 151-168, bat-first edge
-    "edgbaston":        -0.02,  # Birmingham, slight bat-first edge
-    "northampton":      -0.02,  # Wantage Road, 41% chase win rate
-    "riverside":        -0.02,  # Chester-le-Street: ~50/50 but slight defending edge
-    "old_trafford":     -0.01,  # Manchester: bowler-friendly, marginal bat-first
+    "kia_oval":         +0.06,  # 60.0% chase win rate (n=35) — updated from +0.04
+    "grace_road":       +0.05,  # 60.0% chase win rate (n=35) — Leicester
+    "county_bristol":   +0.05,  # 61.5% chase win rate (n=26) — Bristol swing
+    "chelmsford":       +0.02,  # 54.3% chase win rate (n=35) — updated from +0.03
+    "worcester":        +0.01,  # 51.5% chase win rate (n=33) — near-neutral
+    # ── Broadly neutral ──────────────────────────────────────────────────────
+    "county_derby":     +0.00,  # 48% chase — neutral
+    "spitfire_ground":  +0.00,  # 50.0% chase win rate (n=36) — neutral; updated from +0.00 (was incorrectly 57% in venues.py)
+    "old_trafford":     +0.00,  # 51.5% chase win rate (n=33) — near-neutral
+    "riverside":        +0.00,  # 50.0% chase win rate (n=36) — genuinely neutral
+    # ── Bat-first favoured ───────────────────────────────────────────────────
+    "hove":             -0.06,  # 39.4% chase win rate (n=33) — bat-first ground
+    "trent_bridge":     -0.04,  # 43.8% chase win rate (n=32)
+    "taunton":          -0.04,  # 45.9% chase win rate (n=37)
+    "rose_bowl":        -0.03,  # 52.9% chase win rate (n=34) — swing conditions
+    "edgbaston":        -0.04,  # 41.1% chase win rate (n=56) — updated from -0.02
+    "northampton":      -0.04,  # 38.2% chase win rate (n=34) — updated from -0.02
+    "sophia_gardens":   -0.07,  # 35.3% chase win rate (n=34) — strongly bat-first; updated from -0.03
+    "headingley":       -0.06,  # 30.3% chase win rate (n=33) — strongly bat-first; was incorrectly +0.01
+    "lords":            -0.07,  # 26.3% chase win rate (n=19) — very strongly bat-first; was incorrectly +0.03
 }
 
 # ── Par scores by venue — "competitive" 1st innings total at each T20 Blast ground ──
@@ -492,18 +491,32 @@ TEAM_BOWLING_WIN_ADJ: Dict[str, float] = {
 # Applied in projection_engine after squad_bowl_prob_adj block.
 # xi_weight = 0.60 when bowling_xi is known (half-strength: pitch conditions may override).
 TEAM_CHASE_WIN_ADJ: Dict[str, float] = {
-    # ── Elite chasers (consistently win when setting a chase) ────────────────
-    "somerset":             -0.07,  # 74% chase rate (+27pp above avg) — most reliable chaser in county circuit
-    "lancashire":           -0.04,  # 62% chase rate (+15pp) — back-of-length pitches suit chasing
-    "surrey":               -0.04,  # 60% chase rate (+13pp) — deep batting order, Kia Oval dew factor
-    # ── Weak chasers (historically poor at chasing) ──────────────────────────
-    "middlesex":            +0.06,  # 27% chase rate (-20pp) — worst in circuit; defend aggressively
-    "glamorgan":            +0.04,  # 32% chase rate (-15pp) — Sophia Gardens bat-first bias reinforced
-    "worcestershire":       +0.04,  # 33% chase rate (-14pp) — New Road: deceptive flat pitch, poor at chasing
-    "yorkshire":            +0.03,  # 36% chase rate (-11pp) — Headingley's bounce disrupts run-chasing
-    "sussex":               +0.02,  # 39% chase rate (-8pp) — marginal
-    "leicestershire":       +0.02,  # 39% chase rate (-8pp) — marginal
-    "derbyshire":           +0.02,  # 40% chase rate (-7pp) — marginal
+    # ── Elite chasers ────────────────────────────────────────────────────────
+    "somerset":                    -0.07,  # 77% chs_w (2025), 74% all-time — best chaser in county circuit
+    "lancashire":                  -0.04,  # 56% chs_w (2025), 65% all-time
+    "lancashire lightning":        -0.04,
+    "surrey":                      -0.04,  # 67% chs_w (2025), 63% all-time — Kia Oval dew factor
+    "leicestershire":              -0.03,  # 83% chs_w (2025) — major upgrade; was +0.02 (2022-23 era)
+    "leicestershire foxes":        -0.03,
+    "kent":                        -0.02,  # 67% chs_w (2025) — strong recent chase form
+    "kent spitfires":              -0.02,
+    "durham":                      -0.02,  # 60% chs_w (2025) — improved chase unit
+    # ── Weak chasers ─────────────────────────────────────────────────────────
+    "middlesex":                   +0.06,  # 29% chs_w (2025) — worst in circuit, defend aggressively
+    "glamorgan":                   +0.04,  # 38% chs_w (2025) — Sophia Gardens bat-first bias reinforced
+    "glamorgan dragons":           +0.04,
+    "yorkshire":                   +0.05,  # 17% chs_w (2025) — worst year on record; increased from +0.03
+    "yorkshire vikings":           +0.05,
+    "sussex":                      +0.04,  # 20% chs_w (2025) — confirmed very poor; increased from +0.02
+    "sussex sharks":               +0.04,
+    "gloucestershire":             +0.03,  # 25% chs_w (2025) — bat-first specialists; newly added
+    "northamptonshire":            +0.03,  # 33% chs_w (2025) — strong bat-first team, poor at chasing
+    "northamptonshire steelbacks": +0.03,
+    "derbyshire":                  +0.04,  # 27% chs_w (2025) — confirmed poor; increased from +0.02
+    "derbyshire falcons":          +0.04,
+    "essex":                       +0.02,  # 33% chs_w (2025), declining trend — newly added
+    "worcestershire":              +0.02,  # 43% chs_w (2025) — reduced from +0.04; less extreme
+    "worcestershire rapids":       +0.02,
 }
 
 # ── Stake sizing limits ───────────────────────────────────────────────────────

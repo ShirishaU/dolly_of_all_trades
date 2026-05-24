@@ -242,7 +242,7 @@ BLAST_VENUES = {
         "edgbaston", "Edgbaston", "Birmingham", "England", "T20_BLAST",
         avg_first_innings=170, avg_low=150, avg_high=190,
         pitch_type="Swing", dew_factor="NONE", swing_risk="HIGH",
-        chase_win_pct=0.46,  # Cricsheet 2022-25 n=46: avg 170.9, 46% chase
+        chase_win_pct=0.41,  # Updated n=56: 41.1% chase — more bat-first than previous 0.46 (5pp correction)
         notes="Backtest n=55: actual_avg=169, bias=-2 (avg correct). Band widened ±20: swing risk creates high variance (100-220+ range).",
     ),
     "old_trafford": Venue(
@@ -256,7 +256,7 @@ BLAST_VENUES = {
         "kia_oval", "Kennington Oval", "London", "England", "T20_BLAST",
         avg_first_innings=173, avg_low=153, avg_high=198,
         pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        chase_win_pct=0.55,  # Cricsheet 2022-25 n=29: avg 175.1, 55% chase — chase-friendly
+        chase_win_pct=0.60,  # Updated n=35: 60.0% chase — more chase-friendly than previous 0.55 (5pp correction)
         notes="Backtest n=35: actual_avg=171, proj_avg=173. Band widened (±25 asymmetric): extreme high-scoring ground (103-252 range seen).",
     ),
     "lords": Venue(
@@ -291,7 +291,7 @@ BLAST_VENUES = {
         "sophia_gardens", "Sophia Gardens", "Cardiff", "Wales", "T20_BLAST",
         avg_first_innings=168, avg_low=153, avg_high=183,
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
-        chase_win_pct=0.42,  # Cricsheet 2022-25 n=26: avg 167.7, 42% chase — bat-first favoured
+        chase_win_pct=0.35,  # Updated n=34: 35.3% chase — significantly more bat-first than previous 0.42 (7pp correction)
         notes="2026 docx: 157-168 (conditions range), Bat 60%, Seam 64%. Bat-first favoured (42% chase). Women L2 Finals (12 Jul).",
     ),
     "rose_bowl": Venue(
@@ -312,14 +312,14 @@ BLAST_VENUES = {
         "chelmsford", "County Ground", "Chelmsford", "England", "T20_BLAST",
         avg_first_innings=183, avg_low=168, avg_high=198,
         pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        chase_win_pct=0.59,  # Cricsheet 2022-25 n=29: avg 187.6, 59% chase — chase-friendly
+        chase_win_pct=0.54,  # Updated n=35: 54.3% chase — slightly less chase-friendly than previous 0.59 (5pp correction)
         notes="Cricsheet 2022-25: avg 188, backtest 2024-25: avg 185. Blend: 183. Chase-friendly (59%).",
     ),
     "spitfire_ground": Venue(
         "spitfire_ground", "St Lawrence Ground", "Canterbury", "England", "T20_BLAST",
         avg_first_innings=174, avg_low=155, avg_high=205,
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
-        chase_win_pct=0.57,  # Cricsheet 2022-25 n=28: avg 173.9, 57% chase — chase-friendly
+        chase_win_pct=0.50,  # Updated n=36: 50.0% chase — neutral ground, not chase-favoured as previously set (7pp correction)
         notes="Cricsheet 2022-25 n=28: avg 173.9, chase-friendly (57%). Canterbury ground. "
               "Band widened May 2026: high 189→205 (small sample n=28; opening day 2026 Kent scored 208). "
               "Low nudged 159→155. Band is intentionally asymmetric (T20 scores are right-skewed; "
@@ -336,7 +336,7 @@ BLAST_VENUES = {
         "northampton", "County Ground", "Northampton", "England", "T20_BLAST",
         avg_first_innings=180, avg_low=163, avg_high=197,
         pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        chase_win_pct=0.41,  # Cricsheet 2022-25 n=27: avg 180.5, 41% chase — bat-first favoured
+        chase_win_pct=0.38,  # Updated n=34: 38.2% chase — slightly more bat-first than previous 0.41 (3pp correction)
         notes="Backtest n=34: actual_avg=181, proj_avg=173 → +8 adj. Flat pitch, Northants score big at home. Avg corrected 172→180.",
     ),
     "riverside": Venue(
