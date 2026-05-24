@@ -261,10 +261,10 @@ BLAST_VENUES = {
     ),
     "lords": Venue(
         "lords", "Lord's Cricket Ground", "London", "England", "T20_BLAST",
-        avg_first_innings=176, avg_low=161, avg_high=191,
+        avg_first_innings=177, avg_low=162, avg_high=192,
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
-        chase_win_pct=0.27,  # Cricsheet 2022-25 n=15: avg 175.5, 27% chase — strongly bat-first
-        notes="Cricsheet 2022-25 n=15: avg 175.5, strongly bat-first (27% chase). Slope favours first innings.",
+        chase_win_pct=0.26,  # Cricsheet 2022-25 n=19: 26% chase — strongly bat-first (SMALL SAMPLE — use with caution)
+        notes="Cricsheet 2022-25 n=19: strongly bat-first (26% chase). Slope favours first innings. Small sample — treat as indicative only.",
     ),
     "headingley": Venue(
         "headingley", "Headingley", "Leeds", "England", "T20_BLAST",
@@ -371,13 +371,15 @@ BLAST_VENUES = {
         "merchant_northwood", "Merchant Taylors' School Ground", "Northwood", "England", "T20_BLAST",
         avg_first_innings=184, avg_low=169, avg_high=199,
         pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        notes="Alternative Middlesex venue.",
+        chase_win_pct=0.40,  # n=5 ONLY — effectively uncalibrated, treat as neutral
+        notes="Alternative Middlesex venue. n=5 — SMALL SAMPLE, chase_win_pct unreliable. Use venue signal with low confidence.",
     ),
     "county_cheltenham": Venue(
         "county_cheltenham", "Cheltenham College Ground", "Cheltenham", "England", "T20_BLAST",
-        avg_first_innings=181, avg_low=166, avg_high=196,
+        avg_first_innings=178, avg_low=163, avg_high=193,
         pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        notes="Festival ground. Flat and quick.",
+        chase_win_pct=0.33,  # n=6 ONLY — effectively uncalibrated, directionally bat-first but small sample
+        notes="Gloucestershire festival ground. n=6 — SMALL SAMPLE, chase_win_pct unreliable. Directionally bat-first but treat with caution.",
     ),
 }
 
