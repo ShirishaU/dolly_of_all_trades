@@ -353,6 +353,36 @@
       <div id="conv-body"></div>
     </div>
 
+    <!-- PLAYING XI ENTRY -->
+    <div class="card" id="xi-card">
+      <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer"
+           onclick="document.getElementById('xi-form-body').style.display=document.getElementById('xi-form-body').style.display==='none'?'block':'none'">
+        <span>🏏 Playing XI</span>
+        <span id="xi-src-tag" style="font-size:10px;color:var(--muted)">▾</span>
+      </div>
+      <div id="xi-form-body" style="display:none;margin-top:8px">
+        <div style="font-size:10px;color:var(--muted);margin-bottom:8px">
+          Paste comma-separated names from the toss announcement. Brackets like (w) and (c) are stripped automatically.
+        </div>
+        <label id="xi-label-a" style="font-size:10px;color:var(--accent);font-weight:700">Team A XI</label>
+        <textarea id="xi-inp-a" rows="2"
+          style="width:100%;margin:4px 0 8px;padding:6px;background:#161b22;border:1px solid var(--border);
+                 border-radius:5px;color:var(--text);font-size:11px;resize:vertical;box-sizing:border-box"
+          placeholder="Name 1, Name 2(w), Name 3(c), ..."></textarea>
+        <label id="xi-label-b" style="font-size:10px;color:var(--accent);font-weight:700">Team B XI</label>
+        <textarea id="xi-inp-b" rows="2"
+          style="width:100%;margin:4px 0 8px;padding:6px;background:#161b22;border:1px solid var(--border);
+                 border-radius:5px;color:var(--text);font-size:11px;resize:vertical;box-sizing:border-box"
+          placeholder="Name 1, Name 2(w), Name 3(c), ..."></textarea>
+        <button onclick="submitXIMatch()"
+          style="width:100%;padding:7px;background:var(--accent);border:none;border-radius:6px;
+                 color:#000;font-size:12px;font-weight:700;cursor:pointer">
+          Set XI &amp; Re-run Model
+        </button>
+        <div id="xi-result" style="margin-top:6px;font-size:10px;color:var(--muted)"></div>
+      </div>
+    </div>
+
     <!-- WIN PROBABILITY (compact bar only) -->
     <div class="card" id="win-card">
       <div class="card-title">Win Probability</div>
@@ -604,6 +634,50 @@ async function loadMatch() {
     document.getElementById('rb-text').textContent = `retry ${_errCount} · last ok ${ago}`;
     // Fast retry on first 3 errors, then fall back to normal 3s poll
     if (_errCount <= 3) setTimeout(loadMatch, 1500);
+  }
+}
+
+async function submitXIMatch() {
+  const matchId = _lastMid || '';
+  const teamA   = (document.getElementById('xi-label-a') || {}).textContent?.replace(' XI','') || 'Team A';
+  const teamB   = (document.getElementById('xi-label-b') || {}).textContent?.replace(' XI','') || 'Team B';
+  const aRaw    = (document.getElementById('xi-inp-a') || {}).value || '';
+  const bRaw    = (document.getElementById('xi-inp-b') || {}).value || '';
+  const resEl   = document.getElementById('xi-result');
+  if (!aRaw.trim() && !bRaw.trim()) {
+    if (resEl) resEl.textContent = 'Paste at least one team\'s XI first.';
+    return;
+  }
+  if (!matchId) {
+    if (resEl) resEl.textContent = 'Match ID not loaded yet — wait a moment and try again.';
+    return;
+  }
+  if (resEl) resEl.innerHTML = '<span style="color:var(--muted)">Saving…</span>';
+  try {
+    const r = await fetch(`/api/set-xi/${matchId}`, {
+      method:  'POST',
+      headers: {'Content-Type': 'application/json'},
+      body:    JSON.stringify({ team_a_name: teamA, team_a_xi: aRaw, team_b_name: teamB, team_b_xi: bRaw }),
+    });
+    const data = await r.json();
+    if (!r.ok) {
+      if (resEl) resEl.innerHTML = `<span style="color:var(--red)">${data.error || 'Error saving XI'}</span>`;
+      return;
+    }
+    const aM = (data.team_a_matched  || []).length;
+    const bM = (data.team_b_matched  || []).length;
+    const aU = data.team_a_unmatched || [];
+    const bU = data.team_b_unmatched || [];
+    let html = `<span style="color:var(--green)">✓ Saved — ${teamA}: ${aM} matched, ${teamB}: ${bM} matched.</span>`;
+    if (aU.length || bU.length) {
+      html += `<br><span style="color:var(--yellow)">Unmatched: ${[...aU,...bU].join(', ')}</span>`;
+    }
+    html += `<br><span style="color:var(--muted)">Model refreshing…</span>`;
+    if (resEl) resEl.innerHTML = html;
+    document.getElementById('xi-src-tag').innerHTML = '<span style="color:var(--green);font-weight:700">✓ XI set manually</span>';
+    setTimeout(loadMatch, 1500);
+  } catch(e) {
+    if (resEl) resEl.innerHTML = `<span style="color:var(--red)">Network error: ${e.message}</span>`;
   }
 }
 
@@ -1940,11 +2014,11 @@ function renderConviction(m) {
   const _cvWords = _teamWords(_cvLo2);
   const _cvIsT1  = _cvWords.some(w => _exoT1Lo.includes(w));
   const _exBack  = _cvIsT1
-    ? (_exoTa.back || _exo.team1_back || 0)
-    : (_exoTb.back || _exo.team2_back || 0);
+    ? (_exo.team1_back || _exoTa.back || 0)
+    : (_exo.team2_back || _exoTb.back || 0);
   const _exHedge = _cvIsT1
-    ? (_exoTb.back || _exo.team2_back || 0)
-    : (_exoTa.back || _exo.team1_back || 0);
+    ? (_exo.team2_back || _exoTb.back || 0)
+    : (_exo.team1_back || _exoTa.back || 0);
   const entryPrice  = _exBack  ? Number(_exBack).toFixed(2)  : favOdds;
   const hedgePrice  = _exHedge ? Number(_exHedge).toFixed(2) : undOdds;
   const entryNote   = _exBack  ? 'exchange price' : 'model fair — no exchange data';
@@ -2643,6 +2717,16 @@ function tossOverrideModal(matchId, teamA, teamB) {
       </select>
     </div>
     <div style="margin-bottom:12px">
+      <div style="font-size:10px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Batting XI (comma-separated)</div>
+      <textarea id="toss-xi-bat" rows="2" placeholder="e.g. Chris Lynn, Ricardo Vasconcelos, David Willey..."
+        style="width:100%;box-sizing:border-box;padding:7px 10px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#e2e8f0;font-size:11px;resize:vertical"></textarea>
+    </div>
+    <div style="margin-bottom:12px">
+      <div style="font-size:10px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Bowling XI (comma-separated)</div>
+      <textarea id="toss-xi-bowl" rows="2" placeholder="e.g. Brett D'Oliveira, Sikandar Raza, Usama Mir..."
+        style="width:100%;box-sizing:border-box;padding:7px 10px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#e2e8f0;font-size:11px;resize:vertical"></textarea>
+    </div>
+    <div style="margin-bottom:12px">
       <div style="font-size:10px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Absent Key Players (comma-separated)</div>
       <input id="toss-absent-inp" placeholder="e.g. Colin Ingram, Rohit Sharma"
         style="width:100%;box-sizing:border-box;padding:7px 10px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#e2e8f0;font-size:12px">
@@ -2670,8 +2754,12 @@ function tossOverrideModal(matchId, teamA, teamB) {
     const btn       = document.getElementById('toss-override-btn');
     const batFirst  = document.getElementById('toss-bat-sel').value;
     const absentRaw = document.getElementById('toss-absent-inp').value;
+    const xiBatRaw  = document.getElementById('toss-xi-bat').value;
+    const xiBowlRaw = document.getElementById('toss-xi-bowl').value;
     const cloud     = parseFloat(document.getElementById('toss-cloud-inp').value) || 0.30;
     const absent    = absentRaw.split(',').map(s => s.trim()).filter(Boolean);
+    const xiBat     = xiBatRaw.split(',').map(s => s.trim()).filter(Boolean);
+    const xiBowl    = xiBowlRaw.split(',').map(s => s.trim()).filter(Boolean);
     const errEl     = document.getElementById('toss-override-err');
 
     btn.disabled = true;
@@ -2682,13 +2770,64 @@ function tossOverrideModal(matchId, teamA, teamB) {
       const r = await fetch(`/api/admin/toss-override/${matchId}`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ batting_first: batFirst, absent_players: absent, cloud_cover: cloud })
+        body: JSON.stringify({
+          batting_first: batFirst,
+          absent_players: absent,
+          cloud_cover: cloud,
+          xi_bat: xiBat.length ? xiBat : undefined,
+          xi_bowl: xiBowl.length ? xiBowl : undefined,
+        })
       });
       const d = await r.json();
       if (d.ok) {
-        modal.remove();
-        // Force a fresh data fetch so the conviction card reloads immediately
-        if (typeof fetchData === 'function') fetchData();
+        // Show edge analysis panel before closing modal
+        const ea = d.edge_analysis || {};
+        if (ea.counter_model) {
+          modal.innerHTML = `
+            <div style="font-size:13px;font-weight:700;color:#f59e0b;margin-bottom:10px">⚡ COUNTER-MODEL EDGE DETECTED</div>
+            <div style="font-size:11px;color:#94a3b8;margin-bottom:10px">Model picks <b style="color:#e2e8f0">${ea.model_pick}</b> at ${Math.round(ea.model_prob*100)}% — but empirical data disagrees:</div>
+            <ul style="margin:0 0 12px 0;padding-left:16px;font-size:11px;color:#e2e8f0;line-height:1.6">
+              ${(ea.counter_reasons||[]).map(r => `<li>${r}</li>`).join('')}
+            </ul>
+            <div style="font-size:11px;color:#94a3b8;margin-bottom:4px">Chase rates at ${ea.venue_key} for <b style="color:#e2e8f0">${ea.bowling_team}</b>:</div>
+            <div style="display:flex;gap:8px;margin-bottom:14px;font-size:11px">
+              <span style="background:#1a2a1a;border:1px solid #22c55e33;border-radius:5px;padding:4px 8px">≤169: ${ea.chase_rates?.under_170?.w}/${ea.chase_rates?.under_170?.total}</span>
+              <span style="background:#2a2a1a;border:1px solid #f59e0b33;border-radius:5px;padding:4px 8px">170–179: ${ea.chase_rates?.['170_179']?.w}/${ea.chase_rates?.['170_179']?.total}</span>
+              <span style="background:#2a1a1a;border:1px solid #f8717133;border-radius:5px;padding:4px 8px">180+: ${ea.chase_rates?.['180_plus']?.w}/${ea.chase_rates?.['180_plus']?.total}</span>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button id="lock-counter-btn"
+                style="flex:1;padding:8px;background:#f59e0b;color:#000;border:none;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer">
+                🔒 Lock ${ea.counter_team} ${Math.round(ea.counter_prob*100)}% (Counter Pick)
+              </button>
+              <button id="keep-model-btn"
+                style="flex:1;padding:8px;background:#374151;color:#e2e8f0;border:none;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer">
+                Keep Model Pick
+              </button>
+            </div>
+          `;
+          document.getElementById('lock-counter-btn').addEventListener('click', async () => {
+            await fetch(`/api/admin/lock-prediction/${matchId}`, {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({
+                team: ea.counter_team,
+                prob: ea.counter_prob,
+                manual: true,
+                reason: `Counter-model: ${(ea.counter_reasons||[]).join(' | ')}`
+              })
+            });
+            modal.remove();
+            if (typeof fetchData === 'function') fetchData();
+          });
+          document.getElementById('keep-model-btn').addEventListener('click', () => {
+            modal.remove();
+            if (typeof fetchData === 'function') fetchData();
+          });
+        } else {
+          modal.remove();
+          if (typeof fetchData === 'function') fetchData();
+        }
       } else {
         errEl.textContent = d.error || 'Failed to recompute';
         errEl.style.display = 'block';
@@ -2704,12 +2843,38 @@ function tossOverrideModal(matchId, teamA, teamB) {
   });
 }
 
+function renderXIPanel(m) {
+  const parts = (m.title || m.name || '').split(' vs ');
+  const t1 = (parts[0] || '').trim() || m.batting_team  || 'Team A';
+  const t2 = (parts[1] || '').trim() || m.bowling_team  || 'Team B';
+  const lA = document.getElementById('xi-label-a');
+  const lB = document.getElementById('xi-label-b');
+  if (lA) lA.textContent = t1 + ' XI';
+  if (lB) lB.textContent = t2 + ' XI';
+  const srcTag = document.getElementById('xi-src-tag');
+  if (srcTag) {
+    const src = (m.projection || {}).xi_source || '';
+    if (src === 'manual_override') {
+      srcTag.innerHTML = '<span style="color:var(--green);font-weight:700">✓ XI set manually</span>';
+    } else {
+      srcTag.innerHTML = src ? `<span style="color:var(--yellow);font-size:10px">${src}</span>` : '▾';
+    }
+  }
+  // Pre-fill textareas if XI already set
+  const batXI  = (m.projection || {}).batting_xi  || [];
+  const bowlXI = (m.projection || {}).bowling_xi  || [];
+  const inpA = document.getElementById('xi-inp-a');
+  const inpB = document.getElementById('xi-inp-b');
+  if (inpA && !inpA.value && batXI.length)  inpA.value = batXI.join(', ');
+  if (inpB && !inpB.value && bowlXI.length) inpB.value = bowlXI.join(', ');
+}
+
 function renderAll(m) {
   const fns = [
     renderNav, renderStatus, renderSummary, renderMatchAlerts,
     renderConviction, renderWinProb, renderProjection, renderScorecard,
     renderBBB, renderBreakdown, renderModelIntelligence,
-    renderExchangeOdds, renderLBOdds, renderBetting
+    renderExchangeOdds, renderLBOdds, renderBetting, renderXIPanel
   ];
   for (const fn of fns) {
     try { fn(m); } catch(e) { console.error('[renderAll] ' + fn.name + ' threw:', e); }
