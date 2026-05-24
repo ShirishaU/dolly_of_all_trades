@@ -137,6 +137,15 @@ TEAM_VENUE_WIN_RATE: Dict[str, Dict[str, Dict[str, float]]] = {
     "kia_oval": {
         "surrey": {"bat": None, "chs": 0.71},  # 12/17 chs — Surrey elite home chasers with dew factor
     },
+    "trent_bridge": {
+        "notts": {"bat": 0.75, "chs": 0.50},  # 9/12 bat, 11/22 chs — Notts dominate bat-first at home (n=34); key "notts" matches both "Notts Outlaws" and "Nottinghamshire"
+    },
+    "hove": {
+        "sussex": {"bat": 0.47, "chs": 0.28},  # 7/15 bat, 5/18 chs — Sussex weak both ways at their own ground (n=33)
+    },
+    "county_bristol": {
+        "gloucestershire": {"bat": 0.27, "chs": 0.53},  # 3/11 bat, 8/15 chs — Glou poor bat-first at home, average chasers (n=26)
+    },
 }
 
 # ── Venue → home franchise (lowercase match substring) ────────────────────────
@@ -210,7 +219,7 @@ VENUE_CHASE_PROFILE: Dict[str, float] = {
     "grace_road":       +0.03,  # Leicester, 61% chase win rate
     "county_bristol":   +0.03,  # Bristol, 64% chase win rate
     "worcester":        +0.02,  # New Road, flat and short, 54% chase
-    "hove":             +0.02,  # 50/50 historically; modern trend slight chase edge
+    "hove":             -0.06,  # Recalibrated May 2026: 61% bat-first (20/33 matches). Previous +0.02 from small sample was wrong.
     "headingley":       +0.01,  # Leeds, broadly neutral, marginal chase trend
     # ── Broadly neutral (within ±1%) ─────────────────────────────────────────
     "grace_road":       +0.01,

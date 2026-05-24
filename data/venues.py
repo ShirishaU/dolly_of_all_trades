@@ -305,8 +305,8 @@ BLAST_VENUES = {
         "hove", "County Ground", "Hove", "England", "T20_BLAST",
         avg_first_innings=181, avg_low=163, avg_high=196,
         pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        chase_win_pct=0.525,  # Revised: 12/12 historical split — exactly 50/50. +0.02 for modern chase trend.
-        notes="Backtest n=33: actual_avg=178, proj_avg=170 → +8 adj. High-scoring ground with explosive upper tail (258 seen). Avg corrected 173→181.",
+        chase_win_pct=0.39,  # Recalibrated May 2026: n=33 matches → 20 bat-first wins (61%). Previous 0.525 was wrong (12-match sample). Bat-first favoured.
+        notes="Backtest n=33: actual_avg=178, proj_avg=170 → +8 adj. High-scoring ground with explosive upper tail (258 seen). Avg corrected 173→181. Chase_win_pct corrected 0.525→0.39 (61% bat-first from n=33).",
     ),
     "chelmsford": Venue(
         "chelmsford", "County Ground", "Chelmsford", "England", "T20_BLAST",
