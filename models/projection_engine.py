@@ -50,6 +50,7 @@ class MatchData:
     # Enrichment fields (auto-populated, not required by callers)
     match_id: str = ""                 # Cricbuzz match ID for live API lookups
     pitch_condition: str = "unknown"   # "batting_friendly" | "bowling_friendly" | "neutral" | "unknown"
+    toss_winner: str = ""              # team name that won the toss (blank if unknown/pre-toss)
 
 
 @dataclass
@@ -835,6 +836,44 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     except Exception:
         pass
 
+    # ── Toss advantage at venue ────────────────────────────────────────────
+    # At venues where the toss winner wins materially more often (>50%), apply
+    # a small boost (capped at +4%) to whichever team won the toss.
+    # Only fires when toss_winner is known and the venue has ≥5 historical matches.
+    _toss_corr: dict = {}
+    try:
+        from data.match_context import get_toss_correlation
+        _toss_corr = get_toss_correlation(match.venue_key)
+        _toss_boost = _toss_corr.get("toss_boost", 0.0)
+        if _toss_boost > 0 and match.toss_winner:
+            _bat_lo  = match.batting_team.lower()
+            _toss_lo = match.toss_winner.lower()
+            # Fuzzy match: any word of the toss winner appears in batting team name
+            _batting_won_toss = (
+                any(w in _bat_lo  for w in _toss_lo.split()) or
+                any(w in _toss_lo for w in _bat_lo.split())
+            )
+            _twp_pct  = round(_toss_corr["toss_win_pct"] * 100)
+            _samp     = _toss_corr["sample"]
+            _boost_pct = round(_toss_boost * 100)
+            if _batting_won_toss:
+                batting_win_prob = max(0.05, min(0.95, batting_win_prob + _toss_boost))
+                if _boost_pct >= 1:   # only note meaningful boosts
+                    adjustments.append(
+                        f"Toss advantage ({match.toss_winner} won toss): "
+                        f"toss-winner wins {_twp_pct}% at this venue "
+                        f"({_samp} matches): +{_boost_pct}%"
+                    )
+            else:
+                batting_win_prob = max(0.05, min(0.95, batting_win_prob - _toss_boost))
+                if _boost_pct >= 1:
+                    adjustments.append(
+                        f"Toss disadvantage ({match.toss_winner} won toss, not batting team): "
+                        f"toss-winner wins {_twp_pct}% here ({_samp} matches): -{_boost_pct}%"
+                    )
+    except Exception:
+        pass
+
     # ── Post-powerplay live win probability signal ─────────────────────────
     # After 6 overs are complete we have the strongest single predictor of
     # final score: PP pace vs venue-expected PP runs.
@@ -970,6 +1009,10 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         "live_pp_wkts":     match.powerplay_wickets,
         "live_mid_runs":    match.middle_runs,
         "live_mid_wkts":    match.middle_wickets,
+        # Toss correlation at this venue
+        "toss_win_pct":     round(_toss_corr["toss_win_pct"] * 100) if _toss_corr.get("toss_win_pct") else None,
+        "toss_sample":      _toss_corr.get("sample", 0),
+        "toss_winner":      match.toss_winner,
     }
 
     return ProjectionRange(

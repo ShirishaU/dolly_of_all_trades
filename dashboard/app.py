@@ -7,6 +7,7 @@ Run with:
 Then open: http://localhost:5050
 """
 import json
+import math as _math
 import os
 import time
 import urllib.request
@@ -770,6 +771,7 @@ def api_toss_override(match_id):
         absent_players=absent_players,
         is_night_game=False,
         weather_cloud_cover=cloud_cover,
+        toss_winner=m.get("tossWinner", ""),
     )
     proj = calculate_projection(md)
 
@@ -2852,6 +2854,7 @@ def _attach_projection(m: dict) -> dict:
             innings_complete=innings_complete,
             match_id=match_id,
             pitch_condition=m.get("pitch_condition", "unknown"),
+            toss_winner=m.get("tossWinner", ""),
         )
         proj = calculate_projection(md)
 
@@ -2873,38 +2876,41 @@ def _attach_projection(m: dict) -> dict:
                 "proj_if_b_bats": proj_rev.midpoint,
             }
 
-        # Override win probability for live chase situations
+        # ── Live chase win probability — model-driven ─────────────────────────
+        # Use the engine's projection of the chasing team's total and compare it
+        # against the actual target via a sigmoid, then blend with the engine's
+        # team/venue quality signals (30% weight).  This replaces the old
+        # hardcoded 8-bucket RRR table which discarded all model calibration.
         win_prob = proj.batting_team_win_prob
         chase_note = ""
         runs_needed = m.get("chase_runs_needed", 0)
         balls_left  = m.get("chase_balls_left", 0)
         rrr         = m.get("chase_rrr", 0.0)
         if runs_needed > 0 and balls_left > 0:
-            # Chasing team's win probability based on required run rate vs typical scoring
-            # Average T20 scoring in death overs: ~9-10 rpo
-            # RRR <= 7: chaser dominant (75%+), RRR 8: 65%, RRR 9: 55%, RRR 10: 45%, RRR 12+: 25%
-            if rrr <= 6:
-                chaser_win = 0.82
-            elif rrr <= 7:
-                chaser_win = 0.72
-            elif rrr <= 8:
-                chaser_win = 0.60
-            elif rrr <= 9:
-                chaser_win = 0.50
-            elif rrr <= 10:
-                chaser_win = 0.42
-            elif rrr <= 11:
-                chaser_win = 0.32
-            elif rrr <= 13:
-                chaser_win = 0.22
+            chase_target_total = int(m.get("chase_target", 0))
+            if chase_target_total > 0:
+                # Engine already projects the chasing team's total from live state
+                projected_chase = proj.midpoint
+                # Half-width of the projection range = 1-sigma uncertainty
+                half_width = max(10.0, (proj.high - proj.low) / 2.0)
+                # Sigmoid: P(projected_total >= target)
+                z = (projected_chase - chase_target_total) / half_width
+                target_aware_prob = 1.0 / (1.0 + _math.exp(-1.5 * z))
+                # Blend: 70% target-aware + 30% engine's venue/team/form signals
+                chaser_win = 0.70 * target_aware_prob + 0.30 * proj.batting_team_win_prob
+                chaser_win = max(0.05, min(0.95, chaser_win))
             else:
-                chaser_win = 0.12
-            # batting_team is the first innings team (defending) — chaser is bowling_team in proj terms
-            # win_prob is for batting_team (bat first = defending team here)
+                # Target unknown — fall back to pure engine signal
+                chaser_win = proj.batting_team_win_prob
+            # batting_team here is the chasing team (roles swapped at is_2nd=True above).
+            # win_prob convention = probability that the DEFENDING (first-innings) team wins.
             win_prob = 1.0 - chaser_win
-            chase_note = f"Chase: {runs_needed} off {balls_left}b (RRR {rrr:.1f}) → {bowling_team} win prob {chaser_win:.0%}"
-            if chase_note:
-                proj.adjustments.append(chase_note)
+            chase_note = (
+                f"Chase: {runs_needed} off {balls_left}b (RRR {rrr:.1f}) | "
+                f"Model proj {proj.midpoint:.0f} vs target {chase_target_total} → "
+                f"chaser {chaser_win:.0%}"
+            )
+            proj.adjustments.append(chase_note)
 
         # Completed match: override with actual result from status string
         # status e.g. "Sunrisers Hyderabad won by 5 wickets" or "Mumbai Indians won by 12 runs"

@@ -988,31 +988,48 @@ function _renderWinReasons(proj, m) {
     'wear': '🌿', 'dead rubber': '😴', 'motivation': '🔥', 'absent': '🚑', 'era': '📝'
   };
 
-  // Pull win-prob adjustments (those with a % value)
-  // Use the LAST % in the string — H2H notes contain a raw win-rate % first, adj % last
-  // Skip purely informational notes that contain no actual probability delta (→ marker required
-  // if the string has a raw historical rate as its only %).
+  // Pull adjustments with either a % delta (win-probability shift) OR a
+  // run-based delta ("+12 runs", "-8 runs") which covers batter/bowler signals.
+  // Use the LAST numeric value to avoid misreading raw historical rates in H2H notes.
   for (const a of adjs) {
-    // Skip diagnostic / context-only notes that have no delta
+    // Skip diagnostic / context-only notes
     if (a.startsWith('[LIVE WEATHER]')) continue;
+    const lo = a.toLowerCase();
+
+    // ── % path: probability-shift adjustments ─────────────────────────────
     const allPcts = [...a.matchAll(/([+-]?\d+)%/g)];
-    if (!allPcts.length) continue;
-    // If the last % token is unsigned (no + or -) and is a large number (>20),
-    // it's likely a raw historical rate, not a probability delta — skip it.
-    const lastRaw = allPcts[allPcts.length - 1];
-    const lastVal = parseInt(lastRaw[1], 10);
-    const hasDelta = allPcts.some(m => m[0].startsWith('+') || m[0].startsWith('-'));
-    if (!hasDelta && Math.abs(lastVal) > 20) continue;
-    const pctMatch = allPcts[allPcts.length - 1];
-    const pct = parseInt(pctMatch[1], 10);
-    const lo  = a.toLowerCase();
-    let icon  = '•';
-    for (const [k, v] of Object.entries(iconMap)) { if (lo.includes(k)) { icon = v; break; } }
-    // Strip the raw % value from text so we can show it separately
-    const text = a.replace(/:\s*[+-]?\d+%.*$/i, '').replace(/\(.*?%.*?\)/g, '').trim();
-    const valCls = pct > 0 ? 'pos' : pct < 0 ? 'neg' : 'neu';
-    const valTxt = (pct > 0 ? '+' : '') + pct + '%';
-    reasons.push({ icon, text, valTxt, valCls });
+    if (allPcts.length) {
+      const lastRaw  = allPcts[allPcts.length - 1];
+      const lastVal  = parseInt(lastRaw[1], 10);
+      const hasDelta = allPcts.some(p => p[0].startsWith('+') || p[0].startsWith('-'));
+      // Skip unsigned large % that are raw historical rates (no signed delta anywhere)
+      if (!hasDelta && Math.abs(lastVal) > 20) {
+        // Fall through to run-check below before skipping entirely
+      } else {
+        const pct    = parseInt(allPcts[allPcts.length - 1][1], 10);
+        let icon = '•';
+        for (const [k, v] of Object.entries(iconMap)) { if (lo.includes(k)) { icon = v; break; } }
+        const text   = a.replace(/:\s*[+-]?\d+%.*$/i, '').replace(/\(.*?%.*?\)/g, '').trim();
+        const valCls = pct > 0 ? 'pos' : pct < 0 ? 'neg' : 'neu';
+        reasons.push({ icon, text, valTxt: (pct > 0 ? '+' : '') + pct + '%', valCls });
+        continue;
+      }
+    }
+
+    // ── Runs path: batter/bowler run adjustments ("+12 runs", "-8 runs") ──
+    const runsMatch = a.match(/([+-]\d+)\s*runs?\b/i);
+    if (runsMatch) {
+      const runs = parseInt(runsMatch[1], 10);
+      let icon = '•';
+      if (lo.includes('t1') || lo.includes('t2') || lo.includes('sr:')) icon = '🏏';
+      if (lo.includes('bowl') || lo.includes('economy'))                  icon = '🎳';
+      if (lo.includes('absent'))                                           icon = '🚑';
+      for (const [k, v] of Object.entries(iconMap)) { if (lo.includes(k)) { icon = v; break; } }
+      // Clean text: strip the runs delta suffix so we show it separately
+      const text   = a.replace(/[:(→)]\s*[+-]\d+\s*runs?.*$/i, '').trim();
+      const valCls = runs > 0 ? 'pos' : runs < 0 ? 'neg' : 'neu';
+      reasons.push({ icon, text, valTxt: (runs > 0 ? '+' : '') + runs + ' runs', valCls });
+    }
   }
 
   // Venue summary pill from context (if not already covered by adjustments)
@@ -1219,7 +1236,13 @@ function renderModelIntelligence(m) {
       <div class="stat-label">Model Uncertainty</div>
       <div class="stat-val yellow">±${ctx.proj_half_width}</div>
       <div class="stat-sub">${ctx.league_matches || '?'} league matches</div>
-    </div>`;
+    </div>
+    ${ctx.toss_win_pct != null ? `
+    <div class="stat-box">
+      <div class="stat-label">Toss Wins Match</div>
+      <div class="stat-val ${ctx.toss_win_pct > 55 ? 'green' : ctx.toss_win_pct < 45 ? 'red' : 'yellow'}">${ctx.toss_win_pct}%</div>
+      <div class="stat-sub">${ctx.toss_sample} matches · ${ctx.toss_win_pct > 55 ? 'Toss matters' : 'Toss neutral'}</div>
+    </div>` : ''}`;
   document.getElementById('mi-notes').textContent = ctx.venue_notes || '';
 
   // Phase averages

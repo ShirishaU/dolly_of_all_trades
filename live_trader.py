@@ -32,6 +32,8 @@ from models.signal_generator import scan_all_signals
 from models.risk_engine import calculate_stake, get_league_multiplier
 from learning.trade_logger import init_db, log_trade
 from learning.drift_tracker import load_venue_calibrations, calibrate_venues_from_history
+from learning.ml_projection import get_model_info
+from learning.pattern_discovery import get_active_patterns
 from dashboard.state import update as state_update, push_match, push_signal
 from learning.backtester import record_match
 from live_hedger import process_hedge_for_match
@@ -206,6 +208,16 @@ def process_match(info: LiveMatchInfo):
         print(f"  No edge found vs current market line ({innings_line:.0f})")
 
 
+def _sync_learning_state():
+    """Push ML model info and active pattern count to dashboard state."""
+    try:
+        ml_info  = get_model_info()
+        patterns = get_active_patterns()
+        state_update({"ml_model": ml_info, "active_patterns": len(patterns)})
+    except Exception as _e:
+        print(f"  [learning state sync] {_e}")
+
+
 def run():
     print_header()
     print(f"\n  Bankroll: ₹{BANKROLL:,.0f}  |  Poll interval: {POLL_INTERVAL}s")
@@ -213,6 +225,7 @@ def run():
     init_db()
     calibrate_venues_from_history()
     load_venue_calibrations()
+    _sync_learning_state()   # push ML + pattern status to dashboard on startup
 
     seen_match_ids = set()
     poll_count = 0
@@ -232,6 +245,10 @@ def run():
         now = datetime.now().strftime("%H:%M:%S")
 
         live = get_live_matches()
+
+        # Keep learning-layer status fresh in the dashboard (every 10 polls ≈ 5 min)
+        if poll_count % 10 == 0:
+            _sync_learning_state()
 
         if not live:
             print(f"  [{now}] No live matches — waiting {POLL_INTERVAL}s...")

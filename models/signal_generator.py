@@ -169,6 +169,23 @@ def generate_20over_signal(
     if match.league == "ILT20" and match.is_night_game and venue and venue.dew_factor == "HIGH":
         triggers.append("ILT20 night dew (HIGH) — chasing team advantaged, dew underpriced by market")
 
+    # ── Rule 7: T20 Blast venue chasing profile — contextual note ────────────
+    if match.league == "T20_BLAST":
+        from config import VENUE_CHASE_PROFILE, VENUE_PAR_SCORE
+        chase_adj = VENUE_CHASE_PROFILE.get(match.venue_key)
+        par = VENUE_PAR_SCORE.get(match.venue_key)
+        if chase_adj is not None:
+            if chase_adj > 0.02:
+                character = f"chase-favoured ({chase_adj:+.0%})"
+            elif chase_adj < -0.02:
+                character = f"bat-first favoured ({chase_adj:+.0%})"
+            else:
+                character = f"broadly neutral ({chase_adj:+.0%})"
+            par_note = f", par ~{par}" if par else ""
+            triggers.append(
+                f"Venue: {match.venue_key.replace('_', ' ').title()} — {character}{par_note}"
+            )
+
     # Return highest-edge signal
     if not signals_found:
         return None

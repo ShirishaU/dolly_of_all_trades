@@ -1135,6 +1135,10 @@
           <span class="model-key">ML Layer</span>
           <span class="model-value" id="ms-ml">Not trained</span>
         </div>
+        <div class="model-row" id="ms-features-row" style="display:none">
+          <span class="model-key">Top ML signal</span>
+          <span class="model-value val-active" id="ms-top-feature" style="font-size:11px">—</span>
+        </div>
         <div class="model-row">
           <span class="model-key">Patterns found</span>
           <span class="model-value" id="ms-patterns">0</span>
@@ -2231,22 +2235,19 @@ function _renderLiveScorecard(sc, matchData) {
     }
   }
 
-  // Update win probability dynamically based on live score
+  // Show live scorecard note but use the server's current_prob (model-driven).
+  // Do NOT re-calculate win probability client-side — the server already applies
+  // the full model calibration and sends current_prob on every poll.
   if (sc.score > 0 && sc.over > 0) {
     const proj = _modalProj;
     if (proj) {
       const paceAdj = sc.score / (sc.over / 20) / proj.mid;
-      let wp1 = _winProb1;
-      if (paceAdj > 1.05) wp1 = Math.min(0.85, wp1 + 0.05 * (paceAdj - 1) * 10);
-      if (paceAdj < 0.95) wp1 = Math.max(0.15, wp1 - 0.05 * (1 - paceAdj) * 10);
-      wp1 = Math.max(0.10, Math.min(0.90, wp1 - sc.wickets * 0.02));
-      const p1 = Math.round(wp1*100), p2 = 100-p1;
-      document.getElementById('wp-pct1').textContent  = p1+'%';
-      document.getElementById('wp-pct2').textContent  = p2+'%';
-      document.getElementById('wp-fill1').style.width = p1+'%';
-      document.getElementById('wp-fill2').style.width = p2+'%';
-      document.getElementById('wp-note').textContent  =
-        `Live: ${sc.score}/${sc.wickets} (${sc.over} ov) — pace ${(paceAdj*100).toFixed(0)}% of projection`;
+      // Display pace context note only — do not mutate wp1
+      const wpNote = document.getElementById('wp-note');
+      if (wpNote) {
+        wpNote.textContent =
+          `Live: ${sc.score}/${sc.wickets} (${sc.over} ov) — pace ${(paceAdj*100).toFixed(0)}% of proj midpoint`;
+      }
     }
   }
 }
@@ -2899,12 +2900,25 @@ function renderSignals(signals) {
     const isNew = !knownSignalIds.has(sigId);
     if (isNew) knownSignalIds.add(sigId);
     const edgeColor = s.edge_pct >= 0.20 ? 'var(--green)' : s.edge_pct >= 0.10 ? 'var(--yellow)' : 'var(--muted)';
-    const triggers = (s.trigger_variables || []).slice(0, 2).join(' · ');
+    // Show all trigger variables, not just first 2
+    const triggers = (s.trigger_variables || []).join(' · ');
     const t = s.timestamp ? new Date(s.timestamp).toLocaleTimeString('en-GB') : '';
+    // Market + line pill (e.g. "INNINGS_TOTAL @ 172.5")
+    const marketLabel = s.market ? s.market.replace(/_/g, ' ') : '';
+    const linePill = (marketLabel || s.line)
+      ? `<span style="font-size:10px;background:rgba(255,255,255,.07);border-radius:3px;padding:1px 5px;margin-right:4px;">` +
+        `${marketLabel}${s.line ? ' @ ' + Number(s.line).toFixed(1) : ''}</span>`
+      : '';
+    // Confidence badge
+    const confPct = s.confidence ? Math.round(s.confidence * 100) : null;
+    const confBadge = confPct
+      ? `<span style="font-size:10px;color:var(--muted);">${confPct}% conf</span>`
+      : '';
     return `<div class="signal-row ${isNew ? 'signal-new' : ''}">
       <div>${dirTag(s.direction)}</div>
       <div class="signal-body">
         <div class="sig-match">${s.batting_team || ''} vs ${s.bowling_team || ''} · ${leagueTag(s.league || '')}</div>
+        <div style="margin:2px 0;">${linePill}${confBadge}</div>
         <div class="sig-trigger">${triggers || s.recommended_action || ''}</div>
       </div>
       <div class="signal-meta">
@@ -2982,6 +2996,15 @@ function updateModelStatus(state) {
   } else {
     mlEl.textContent = 'Waiting (need 500 trades)';
     mlEl.className = 'model-value val-waiting';
+  }
+  const featRow = document.getElementById('ms-features-row');
+  const featEl  = document.getElementById('ms-top-feature');
+  if (ml.status === 'active' && ml.top_features && ml.top_features.length) {
+    const [fname, fval] = ml.top_features[0];
+    featEl.textContent = `${fname} (${(fval * 100).toFixed(0)}% importance)`;
+    featRow.style.display = '';
+  } else {
+    featRow.style.display = 'none';
   }
 
   const total = (state.stats || {}).total_trades || 0;
