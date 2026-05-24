@@ -940,43 +940,6 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
             f"signal {live_signal:.0%} (wt {live_weight:.0%})"
         )
 
-    # ── Venue guard: prevent team-quality signals from overriding strong venue base ──
-    # At strongly bat-first / strongly chase-friendly venues (historical rate ≥13pp
-    # away from 50%), no combination of team-quality, home-advantage, or form
-    # adjustments should push the chasing team's implied win probability more than
-    # 10pp above their structural ceiling. This is the primary safeguard that was
-    # missing: at Headingley (33% historical chase rate), the chasing team can't
-    # be modelled above 43%, so any pick must be the batting-first team.
-    if venue:
-        _vcp = venue.chase_win_pct
-        if _vcp <= 0.38:           # strongly bat-first (e.g. Headingley 33%, Lords 27%)
-            _max_chase = _vcp + 0.10
-            _min_bat   = 1.0 - _max_chase
-            if batting_win_prob < _min_bat:
-                adjustments.append(
-                    f"Venue guard [{venue.name}, {_vcp:.0%} historical chase]: "
-                    f"bat-first team floored at {_min_bat:.0%}"
-                )
-                batting_win_prob = _min_bat
-        elif _vcp <= 0.43:         # moderately bat-first (e.g. Sophia Gardens 42%, Northampton 41%)
-            _max_chase = _vcp + 0.10
-            _min_bat   = 1.0 - _max_chase
-            if batting_win_prob < _min_bat:
-                adjustments.append(
-                    f"Venue guard [{venue.name}, {_vcp:.0%} historical chase]: "
-                    f"bat-first team floored at {_min_bat:.0%}"
-                )
-                batting_win_prob = _min_bat
-        elif _vcp >= 0.62:         # strongly chase-friendly (mirror case)
-            _min_chase = _vcp - 0.10
-            _max_bat   = 1.0 - _min_chase
-            if batting_win_prob > _max_bat:
-                adjustments.append(
-                    f"Venue guard [{venue.name}, {_vcp:.0%} historical chase]: "
-                    f"bat-first team capped at {_max_bat:.0%}"
-                )
-                batting_win_prob = _max_bat
-
     batting_win_prob = max(0.05, min(0.95, batting_win_prob))
 
     # ── IPL team-level calibration correction (backtest-derived) ─────────────
