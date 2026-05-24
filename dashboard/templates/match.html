@@ -949,8 +949,10 @@ function renderWinProb(m) {
 
   // wp-t1 = locked team name (not necessarily the title team1)
   document.getElementById('wp-t1').textContent = lockedTeam + ' 🔒';
-  // wp-t2 = opponent
-  const opponentTeam = lockedTeam === t1 ? t2 : t1;
+  // wp-t2 = opponent — use fuzzy match so "Leicestershire Foxes" matches "Leicestershire"
+  const _lockedWords = _teamWords(lockedTeam.toLowerCase());
+  const _t1MatchesLocked = _lockedWords.some(w => t1.toLowerCase().includes(w));
+  const opponentTeam = _t1MatchesLocked ? t2 : t1;
   document.getElementById('wp-t2').textContent = opponentTeam;
 
   // wp-note: always frame from locked team's perspective
