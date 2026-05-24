@@ -580,10 +580,15 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     venue_chase_adj = 0.0
     if venue:
         # Shift from neutral 50% based on actual historical chase record at this venue.
-        # Dampened at 0.80 to prevent over-compounding with home/team signals — raw venue
-        # rates are noisy (often 15-25 sample games) and combine additively with other signals.
+        # Damping scales with signal strength: neutral venues (50/50) use 0.80 to avoid
+        # over-fitting small samples; extreme bat-first/chase venues (n≥25, clear signal)
+        # use progressively higher weight up to 1.0. This ensures Headingley (33% chase,
+        # n=27) and similar grounds don't get diluted by team-quality noise.
         _raw_chase_adj = venue.chase_win_pct - 0.50
-        venue_chase_adj = _raw_chase_adj * 0.80
+        _abs_signal    = abs(_raw_chase_adj)
+        # 0.80 base; scales to 1.00 when |raw| ≥ 0.20 (e.g. 30% or 70% chase rate)
+        _damping       = min(1.00, 0.80 + _abs_signal)
+        venue_chase_adj = _raw_chase_adj * _damping
         if venue_chase_adj != 0:
             adjustments.append(
                 f"Venue chase record ({venue.name}): chaser wins {venue.chase_win_pct:.0%} historically → {-venue_chase_adj:+.0%} adj"
@@ -746,6 +751,14 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     elif bowling_is_home:
         edge = _team_edge(home_team_kw)
         adj  = edge["chase"] if edge else HOME_ADVANTAGE.get(match.league, 0.0)
+        # At strongly bat-first venues the home team chasing wins far less than
+        # the league average suggests — halve the home-chase boost so the venue
+        # signal isn't swamped by crowd / familiarity effects.
+        _chase_pct = venue.chase_win_pct if venue else 0.50
+        if _chase_pct <= 0.38:
+            adj *= 0.40   # e.g. Headingley (33%): 0.04 → 0.016
+        elif _chase_pct <= 0.44:
+            adj *= 0.65   # e.g. Sophia Gardens (42%): 0.04 → 0.026
         batting_win_prob -= adj   # positive adj = good home chaser → reduces batting-first team's prob
         label = match.bowling_team or home_team_kw.title()
         if adj > 0:
@@ -926,6 +939,43 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
             f"actual {match.current_score} vs expected {expected_now:.0f} → "
             f"signal {live_signal:.0%} (wt {live_weight:.0%})"
         )
+
+    # ── Venue guard: prevent team-quality signals from overriding strong venue base ──
+    # At strongly bat-first / strongly chase-friendly venues (historical rate ≥13pp
+    # away from 50%), no combination of team-quality, home-advantage, or form
+    # adjustments should push the chasing team's implied win probability more than
+    # 10pp above their structural ceiling. This is the primary safeguard that was
+    # missing: at Headingley (33% historical chase rate), the chasing team can't
+    # be modelled above 43%, so any pick must be the batting-first team.
+    if venue:
+        _vcp = venue.chase_win_pct
+        if _vcp <= 0.38:           # strongly bat-first (e.g. Headingley 33%, Lords 27%)
+            _max_chase = _vcp + 0.10
+            _min_bat   = 1.0 - _max_chase
+            if batting_win_prob < _min_bat:
+                adjustments.append(
+                    f"Venue guard [{venue.name}, {_vcp:.0%} historical chase]: "
+                    f"bat-first team floored at {_min_bat:.0%}"
+                )
+                batting_win_prob = _min_bat
+        elif _vcp <= 0.43:         # moderately bat-first (e.g. Sophia Gardens 42%, Northampton 41%)
+            _max_chase = _vcp + 0.10
+            _min_bat   = 1.0 - _max_chase
+            if batting_win_prob < _min_bat:
+                adjustments.append(
+                    f"Venue guard [{venue.name}, {_vcp:.0%} historical chase]: "
+                    f"bat-first team floored at {_min_bat:.0%}"
+                )
+                batting_win_prob = _min_bat
+        elif _vcp >= 0.62:         # strongly chase-friendly (mirror case)
+            _min_chase = _vcp - 0.10
+            _max_bat   = 1.0 - _min_chase
+            if batting_win_prob > _max_bat:
+                adjustments.append(
+                    f"Venue guard [{venue.name}, {_vcp:.0%} historical chase]: "
+                    f"bat-first team capped at {_max_bat:.0%}"
+                )
+                batting_win_prob = _max_bat
 
     batting_win_prob = max(0.05, min(0.95, batting_win_prob))
 
