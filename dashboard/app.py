@@ -146,10 +146,42 @@ def api_stats():
     return jsonify(_build_stats())
 
 
+_IPL_KEYWORDS   = {
+    "lucknow","mumbai indians","sunrisers","kolkata knight","royal challengers",
+    "bengaluru","gujarat titans","punjab kings","delhi capitals","chennai",
+    "rajasthan royals",
+}
+_BLAST_KEYWORDS = {
+    "surrey","lancashire","essex","sussex","warwickshire","gloucestershire",
+    "northants","glamorgan","notts","yorkshire","durham","derbyshire",
+    "kent spitfires","middlesex","somerset","hampshire","worcestershire",
+    "leicestershire","bears","outlaws","foxes","spitfires","steelbacks",
+    "hawks","rapids","vikings","falcons",
+}
+
+
+def _infer_league(match_id: str, title: str) -> str:
+    """Return league string: IPL | T20_BLAST | OTHER.
+
+    Priority: conviction record → title keyword heuristic.
+    """
+    conv = _model_convictions.get(str(match_id), {})
+    league = conv.get("league", "")
+    if league in ("IPL", "T20_BLAST"):
+        return league
+
+    tl = title.lower()
+    if any(k in tl for k in _IPL_KEYWORDS):
+        return "IPL"
+    if any(k in tl for k in _BLAST_KEYWORDS):
+        return "T20_BLAST"
+    return "OTHER"
+
+
 @app.route("/api/outcomes/by-date")
 @login_required
 def api_outcomes_by_date():
-    """Return live predictions grouped by date, newest-first.
+    """Return IPL + T20 Blast (men's) live predictions grouped by date, newest-first.
 
     'Live' = match_id exists in locked_predictions (manually entered via
     the platform). Excludes the 1 000+ retroactive calibration rows.
@@ -159,7 +191,18 @@ def api_outcomes_by_date():
             return jsonify({"dates": []})
         records = json.loads(_OUTCOMES_FILE.read_text())
         live_ids = set(_locked_predictions.keys())
-        live = [r for r in records if str(r.get("match_id", "")) in live_ids]
+
+        # Filter to live predictions in target leagues only
+        live = []
+        for r in records:
+            if str(r.get("match_id", "")) not in live_ids:
+                continue
+            league = _infer_league(r.get("match_id", ""), r.get("title", ""))
+            if league not in ("IPL", "T20_BLAST"):
+                continue
+            r = dict(r)          # don't mutate the original
+            r["league"] = league
+            live.append(r)
 
         from collections import defaultdict
         by_date: dict = defaultdict(list)

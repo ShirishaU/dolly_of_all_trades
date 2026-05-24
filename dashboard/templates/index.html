@@ -861,6 +861,13 @@
   .pred-tick { font-size: 14px; line-height: 1; }
   .pred-match-title { font-weight: 600; color: var(--text); line-height: 1.35; }
   .pred-match-result { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .pred-league-tag {
+    display: inline-block; font-size: 9px; font-weight: 700;
+    padding: 1px 5px; border-radius: 3px; margin-right: 4px;
+    vertical-align: middle; letter-spacing: .4px; text-transform: uppercase;
+  }
+  .pred-league-ipl   { background: rgba(79,142,247,.12); color: #7aadff; border: 1px solid rgba(79,142,247,.25); }
+  .pred-league-blast { background: rgba(244,63,94,.1);   color: #f87191; border: 1px solid rgba(244,63,94,.25); }
   .pred-team { font-size: 10px; font-weight: 700; color: var(--accent); text-align: right; max-width: 100px; line-height: 1.3; }
   .pred-prob { font-family: var(--num-font); font-size: 11px; color: var(--muted); text-align: right; white-space: nowrap; }
 
@@ -1241,7 +1248,7 @@
 <!-- PREDICTION HISTORY -->
 <div class="pred-history-wrap">
   <div class="pred-history-hdr">
-    <span class="pred-history-title">Prediction History</span>
+    <span class="pred-history-title">Prediction History &nbsp;<span style="font-size:9px;color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0">IPL &amp; T20 Blast</span></span>
     <span class="count-badge" id="pred-history-badge" style="font-size:10px">loading…</span>
   </div>
   <div class="pred-date-grid" id="pred-date-grid">
@@ -3582,10 +3589,15 @@ function renderPredHistory(data) {
         tick = '✗'; tickColor = 'var(--red)';
       }
       const prob  = p.locked_prob ? Math.round(p.locked_prob * 100) + '%' : '—';
+      const leagueTag = p.league === 'IPL'
+        ? '<span class="pred-league-tag pred-league-ipl">IPL</span>'
+        : p.league === 'T20_BLAST'
+        ? '<span class="pred-league-tag pred-league-blast">Blast</span>'
+        : '';
       return `<div class="pred-row">
         <span class="pred-tick" style="color:${tickColor}">${tick}</span>
         <div>
-          <div class="pred-match-title">${p.title || '—'}</div>
+          <div class="pred-match-title">${leagueTag}${p.title || '—'}</div>
           <div class="pred-match-result">${p.result || '—'}</div>
         </div>
         <div class="pred-team">${p.locked_team || '—'}</div>
