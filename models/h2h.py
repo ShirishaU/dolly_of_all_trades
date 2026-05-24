@@ -80,6 +80,24 @@ def get_h2h_adj(batting_team: str, bowling_team: str, league: str,
                 break
 
     if not rec or rec["total"] < min_games:
+        # Fuzzy name fallback — handles "Yorkshire Vikings" → stored as "yorkshire"
+        bat_words  = {w for w in bat_lo.split()  if len(w) > 3}
+        bowl_words = {w for w in bowl_lo.split() if len(w) > 3}
+        for (a, b, _lg2), r in _H2H.items():
+            if _lg2 != league or r["total"] < min_games:
+                continue
+            a_words = set(a.split())
+            b_words = set(b.split())
+            if bat_words & a_words and bowl_words & b_words:
+                bat_is_a = True
+                rec = r
+                break
+            if bat_words & b_words and bowl_words & a_words:
+                bat_is_a = False
+                rec = r
+                break
+
+    if not rec or rec["total"] < min_games:
         return 0.0, ""
 
     team_a_rate = rec["team_a_wins"] / rec["total"]
