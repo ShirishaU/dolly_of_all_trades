@@ -1,1 +1,370 @@
-{"151998": {"team": "Kolkata Knight Riders", "prob": 0.318, "locked_at_over": 0.0, "locked_at_innings": 2, "manual": true, "reason": "manual switch from dashboard"}, "149392": {"team": "Peshawar Zalmi", "prob": 0.683, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true}, "152009": {"team": "Gujarat Titans", "prob": 0.737, "locked_at_over": 3.1, "locked_at_innings": 2, "toss_known": true}, "152020": {"team": "Mumbai Indians", "prob": 0.701, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true, "from_conviction": true}, "152031": {"team": "Chennai Super Kings", "prob": 0.526, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true}, "152053": {"team": "Royal Challengers Bengaluru", "prob": 0.841, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true}, "152064": {"team": "Kolkata Knight Riders", "prob": 0.621, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true}, "152075": {"team": "Rajasthan Royals", "prob": 0.616, "locked_at_over": 6.3, "locked_at_innings": 1, "toss_known": true}, "152097": {"team": "Royal Challengers Bengaluru", "prob": 0.774, "locked_at_over": 0.3, "locked_at_innings": 1, "toss_known": true}, "152108": {"team": "Punjab Kings", "prob": 0.539, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true}, "152130": {"team": "Royal Challengers Bengaluru", "prob": 0.764, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true}, "152141": {"team": "Mumbai Indians", "prob": 0.535, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true}, "152152": {"team": "Chennai Super Kings", "prob": 0.732, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true}, "152163": {"team": "Gujarat Titans", "prob": 0.94, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true, "scenario_ok": true, "skip_signal": false, "scenario_diff": 0.227}, "152174": {"team": "Royal Challengers Bengaluru", "prob": 0.596, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true, "scenario_ok": false, "skip_signal": true, "scenario_diff": 0.338, "entry_back": 1.11, "entry_lay": 1.12, "entry_odds": 2.0, "entry_stake": 5000.0}, "152185": {"team": "Delhi Capitals", "prob": 0.726, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true, "scenario_ok": true, "skip_signal": false, "scenario_diff": 0.515, "entry_back": 2.16, "entry_lay": 2.18}, "152218": {"team": "Kolkata Knight Riders", "prob": 0.572, "locked_at_over": 0.0, "locked_at_innings": 1, "toss_known": true, "scenario_ok": true, "skip_signal": false, "scenario_diff": 0.0}}
+{
+  "151998": {
+    "team": "Kolkata Knight Riders",
+    "prob": 0.318,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 2,
+    "manual": true,
+    "reason": "manual switch from dashboard"
+  },
+  "149392": {
+    "team": "Peshawar Zalmi",
+    "prob": 0.683,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152009": {
+    "team": "Gujarat Titans",
+    "prob": 0.737,
+    "locked_at_over": 3.1,
+    "locked_at_innings": 2,
+    "toss_known": true
+  },
+  "152020": {
+    "team": "Mumbai Indians",
+    "prob": 0.701,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "from_conviction": true
+  },
+  "152031": {
+    "team": "Chennai Super Kings",
+    "prob": 0.526,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152053": {
+    "team": "Royal Challengers Bengaluru",
+    "prob": 0.841,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152064": {
+    "team": "Kolkata Knight Riders",
+    "prob": 0.621,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152075": {
+    "team": "Rajasthan Royals",
+    "prob": 0.616,
+    "locked_at_over": 6.3,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152097": {
+    "team": "Royal Challengers Bengaluru",
+    "prob": 0.774,
+    "locked_at_over": 0.3,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152108": {
+    "team": "Punjab Kings",
+    "prob": 0.539,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152130": {
+    "team": "Royal Challengers Bengaluru",
+    "prob": 0.764,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152141": {
+    "team": "Mumbai Indians",
+    "prob": 0.535,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152152": {
+    "team": "Chennai Super Kings",
+    "prob": 0.732,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true
+  },
+  "152163": {
+    "team": "Gujarat Titans",
+    "prob": 0.94,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.227
+  },
+  "152174": {
+    "team": "Royal Challengers Bengaluru",
+    "prob": 0.596,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": false,
+    "skip_signal": true,
+    "scenario_diff": 0.338,
+    "entry_back": 1.11,
+    "entry_lay": 1.12,
+    "entry_odds": 2.0,
+    "entry_stake": 5000.0
+  },
+  "152185": {
+    "team": "Delhi Capitals",
+    "prob": 0.726,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.515,
+    "entry_back": 2.16,
+    "entry_lay": 2.18
+  },
+  "152218": {
+    "team": "Kolkata Knight Riders",
+    "prob": 0.572,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.0
+  },
+  "157235": {
+    "team": "Warwickshire Women",
+    "prob": 0.682,
+    "locked_at_over": 4.1,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.303
+  },
+  "152240": {
+    "team": "Royal Challengers Bengaluru",
+    "prob": 0.939,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.635
+  },
+  "145816": {
+    "team": "Surrey",
+    "prob": 0.811,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.424
+  },
+  "145827": {
+    "team": "Essex",
+    "prob": 0.638,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.343
+  },
+  "145838": {
+    "team": "Warwickshire Bears",
+    "prob": 0.737,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.037
+  },
+  "145762": {
+    "team": "Northamptonshire Steelbacks",
+    "prob": 0.94,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.672
+  },
+  "145795": {
+    "team": "Notts Outlaws",
+    "prob": 0.71,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.485
+  },
+  "145729": {
+    "team": "Durham",
+    "prob": 0.725,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.369
+  },
+  "145718": {
+    "team": "Kent Spitfires",
+    "prob": 0.73,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": false,
+    "skip_signal": false,
+    "scenario_diff": 0.001
+  },
+  "145806": {
+    "team": "Somerset",
+    "prob": 0.924,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.207
+  },
+  "145740": {
+    "team": "Worcestershire Rapids",
+    "prob": 0.656,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": false,
+    "skip_signal": false,
+    "scenario_diff": 0.033
+  },
+  "152241": {
+    "team": "Punjab Kings",
+    "prob": 0.76,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.648
+  },
+  "157785": {
+    "team": "Glamorgan Women",
+    "prob": 0.627,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": false,
+    "skip_signal": true,
+    "scenario_diff": 0.145
+  },
+  "145860": {
+    "team": "Gloucestershire",
+    "prob": 0.567,
+    "locked_at_over": 9.6,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.134
+  },
+  "152252": {
+    "team": "Rajasthan Royals",
+    "prob": 0.575,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "manual": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.337,
+    "reason": "Model conviction: Rajasthan Royals 57.5% (66.2% calibrated). MI eliminated \u2014 dead rubber motivation adj applied. RR stronger bowling first (76% when MI bats). Wankhede venue: MI historically strong but eliminated side disadvantage."
+  },
+  "157267": {
+    "team": "Hampshire Women",
+    "prob": 0.576,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.271
+  },
+  "145916": {
+    "team": "Surrey",
+    "prob": 0.759,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "scenario_ok": false,
+    "skip_signal": false,
+    "scenario_diff": 0.168
+  },
+  "145927": {
+    "team": "Northamptonshire Steelbacks",
+    "prob": 0.58,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "manual": true,
+    "scenario_ok": false,
+    "skip_signal": false,
+    "scenario_diff": 0.208,
+    "reason": "Counter-model: Northants batting first at Worcester 2/2 wins, avg 183 batting first, Worcs bowling economy 12.3 vs 9.0 league, Worcs 0/2 chasing 180+ at home \u2014 backing Northants despite model favouring Worcs 59%"
+  },
+  "152263": {
+    "team": "Kolkata Knight Riders",
+    "prob": 0.68,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "manual": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "scenario_diff": 0.488,
+    "reason": "Model confirmed: DC batting first 2026 avg 159 (0/4 wins), KKR bowling first 2026 71% wins, KKR already beat DC this season (142/147), Eden 2026 chasers win when target <185 \u2014 DC unlikely to post 185+ based on 2026 form"
+  },
+  "145948": {
+    "team": "Warwickshire Bears",
+    "prob": 0.627,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "manual": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "reason": "Warwickshire opt to bat. Model: Warwickshire Bears 62.7% / Somerset 37.3%. Projection: 145\u2013189 mid=167. Pick: Warwickshire Bears (65% calibrated)."
+  },
+  "145951": {
+    "team": "Yorkshire",
+    "prob": 0.54,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "manual": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "reason": "Derbyshire opt to bat. Model: Derbyshire Falcons 46.0% / Yorkshire 54.0%. Projection: 140\u2013184 mid=162. Pick: Yorkshire (55% calibrated)."
+  },
+  "145938": {
+    "team": "Leicestershire Foxes",
+    "prob": 0.443,
+    "locked_at_over": 0.0,
+    "locked_at_innings": 1,
+    "toss_known": true,
+    "manual": true,
+    "scenario_ok": true,
+    "skip_signal": false,
+    "reason": "VALUE BET: Model gives Durham 56.7% but market will price Leics 3.43+ (0/5 form over-penalised). Model already bakes in the form penalty (-6 runs, -4% prob). BACK LEICESTERSHIRE only if priced 3.43 or above. No bet below that. Projection: 124-168 mid=146."
+  }
+}
