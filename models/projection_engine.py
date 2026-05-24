@@ -725,6 +725,30 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     batting_win_prob -= bowl_quality_prob
     # Squad bowling strength (pre-match only): elite attacks suppress batting team win prob
     batting_win_prob += squad_bowl_prob_adj
+
+    # ── Team-specific chase batting quality ────────────────────────────────────
+    # Strong chasers (e.g. Somerset 74%) are underweighted when they're bowling;
+    # poor chasers (e.g. Middlesex 27%) give bat-first teams a structural edge.
+    # Applied on the BOWLING/CHASING side so it interacts correctly with home advantage.
+    # xi_weight = 0.60 when XI is known (pitch conditions may partly override form);
+    # 1.0 when XI is unknown (pre-match conviction, structural signal only).
+    try:
+        from config import TEAM_CHASE_WIN_ADJ
+        bowl_key_lower = (match.bowling_team or "").lower()
+        for team_kw, adj in TEAM_CHASE_WIN_ADJ.items():
+            if team_kw in bowl_key_lower or bowl_key_lower.startswith(team_kw[:7]):
+                xi_weight = 0.60 if match.bowling_xi else 1.0
+                chase_batting_adj = adj * xi_weight
+                if abs(chase_batting_adj) >= 0.015:
+                    lbl = "elite chasers" if adj < 0 else "poor chasers"
+                    adjustments.append(
+                        f"Chase quality ({match.bowling_team}): {lbl} {chase_batting_adj:+.0%} for bat-first team"
+                    )
+                batting_win_prob += chase_batting_adj
+                break
+    except Exception:
+        pass
+
     # Home advantage — team-specific where data available, league fallback otherwise
     from config import HOME_ADVANTAGE, VENUE_HOME_TEAM, TEAM_HOME_EDGE
     home_team_kw = VENUE_HOME_TEAM.get(match.venue_key, "")

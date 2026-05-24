@@ -127,6 +127,16 @@ TEAM_VENUE_WIN_RATE: Dict[str, Dict[str, Dict[str, float]]] = {
     "mullanpur": {
         "punjab kings": {"bat": 0.33, "chs": 0.50},  # 3/9 bat, 3/6 chs — PBKS poor bat-first
     },
+    # ── T20 Blast 2022-25 — team-venue records (n≥6) ──────────────────────────
+    "edgbaston": {
+        "somerset": {"bat": None, "chs": 0.67},  # 4/6 chs — Somerset elite chasers here (venue avg 46%)
+    },
+    "old_trafford": {
+        "lancashire": {"bat": None, "chs": 0.76},  # 13/17 chs — Lancashire dominate home chases
+    },
+    "kia_oval": {
+        "surrey": {"bat": None, "chs": 0.71},  # 12/17 chs — Surrey elite home chasers with dew factor
+    },
 }
 
 # ── Venue → home franchise (lowercase match substring) ────────────────────────
@@ -463,6 +473,28 @@ TEAM_BOWLING_WIN_ADJ: Dict[str, float] = {
     "gloucestershire":             -0.03,  # Marchant de Lange IS in squad — de Lange upgrade
     "leicestershire":              -0.02,
     "leicestershire foxes":        -0.02,
+}
+
+# ── Team-specific chase batting quality — T20 Blast 2022-2025 (n≥26 per team) ──
+# Applied when this team is the BOWLING/CHASING side (reduces bat-first win prob if
+# positive adj = strong chasers; increases if negative adj = poor chasers).
+# Values are relative to the league-average 50% chase rate.
+# Derived from T20 Blast historical records: Somerset 74% (+27pp), Middlesex 27% (-20pp).
+# Applied in projection_engine after squad_bowl_prob_adj block.
+# xi_weight = 0.60 when bowling_xi is known (half-strength: pitch conditions may override).
+TEAM_CHASE_WIN_ADJ: Dict[str, float] = {
+    # ── Elite chasers (consistently win when setting a chase) ────────────────
+    "somerset":             -0.07,  # 74% chase rate (+27pp above avg) — most reliable chaser in county circuit
+    "lancashire":           -0.04,  # 62% chase rate (+15pp) — back-of-length pitches suit chasing
+    "surrey":               -0.04,  # 60% chase rate (+13pp) — deep batting order, Kia Oval dew factor
+    # ── Weak chasers (historically poor at chasing) ──────────────────────────
+    "middlesex":            +0.06,  # 27% chase rate (-20pp) — worst in circuit; defend aggressively
+    "glamorgan":            +0.04,  # 32% chase rate (-15pp) — Sophia Gardens bat-first bias reinforced
+    "worcestershire":       +0.04,  # 33% chase rate (-14pp) — New Road: deceptive flat pitch, poor at chasing
+    "yorkshire":            +0.03,  # 36% chase rate (-11pp) — Headingley's bounce disrupts run-chasing
+    "sussex":               +0.02,  # 39% chase rate (-8pp) — marginal
+    "leicestershire":       +0.02,  # 39% chase rate (-8pp) — marginal
+    "derbyshire":           +0.02,  # 40% chase rate (-7pp) — marginal
 }
 
 # ── Stake sizing limits ───────────────────────────────────────────────────────
