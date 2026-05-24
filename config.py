@@ -516,8 +516,7 @@ TEAM_CHASE_WIN_ADJ: Dict[str, float] = {
     "derbyshire falcons":          +0.04,
     "essex":                       +0.06,  # 20% bat-first, 33% chs_w (2025) — worst combined record; raised from +0.02
     "essex eagles":                +0.06,
-    "hampshire":                   +0.04,  # 43% chs_w (2025) — poor chaser; newly added
-    "hampshire hawks":             +0.04,
+    # Hampshire omitted: 53% all-time chase (2021-25 n=30) — neutral; 2025 43% was outlier
     "nottinghamshire":             +0.04,  # 42% chs_w (2025) — poor chaser; newly added
     "nottinghamshire outlaws":     +0.04,
     "birmingham bears":            +0.01,  # 50% chs_w (2025) — neutral; newly added
