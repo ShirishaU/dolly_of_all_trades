@@ -357,13 +357,13 @@ PROJ_HALF_WIDTH: Dict[str, int] = {
     # Target ~55% in_range_pct. ERA adjustments shift midpoint; half-width controls band coverage.
     "IPL":        35,  # MAE=33.6, in_range 63.3% — wide bands needed; SRH/DC explosions (+112/+94)
     "PSL":        30,  # MAE=30.6, in_range 57.1% — keep (Karachi extremes)
-    "T20_BLAST":  22,  # MAE=26.0, in_range 50.3% — ERA fix brings to ~52-53%
+    "T20_BLAST":  28,  # was 22 | in_band 54% → target 65%; empirical: hw=28 → 65.1% (n=512)
     "THE_HUNDRED":22,  # MAE=25.0, in_range 50.0% — slight widen
     "CPL":        30,  # MAE=32.5, in_range 40.9% → widen; Caribbean scores highly variable
     "ILT20":      26,  # MAE=25.2, in_range 44.1% → widen; ERA fix + wider band targets 55%
-    "SA20":       26,  # MAE=29.4, in_range 54.0% — keep (Newlands/Wanderers variance)
-    "BBL":        24,  # MAE=27.4, in_range 57.1% — good after ERA fix
-    "MLC":        28,  # MAE=27.1, in_range 61.1% — ERA correction + keep width
+    "SA20":       30,  # was 26 | 62.7% → 65%; hw=30 → 65.3% (n=118)
+    "BBL":        29,  # was 24 | 58.6% → 65%; hw=29 → 65.3% (n=239)
+    "MLC":        31,  # was 28 | 64.4% → 65%; hw=31 → 65.8% (n=73)
     "UNKNOWN":    25,
 }
 
