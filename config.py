@@ -11,11 +11,11 @@ ERA_ADJUSTMENT: Dict[str, int] = {
     # Rerun after every 200+ match backtest.
     "IPL":          7,   # was 13 | bias −6.3 (overestimating) → 13−6=7
     "PSL":          5,   # was 2  | bias +3.4 (underestimating) → 2+3=5
-    "T20_BLAST":    4,   # was 5  | bias −0.8 (near-zero) → 5−1=4
+    "T20_BLAST":    4,   # was 5→4 | May 2026 venue recalib raised 9 venues; bias now −0.0
     "THE_HUNDRED":  2,   # was −5 | bias +7.4 (underestimating) → −5+7=2
     "CPL":         13,   # was 11 | bias +2.5 after warner_park −7 over-corrected → 11+2=13
     "ILT20":        8,   # was 11 | bias −3.4 after zayed +10 over-shot → 11−3=8
-    "SA20":         3,   # was 0  | bias +3.0 (underestimating) → 0+3=3
+    "SA20":         9,   # was 3  | bias −5.6 (underestimating) → 3+6=9
     "BBL":          6,   # was 9  | bias −3.5 (overestimating) → 9−4=5→6 (round up, sample 245)
     "MLC":          3,   # was 5  | bias −2.4 (overestimating) → 5−2=3
     "UNKNOWN":      0,

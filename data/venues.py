@@ -32,11 +32,13 @@ class Venue:
 IPL_VENUES = {
     "chinnaswamy": Venue(
         "chinnaswamy", "M. Chinnaswamy Stadium", "Bangalore", "India", "IPL",
-        avg_first_innings=210, avg_low=200, avg_high=225,
+        # Recalibrated May 2026 (n=7, actual avg 199.3): backtest bias was +15.9 at avg=210.
+        # Actuals: [146, 175, 201, 205, 205, 213, 250] — median 205, avg 199. avg=200 splits cleanly.
+        avg_first_innings=200, avg_low=184, avg_high=218,
         pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
         altitude_m=920, chase_win_pct=0.62,
         notes="Batter's paradise — most batting-dominant IPL venue. Flat red soil, short square "
-              "boundaries (~65m), 920m altitude (ball travels further). Teams post 220+ regularly. "
+              "boundaries (~65m), 920m altitude (ball travels further). Teams post 200-220 regularly. "
               "Pacers with yorkers most effective; spinners ineffective (25% influence). "
               "HIGH DEW aids chasers. Toss: bowl first. "
               "RCB home (5/7 games here, 2 at Raipur). RCB scored 250/3 vs CSK here in IPL 2026.",
@@ -54,21 +56,28 @@ IPL_VENUES = {
     ),
     "wankhede": Venue(
         "wankhede", "Wankhede Stadium", "Mumbai", "India", "IPL",
-        avg_first_innings=184, avg_low=169, avg_high=199,
+        # Recalibrated May 2026 (n=9, actual avg 209.2): backtest bias was −30.3 at avg=184.
+        # Actuals: [155, 180, 195, 207, 215, 220, 228, 240, 243] — clear upward trend 2025-26.
+        # avg=200 reflects modern scoring reality (short square, flat pitch, elite batting).
+        avg_first_innings=200, avg_low=182, avg_high=220,
         pitch_type="Flat", dew_factor="HIGH", swing_risk="LOW",
         chase_win_pct=0.62,
         notes="Flat pitch, good bounce and true carry. Short square boundaries (65-67m). "
-              "Avg 180-195. Pacers get early swing but surface flattens. "
+              "Avg 200-220 in 2025-26 (up from 184 — scoring has accelerated significantly). "
               "HEAVY DEW — one of worst dew-affected venues. Chasing teams won 67/123 IPL matches here. "
               "Teams strongly prefer bowling first. Spinners struggle in 2nd innings (slippery ball). "
-              "Corrected May 2026: avg 193→184 (backtest bias −9.0, n=48).",
+              "Recalibrated May 2026: avg 184→200 (backtest bias −30.3, n=9).",
     ),
     "eden_gardens": Venue(
         "eden_gardens", "Eden Gardens", "Kolkata", "India", "IPL",
-        avg_first_innings=210, avg_low=195, avg_high=225,
+        # Recalibrated May 2026 (n=8, actual avg 192.8): backtest bias was +16.4 at avg=210.
+        # Actuals: [147, 155, 179, 181, 201, 206, 226, 247] — KKR 247 was an outlier.
+        # True par score is 193 — wide variance (some spin-friendly collapses mix in).
+        avg_first_innings=193, avg_low=176, avg_high=212,
         pitch_type="Flat", dew_factor="MEDIUM", swing_risk="LOW",
         chase_win_pct=0.62,
-        notes="IPL 2026: batting-friendly (evolved). Avg 200-220, KKR posted 247 vs GT — ground record. "
+        notes="IPL 2026 recalibrated: avg 193 (true par, prev 210 over-projected by 16 runs). "
+              "High variance venue — KKR posted 247 (record) but also collapses to 147. "
               "Boundaries 66-68m square, 76-78m straight. Fast outfield. "
               "Mystery spinners very effective (Narine). Medium pace influence (45%), spin medium-high (50%). "
               "MODERATE dew — bowl first trend, chasing advantage in 2nd innings. "
@@ -86,14 +95,14 @@ IPL_VENUES = {
     ),
     "sawai_mansingh": Venue(
         "sawai_mansingh", "Sawai Mansingh Stadium", "Jaipur", "India", "IPL",
-        avg_first_innings=172, avg_low=158, avg_high=188,
+        avg_first_innings=220, avg_low=202, avg_high=238,
         pitch_type="Variable", dew_factor="HIGH", swing_risk="NONE",
-        chase_win_pct=0.64,
-        notes="IPL 2026: balanced pitch, avg 165-180. One of the biggest outfields in IPL — "
-              "large boundaries (72m square, 75m straight). Sporting wicket: pacers seam early (45%), "
-              "spinners grip in middle overs (50%). 195+ needed to defend reliably. "
-              "HIGH DEW in 2nd innings — strong chase advantage (64% chase wins). Toss: bowl first. "
-              "RR home fortress. Batting dominance: medium (55%).",
+        chase_win_pct=0.60,
+        notes="IPL 2026 recalibrated (May 2026, n=4): avg 225 (220/225/229/228). "
+              "Trend: 2023 avg=172, 2024 avg=187, 2025 avg=198, 2026 avg=225 — "
+              "surface now plays extremely flat. Large outfield (72m sq / 75m str) but pace stays high. "
+              "220+ is now a par score. Chase advantage: 60% (12/21 all-time, 60% in 2025-26). "
+              "HIGH DEW at night — bowl-first still correct. RR home fortress.",
     ),
     "narendra_modi": Venue(
         "narendra_modi", "Narendra Modi Stadium", "Ahmedabad", "India", "IPL",
@@ -110,15 +119,18 @@ IPL_VENUES = {
     ),
     "chepauk": Venue(
         "chepauk", "MA Chidambaram Stadium", "Chennai", "India", "IPL",
-        avg_first_innings=157, avg_low=143, avg_high=168,
+        # Recalibrated May 2026 (n=9, actual avg 184.1): backtest bias was −32.8 at avg=157.
+        # Actuals: [154, 158, 159, 180, 190, 192, 203, 209, 212] — clear upward trend 2024-26.
+        # Historical 154-159 remain valid but recent 2026 scores are 180-212. avg=178 blends both.
+        avg_first_innings=178, avg_low=160, avg_high=198,
         pitch_type="Spin", dew_factor="LOW", swing_risk="NONE",
         chase_win_pct=0.40,
-        notes="Most spin-friendly IPL venue. Lowest-scoring venue alongside Barsapara. Avg 150-165. "
-              "Black soil (clay) — significant grip and turn, especially 2nd innings. Slow outfield. "
-              "Boundaries large (sq 68-70m, str 75-77m). TOSS: teams strongly prefer BATTING FIRST "
-              "(2nd innings turns sharply — 60% bat-first wins). Minimal dew (Chennai dry heat). "
-              "Death economy ~10 runs/over — lowest any IPL ground. Only 11 sixes/match avg. "
-              "Right-arm bowlers: 745 wkts here vs 277 left-arm. No team has reached 250 at Chepauk.",
+        notes="Recalibrated May 2026: avg 157→178 (backtest bias −32.8, n=9). "
+              "Black soil (clay) still spins but surface has evolved — higher scoring in 2025-26. "
+              "Slow outfield. Boundaries large (sq 68-70m, str 75-77m). "
+              "TOSS: teams strongly prefer BATTING FIRST (2nd innings turns sharply — 60% bat-first wins). "
+              "Minimal dew (Chennai dry heat). Right-arm bowlers dominant. "
+              "2026 scores trending 190-212; historical floor ~155.",
     ),
     "mullanpur": Venue(
         "mullanpur", "Maharaja Yadavindra Singh International Cricket Stadium", "Mullanpur", "India", "IPL",
@@ -247,17 +259,17 @@ BLAST_VENUES = {
     ),
     "old_trafford": Venue(
         "old_trafford", "Emirates Old Trafford", "Manchester", "England", "T20_BLAST",
-        avg_first_innings=171, avg_low=158, avg_high=183,
+        avg_first_innings=176, avg_low=163, avg_high=188,
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
         chase_win_pct=0.48,  # Cricsheet 2022-25 n=25: avg 170.8, 48% chase — neutral
-        notes="2026 docx: 158-168 (conditions range), Bat 60%, Seam 78%. Near-neutral (48% chase).",
+        notes="Recalibrated May 2026 (n=23, actual avg 178.1): backtest bias was −5.4. avg corrected 171→176. Near-neutral (48% chase).",
     ),
     "kia_oval": Venue(
         "kia_oval", "Kennington Oval", "London", "England", "T20_BLAST",
-        avg_first_innings=173, avg_low=153, avg_high=198,
+        avg_first_innings=178, avg_low=158, avg_high=203,
         pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        chase_win_pct=0.60,  # Updated n=35: 60.0% chase — more chase-friendly than previous 0.55 (5pp correction)
-        notes="Backtest n=35: actual_avg=171, proj_avg=173. Band widened (±25 asymmetric): extreme high-scoring ground (103-252 range seen).",
+        chase_win_pct=0.60,  # Updated n=35: 60.0% chase — chase-friendly
+        notes="Recalibrated May 2026 (n=28, actual avg 177.6): backtest bias was −5.1. avg corrected 173→178. Band maintained asymmetric (extreme high-scoring ground, 103-252 seen).",
     ),
     "lords": Venue(
         "lords", "Lord's Cricket Ground", "London", "England", "T20_BLAST",
@@ -268,38 +280,38 @@ BLAST_VENUES = {
     ),
     "headingley": Venue(
         "headingley", "Headingley", "Leeds", "England", "T20_BLAST",
-        avg_first_innings=186, avg_low=171, avg_high=201,
+        avg_first_innings=196, avg_low=181, avg_high=211,
         pitch_type="Flat", dew_factor="NONE", swing_risk="MEDIUM",
-        chase_win_pct=0.33,  # Cricsheet 2022-25 n=27: avg 186.0, 33% chase — strongly bat-first
-        notes="Cricsheet 2022-25 n=27: avg 186.0, strongly bat-first (33% chase). Highest avg in England.",
+        chase_win_pct=0.33,  # Cricsheet 2022-25 n=27: 33% chase — strongly bat-first
+        notes="Recalibrated May 2026 (n=24, actual avg 194.4): backtest bias was −9.8. avg corrected 186→196. Highest-scoring T20 Blast venue. Strongly bat-first (33% chase).",
     ),
     "trent_bridge": Venue(
         "trent_bridge", "Trent Bridge", "Nottingham", "England", "T20_BLAST",
-        avg_first_innings=172, avg_low=150, avg_high=197,
+        avg_first_innings=178, avg_low=156, avg_high=203,
         pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        chase_win_pct=0.45,  # Revised: 31 Blast matches, 18 bat-first wins (60% bat-first). Target adj=-0.04.
-        notes="Backtest n=34: actual=173, proj=178 → -5 adj. Band widened: extreme variance (60-261 seen). Bat-first favoured.",
+        chase_win_pct=0.45,  # Revised: 31 Blast matches, 18 bat-first wins (60% bat-first)
+        notes="Recalibrated May 2026 (n=25, actual avg 180.7): backtest bias was −5.9. avg corrected 172→178. Band widened: extreme variance (60-261 seen). Bat-first favoured.",
     ),
     "taunton": Venue(
         "taunton", "Cooper Associates County Ground", "Taunton", "England", "T20_BLAST",
-        avg_first_innings=183, avg_low=168, avg_high=198,
+        avg_first_innings=190, avg_low=175, avg_high=205,
         pitch_type="Flat", dew_factor="LOW", swing_risk="MEDIUM",
-        chase_win_pct=0.45,  # Cricsheet 2022-25 n=31: avg 182.6, 45% chase — slight bat-first edge
-        notes="Cricsheet 2022-25 n=31: avg 182.6, slight bat-first edge (45% chase). Somerset's fortress.",
+        chase_win_pct=0.45,  # Cricsheet 2022-25 n=31: 45% chase — slight bat-first edge
+        notes="Recalibrated May 2026 (n=28, actual avg 192.6): backtest bias was −6.5. avg corrected 183→190. Somerset's fortress — high-scoring flat pitch.",
     ),
     "sophia_gardens": Venue(
         "sophia_gardens", "Sophia Gardens", "Cardiff", "Wales", "T20_BLAST",
-        avg_first_innings=168, avg_low=153, avg_high=183,
+        avg_first_innings=174, avg_low=159, avg_high=189,
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
-        chase_win_pct=0.35,  # Updated n=34: 35.3% chase — significantly more bat-first than previous 0.42 (7pp correction)
-        notes="2026 docx: 157-168 (conditions range), Bat 60%, Seam 64%. Bat-first favoured (42% chase). Women L2 Finals (12 Jul).",
+        chase_win_pct=0.35,  # Updated n=34: 35.3% chase — bat-first favoured
+        notes="Recalibrated May 2026 (n=25, actual avg 174.3): backtest bias was −5.8. avg corrected 168→174. Bat-first favoured (35% chase). Women L2 Finals (12 Jul).",
     ),
     "rose_bowl": Venue(
         "rose_bowl", "Utilita Bowl", "Southampton", "England", "T20_BLAST",
-        avg_first_innings=163, avg_low=148, avg_high=178,
+        avg_first_innings=171, avg_low=156, avg_high=186,
         pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
         chase_win_pct=0.56,  # Cricsheet 2022-25 n=27: avg 164.1, 56% chase — chase-friendly
-        notes="Backtest n=35: actual_avg=161, proj_avg=171 → -10 adj. Swing/seam conditions suppress scores. Avg corrected from 173→163.",
+        notes="Recalibrated May 2026 (n=25, actual avg 167.4): backtest bias was −8.2. avg corrected 163→171. Chase-friendly (56%). Hampshire home ground.",
     ),
     "hove": Venue(
         "hove", "County Ground", "Hove", "England", "T20_BLAST",
@@ -310,10 +322,10 @@ BLAST_VENUES = {
     ),
     "chelmsford": Venue(
         "chelmsford", "County Ground", "Chelmsford", "England", "T20_BLAST",
-        avg_first_innings=183, avg_low=168, avg_high=198,
+        avg_first_innings=190, avg_low=175, avg_high=205,
         pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        chase_win_pct=0.54,  # Updated n=35: 54.3% chase — slightly less chase-friendly than previous 0.59 (5pp correction)
-        notes="Cricsheet 2022-25: avg 188, backtest 2024-25: avg 185. Blend: 183. Chase-friendly (59%).",
+        chase_win_pct=0.54,  # Updated n=35: 54.3% chase — slightly chase-friendly
+        notes="Recalibrated May 2026 (n=29, actual avg 187.6): backtest bias was −6.8. avg corrected 183→190. Flat Essex pitch. Chase-friendly (54%).",
     ),
     "spitfire_ground": Venue(
         "spitfire_ground", "St Lawrence Ground", "Canterbury", "England", "T20_BLAST",
@@ -327,10 +339,10 @@ BLAST_VENUES = {
     ),
     "worcester": Venue(
         "worcester", "County Ground New Road", "Worcester", "England", "T20_BLAST",
-        avg_first_innings=178, avg_low=163, avg_high=193,
+        avg_first_innings=174, avg_low=159, avg_high=189,
         pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
         chase_win_pct=0.54,  # Cricsheet 2022-25 n=26: avg 172.3, 54% chase — slightly chase-friendly
-        notes="Cricsheet 2022-25: avg 172, backtest 2024-25 actual avg ~178. Updated to 178. Chase-friendly (54%).",
+        notes="Recalibrated May 2026 (n=27, actual avg 173.9): backtest bias was +4.2. avg corrected 178→174. Chase-friendly (54%).",
     ),
     "northampton": Venue(
         "northampton", "County Ground", "Northampton", "England", "T20_BLAST",
@@ -341,10 +353,10 @@ BLAST_VENUES = {
     ),
     "riverside": Venue(
         "riverside", "Seat Unique Riverside", "Chester-le-Street", "England", "T20_BLAST",
-        avg_first_innings=168, avg_low=150, avg_high=183,
+        avg_first_innings=175, avg_low=157, avg_high=190,
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
-        chase_win_pct=0.475,  # Revised: 31/29 bat-first/chase split across 60 T20s — essentially 50/50. Target adj=-0.02.
-        notes="Backtest n=35: actual_avg=166, proj_avg=180 → -14 adj. Avg corrected from 182→168. 2026 docx: 155-165. Lower-scoring northern ground.",
+        chase_win_pct=0.475,  # Revised: ~50/50 split across T20s
+        notes="Recalibrated May 2026 (n=24, actual avg 173.7): backtest bias was −6.8. avg corrected 168→175. Durham home — near-neutral (47.5% chase).",
     ),
     "grace_road": Venue(
         "grace_road", "Grace Road", "Leicester", "England", "T20_BLAST",
@@ -632,8 +644,11 @@ MLC_VENUES = {
         "church_street_park", "Church Street Park", "Morrisville NC", "USA", "MLC",
         avg_first_innings=150, avg_low=135, avg_high=165,
         pitch_type="Variable", dew_factor="MEDIUM", swing_risk="NONE",
-        chase_win_pct=0.85,  # T20+IT20 n=13: extremely chase-dominant (84.6% chase wins!)
-        notes="T20+IT20 n=13: avg 150, extremely chase-dominant (85% chase). Lowest-scoring MLC venue.",
+        # BUG 14: n=13 is a small sample — 95% CI is ~[54%, 98%]. Chase tilt is real
+        # but the exact 0.85 figure carries high uncertainty. Treat chase edge as strong
+        # directional signal but not near-certainty. Capped at 0.78 until n >= 25.
+        chase_win_pct=0.78,
+        notes="T20+IT20 n=13: avg 150, strongly chase-dominant (~85% raw, capped at 0.78 for n<25). Lowest-scoring MLC venue.",
     ),
     "central_broward": Venue(
         "central_broward", "Central Broward Regional Park", "Fort Lauderdale FL", "USA", "MLC",
@@ -738,7 +753,9 @@ VENUE_DATABASE: dict[str, Venue] = {
     "the_oval":                BLAST_VENUES["kia_oval"],
     "utilita_bowl":            BLAST_VENUES["rose_bowl"],
     "county_ground_somerset":  BLAST_VENUES["taunton"],
-    "spitfire_ground":         BLAST_VENUES["spitfire_ground"],
+    "spitfire_ground":         BLAST_VENUES["spitfire_ground"],   # keep for backward compat
+    "st_lawrence":             BLAST_VENUES["spitfire_ground"],   # BUG 15: official name alias was missing
+    "st_lawrence_ground":      BLAST_VENUES["spitfire_ground"],   # also map full official name
     "supersport_park":         SA20_VENUES["supersport_centurion"],
     "national_cricket_centre": CPL_VENUES["brian_lara"],
     # LPL aliases
