@@ -703,12 +703,22 @@ def api_refresh_match(match_id):
             if match_id in str(key):
                 del _score_cache[key]
         _fetch_all_matches_cache.clear()
-        # Also clear the conviction so it recomputes with post-toss data
+        # Clear conviction so it recomputes with post-toss data on next poll
         conviction_cleared = match_id in _model_convictions
         if conviction_cleared:
             del _model_convictions[match_id]
             _save_convictions()
-        return jsonify({"ok": True, "busted": match_id, "conviction_cleared": conviction_cleared})
+        # Also clear any non-manual lock — otherwise the frozen lock stays even
+        # though the conviction is now gone (user's intent: full clean slate)
+        lock_cleared = False
+        _rl = _locked_predictions.get(match_id, {})
+        if _rl and not _rl.get("manual"):
+            del _locked_predictions[match_id]
+            _save_locked_predictions()
+            lock_cleared = True
+        return jsonify({"ok": True, "busted": match_id,
+                        "conviction_cleared": conviction_cleared,
+                        "lock_cleared": lock_cleared})
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
 
@@ -882,8 +892,17 @@ def api_toss_override(match_id):
     manual_xi_bat   = body.get("xi_bat")   or []   # list of player name strings, batting team
     manual_xi_bowl  = body.get("xi_bowl")  or []   # list of player name strings, bowling team
 
-    # Look up existing conviction for team names / venue
+    # Look up existing conviction for team names / venue.
+    # BUG A/5: if conviction cache is cold (server restart / first poll not yet run),
+    # try to rebuild it on-demand from the live match cache before giving up.
     conv = _model_convictions.get(match_id)
+    if not conv:
+        _m = next((m for m in _fetch_all_matches_cache if str(m.get("id", "")) == str(match_id)), None)
+        if _m:
+            try:
+                conv = _compute_conviction(_m)
+            except Exception:
+                conv = None
     if not conv:
         return jsonify({"error": "No existing conviction — match not known"}), 404
 
@@ -935,13 +954,18 @@ def api_toss_override(match_id):
     except Exception:
         bat_xi = bowl_xi = []
 
+    # Read is_night_game from the stored conviction (recorded when originally computed).
+    # Defaulting to True (night) is correct for most T20 venues where dew matters;
+    # was previously hardcoded False → dew factor wrong for all night matches.
+    _is_night = conv.get("is_night_game", True)
+
     # Run projection for the actual toss scenario
     md = MatchData(
         league=league, venue_key=venue_key,
         batting_team=bat_team, bowling_team=bowl_team,
         batting_xi=bat_xi, bowling_xi=bowl_xi,
         absent_players=absent_players,
-        is_night_game=False,
+        is_night_game=_is_night,
         weather_cloud_cover=cloud_cover,
         toss_winner=bat_team,
     )
@@ -986,6 +1010,7 @@ def api_toss_override(match_id):
             f"Model: {bat_team} {round(bat_win*100,1)}% / {bowl_team} {round(bowl_win*100,1)}%",
             "⚠️ Pre-toss conviction overridden with confirmed toss + XI data",
         ],
+        "toss_pending":    False,          # BUG 7: clear inherited toss_pending so auto-refresh doesn't re-fire
         "toss_override":   True,
         "batting_first":   bat_team,
         "absent_override": absent_players,
@@ -1003,12 +1028,36 @@ def api_toss_override(match_id):
     _model_convictions[match_id] = new_conv
     _save_convictions()
 
+    # ── Clear stale lock + write a fresh one from toss-override data ──────────
+    # Bug: should_lock only fires for is_first_lock or lock_is_pretoss.
+    # Once a post-toss lock exists (toss_known=True) should_lock is False forever,
+    # so the new toss-override conviction is silently ignored by the poll loop.
+    # Fix: clear any non-manual lock here and write the override lock immediately.
+    _existing_lock = _locked_predictions.get(match_id, {})
+    if _existing_lock and not _existing_lock.get("manual"):
+        del _locked_predictions[match_id]
+    # Guard 1: no match is 94% certain at ball 0 — cap at 0.82
+    _override_prob = round(min(cal_fav, 0.82), 3)
+    _locked_predictions[match_id] = {
+        "team":               fav_team,
+        "prob":               _override_prob,
+        "locked_at_over":     0.0,
+        "locked_at_innings":  1,
+        "toss_known":         True,
+        "scenario_ok":        True,          # toss confirmed — always correct scenario
+        "skip_signal":        strength == "SLIGHT",
+        "scenario_diff":      0.0,
+        "from_toss_override": True,
+    }
+    _save_locked_predictions()
+
     return jsonify({
         "ok":           True,
         "match_id":     match_id,
         "pick":         fav_team,
         "prob":         round(fav_raw, 3),
         "cal_prob":     cal_fav,
+        "locked_prob":  _override_prob,
         "strength":     strength,
         "proj":         f"{proj.low}–{proj.high} mid={proj.midpoint}",
         "edge_analysis": edge,
@@ -1065,6 +1114,25 @@ def api_set_xi(match_id: str):
     except Exception:
         pass
 
+    # If toss is already known, clear the conviction + lock so the next poll
+    # recomputes with the fresh XI rather than keeping the stale locked prob.
+    # Clear any non-manual lock set before the 1st innings starts (over <= 1.0).
+    # BUG FIX: previously required locked_at_over == 0.0 exactly, missing any lock
+    # set at a fractional over (e.g. 0.1) or after a partial PP update.
+    lock_cleared = conv_cleared = False
+    existing_lock = _locked_predictions.get(match_id, {})
+    lock_is_auto   = existing_lock and not existing_lock.get("manual")
+    lock_post_toss = existing_lock.get("toss_known", False)
+    lock_innings1  = existing_lock.get("locked_at_over", 99) <= 1.0  # FIX: was == 0.0
+    if lock_is_auto and lock_post_toss and lock_innings1:
+        del _locked_predictions[match_id]
+        _save_locked_predictions()
+        lock_cleared = True
+    if match_id in _model_convictions:
+        del _model_convictions[match_id]
+        _save_convictions()
+        conv_cleared = True
+
     # Match player names against the DB for immediate feedback
     from data.xi_scraper import _match_player
     a_matched = [p.name for name in team_a_xi if (p := _match_player(name))]
@@ -1072,6 +1140,39 @@ def api_set_xi(match_id: str):
     a_unmatched = [n for n in team_a_xi if not _match_player(n)]
     b_unmatched = [n for n in team_b_xi if not _match_player(n)]
 
+    # BUG FIX: trigger immediate recompute rather than waiting for the next poll.
+    # IMPORTANT: api_match_data reads from _fetch_all_matches_cache, NOT get_state().
+    # Must update _fetch_all_matches_cache directly so loadMatch() sees the new conviction.
+    recomputed = False
+    new_prob   = None
+    new_pick   = None
+    try:
+        for _m in _fetch_all_matches_cache:
+            _mid = str(_m.get("id") or _m.get("match_id") or "")
+            if _mid == str(match_id):
+                conv = _compute_conviction(_m)
+                if conv:
+                    _m["conviction"] = conv
+                    new_prob = conv.get("probability")
+                    new_pick = conv.get("pick")
+                    recomputed = True
+                else:
+                    # _compute_conviction returned None — clear stale conviction so UI
+                    # shows spinner rather than wrong old data while next poll runs.
+                    _m.pop("conviction", None)
+                break
+    except Exception as _exc:
+        # Log silently — recompute failure is non-fatal, next poll will pick up the XI.
+        import logging
+        logging.getLogger(__name__).warning("XI immediate recompute failed: %s", _exc)
+
+    note = (
+        "XI stored. Recomputed immediately."
+        if recomputed else
+        "XI stored. Lock cleared — model will recompute on next poll (~30s)."
+        if lock_cleared else
+        "XI stored. Model will use it on next poll (~30s) or toss-override call."
+    )
     return jsonify({
         "ok":          True,
         "match_id":    match_id,
@@ -1081,7 +1182,12 @@ def api_set_xi(match_id: str):
         "team_b_matched":   b_matched,
         "team_a_unmatched": a_unmatched,
         "team_b_unmatched": b_unmatched,
-        "note": "XI stored. Model will use it on next poll (~30s) or toss-override call.",
+        "lock_cleared": lock_cleared,
+        "conv_cleared": conv_cleared,
+        "recomputed":   recomputed,
+        "new_prob":     new_prob,
+        "new_pick":     new_pick,
+        "note": note,
     })
 
 
@@ -1285,9 +1391,20 @@ def _load_logged_outcomes():
 
 def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float,
                  winner: str, result_text: str, rain_affected: bool = False,
-                 calibrated_prob: float | None = None):
+                 calibrated_prob: float | None = None,
+                 # metadata fields for accuracy slice analysis
+                 strength: str = "",
+                 league: str = "",
+                 scenario_ok: bool | None = None,
+                 skip_signal: bool = False,
+                 locked_at_over: float = 0.0,
+                 toss_known: bool = True):
     """Record whether the locked prediction was correct. Runs once per match."""
     mid = str(match_id)
+    # BUG F-1: if no prediction was ever made (locked_team=None), there is nothing to
+    # score — silently skip rather than crashing on locked_team.lower() at line 1367.
+    if not locked_team or not winner:
+        return
     if mid in _logged_outcomes:
         return
     # Fuzzy match winner against locked_team — strip generic IPL words that appear
@@ -1338,6 +1455,14 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
         "locked_team":       locked_team,
         "locked_prob":       round(locked_prob, 3),
         "calibrated_prob":   round(calibrated_prob, 3) if calibrated_prob else None,
+        # ── metadata for accuracy slice analysis ──────────────────────────
+        "strength":          strength,
+        "league":            league,
+        "scenario_ok":       scenario_ok,
+        "skip_signal":       skip_signal,
+        "locked_at_over":    locked_at_over,
+        "toss_known":        toss_known,
+        # ── market / entry fields ─────────────────────────────────────────
         "entry_back":        entry_back,
         "entry_lay":         entry_lay,
         "entry_implied_prob":entry_implied,
@@ -1906,7 +2031,7 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         # Calibrated probability: model is systematically underconfident.
         # Slope/intercept auto-computed from outcomes.json (refreshed hourly).
         _slope, _intercept = _get_calibration()
-        cal_prob = round(max(0.52, min(0.94, _slope * fav_prob + _intercept)), 3)
+        cal_prob = round(max(0.50, min(0.94, _slope * fav_prob + _intercept)), 3)
         cal_und  = round(1.0 - cal_prob, 3)
 
         # ── Calibrate EACH toss scenario independently ─────────────────────
@@ -2065,6 +2190,7 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             "team_b":                team_b,
             "league":                league,
             "venue_key":             venue_key,
+            "is_night_game":         is_night,        # preserved for toss-override re-projection
             "xi_adj_a":              round(xi_adj_a, 4),
             "xi_adj_b":              round(xi_adj_b, 4),
             "computed_at":           datetime.now().isoformat(),
@@ -3301,7 +3427,8 @@ def _attach_projection(m: dict) -> dict:
         # Pre-toss: compute reverse batting order scenario too
         # Skip entirely for completed matches — result is already known
         pre_toss_scenarios = None
-        if not toss_known and not m.get("matchEnded"):
+        # BUG B/8: guard against empty team names (title without " vs " separator)
+        if not toss_known and not m.get("matchEnded") and team_a and team_b:
             import dataclasses as _dc
             md_rev = _dc.replace(md, batting_team=bowling_team, bowling_team=batting_team)
             proj_rev = calculate_projection(md_rev)
@@ -3374,7 +3501,48 @@ def _attach_projection(m: dict) -> dict:
         sc_over  = (m.get("scorecard") or {}).get("over", 0.0)
         sc_wkts  = (m.get("scorecard") or {}).get("wickets", 0)
 
+        # ── Ensure conviction is ready BEFORE the lock check ──────────────────
+        # Bug: conviction was computed at the END of _attach_projection (line ~3741),
+        # after the lock block. On the first poll where the toss is already known,
+        # _model_convictions[match_id] was empty when should_lock fired → lock used
+        # raw win_prob fallback instead of calibrated scenario probabilities.
+        # Fix: compute conviction here, guaranteeing it's in _model_convictions
+        # before should_lock evaluates _conv_for_lock.
+        if match_id not in _model_convictions and not m.get("matchEnded"):
+            try:
+                _compute_conviction(m)
+            except Exception:
+                pass
+
         lock = _locked_predictions.get(match_id)
+
+        # ── Auto-toss conviction refresh ──────────────────────────────────────
+        # When the live feed detects the toss (toss_known just became True) and
+        # the cached conviction was flagged toss_pending (winner flips on toss),
+        # wipe the stale conviction so _compute_conviction reruns with:
+        #   • the correct batting_team now set in m
+        #   • the actual playing XI that Cricbuzz announces at toss time
+        # This gives the auto-lock the same data quality as a manual Set-Toss call.
+        # Guard: skip if a post-toss lock already exists (don't undo work already done).
+        _cached_conv_pre = _model_convictions.get(match_id, {})
+        _auto_toss_refresh = (
+            toss_known
+            and _cached_conv_pre.get("toss_pending")
+            and not (lock and lock.get("toss_known"))   # no post-toss lock yet
+        )
+        _auto_refresh_done = False   # BUG C/11: track success so we skip the later fallback call
+        if _auto_toss_refresh:
+            _model_convictions.pop(match_id, None)
+            m.pop("conviction", None)
+            _save_convictions()   # persist the removal so a server restart doesn't re-fire (BUG 3)
+            # Immediately recompute with current m (has updated tossWinner/tossChoice + XI).
+            # Note: _compute_conviction derives teams from m["title"], NOT m["batting_team"],
+            # so no need to stamp batting_team here — it picks up toss data from m directly.
+            try:
+                _compute_conviction(m)
+                _auto_refresh_done = True
+            except Exception:
+                pass
 
         # Only lock AFTER the toss is known so we don't freeze a pre-toss
         # default batting assumption as the "call" (would be wrong if the
@@ -3402,6 +3570,7 @@ def _attach_projection(m: dict) -> dict:
             # SLIGHT still shows skip warning in UI but the team stays consistent.
         )
 
+        _defer_lock = False   # initialised here so it's always defined (BUG 6)
         if should_lock:
             _conv_for_lock = _model_convictions.get(match_id, {})
             _conv_team = _conv_for_lock.get("team", "")
@@ -3480,34 +3649,48 @@ def _attach_projection(m: dict) -> dict:
                     _inv_cap     = max(0.56, round(0.72 - _scenario_diff * 0.35, 3))
                     initial_prob = min(initial_prob, _inv_cap)
 
+                # Guard 4: Weak raw scenario cap — calibration inflates a 51% raw
+                # call by ~7-9pp (e.g. 51% → 0.58, but sometimes up to 0.65+).
+                # When the toss-specific raw signal is genuinely weak, cap the lock
+                # so we don't enter with false confidence (Essex/Warwickshire cases).
+                _bat_raw_p = _conv_for_lock.get("bat_first_win_pct", 50) / 100
+                _chs_raw_p = _conv_for_lock.get("chase_win_pct", 50) / 100
+                _scen_raw_a = _bat_raw_p if _team_a_is_bat else _chs_raw_p
+                _locked_scen_raw = _scen_raw_a if _team_a_scen_prob >= 0.50 else (1.0 - _scen_raw_a)
+                if _locked_scen_raw < 0.55:      # raw edge < 5%: genuine coin-flip
+                    initial_prob = min(initial_prob, 0.60)
+                elif _locked_scen_raw < 0.58:    # raw edge 5-8%: borderline SLIGHT
+                    initial_prob = min(initial_prob, 0.65)
+
                 # SKIP only when genuinely unsure:
                 #   • Wrong scenario AND prob still thin after dampening (< 0.65)
                 #   • Toss inversion (wrong position + meaningful structural diff)
+                #   • Raw scenario signal is a coin-flip (< 3% raw edge)
                 # High-confidence calls (≥ 0.65 after all guards) are kept even if
                 # scenario_diff is large — the model is still saying "this team wins."
                 _skip_signal = (
                     (initial_prob < 0.65 and not _scenario_ok) or
-                    _toss_inversion
+                    _toss_inversion or
+                    _locked_scen_raw < 0.53     # true coin-flip — no edge to bet
                 )
             else:
-                initial_team = batting_team if win_prob >= 0.5 else bowling_team
-                initial_is_bat = initial_team.lower() == batting_team.lower()
-                initial_prob = win_prob if initial_is_bat else (1.0 - win_prob)
-                _scenario_ok  = True   # no conviction data — can't assess scenario
-                _skip_signal  = False
-                _scenario_diff = 0.0
-            lock = {
-                "team":              initial_team,
-                "prob":              round(initial_prob, 3),  # frozen forever
-                "locked_at_over":    sc_over,
-                "locked_at_innings": 1 if not is_2nd else 2,
-                "toss_known":        True,
-                "scenario_ok":       _scenario_ok,      # preferred scenario?
-                "skip_signal":       _skip_signal,       # thin edge — consider skipping
-                "scenario_diff":     round(_scenario_diff, 3),  # how toss-sensitive
-            }
-            _locked_predictions[match_id] = lock
-            _save_locked_predictions()
+                # Conviction still empty after pre-computation attempt — _compute_conviction
+                # must have thrown silently. Defer this lock to the next poll rather than
+                # freezing raw win_prob as the permanent call (can't be corrected later).
+                _defer_lock = True
+            if not _defer_lock:
+                lock = {
+                    "team":              initial_team,
+                    "prob":              round(initial_prob, 3),  # frozen forever
+                    "locked_at_over":    sc_over,
+                    "locked_at_innings": 1 if not is_2nd else 2,
+                    "toss_known":        True,
+                    "scenario_ok":       _scenario_ok,      # preferred scenario?
+                    "skip_signal":       _skip_signal,       # thin edge — consider skipping
+                    "scenario_diff":     round(_scenario_diff, 3),  # how toss-sensitive
+                }
+                _locked_predictions[match_id] = lock
+                _save_locked_predictions()
 
         elif lock_is_pretoss and toss_known and is_2nd and not (lock or {}).get("manual"):
             # Edge case: dashboard missed innings 1 entirely — came online in innings 2
@@ -3533,8 +3716,18 @@ def _attach_projection(m: dict) -> dict:
         # coin-flip dressed as a call (e.g. RR 66% pre-toss but only valid if they bowl first).
         _conv          = _model_convictions.get(match_id, {})
         _conv_suppressed = _conv.get("toss_pending") and not toss_known
-        locked_team    = (lock or {}).get("team") or (None if _conv_suppressed else _conv.get("team")) or batting_team
-        locked_prob    = (lock or {}).get("prob")  or (None if _conv_suppressed else _conv.get("prob"))  or 0.5
+        if _conv_suppressed:
+            # Winner flips on toss — don't leak batting_team as if it were a model call.
+            # locked_team/locked_prob = None → frontend renders "AWAITING TOSS" instead
+            # of "BACK Lancashire 50%" which looks like a real directional signal.
+            locked_team = None
+            locked_prob = None
+        else:
+            # BUG 4: never fall back to raw batting_team — that's not a model call.
+            # If both lock and conviction are absent, leave locked_team=None so
+            # the frontend hides the card rather than showing a false directional call.
+            locked_team = (lock or {}).get("team") or _conv.get("team") or None
+            locked_prob = (lock or {}).get("prob")  or _conv.get("prob")  or None
 
         # ── Outcome logging + self-learning — runs once when match ends ───
         # Fall back to conviction when no lock was set (e.g. dashboard was offline during match)
@@ -3566,15 +3759,24 @@ def _attach_projection(m: dict) -> dict:
                     winner=_winner,
                     result_text=_result_txt,
                     rain_affected=_rain,
+                    # metadata for accuracy slice analysis
+                    strength=(_model_convictions.get(match_id) or {}).get("strength", ""),
+                    league=league,
+                    scenario_ok=_log_lock.get("scenario_ok"),
+                    skip_signal=bool(_log_lock.get("skip_signal")),
+                    locked_at_over=float(_log_lock.get("locked_at_over", sc_over)),
+                    toss_known=bool(_log_lock.get("toss_known", toss_known)),
                 )
             # Always attempt to record match data for self-learning (independent of winner)
             _record_completed_match(match_id, m)
 
         # current_prob = live probability for the locked team (updates each tick)
         # used for monitoring trend and comeback analysis, NOT for changing the call
-        locked_is_bat   = locked_team.lower() == batting_team.lower()
+        # BUG 1: locked_team is None when conviction is suppressed (toss_pending, no lock yet).
+        # Guard .lower() calls and default sensibly so the rest of the block still runs.
+        locked_is_bat   = bool(locked_team) and locked_team.lower() == batting_team.lower()
         current_prob    = win_prob if locked_is_bat else (1.0 - win_prob)
-        prob_delta      = round(current_prob - locked_prob, 3)   # +ve = improving, -ve = behind
+        prob_delta      = round(current_prob - (locked_prob or 0.5), 3)  # +ve = improving
 
         # ── Comeback analysis ──────────────────────────────────────────────
         # When current_prob < locked_prob the locked team is behind.
@@ -3582,7 +3784,7 @@ def _attach_projection(m: dict) -> dict:
         # whether to hold/add — never tell them to switch teams.
         comeback_note = ""
         comeback_detail: dict = {}
-        if not m.get("matchEnded"):
+        if not m.get("matchEnded") and locked_team:
             behind = current_prob < 0.40
 
             if behind:
@@ -3698,9 +3900,14 @@ def _attach_projection(m: dict) -> dict:
             "batting_xi":       batting_xi_players,
             "bowling_xi":       bowling_xi_players,
         }
-        # Structural pre-match conviction — computed once, never changes
-        if not m.get("conviction"):
+        # Structural pre-match conviction — computed once, never changes.
+        # BUG C/11: skip if auto-toss-refresh already called _compute_conviction this cycle
+        # to avoid a redundant Cricbuzz XI HTTP fetch on every toss-refresh failure.
+        if not _auto_refresh_done and not m.get("conviction"):
             m["conviction"] = _compute_conviction(m)
+        elif _auto_refresh_done:
+            # Auto-refresh ran — sync m["conviction"] from the (possibly updated) cache
+            m["conviction"] = _model_convictions.get(match_id) or m.get("conviction")
         m["league_detected"] = league
         m["venue_detected"]  = venue_key
         m["batting_team"]    = batting_team

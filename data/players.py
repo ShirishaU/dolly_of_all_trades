@@ -149,7 +149,7 @@ TIER1_MIDDLE = {
         "glenn_maxwell", "Glenn Maxwell", "Australia", "MIDDLE_ORDER", "T1_POWER",
         t20_sr=162, batting_adj=15, batting_sr_trigger=160, batting_cut_no_sr=160, over_trigger=10,
         bowling_adj=-8, absence_batting_adj=-15, absence_bowling_adj=0, absence_prob_adj=-0.10,
-        teams=["RCB", "HYD_PSL", "Australia"], flags=["MAXWELL_ABSENT_KEY_FLAG"],
+        teams=["HYD_PSL", "Australia"], flags=["MAXWELL_ABSENT_KEY_FLAG"],
         notes="HYD PSL 2026. 70 off 37. Maxwell absent = key absence flag.",
     ),
     "rinku_singh": Player(
@@ -540,8 +540,9 @@ TIER1_BOWLERS = {
         "faf_du_plessis", "Faf du Plessis", "South Africa", "OPENER", "T2",
         t20_sr=142, batting_adj=10, batting_sr_trigger=142, batting_cut_no_sr=152, over_trigger=6,
         bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.08,
-        teams=["RCB", "SA20"], flags=[],
-        notes="RCB captain. Consistent opener. RCB top order weaker without him.",
+        teams=["SA20"], flags=[],
+        notes="NOT in RCB 2026 squad — departed after IPL 2025. SA20 only. "
+              "Do NOT include as absent for RCB 2026 matches.",
     ),
     "virat_kohli": Player(
         "virat_kohli", "Virat Kohli", "India", "TOP_ORDER", "T2",
@@ -589,8 +590,8 @@ TIER1_BOWLERS = {
         "washington_sundar", "Washington Sundar", "India", "ALL_ROUNDER", "T2",
         t20_sr=138, batting_adj=5, batting_sr_trigger=138, batting_cut_no_sr=150, over_trigger=14,
         bowling_adj=-7, absence_batting_adj=-4, absence_bowling_adj=6, absence_prob_adj=-0.04,
-        teams=["SRH", "India"], flags=["DUAL_THREAT"],
-        notes="SRH off-spin all-rounder. Powerplay restrictions specialist.",
+        teams=["GT", "India"], flags=["DUAL_THREAT"],
+        notes="GT off-spin all-rounder IPL 2026. Was SRH 2025. Powerplay restrictions specialist.",
     ),
 }
 
@@ -1026,11 +1027,12 @@ T20_BLAST_PLAYERS = {
         notes="Lancashire reserve WK-batter. Steady lower-middle order contribution.",
     ),
     "matthew_hurst": Player(
-        "matthew_hurst", "Matty Hurst", "England", "WK_BATTER", "KEEPER",
-        t20_sr=128, batting_adj=0, batting_sr_trigger=135, batting_cut_no_sr=150, over_trigger=12,
-        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
-        teams=["Lancashire"], flags=[],
-        notes="Lancashire wicketkeeper. Lower-middle order. Limited T20 impact.",
+        "matthew_hurst", "Matty Hurst", "England", "WK_BATTER", "T2",
+        t20_sr=135, batting_adj=8, batting_sr_trigger=132, batting_cut_no_sr=148, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["Lancashire"], flags=["BLAST_SPECIALIST"],
+        notes="Lancashire WK-batter. Upgraded May 26 2026 after 57 vs Notts (Lancs 208/4). "
+              "Promoted up order — not just tail filler. SR 135+, consistent 40-60 potential.",
     ),
     "anderson_phillip": Player(
         "anderson_phillip", "Anderson Phillip", "West Indies", "BOWLER", "BOWLER",
@@ -3593,6 +3595,170 @@ IPL_2026_PLAYERS = {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Late additions / county fringe players not in main T20 Blast block
+# ─────────────────────────────────────────────────────────────────────────────
+_COUNTY_FRINGE: dict[str, Player] = {
+    "matthew_boyle": Player(
+        "matthew_boyle", "Matthew Boyle", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.01,
+        teams=["Middlesex"], flags=[],
+        notes="Middlesex pace bowler, limited T20 data.",
+    ),
+    "joshua_de_caires": Player(
+        "joshua_de_caires", "Joshua De Caires", "England", "TOP_ORDER", "T2",
+        t20_sr=118, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Middlesex"], flags=[],
+        notes="Young Middlesex batsman, limited T20 data.",
+    ),
+    "josh_de_caires": Player(
+        "joshua_de_caires", "Joshua De Caires", "England", "TOP_ORDER", "T2",
+        t20_sr=118, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Middlesex"], flags=[],
+        notes="Alias for joshua_de_caires.",
+    ),
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# IPL 2026 Playoff additions — players confirmed in RCB/GT Q1 XIs (May 26)
+# Stats sourced from IPL 2025/26 and ESPNcricinfo. Added for Qualifier 1.
+# ─────────────────────────────────────────────────────────────────────────────
+_IPL_2026_PLAYOFF = {
+
+    # ── RCB ──────────────────────────────────────────────────────────────────
+    "venkatesh_iyer": Player(
+        "venkatesh_iyer", "Venkatesh Iyer", "India", "OPENER", "T1_POWER",
+        t20_sr=152, batting_adj=14, batting_sr_trigger=148, batting_cut_no_sr=162, over_trigger=6,
+        bowling_adj=-5, absence_batting_adj=-12, absence_bowling_adj=4, absence_prob_adj=-0.09,
+        teams=["RCB", "KKR", "India"], flags=["PLAYOFF_SPECIALIST"],
+        notes="RCB IPL 2026 playoffs. 50+ in each of last 4 playoff matches — elite pressure performer. "
+              "T1_POWER opener/top-order. Left-arm medium-pace dual threat. SR 152+.",
+    ),
+    "devdutt_padikkal": Player(
+        "devdutt_padikkal", "Devdutt Padikkal", "India", "TOP_ORDER", "T2",
+        t20_sr=136, batting_adj=8, batting_sr_trigger=134, batting_cut_no_sr=150, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["RCB", "India"], flags=[],
+        notes="RCB India top-order. Left-hander, consistent 30-50 scorer. SR 136.",
+    ),
+    "rajat_patidar": Player(
+        "rajat_patidar", "Rajat Patidar", "India", "TOP_ORDER", "T2",
+        t20_sr=142, batting_adj=10, batting_sr_trigger=140, batting_cut_no_sr=155, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-9, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["RCB", "India"], flags=["SHORT_BALL_VULNERABLE"],
+        notes="RCB captain 2026. SR 142, explosive when set. Known short-ball vulnerability — "
+              "GT specifically target him with bouncers through the middle.",
+    ),
+    "jitesh_sharma": Player(
+        "jitesh_sharma", "Jitesh Sharma", "India", "WK_BATTER", "T2",
+        t20_sr=145, batting_adj=8, batting_sr_trigger=142, batting_cut_no_sr=158, over_trigger=13,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["RCB", "PBKS", "India"], flags=[],
+        notes="RCB WK. Death finisher, SR 145. Replaced Salt behind the stumps.",
+    ),
+    "krunal_pandya": Player(
+        "krunal_pandya", "Krunal Pandya", "India", "ALL_ROUNDER", "T2",
+        t20_sr=130, batting_adj=6, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=14,
+        bowling_adj=-7, absence_batting_adj=-5, absence_bowling_adj=5, absence_prob_adj=-0.03,
+        teams=["RCB", "LSG", "MI", "India"], flags=["DUAL_THREAT"],
+        notes="RCB left-arm spin all-rounder. Economy ~7.5 in middle overs. Lower-order hitting SR 130.",
+    ),
+    "rasikh_salam_dar": Player(
+        "rasikh_salam_dar", "Rasikh Salam Dar", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.05,
+        teams=["RCB", "India"], flags=["SWING_BOWLER"],
+        notes="RCB pace. Right-arm express, swing + seam. Economy ~8.5. PP wicket-taker. "
+              "Squad name: 'Rasikh Salam' (no Dar).",
+    ),
+    # Name alias — squad JSON uses 'Rasikh Salam' without 'Dar'
+    "rasikh_salam": Player(
+        "rasikh_salam", "Rasikh Salam", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.05,
+        teams=["RCB", "India"], flags=["SWING_BOWLER"],
+        notes="Alias for rasikh_salam_dar.",
+    ),
+    "suyash_sharma": Player(
+        "suyash_sharma", "Suyash Sharma", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.04,
+        teams=["RCB", "India"], flags=["MYSTERY_SPIN"],
+        notes="RCB India legspinner. Mystery variation + googly. Economy ~8.",
+    ),
+
+    # ── GT ───────────────────────────────────────────────────────────────────
+    "sai_sudharsan": Player(
+        "sai_sudharsan", "Sai Sudharsan", "India", "OPENER", "T2",
+        t20_sr=138, batting_adj=9, batting_sr_trigger=136, batting_cut_no_sr=150, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["GT", "India"], flags=[],
+        notes="GT India opener. Consistent 40-60 scorer, SR 138. Bhuvneshwar Kumar has dismissed him multiple times.",
+    ),
+    "jason_holder": Player(
+        "jason_holder", "Jason Holder", "West Indies", "ALL_ROUNDER", "T2",
+        t20_sr=128, batting_adj=8, batting_sr_trigger=128, batting_cut_no_sr=145, over_trigger=14,
+        bowling_adj=-8, absence_batting_adj=-6, absence_bowling_adj=6, absence_prob_adj=-0.04,
+        teams=["GT", "West Indies"], flags=["DUAL_THREAT"],
+        notes="GT WI tall pace all-rounder. Effective with new ball + bounce. Hard-hitting lower order.",
+    ),
+    "rahul_tewatia": Player(
+        "rahul_tewatia", "Rahul Tewatia", "India", "FINISHER", "T2",
+        t20_sr=140, batting_adj=10, batting_sr_trigger=138, batting_cut_no_sr=155, over_trigger=15,
+        bowling_adj=-4, absence_batting_adj=-7, absence_bowling_adj=3, absence_prob_adj=-0.05,
+        teams=["GT", "India"], flags=["DEATH_SPECIALIST"],
+        notes="GT death finisher. Legbreak + hard-hitting #7. IPL legend for last-over sixes. SR 140+ at death.",
+    ),
+    "nishant_sindhu": Player(
+        "nishant_sindhu", "Nishant Sindhu", "India", "ALL_ROUNDER", "T2",
+        t20_sr=125, batting_adj=5, batting_sr_trigger=125, batting_cut_no_sr=142, over_trigger=14,
+        bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["GT", "India"], flags=[],
+        notes="GT left-arm spin all-rounder. Middle-overs wicket-taker, lower-order bat.",
+    ),
+    "arshad_khan": Player(
+        "arshad_khan", "Arshad Khan", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.04,
+        teams=["GT", "India"], flags=[],
+        notes="GT left-arm pace. Economy ~8. Powerplay + death option.",
+    ),
+    "prasidh_krishna": Player(
+        "prasidh_krishna", "Prasidh Krishna", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.06,
+        teams=["GT", "RR", "India"], flags=["POWERPLAY_SPECIALIST"],
+        notes="GT right-arm pace. Good bounce, PP wicket-taker. Economy ~8.5.",
+    ),
+    "mohammed_siraj": Player(
+        "mohammed_siraj", "Mohammed Siraj", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-12, absence_batting_adj=0, absence_bowling_adj=10, absence_prob_adj=0.08,
+        teams=["GT", "India"], flags=["SWING_BOWLER", "POWERPLAY_SPECIALIST"],
+        notes="GT India pace. Right-arm swing. PP destroyer alongside Rabada. Economy ~8. "
+              "Was at RCB until IPL 2025 auction — now GT.",
+    ),
+    "kulwant_khejroliya": Player(
+        "kulwant_khejroliya", "Kulwant Khejroliya", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.03,
+        teams=["GT", "India"], flags=[],
+        notes="GT left-arm pace. Domestic Indian bowler. Replaces Arshad Khan in Q1 XI. "
+              "Economy ~9. Used as 4th seamer in GT's pace rotation.",
+    ),
+    "jacob_duffy": Player(
+        "jacob_duffy", "Jacob Duffy", "New Zealand", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.04,
+        teams=["RCB", "New Zealand"], flags=[],
+        notes="RCB NZ left-arm pace. Replaces Suyash Sharma in Q1 XI. "
+              "Economical new-ball option. Economy ~8. Swing with the new ball.",
+    ),
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Master player lookup
 # ─────────────────────────────────────────────────────────────────────────────
 PLAYER_DATABASE: dict[str, Player] = {
@@ -3602,6 +3768,8 @@ PLAYER_DATABASE: dict[str, Player] = {
     **TIER1_BOWLERS,
     **T20_BLAST_PLAYERS,
     **IPL_2026_PLAYERS,
+    **_COUNTY_FRINGE,
+    **_IPL_2026_PLAYOFF,
 }
 
 

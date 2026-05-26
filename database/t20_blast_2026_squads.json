@@ -230,7 +230,11 @@
         "Ben Slater",
         "Olly Stone",
         "Josh Tongue",
-        "Kyle Verreynne"
+        "Kyle Verreynne",
+        "Benny Howell",
+        "George Munsey",
+        "George Linde",
+        "Mohammad Ali"
       ],
       "overseas_stars": [
         {
@@ -276,7 +280,6 @@
         "Noah Kelly",
         "Will Luxton",
         "Adam Lyth",
-        "Dawid Malan",
         "Matt Milnes",
         "Dan Moriarty",
         "Will O'Rourke",
@@ -290,7 +293,8 @@
         "Yash Vagadia",
         "Alex Wade",
         "James Wharton",
-        "Jack White"
+        "Jack White",
+        "Moeen Ali"
       ],
       "overseas_stars": [
         {
@@ -465,14 +469,12 @@
     "Warwickshire Bears": {
       "group": "Central",
       "squad": [
-        "Moeen Ali",
         "Taz Ali",
         "Ethan Bamber",
         "Ed Barnard",
         "Jacob Bethell",
         "Ben Blakemore",
         "Michael Booth",
-        "Danny Briggs",
         "Alex Davies",
         "Vishwa Fernando",
         "George Garton",
@@ -608,7 +610,6 @@
         "James Fuller",
         "Nick Gubbins",
         "Brett Hampton",
-        "Benny Howell",
         "Eddie Jack",
         "Dom Kelly",
         "Chris Lynn",
@@ -1007,22 +1008,9 @@
         "country": "Australia",
         "role": "All-rounder",
         "group": "North"
-      },
-      {
-        "name": "Ben Duckett",
-        "country": "England",
-        "role": "Batter",
-        "group": "North"
       }
     ],
-    "sussex sharks": [
-      {
-        "name": "Jofra Archer",
-        "country": "England",
-        "role": "Pacer",
-        "group": "South"
-      }
-    ],
+    "sussex sharks": [],
     "durham": [
       {
         "name": "Bas de Leede",
@@ -1049,12 +1037,6 @@
         "country": "Australia",
         "role": "WK-Batter",
         "group": "North"
-      },
-      {
-        "name": "Rehan Ahmed",
-        "country": "England",
-        "role": "Spinner",
-        "group": "North"
       }
     ],
     "lancashire lightning": [
@@ -1063,28 +1045,9 @@
         "country": "Australia",
         "role": "Batter",
         "group": "North"
-      },
-      {
-        "name": "Liam Livingstone",
-        "country": "England",
-        "role": "All-rounder",
-        "group": "North"
-      },
-      {
-        "name": "Jos Buttler",
-        "country": "England",
-        "role": "WK-Batter",
-        "group": "North"
       }
     ],
-    "warwickshire bears": [
-      {
-        "name": "Jacob Bethell",
-        "country": "England",
-        "role": "All-rounder",
-        "group": "Central"
-      }
-    ]
+    "warwickshire bears": []
   },
   "_note": "Squads from T20_Blast_2026_Complete_Guide.xlsx. Overseas stars list covers 30 key international players."
 }

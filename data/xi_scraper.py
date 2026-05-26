@@ -221,7 +221,39 @@ def get_playing_xi(
       raw_bat_names – raw scraped names (for debug / logging)
       raw_bowl_names
       source       – which page was used
+
+    Priority order:
+      1. Manual override (set via /api/set-xi) — always wins
+      2. Cache
+      3. Cricbuzz squad page HTML
+      4. Cricbuzz live scorecard HTML
+      5. Local squad JSON database (full squad, not XI)
     """
+    # ── 1. Manual override — always takes priority ────────────────────────
+    try:
+        from data.xi_store import get_xi as _get_manual
+        manual = _get_manual(match_id)
+        if manual:
+            bat_lower = batting_team.lower()
+            a_name = manual.get("team_a_name", "")
+            if any(w in a_name.lower() for w in bat_lower.split() if len(w) >= 3):
+                raw_bat, raw_bowl = manual["team_a_xi"], manual["team_b_xi"]
+            else:
+                raw_bat, raw_bowl = manual["team_b_xi"], manual["team_a_xi"]
+            bat_players  = [p for name in raw_bat  if (p := _match_player(name))]
+            bowl_players = [p for name in raw_bowl if (p := _match_player(name))]
+            return {
+                "batting_xi":     bat_players,
+                "bowling_xi":     bowl_players,
+                "batting_bss":    _bss_from_players(bat_players),
+                "raw_bat_names":  raw_bat,
+                "raw_bowl_names": raw_bowl,
+                "source":         "manual_override",
+                "ts":             manual.get("ts", time.time()),
+            }
+    except Exception:
+        pass
+
     cache_key = match_id
     ttl = _TTL_LIVE if is_live else _TTL_PREMATCH
     cached = _xi_cache.get(cache_key)

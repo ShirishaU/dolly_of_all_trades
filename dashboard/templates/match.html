@@ -672,7 +672,11 @@ async function submitXIMatch() {
     if (aU.length || bU.length) {
       html += `<br><span style="color:var(--yellow)">Unmatched: ${[...aU,...bU].join(', ')}</span>`;
     }
-    html += `<br><span style="color:var(--muted)">Model refreshing…</span>`;
+    if (data.lock_cleared) {
+      html += `<br><span style="color:var(--blue)">Lock cleared — recalibrating with new XI…</span>`;
+    } else {
+      html += `<br><span style="color:var(--muted)">Model refreshing…</span>`;
+    }
     if (resEl) resEl.innerHTML = html;
     document.getElementById('xi-src-tag').innerHTML = '<span style="color:var(--green);font-weight:700">✓ XI set manually</span>';
     setTimeout(loadMatch, 1500);
@@ -736,6 +740,12 @@ const _IPL_GENERIC = new Set([
 function _teamWords(name) {
   return (name || '').toLowerCase().split(' ')
     .filter(w => w.length >= 4 && !_IPL_GENERIC.has(w));
+}
+// BUG H-1: HTML escape helper — use wherever server-sourced strings go into innerHTML
+function _esc(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 // ── Top nav ───────────────────────────────────────────────────────────────
@@ -1120,7 +1130,7 @@ function _renderWinReasons(proj, m) {
 
   el.style.display = 'flex';
   el.innerHTML = reasons.map(r =>
-    `<div class="wp-reason"><span class="wp-reason-icon">${r.icon}</span><span class="wp-reason-text">${r.text}</span><span class="wp-reason-val ${r.valCls}">${r.valTxt}</span></div>`
+    `<div class="wp-reason"><span class="wp-reason-icon">${_esc(r.icon)}</span><span class="wp-reason-text">${_esc(r.text)}</span><span class="wp-reason-val ${_esc(r.valCls)}">${_esc(r.valTxt)}</span></div>`
   ).join('');
 }
 
@@ -1201,12 +1211,13 @@ function renderScorecard(m) {
 }
 
 function playerRow(name, stats, extra, isBold) {
+  // BUG H-1: escape player names and stats before interpolating into innerHTML
   return `<div class="player-row">
     <div>
-      <div class="player-name" style="${isBold?'color:var(--text)':'color:var(--muted)'}">${name}</div>
-      ${extra ? '<div class="player-sr">' + extra + '</div>' : ''}
+      <div class="player-name" style="${isBold?'color:var(--text)':'color:var(--muted)'}">${_esc(name)}</div>
+      ${extra ? '<div class="player-sr">' + _esc(extra) + '</div>' : ''}
     </div>
-    <div class="player-stats">${stats}</div>
+    <div class="player-stats">${_esc(stats)}</div>
   </div>`;
 }
 
@@ -1983,6 +1994,12 @@ function renderConviction(m) {
   const cv    = m.conviction;
   if (!cv || !cv.team) { card.style.display = 'none'; return; }
 
+  // BUG 9: when conviction is toss-pending and toss not yet known, the conviction
+  // card would render alongside the AWAITING TOSS summary card — leaking the pre-toss
+  // team. Hide it until the toss lands (or a Set-Toss override clears toss_pending).
+  const _tossKnownCV = (m.projection || {}).toss_known || !!(m.tossWinner);
+  if (cv.toss_pending && !_tossKnownCV) { card.style.display = 'none'; return; }
+
   card.style.display = '';
 
   const strengthColor = cv.strength === 'STRONG'  ? '#3fb950' :
@@ -2434,7 +2451,9 @@ function renderSummary(m) {
   const displayProb = lockedTeam ? lockedProb : (strength === 'SLIGHT' ? callProb : calProb);
   const callOdds = displayProb ? (100 / displayProb).toFixed(2) : null;
   const livePct  = currentProb ? Math.round(currentProb * 100) : callProb;
-  const trend    = lockedTeam && currentProb && Math.abs(livePct - lockedProb) >= 4
+  // BUG 16: backend comeback_note fires at prob_delta > 0.08 (8pp). Align frontend
+  // trend arrow threshold to match so noisy minor fluctuations don't show arrows.
+  const trend    = lockedTeam && currentProb && Math.abs(livePct - lockedProb) >= 8
     ? (livePct > lockedProb ? ` ▲ ${livePct}%` : ` ▼ ${livePct}%`) : '';
 
   // ── Render ───────────────────────────────────────────────────────────────
@@ -2494,7 +2513,56 @@ function renderSummary(m) {
     return;
   }
 
+  // ── TOSS-PENDING: winner flips on toss — show AWAITING TOSS, suppress directional call ──
+  const isTossPending = !!conv.toss_pending && !tossKnown;
+  if (isTossPending) {
+    card.style.background  = 'rgba(251,191,36,.05)';
+    card.style.borderColor = 'rgba(251,191,36,.25)';
+    card.style.display     = 'block';
+
+    const pt  = proj.pre_toss || {};
+    const ptA = pt.team_a || (m.team1?.teamName) || '';
+    const ptB = pt.team_b || (m.team2?.teamName) || '';
+    const ifABats = pt.if_a_bats_win != null ? Math.round(pt.if_a_bats_win * 100) : null;
+    const ifBBats = pt.if_b_bats_win != null ? Math.round(pt.if_b_bats_win * 100) : null;
+    // From B's perspective when B bats: B win% = 1 - if_b_bats_win
+    const bWinsIfBBats = ifBBats != null ? (100 - ifBBats) : null;
+    const pA = pt.proj_if_a_bats ? Math.round(pt.proj_if_a_bats) : null;
+    const pB = pt.proj_if_b_bats ? Math.round(pt.proj_if_b_bats) : null;
+
+    const scenHtml = (ptA && ptB && ifABats != null && bWinsIfBBats != null)
+      ? `<div style="display:flex;gap:10px;margin-top:10px">
+           <div style="flex:1;padding:8px 10px;background:rgba(255,255,255,.04);border-radius:8px;border:1px solid rgba(251,191,36,.2);text-align:center">
+             <div style="font-size:10px;color:var(--muted);margin-bottom:4px">If ${ptA} bats</div>
+             <div style="font-size:15px;font-weight:800;color:#fbbf24">${ptA} ${ifABats}%</div>
+             ${pA ? `<div style="font-size:10px;color:var(--muted);margin-top:2px">proj ${pA} runs</div>` : ''}
+           </div>
+           <div style="flex:1;padding:8px 10px;background:rgba(255,255,255,.04);border-radius:8px;border:1px solid rgba(251,191,36,.2);text-align:center">
+             <div style="font-size:10px;color:var(--muted);margin-bottom:4px">If ${ptB} bats</div>
+             <div style="font-size:15px;font-weight:800;color:#fbbf24">${ptB} ${bWinsIfBBats}%</div>
+             ${pB ? `<div style="font-size:10px;color:var(--muted);margin-top:2px">proj ${pB} runs</div>` : ''}
+           </div>
+         </div>`
+      : '';
+
+    el.innerHTML = `
+      <div style="font-size:22px;font-weight:900;color:#fbbf24">⏳ AWAITING TOSS</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">
+        Toss-sensitive — winner flips depending on who bats. No pre-toss call.
+      </div>
+      ${scenHtml}
+      <div style="font-size:10px;color:var(--muted);margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
+        Once toss is known → 🪙 Set Toss to lock the model's call.
+      </div>`;
+    return;
+  }
+
   if (!callTeam) { card.style.display = 'none'; return; }
+
+  // BUG 10: toss just landed (tossKnown=true) but lock not yet written (1-2 poll window).
+  // conv.toss_pending is still true AND lockedTeam is empty → callTeam would be the stale
+  // pre-toss favTeam.  Hide for this brief window rather than flash a wrong call.
+  if (conv.toss_pending && tossKnown && !lockedTeam) { card.style.display = 'none'; return; }
 
   // Build the big call block
   const isLocked = !!lockedTeam;

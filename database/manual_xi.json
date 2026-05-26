@@ -60,5 +60,36 @@
       "Hasan Ali"
     ],
     "ts": 1779635393.346078
+  },
+  "145971": {
+    "team_a_name": "Sussex",
+    "team_a_xi": [
+      "Daniel Hughes",
+      "Tom Clark",
+      "James Coles",
+      "John Simpson",
+      "Tom Alsop",
+      "Jack Leaning",
+      "Danny Lamb",
+      "Fynn Hudson-Prentice",
+      "Danny Briggs",
+      "Henry Crocombe",
+      "Tymal Mills"
+    ],
+    "team_b_name": "Kent",
+    "team_b_xi": [
+      "Daniel Bell-Drummond",
+      "Tawanda Muyeye",
+      "Zak Crawley",
+      "Sam Billings",
+      "Joe Denly",
+      "Dian Forrester",
+      "Bertie Foreman",
+      "Jake Lintott",
+      "Thomas Stewart Rogers",
+      "Matt Milnes",
+      "Fred Klaassen"
+    ],
+    "ts": 1779719243.4013
   }
 }

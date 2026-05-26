@@ -1,13 +1,14 @@
 [
   {
     "match_id": "152020",
-    "title": "Lucknow Super Giants vs Mumbai Indians",
+    "title": "Mumbai Indians vs Lucknow Super Giants",
     "locked_team": "Mumbai Indians",
     "locked_prob": 0.701,
     "winner": "Mumbai Indians",
     "correct": true,
-    "result": "Mumbai Indians won by 6 wkts",
-    "logged_at": "2026-05-04T19:30:00"
+    "rain_affected": false,
+    "result": "Mumbai Indians won by 1 runs (chased)",
+    "logged_at": "2026-05-08T18:19:17.084922"
   },
   {
     "match_id": "149392",
@@ -16,8 +17,9 @@
     "locked_prob": 0.683,
     "winner": "Peshawar Zalmi",
     "correct": true,
-    "result": "Peshawar Zalmi won by 5 wkts",
-    "logged_at": "2026-05-05T08:00:00"
+    "rain_affected": false,
+    "result": "Peshawar Zalmi won by 1 runs (chased)",
+    "logged_at": "2026-05-08T18:19:17.107769"
   },
   {
     "match_id": "151998",
@@ -14000,17 +14002,6 @@
     "logged_at": "2026-05-08T18:19:17.070058"
   },
   {
-    "match_id": "152020",
-    "title": "Mumbai Indians vs Lucknow Super Giants",
-    "locked_team": "Mumbai Indians",
-    "locked_prob": 0.701,
-    "winner": "Mumbai Indians",
-    "correct": true,
-    "rain_affected": false,
-    "result": "Mumbai Indians won by 1 runs (chased)",
-    "logged_at": "2026-05-08T18:19:17.084922"
-  },
-  {
     "match_id": "152009",
     "title": "Gujarat Titans vs Punjab Kings",
     "locked_team": "Gujarat Titans",
@@ -14020,17 +14011,6 @@
     "rain_affected": false,
     "result": "Gujarat Titans won by 4 runs (chased)",
     "logged_at": "2026-05-08T18:19:17.097405"
-  },
-  {
-    "match_id": "149392",
-    "title": "Peshawar Zalmi vs Hyderabad Kingsmen",
-    "locked_team": "Peshawar Zalmi",
-    "locked_prob": 0.683,
-    "winner": "Peshawar Zalmi",
-    "correct": true,
-    "rain_affected": false,
-    "result": "Peshawar Zalmi won by 1 runs (chased)",
-    "logged_at": "2026-05-08T18:19:17.107769"
   },
   {
     "match_id": "152031",
@@ -14053,17 +14033,6 @@
     "rain_affected": false,
     "result": "Sunrisers Hyderabad won by 33 runs",
     "logged_at": "2026-05-08T18:19:17.125379"
-  },
-  {
-    "match_id": "152053",
-    "title": "Lucknow Super Giants vs Royal Challengers Bengaluru",
-    "locked_team": "Royal Challengers Bengaluru",
-    "locked_prob": 0.841,
-    "winner": "Lucknow Super Giants",
-    "correct": false,
-    "rain_affected": false,
-    "result": "Lucknow Super Giants won by 6 runs",
-    "logged_at": "2026-05-08T18:19:17.133170"
   },
   {
     "match_id": "152064",
@@ -14305,5 +14274,184 @@
     "rain_affected": false,
     "result": "Royal Challengers Bengaluru won by 23 runs",
     "logged_at": "2026-05-22T09:25:35.260330"
+  },
+  {
+    "match_id": "145816",
+    "title": "Surrey vs Lancashire",
+    "locked_team": "Surrey",
+    "locked_prob": 0.811,
+    "winner": "Surrey",
+    "correct": true,
+    "result": "Surrey won by 59 runs",
+    "logged_at": "2026-05-22T23:59:00"
+  },
+  {
+    "match_id": "145827",
+    "title": "Essex vs Sussex",
+    "locked_team": "Essex",
+    "locked_prob": 0.638,
+    "winner": "Sussex",
+    "correct": false,
+    "result": "Sussex won by 6 wkts",
+    "logged_at": "2026-05-22T23:59:00"
+  },
+  {
+    "match_id": "145838",
+    "title": "Warwickshire Bears vs Gloucestershire",
+    "locked_team": "Warwickshire Bears",
+    "locked_prob": 0.737,
+    "winner": "Gloucestershire",
+    "correct": false,
+    "result": "Gloucestershire won by 47 runs",
+    "logged_at": "2026-05-22T23:59:00"
+  },
+  {
+    "match_id": "145762",
+    "title": "Northants Steelbacks vs Glamorgan",
+    "locked_team": "Northamptonshire Steelbacks",
+    "locked_prob": 0.94,
+    "winner": "Northamptonshire",
+    "correct": true,
+    "result": "Northamptonshire won by 3 runs",
+    "logged_at": "2026-05-22T23:59:00"
+  },
+  {
+    "match_id": "145795",
+    "title": "Notts Outlaws vs Yorkshire",
+    "locked_team": "Notts Outlaws",
+    "locked_prob": 0.71,
+    "winner": "Yorkshire",
+    "correct": false,
+    "result": "Yorkshire won by 7 wkts",
+    "logged_at": "2026-05-22T23:59:00"
+  },
+  {
+    "match_id": "145729",
+    "title": "Durham vs Derbyshire",
+    "locked_team": "Durham",
+    "locked_prob": 0.725,
+    "winner": "Durham",
+    "correct": true,
+    "result": "Durham won by 6 runs",
+    "logged_at": "2026-05-22T23:59:00"
+  },
+  {
+    "match_id": "145718",
+    "title": "Kent Spitfires vs Middlesex",
+    "locked_team": "Kent Spitfires",
+    "locked_prob": 0.73,
+    "winner": "Kent",
+    "correct": true,
+    "result": "Kent won by 27 runs",
+    "logged_at": "2026-05-22T23:59:00"
+  },
+  {
+    "match_id": "145806",
+    "title": "Somerset vs Hampshire Hawks",
+    "locked_team": "Somerset",
+    "locked_prob": 0.924,
+    "winner": "Somerset",
+    "correct": true,
+    "result": "Somerset won by 7 wkts",
+    "logged_at": "2026-05-22T23:59:00"
+  },
+  {
+    "match_id": "145740",
+    "title": "Worcestershire Rapids vs Leicestershire",
+    "locked_team": "Worcestershire Rapids",
+    "locked_prob": 0.656,
+    "winner": "Worcestershire",
+    "correct": true,
+    "result": "Worcestershire won by 18 runs",
+    "logged_at": "2026-05-22T23:59:00"
+  },
+  {
+    "match_id": "152240",
+    "title": "Royal Challengers Bengaluru vs Sunrisers Hyderabad",
+    "locked_team": "Royal Challengers Bengaluru",
+    "locked_prob": 0.939,
+    "winner": "Sunrisers Hyderabad",
+    "correct": false,
+    "result": "Sunrisers Hyderabad won by 55 runs",
+    "logged_at": "2026-05-22T23:59:00"
+  },
+  {
+    "match_id": "145916",
+    "title": "Middlesex vs Surrey",
+    "locked_team": "Surrey",
+    "locked_prob": 0.759,
+    "winner": "Surrey",
+    "correct": true,
+    "rain_affected": false,
+    "result": "Surrey won by 6 wkts",
+    "logged_at": "2026-05-24T20:00:00"
+  },
+  {
+    "match_id": "145927",
+    "title": "Worcestershire Rapids vs Northamptonshire Steelbacks",
+    "locked_team": "Northamptonshire Steelbacks",
+    "locked_prob": 0.58,
+    "winner": "Northamptonshire",
+    "correct": true,
+    "rain_affected": false,
+    "result": "Northamptonshire won by 100 runs",
+    "logged_at": "2026-05-24T20:00:00"
+  },
+  {
+    "match_id": "145938",
+    "title": "Durham vs Leicestershire Foxes",
+    "locked_team": "Leicestershire Foxes",
+    "locked_prob": 0.443,
+    "winner": "Durham",
+    "correct": false,
+    "rain_affected": false,
+    "result": "Durham won by 6 wkts",
+    "logged_at": "2026-05-24T20:00:00"
+  },
+  {
+    "match_id": "145948",
+    "title": "Warwickshire Bears vs Somerset",
+    "locked_team": "Warwickshire Bears",
+    "locked_prob": 0.627,
+    "winner": "Somerset",
+    "correct": false,
+    "rain_affected": false,
+    "result": "Somerset won by 7 wkts",
+    "logged_at": "2026-05-24T20:00:00"
+  },
+  {
+    "match_id": "145951",
+    "title": "Yorkshire vs Derbyshire Falcons",
+    "locked_team": "Yorkshire",
+    "locked_prob": 0.54,
+    "winner": "Yorkshire",
+    "correct": true,
+    "rain_affected": false,
+    "result": "Yorkshire won by 2 wkts",
+    "logged_at": "2026-05-24T20:00:00"
+  },
+  {
+    "match_id": "1512791",
+    "title": "Kent vs Sussex",
+    "locked_team": "Kent",
+    "locked_prob": 0.55,
+    "winner": "Kent",
+    "correct": true,
+    "rain_affected": false,
+    "result": "Kent won by 7 wkts (Crawley 75*, chased 198 in 18.2 ov)",
+    "notes": "Model said BACK SUSSEX 58% post-XI. Manual override to KENT — stale H2H/Archer bat-first edge removed. Override correct.",
+    "logged_at": "2026-05-25T19:00:00"
+  },
+  {
+    "match_id": "1512790",
+    "title": "Lancashire vs Nottinghamshire",
+    "locked_team": "Lancashire",
+    "locked_prob": 0.586,
+    "winner": "Lancashire",
+    "correct": true,
+    "rain_affected": false,
+    "result": "Lancashire won by 39 runs (208/4 vs 169/9 — Jennings 51, Hurst 57, McDermott 63*)",
+    "notes": "Duckett absence (+11%) and Notts poor chase record were decisive. Model projection 164 — actual 208. Mahmood 50th T20 wicket.",
+    "logged_at": "2026-05-25T20:30:00"
   }
 ]

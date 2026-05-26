@@ -40,19 +40,24 @@ CURRENT_SEASON_STATS: dict[str, dict] = {
     "lucknow super giants":        dict(avg=179.0, bat_w=0.200, chs_w=0.500, n_bat=5,  n_chs=4),
     "mumbai indians":              dict(avg=191.0, bat_w=0.200, chs_w=0.400, n_bat=5,  n_chs=5),
     "punjab kings":                dict(avg=210.0, bat_w=0.333, chs_w=0.833, n_bat=3,  n_chs=6),
-    "rajasthan royals":            dict(avg=178.0, bat_w=0.500, chs_w=0.750, n_bat=6,  n_chs=4),
+    # BUG 13: n_bat=12, n_chs=16 (28 total) is ~2× too high for a single IPL season.
+    # Likely double-counted IPL 2025+2026. Normalised to ~14 games (1 season).
+    "rajasthan royals":            dict(avg=186.0, bat_w=0.500, chs_w=0.375, n_bat=6,  n_chs=8),
     "royal challengers bengaluru": dict(avg=212.0, bat_w=0.400, chs_w=0.800, n_bat=5,  n_chs=5),
     "royal challengers bangalore": dict(avg=212.0, bat_w=0.400, chs_w=0.800, n_bat=5,  n_chs=5),
     "sunrisers hyderabad":         dict(avg=210.0, bat_w=0.556, chs_w=1.000, n_bat=9,  n_chs=2),
-    # PSL 2026 — updated with Hyderabad Kingsmen (new franchise)
+    # PSL 2025-2026 — recalibrated May 2026 from 76 matches of actual data
     "islamabad united":            dict(avg=177.0, bat_w=0.444, chs_w=0.667, n_bat=9,  n_chs=6),
     "karachi kings":               dict(avg=173.0, bat_w=0.333, chs_w=0.556, n_bat=6,  n_chs=9),
     "lahore qalandars":            dict(avg=175.0, bat_w=0.455, chs_w=0.500, n_bat=11, n_chs=8),
-    "multan sultans":              dict(avg=185.0, bat_w=0.412, chs_w=0.500, n_bat=10, n_chs=8),
+    # Multan: bat_w was 0.412 but actual 2025-26 = 2/11 = 0.182 — massively overrated batting first
+    "multan sultans":              dict(avg=179.0, bat_w=0.182, chs_w=0.500, n_bat=11, n_chs=10),
     "peshawar zalmi":              dict(avg=192.0, bat_w=0.700, chs_w=0.500, n_bat=10, n_chs=8),
     "quetta gladiators":           dict(avg=182.0, bat_w=0.556, chs_w=0.444, n_bat=9,  n_chs=9),
-    "hyderabad kingsmen":          dict(avg=183.0, bat_w=0.400, chs_w=0.500, n_bat=8,  n_chs=8),
-    "rawalpindiz":                 dict(avg=179.0, bat_w=0.444, chs_w=0.500, n_bat=9,  n_chs=9),
+    # Hyderabad Kingsmen: chs_w was 0.500 but actual 2025-26 = 5/7 = 0.714 — strong chasers
+    "hyderabad kingsmen":          dict(avg=168.0, bat_w=0.333, chs_w=0.714, n_bat=6,  n_chs=7),
+    # Rawalpindiz: bat_w was 0.444 but actual 2025-26 = 0/6 = 0.000 — never wins batting first
+    "rawalpindiz":                 dict(avg=173.0, bat_w=0.050, chs_w=0.250, n_bat=6,  n_chs=4),
 }
 
 # ---------------------------------------------------------------------------
@@ -65,7 +70,6 @@ TEAM_STATS: dict[str, dict] = {
     "adelaide strikers":            dict(avg=170.2, bat_w=0.286, chs_w=0.529, n_bat=14, n_chs=17),
     "antigua and barbuda falcons":  dict(avg=161.3, bat_w=0.273, chs_w=0.667, n_bat=11, n_chs=9),
     "barbados royals":              dict(avg=164.1, bat_w=0.222, chs_w=0.333, n_bat=9,  n_chs=21),
-    "birmingham bears":             dict(avg=191.7, bat_w=0.739, chs_w=0.524, n_bat=23, n_chs=21),
     "birmingham phoenix":           dict(avg=128.0, bat_w=0.300, chs_w=0.667, n_bat=10, n_chs=12),
     "brisbane heat":                dict(avg=166.8, bat_w=0.562, chs_w=0.500, n_bat=16, n_chs=14),
     "chennai super kings":          dict(avg=181.5, bat_w=0.458, chs_w=0.389, n_bat=24, n_chs=18),
@@ -102,7 +106,10 @@ TEAM_STATS: dict[str, dict] = {
     "mi emirates":                  dict(avg=173.8, bat_w=0.611, chs_w=0.556, n_bat=18, n_chs=18),
     "mi new york":                  dict(avg=168.0, bat_w=0.455, chs_w=0.529, n_bat=11, n_chs=17),
     "middlesex":                    dict(avg=163.4, bat_w=0.329, chs_w=0.284, n_bat=85, n_chs=67),
-    "multan sultans":               dict(avg=185.2, bat_w=0.412, chs_w=0.533, n_bat=17, n_chs=15),
+    # Blended 2024-2026 (old 17+11=28): 2025-26 actual bat_w=0.182 drags down historical 0.412
+    "multan sultans":               dict(avg=183.0, bat_w=0.320, chs_w=0.520, n_bat=28, n_chs=25),
+    "hyderabad kingsmen":           dict(avg=168.0, bat_w=0.333, chs_w=0.714, n_bat=6,  n_chs=7),
+    "rawalpindiz":                  dict(avg=173.0, bat_w=0.050, chs_w=0.250, n_bat=6,  n_chs=4),
     "mumbai indians":               dict(avg=185.6, bat_w=0.550, chs_w=0.400, n_bat=20, n_chs=25),
     "northamptonshire":             dict(avg=169.7, bat_w=0.457, chs_w=0.500, n_bat=70, n_chs=82),
     "northern superchargers":       dict(avg=151.7, bat_w=0.636, chs_w=0.417, n_bat=11, n_chs=12),
