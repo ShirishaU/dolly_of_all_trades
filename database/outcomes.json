@@ -14453,5 +14453,29 @@
     "result": "Lancashire won by 39 runs (208/4 vs 169/9 — Jennings 51, Hurst 57, McDermott 63*)",
     "notes": "Duckett absence (+11%) and Notts poor chase record were decisive. Model projection 164 — actual 208. Mahmood 50th T20 wicket.",
     "logged_at": "2026-05-25T20:30:00"
+  },
+  {
+    "match_id": "1535462",
+    "title": "RCB vs GT — IPL 2026 Qualifier 1",
+    "locked_team": "GT",
+    "locked_prob": 0.70,
+    "winner": "RCB",
+    "correct": false,
+    "rain_affected": false,
+    "result": "RCB won by 81 runs (254/5 vs GT 92/8 in 12 ov — Patidar 93* off 33, Kohli 43, Krunal 43)",
+    "notes": "Model backed GT 70%. WRONG. RCB posted 254 — 66 runs above Dharamsala avg (188). GT collapsed 92/8 chasing 255. CAUTION bimodal signal correct — direction wrong. Key miss: Patidar PLAYOFF_SPECIALIST triggered massively (93* off 33). Venue note 'bowl first at night' misleading — Dharamsala dew_factor=LOW, no dew advantage. GT bowl-first was strategic error by Gill. DB fix needed: himachal venue notes contradict dew_factor=LOW for night games.",
+    "logged_at": "2026-05-26T22:00:00"
+  },
+  {
+    "match_id": "1512792",
+    "title": "Hampshire vs Essex — T20 Blast 2026 South Group",
+    "locked_team": "Hampshire",
+    "locked_prob": 0.63,
+    "winner": "Hampshire",
+    "correct": true,
+    "rain_affected": false,
+    "result": "Hampshire won by 30 runs (200/4 vs Essex 170/7 — Stubbs 69*, Cartwright 46*, Currie 4/18)",
+    "notes": "Called BACK HAMPSHIRE 63% (2pp below 65% threshold). CORRECT. Signals held: Essex worst chasers in circuit (33% 2025), Rose Bowl bat-first bias, Women's match same ground confirmed bat-first conditions. Stubbs 69* fired as T1_POWER death signal predicted. Currie 4/18 decisive (77 career T20 wkts at 19.15). Hampshire 5 home T20 wins in a row over Essex. DB fixes needed: Stubbs teams add Hampshire; Zaman Akhter teams add Essex.",
+    "logged_at": "2026-05-26T23:30:00"
   }
 ]

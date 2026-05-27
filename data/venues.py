@@ -155,7 +155,9 @@ IPL_VENUES = {
               "Spinners grip as match progresses. Leg-spin effective in 2nd innings. "
               "Boundaries sq 68-70m, str 74-76m. Hosting Q1 playoff (May 26). "
               "DAY GAME VENUE (3:30 PM IST): no dew, traditional conditions. "
-              "Day games favour bat-first. TOSS: bat first in day games, bowl first in night games.",
+              "Day games favour bat-first. TOSS: bat first — dew_factor=LOW means NO dew advantage for chasers "
+              "even in night games. DO NOT bowl first at night here. RCB 254/5 in Q1 May 26 night game proved this — "
+              "GT bowled first, conceded 254, collapsed 92/8. Bat first regardless of time of day.",
     ),
     "barsapara": Venue(
         "barsapara", "Barsapara Cricket Stadium", "Guwahati", "India", "IPL",

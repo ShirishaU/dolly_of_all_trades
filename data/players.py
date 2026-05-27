@@ -184,8 +184,8 @@ TIER1_MIDDLE = {
         "tristan_stubbs", "Tristan Stubbs", "South Africa", "MIDDLE_ORDER", "T1_POWER",
         t20_sr=137, batting_adj=10, batting_sr_trigger=135, batting_cut_no_sr=145, over_trigger=12,
         bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.08,
-        teams=["DC", "SA20"], flags=[],
-        notes="SA20 star. 900+ runs in 2025 T20s. Rising rapidly.",
+        teams=["DC", "SA20", "Hampshire"], flags=["BLAST_SPECIALIST"],
+        notes="SA20 star. 900+ runs in 2025 T20s. Hampshire T20 Blast 2026 — 69* off debut vs Essex (May 26). Rising rapidly.",
     ),
     "shimron_hetmyer": Player(
         "shimron_hetmyer", "Shimron Hetmyer", "West Indies", "FINISHER", "T1_POWER",
@@ -2534,8 +2534,8 @@ T20_BLAST_PLAYERS = {
         "zaman_akhter", "Zaman Akhter", "England", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
         bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
-        teams=["Gloucestershire"], flags=[],
-        notes="Gloucestershire seamer.",
+        teams=["Essex", "Gloucestershire"], flags=[],
+        notes="Essex seamer in T20 Blast 2026. Previously Gloucestershire — teams tag corrected May 27 2026.",
     ),
     "charlie_bennett": Player(
         "charlie_bennett", "Charlie Bennett", "England", "ALL_ROUNDER", "T2",
