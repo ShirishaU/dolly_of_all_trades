@@ -2770,6 +2770,22 @@ T20_BLAST_PLAYERS = {
         teams=["Leicestershire"], flags=[],
         notes="Leicestershire captain all-rounder.",
     ),
+    "ian_holland": Player(
+        "ian_holland", "Ian Holland", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=135, over_trigger=13,
+        bowling_adj=-7, absence_batting_adj=-4, absence_bowling_adj=5, absence_prob_adj=-0.03,
+        teams=["Leicestershire", "Hampshire", "USA"], flags=["DUAL_THREAT"],
+        notes="Leicestershire/Hampshire USA-born Australian all-rounder. Right-arm medium-fast + "
+              "useful lower-order bat. Economy ~8.5. T20 Blast regular.",
+    ),
+    "alex_green": Player(
+        "alex_green", "Alex Green", "Australia", "ALL_ROUNDER", "T2",
+        t20_sr=128, batting_adj=6, batting_sr_trigger=125, batting_cut_no_sr=140, over_trigger=13,
+        bowling_adj=-7, absence_batting_adj=-5, absence_bowling_adj=5, absence_prob_adj=-0.03,
+        teams=["Leicestershire", "Australia"], flags=["DUAL_THREAT"],
+        notes="Leicestershire Australia all-rounder. Left-arm orthodox spin + aggressive middle-order bat. "
+              "Queensland/Perth Scorchers BBL. Economy ~8. SR ~128.",
+    ),
     "ben_mike": Player(
         "ben_mike", "Ben Mike", "England", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
