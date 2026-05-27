@@ -3133,10 +3133,11 @@ function renderXIPanel(m) {
     const storedBowl = aIsTeamA ? xiSt.team_b_xi : xiSt.team_a_xi;
     const impactBat  = aIsTeamA ? xiSt.team_a_impact : xiSt.team_b_impact;
     const impactBowl = aIsTeamA ? xiSt.team_b_impact : xiSt.team_a_impact;
-    if (!inpA.value && storedBat && storedBat.length) {
+    // Always restore from xi_stored — skip only if user is actively typing in that field
+    if (storedBat && storedBat.length && document.activeElement !== inpA) {
       inpA.value = impactBat ? storedBat.join(', ') + ', ' + impactBat : storedBat.join(', ');
     }
-    if (!inpB.value && storedBowl && storedBowl.length) {
+    if (storedBowl && storedBowl.length && document.activeElement !== inpB) {
       inpB.value = impactBowl ? storedBowl.join(', ') + ', ' + impactBowl : storedBowl.join(', ');
     }
   } else {
