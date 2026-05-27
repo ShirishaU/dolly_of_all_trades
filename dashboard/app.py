@@ -954,6 +954,22 @@ def api_toss_override(match_id):
     except Exception:
         bat_xi = bowl_xi = []
 
+    # Impact sub — read from xi_store (manual) or xi response
+    _bat_impact = _bowl_impact = ""
+    try:
+        from data.xi_store import get_xi as _gxi_store
+        _xi_stored = _gxi_store(match_id)
+        if _xi_stored:
+            a_name = _xi_stored.get("team_a_name", "")
+            if bat_team and any(w in a_name.lower() for w in bat_team.lower().split() if len(w) >= 3):
+                _bat_impact  = _xi_stored.get("team_a_impact") or ""
+                _bowl_impact = _xi_stored.get("team_b_impact") or ""
+            else:
+                _bat_impact  = _xi_stored.get("team_b_impact") or ""
+                _bowl_impact = _xi_stored.get("team_a_impact") or ""
+    except Exception:
+        pass
+
     # Read is_night_game from the stored conviction (recorded when originally computed).
     # Defaulting to True (night) is correct for most T20 venues where dew matters;
     # was previously hardcoded False → dew factor wrong for all night matches.
@@ -968,6 +984,8 @@ def api_toss_override(match_id):
         is_night_game=_is_night,
         weather_cloud_cover=cloud_cover,
         toss_winner=bat_team,
+        batting_impact_sub=_bat_impact,
+        bowling_impact_sub=_bowl_impact,
     )
     proj = calculate_projection(md)
 
@@ -1091,21 +1109,31 @@ def api_set_xi(match_id: str):
     team_a_name = (body.get("team_a_name") or "").strip()
     team_b_name = (body.get("team_b_name") or "").strip()
 
-    from data.xi_store import set_xi as _set_xi, parse_xi_string
+    from data.xi_store import set_xi as _set_xi, parse_xi_string, _clean_name
 
-    def _parse(raw) -> list[str]:
+    def _parse(raw) -> tuple[list[str], str | None]:
+        """Returns (xi_11, impact_sub_name_or_None)."""
         if isinstance(raw, list):
-            from data.xi_store import _clean_name
-            return [_clean_name(n) for n in raw if n]
+            names = [_clean_name(n) for n in raw if n]
+            if len(names) >= 12:
+                return names[:11], names[11]
+            return names[:11], None
         return parse_xi_string(str(raw or ""))
 
-    team_a_xi = _parse(body.get("team_a_xi", ""))
-    team_b_xi = _parse(body.get("team_b_xi", ""))
+    team_a_xi, team_a_impact = _parse(body.get("team_a_xi", ""))
+    team_b_xi, team_b_impact = _parse(body.get("team_b_xi", ""))
+
+    # Allow explicit impact sub fields to override auto-detected 12th name
+    if body.get("team_a_impact"):
+        team_a_impact = _clean_name(str(body["team_a_impact"]))
+    if body.get("team_b_impact"):
+        team_b_impact = _clean_name(str(body["team_b_impact"]))
 
     if not team_a_xi and not team_b_xi:
         return jsonify({"error": "No player names found in team_a_xi / team_b_xi"}), 400
 
-    _set_xi(match_id, team_a_name, team_a_xi, team_b_name, team_b_xi)
+    _set_xi(match_id, team_a_name, team_a_xi, team_b_name, team_b_xi,
+            team_a_impact=team_a_impact, team_b_impact=team_b_impact)
 
     # Invalidate xi_scraper cache so next poll picks up the new XI
     try:
@@ -1182,12 +1210,126 @@ def api_set_xi(match_id: str):
         "team_b_matched":   b_matched,
         "team_a_unmatched": a_unmatched,
         "team_b_unmatched": b_unmatched,
+        "team_a_impact":    team_a_impact,
+        "team_b_impact":    team_b_impact,
         "lock_cleared": lock_cleared,
         "conv_cleared": conv_cleared,
         "recomputed":   recomputed,
         "new_prob":     new_prob,
         "new_pick":     new_pick,
         "note": note,
+    })
+
+
+@app.route("/api/chat-predict", methods=["POST"])
+@login_required
+def api_chat_predict():
+    """
+    Run the full projection engine from a chat input — same accuracy as the dashboard.
+
+    Use this when giving XI in chat instead of reasoning manually.
+
+    POST body:
+      {
+        "league":       "IPL",
+        "venue_key":    "wankhede",
+        "batting_team": "Mumbai Indians",
+        "bowling_team": "Rajasthan Royals",
+        "batting_xi":   "Rohit Sharma, Ishan Kishan, ...",   # 11 or 12 names (12th = impact sub)
+        "bowling_xi":   "Yashasvi Jaiswal, ...",
+        "is_night_game": true,
+        "cloud_cover":  0.0,
+        "absent_players": [],
+        "current_score":    0,     # live: runs scored so far
+        "current_wickets":  0,
+        "current_over":     0.0,
+        "batting_team_bss": "AVERAGE"   # optional override; auto-computed from XI if blank
+      }
+
+    Returns full projection breakdown: mid/low/high, win prob, adjustments, ML blend.
+    """
+    body = request.get_json(force=True) or {}
+
+    from data.xi_store import parse_xi_string, _clean_name
+    from data.xi_scraper import _match_player, _bss_from_players
+    from models.projection_engine import MatchData, calculate_projection
+
+    def _parse_xi(raw) -> tuple[list[str], str | None]:
+        if isinstance(raw, list):
+            names = [_clean_name(n) for n in raw if n]
+            return (names[:11], names[11]) if len(names) >= 12 else (names, None)
+        return parse_xi_string(str(raw or ""))
+
+    bat_raw, bat_impact  = _parse_xi(body.get("batting_xi", ""))
+    bowl_raw, bowl_impact = _parse_xi(body.get("bowling_xi", ""))
+
+    bat_players  = [p for n in bat_raw  if (p := _match_player(n))]
+    bowl_players = [p for n in bowl_raw if (p := _match_player(n))]
+
+    # Auto-compute BSS from actual players unless caller provides override
+    bss_override = (body.get("batting_team_bss") or "").strip().upper()
+    bss = bss_override if bss_override in ("ELITE","STRONG","AVERAGE","WEAK","DEPLETED") \
+          else _bss_from_players(bat_players)
+
+    absent = body.get("absent_players") or []
+    if isinstance(absent, str):
+        absent = [x.strip() for x in absent.replace(";",",").split(",") if x.strip()]
+
+    md = MatchData(
+        league         = body.get("league", "T20_BLAST"),
+        venue_key      = body.get("venue_key", "unknown"),
+        batting_team   = body.get("batting_team", ""),
+        bowling_team   = body.get("bowling_team", ""),
+        batting_xi     = [p.name for p in bat_players],
+        bowling_xi     = [p.name for p in bowl_players],
+        absent_players = absent,
+        batting_team_bss      = bss,
+        is_night_game         = bool(body.get("is_night_game", True)),
+        weather_cloud_cover   = float(body.get("cloud_cover", 0.0)),
+        current_score         = int(body.get("current_score", 0)),
+        current_wickets       = int(body.get("current_wickets", 0)),
+        current_over          = float(body.get("current_over", 0.0)),
+        batting_impact_sub    = bat_impact  or body.get("batting_impact_sub", "") or "",
+        bowling_impact_sub    = bowl_impact or body.get("bowling_impact_sub", "") or "",
+    )
+
+    proj = calculate_projection(md)
+
+    bat_win  = round(proj.batting_team_win_prob, 4)
+    bowl_win = round(1.0 - bat_win, 4)
+    fav_team = md.batting_team if bat_win >= bowl_win else md.bowling_team
+    fav_prob = bat_win if bat_win >= bowl_win else bowl_win
+
+    # Matched / unmatched player feedback
+    bat_matched   = [p.name for p in bat_players]
+    bat_unmatched = [n for n in bat_raw  if not _match_player(n)]
+    bowl_matched  = [p.name for p in bowl_players]
+    bowl_unmatched = [n for n in bowl_raw if not _match_player(n)]
+
+    return jsonify({
+        "ok":              True,
+        "league":          md.league,
+        "venue_key":       md.venue_key,
+        "batting_team":    md.batting_team,
+        "bowling_team":    md.bowling_team,
+        "batting_bss":     bss,
+        "batting_impact_sub":  md.batting_impact_sub or None,
+        "bowling_impact_sub":  md.bowling_impact_sub or None,
+        # Projection
+        "projection_low":  proj.low,
+        "projection_mid":  proj.midpoint,
+        "projection_high": proj.high,
+        "batting_win_prob":  bat_win,
+        "bowling_win_prob":  bowl_win,
+        "pick":            fav_team,
+        "pick_prob":       fav_prob,
+        # Adjustments breakdown (for transparency)
+        "adjustments":     proj.adjustments if hasattr(proj, "adjustments") else [],
+        # Player matching feedback
+        "bat_matched":    bat_matched,
+        "bat_unmatched":  bat_unmatched,
+        "bowl_matched":   bowl_matched,
+        "bowl_unmatched": bowl_unmatched,
     })
 
 
@@ -1929,6 +2071,7 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         _pre_bat_b: list[str] = []   # team_b player names (batting in scenario 2)
         _pre_absent: list[str] = []
         _pre_bss_a = "AVERAGE"
+        _pre_impact_a = _pre_impact_b = ""   # impact sub names per team
         try:
             from data.xi_scraper import get_playing_xi as _gxi, _bss_from_players
             _xi = _gxi(match_id, slug, team_a, team_b, is_live=False)
@@ -1936,6 +2079,8 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             _pre_bat_b = [p.name for p in _xi.get("bowling_xi", [])]
             _pre_bss_a = _xi.get("batting_bss", "AVERAGE")
             _pre_bss_b = _bss_from_players(_xi.get("bowling_xi", []))
+            _pre_impact_a = _xi.get("batting_impact_sub", "")
+            _pre_impact_b = _xi.get("bowling_impact_sub", "")
         except Exception:
             _pre_bss_b = "AVERAGE"
 
@@ -1968,6 +2113,8 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             innings_complete=False, match_id=match_id,
             is_dead_rubber_batting=_dr_a_bat,   # team_a (batting) dead rubber?
             is_dead_rubber_bowling=_dr_b_bat,    # team_b (bowling) dead rubber?
+            batting_impact_sub=_pre_impact_a,
+            bowling_impact_sub=_pre_impact_b,
         )
         proj_a = calculate_projection(md_a)
 
@@ -1978,6 +2125,8 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             batting_team_bss=_pre_bss_b,
             is_dead_rubber_batting=_dr_b_dead,   # team_b (now batting) dead rubber?
             is_dead_rubber_bowling=_dr_a_dead,   # team_a (now bowling) dead rubber?
+            batting_impact_sub=_pre_impact_b,
+            bowling_impact_sub=_pre_impact_a,
         )
         proj_b = calculate_projection(md_b)
 
@@ -3376,6 +3525,7 @@ def _attach_projection(m: dict) -> dict:
         absent_list:        list = []
         bss_auto = "AVERAGE"
         xi_source_str = "none"
+        impact_sub_bat = impact_sub_bowl = ""
         match_id = str(m.get("id", ""))
         if match_id and slug:
             try:
@@ -3390,6 +3540,8 @@ def _attach_projection(m: dict) -> dict:
                 bowling_xi_players = [p.name for p in xi.get("bowling_xi", [])]
                 bss_auto = xi.get("batting_bss", "AVERAGE")
                 xi_source_str = xi.get("source", "none")
+                impact_sub_bat  = xi.get("batting_impact_sub", "")
+                impact_sub_bowl = xi.get("bowling_impact_sub", "")
             except Exception:
                 pass   # XI scrape failed — fall through to defaults
 
@@ -3421,6 +3573,8 @@ def _attach_projection(m: dict) -> dict:
             match_id=match_id,
             pitch_condition=m.get("pitch_condition", "unknown"),
             toss_winner=m.get("tossWinner", ""),
+            batting_impact_sub=impact_sub_bat,
+            bowling_impact_sub=impact_sub_bowl,
         )
         proj = calculate_projection(md)
 

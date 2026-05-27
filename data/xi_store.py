@@ -7,13 +7,21 @@ Keeps a flat JSON file so overrides survive a server restart.
 Schema:
   {
     "<match_id>": {
-      "team_a_name": "Rajasthan Royals",
-      "team_a_xi":   ["Yashasvi Jaiswal", "Vaibhav Sooryavanshi", ...],
-      "team_b_name": "Mumbai Indians",
-      "team_b_xi":   ["Ryan Rickelton", "Naman Dhir", ...],
-      "ts":          1716000000.0
+      "team_a_name":   "Rajasthan Royals",
+      "team_a_xi":     ["Yashasvi Jaiswal", ...],      # confirmed XI (11 names)
+      "team_a_impact": "Shimron Hetmyer",               # optional impact sub name
+      "team_b_name":   "Mumbai Indians",
+      "team_b_xi":     ["Ryan Rickelton", ...],
+      "team_b_impact": null,
+      "ts":            1716000000.0
     }
   }
+
+Impact sub notes (IPL rule):
+  - Each team can nominate 1 impact player from the remaining squad.
+  - The sub replaces a non-batting/non-bowling player mid-match.
+  - We include the impact sub's player adjustment ON TOP of the XI
+    (additive, since they add to the team's effective batting depth).
 """
 import json
 import re
@@ -51,20 +59,36 @@ def _clean_name(raw: str) -> str:
     return name
 
 
-def parse_xi_string(raw: str) -> list[str]:
+def parse_xi_string(raw: str) -> tuple[list[str], str | None]:
     """
-    Parse a comma-separated XI string as pasted from a scorecard or
-    toss announcement.
+    Parse a comma/newline-separated list of player names.
 
-    Handles:
+    Handles standard XI (11 names) and XI + impact sub (12 names).
+    The 12th name is treated as the impact sub and returned separately.
+
+    Also handles:
       "Yashasvi Jaiswal, Vaibhav Sooryavanshi, Dhruv Jurel(w), Riyan Parag(c)..."
       "1. Jaiswal  2. Sooryavanshi ..."
       Names separated by newlines
+      "Impact sub: Shimron Hetmyer"  ← explicit label
+
+    Returns:
+      (xi_11: list[str], impact_sub: str | None)
     """
     # Normalise separators
     raw = raw.replace('\n', ',').replace(';', ',')
     # Remove leading numbering  "1. Name" → "Name"
     raw = re.sub(r'\b\d+\.\s*', '', raw)
+
+    # Check for explicit "impact sub: NAME" annotation anywhere in the string
+    impact_explicit: str | None = None
+    impact_match = re.search(r'impact\s*(?:sub|player|substitute)?\s*[:=\-]\s*([A-Za-z][A-Za-z .\']{2,28})',
+                              raw, re.IGNORECASE)
+    if impact_match:
+        impact_explicit = _clean_name(impact_match.group(1))
+        # Remove the annotation from the main string so it doesn't get parsed as a player
+        raw = raw[:impact_match.start()] + raw[impact_match.end():]
+
     parts = [_clean_name(p) for p in raw.split(',')]
     seen = set()
     deduped = []
@@ -72,21 +96,33 @@ def parse_xi_string(raw: str) -> list[str]:
         if len(p) > 3 and p.lower() not in seen:
             seen.add(p.lower())
             deduped.append(p)
-    return deduped
+
+    if impact_explicit and impact_explicit.lower() not in seen:
+        return deduped[:11], impact_explicit
+
+    # No explicit label — if 12 names given, treat 12th as impact sub
+    if len(deduped) >= 12:
+        return deduped[:11], deduped[11]
+
+    return deduped[:11], None
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
 def set_xi(match_id: str,
            team_a_name: str, team_a_xi: list[str],
-           team_b_name: str, team_b_xi: list[str]) -> None:
-    """Store confirmed playing XIs for a match."""
+           team_b_name: str, team_b_xi: list[str],
+           team_a_impact: str | None = None,
+           team_b_impact: str | None = None) -> None:
+    """Store confirmed playing XIs (and optional impact subs) for a match."""
     _store[str(match_id)] = {
-        "team_a_name": team_a_name,
-        "team_a_xi":   team_a_xi,
-        "team_b_name": team_b_name,
-        "team_b_xi":   team_b_xi,
-        "ts":          time.time(),
+        "team_a_name":   team_a_name,
+        "team_a_xi":     team_a_xi,
+        "team_a_impact": team_a_impact,
+        "team_b_name":   team_b_name,
+        "team_b_xi":     team_b_xi,
+        "team_b_impact": team_b_impact,
+        "ts":            time.time(),
     }
     _save()
 

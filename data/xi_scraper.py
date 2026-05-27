@@ -238,18 +238,24 @@ def get_playing_xi(
             a_name = manual.get("team_a_name", "")
             if any(w in a_name.lower() for w in bat_lower.split() if len(w) >= 3):
                 raw_bat, raw_bowl = manual["team_a_xi"], manual["team_b_xi"]
+                impact_bat_name  = manual.get("team_a_impact")
+                impact_bowl_name = manual.get("team_b_impact")
             else:
                 raw_bat, raw_bowl = manual["team_b_xi"], manual["team_a_xi"]
+                impact_bat_name  = manual.get("team_b_impact")
+                impact_bowl_name = manual.get("team_a_impact")
             bat_players  = [p for name in raw_bat  if (p := _match_player(name))]
             bowl_players = [p for name in raw_bowl if (p := _match_player(name))]
             return {
-                "batting_xi":     bat_players,
-                "bowling_xi":     bowl_players,
-                "batting_bss":    _bss_from_players(bat_players),
-                "raw_bat_names":  raw_bat,
-                "raw_bowl_names": raw_bowl,
-                "source":         "manual_override",
-                "ts":             manual.get("ts", time.time()),
+                "batting_xi":        bat_players,
+                "bowling_xi":        bowl_players,
+                "batting_bss":       _bss_from_players(bat_players),
+                "raw_bat_names":     raw_bat,
+                "raw_bowl_names":    raw_bowl,
+                "batting_impact_sub":  impact_bat_name or "",
+                "bowling_impact_sub":  impact_bowl_name or "",
+                "source":            "manual_override",
+                "ts":                manual.get("ts", time.time()),
             }
     except Exception:
         pass
@@ -320,13 +326,15 @@ def get_playing_xi(
     batting_bss = _bss_from_players(bat_players)
 
     result = {
-        "batting_xi":     bat_players,
-        "bowling_xi":     bowl_players,
-        "batting_bss":    batting_bss,
-        "raw_bat_names":  raw_bat[:11],
-        "raw_bowl_names": raw_bowl[:11],
-        "source":         source,
-        "ts":             time.time(),
+        "batting_xi":        bat_players,
+        "bowling_xi":        bowl_players,
+        "batting_bss":       batting_bss,
+        "raw_bat_names":     raw_bat[:11],
+        "raw_bowl_names":    raw_bowl[:11],
+        "batting_impact_sub":  "",   # scraped sources don't announce impact sub pre-match
+        "bowling_impact_sub":  "",
+        "source":            source,
+        "ts":                time.time(),
     }
     _xi_cache[cache_key] = result
     return result

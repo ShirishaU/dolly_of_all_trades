@@ -47,6 +47,10 @@ class MatchData:
     middle_runs: int = 0               # actual overs 7-15 runs (0 if not yet done)
     middle_wickets: int = 0
     innings_complete: bool = False     # True when 1st innings is fully done (all out / 20 ovs)
+    # Impact substitute (IPL rule: one player per team can be swapped mid-match)
+    # The impact sub adds to effective batting depth — their adj is applied ON TOP of the XI.
+    batting_impact_sub: str = ""       # name of the batting team's impact sub (blank if none)
+    bowling_impact_sub: str = ""       # name of the bowling team's impact sub
     # Enrichment fields (auto-populated, not required by callers)
     match_id: str = ""                 # Cricbuzz match ID for live API lookups
     pitch_condition: str = "unknown"   # "batting_friendly" | "bowling_friendly" | "neutral" | "unknown"
@@ -147,6 +151,22 @@ def scan_player_flags(match: MatchData) -> tuple[int, float, List[str]]:
         total_prob += p.absence_prob_adj
         if p.absence_prob_adj != 0:
             notes.append(f"ABSENT {p.name}: prob adj {p.absence_prob_adj:+.0%}")
+
+    # Impact sub — batting team's sub adds batting depth (+ve batting_adj, +ve batting_sr_trigger potential)
+    # Applied additive: the sub comes in for a non-batting player so the XI effectively gets stronger.
+    if match.batting_impact_sub:
+        p = get_player(match.batting_impact_sub)
+        if p:
+            adj = p.batting_adj if p.batting_adj else 0
+            # BSS recalc hint in notes only; BSS itself is fixed at build time
+            notes.append(f"Impact sub {p.name} (bat): {adj:+d} runs")
+            total_runs += adj
+    if match.bowling_impact_sub:
+        p = get_player(match.bowling_impact_sub)
+        if p and p.bowling_adj != 0:
+            adj = int(p.bowling_adj * 0.5)  # same pre-match fraction as regular bowlers
+            total_runs += adj
+            notes.append(f"Impact sub {p.name} (bowl): {adj:+d} runs")
 
     # Bowler quality in bowling XI
     for bowler_name in match.bowling_xi:

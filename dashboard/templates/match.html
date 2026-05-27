@@ -360,9 +360,10 @@
         <span>🏏 Playing XI</span>
         <span id="xi-src-tag" style="font-size:10px;color:var(--muted)">▾</span>
       </div>
-      <div id="xi-form-body" style="display:none;margin-top:8px">
+      <div id="xi-form-body" style="display:block;margin-top:8px">
         <div style="font-size:10px;color:var(--muted);margin-bottom:8px">
           Paste comma-separated names from the toss announcement. Brackets like (w) and (c) are stripped automatically.
+          <b style="color:var(--accent)">Paste 12 names to include the impact sub</b> — it will be applied separately.
         </div>
         <label id="xi-label-a" style="font-size:10px;color:var(--accent);font-weight:700">Team A XI</label>
         <textarea id="xi-inp-a" rows="2"
@@ -669,6 +670,12 @@ async function submitXIMatch() {
     const aU = data.team_a_unmatched || [];
     const bU = data.team_b_unmatched || [];
     let html = `<span style="color:var(--green)">✓ Saved — ${teamA}: ${aM} matched, ${teamB}: ${bM} matched.</span>`;
+    if (data.team_a_impact) {
+      html += `<br><span style="color:var(--accent)">⚡ ${teamA} impact sub: <b>${data.team_a_impact}</b></span>`;
+    }
+    if (data.team_b_impact) {
+      html += `<br><span style="color:var(--accent)">⚡ ${teamB} impact sub: <b>${data.team_b_impact}</b></span>`;
+    }
     if (aU.length || bU.length) {
       html += `<br><span style="color:var(--yellow)">Unmatched: ${[...aU,...bU].join(', ')}</span>`;
     }
