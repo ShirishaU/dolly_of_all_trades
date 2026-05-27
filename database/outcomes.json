@@ -14477,5 +14477,24 @@
     "result": "Hampshire won by 30 runs (200/4 vs Essex 170/7 \u2014 Stubbs 69*, Cartwright 46*, Currie 4/18)",
     "notes": "Called BACK HAMPSHIRE 63% (2pp below 65% threshold). CORRECT. Signals held: Essex worst chasers in circuit (33% 2025), Rose Bowl bat-first bias, Women's match same ground confirmed bat-first conditions. Stubbs 69* fired as T1_POWER death signal predicted. Currie 4/18 decisive (77 career T20 wkts at 19.15). Hampshire 5 home T20 wins in a row over Essex. DB fixes needed: Stubbs teams add Hampshire; Zaman Akhter teams add Essex.",
     "logged_at": "2026-05-26T23:30:00"
+  },
+  {
+    "match_id": "155376",
+    "title": "Royal Challengers Bengaluru vs Gujarat Titans \u2014 IPL 2026 Qualifier 2",
+    "locked_team": "Gujarat Titans",
+    "locked_prob": 0.684,
+    "calibrated_prob": null,
+    "strength": "MODERATE",
+    "league": "IPL",
+    "scenario_ok": true,
+    "skip_signal": false,
+    "locked_at_over": 0.0,
+    "toss_known": true,
+    "winner": "Royal Challengers Bengaluru",
+    "correct": false,
+    "rain_affected": false,
+    "result": "Royal Challengers Bengaluru won by 92 runs (RCB 254/5 vs GT 162 all out)",
+    "notes": "Backed GT at 68.4% \u2014 base model (no XI) backed chase at Dharamsala. Production had RCB XI entered (Patidar PLAYOFF_SPECIALIST) which flipped pre-match conviction to RCB 56%. No XI on local/chat = wrong call. Root cause: Dharamsala venue avg 188, RCB posted 254 (+66 above avg). Fix needed: must enter XI before every match \u2014 venue-only call insufficient.",
+    "logged_at": "2026-05-27T13:01:04.076936"
   }
 ]
