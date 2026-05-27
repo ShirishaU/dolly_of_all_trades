@@ -1168,38 +1168,31 @@ def api_set_xi(match_id: str):
     a_unmatched = [n for n in team_a_xi if not _match_player(n)]
     b_unmatched = [n for n in team_b_xi if not _match_player(n)]
 
-    # BUG FIX: trigger immediate recompute rather than waiting for the next poll.
-    # IMPORTANT: api_match_data reads from _fetch_all_matches_cache, NOT get_state().
-    # Must update _fetch_all_matches_cache directly so loadMatch() sees the new conviction.
-    recomputed = False
-    new_prob   = None
-    new_pick   = None
-    try:
-        for _m in _fetch_all_matches_cache:
-            _mid = str(_m.get("id") or _m.get("match_id") or "")
-            if _mid == str(match_id):
-                conv = _compute_conviction(_m)
-                if conv:
-                    _m["conviction"] = conv
-                    new_prob = conv.get("probability")
-                    new_pick = conv.get("pick")
-                    recomputed = True
-                else:
-                    # _compute_conviction returned None — clear stale conviction so UI
-                    # shows spinner rather than wrong old data while next poll runs.
-                    _m.pop("conviction", None)
-                break
-    except Exception as _exc:
-        # Log silently — recompute failure is non-fatal, next poll will pick up the XI.
-        import logging
-        logging.getLogger(__name__).warning("XI immediate recompute failed: %s", _exc)
+    # Trigger recompute in a background thread so the response returns immediately.
+    # _compute_conviction makes Cricbuzz + weather HTTP calls (up to 8s each) — running
+    # it synchronously here caused the browser to hang on "Saving…" indefinitely.
+    def _bg_recompute(mid_str: str):
+        try:
+            for _m in _fetch_all_matches_cache:
+                _mid = str(_m.get("id") or _m.get("match_id") or "")
+                if _mid == mid_str:
+                    conv = _compute_conviction(_m)
+                    if conv:
+                        _m["conviction"] = conv
+                    else:
+                        _m.pop("conviction", None)
+                    break
+        except Exception as _exc:
+            import logging
+            logging.getLogger(__name__).warning("XI bg recompute failed: %s", _exc)
+
+    import threading
+    threading.Thread(target=_bg_recompute, args=(str(match_id),), daemon=True).start()
 
     note = (
-        "XI stored. Recomputed immediately."
-        if recomputed else
-        "XI stored. Lock cleared — model will recompute on next poll (~30s)."
+        "XI saved. Lock cleared — model recalibrating now (refresh in ~5s)."
         if lock_cleared else
-        "XI stored. Model will use it on next poll (~30s) or toss-override call."
+        "XI saved — model recalibrating now (refresh in ~5s)."
     )
     return jsonify({
         "ok":          True,
@@ -1214,9 +1207,6 @@ def api_set_xi(match_id: str):
         "team_b_impact":    team_b_impact,
         "lock_cleared": lock_cleared,
         "conv_cleared": conv_cleared,
-        "recomputed":   recomputed,
-        "new_prob":     new_prob,
-        "new_pick":     new_pick,
         "note": note,
     })
 

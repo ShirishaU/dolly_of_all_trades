@@ -677,16 +677,14 @@ async function submitXIMatch() {
       html += `<br><span style="color:var(--accent)">⚡ ${teamB} impact sub: <b>${data.team_b_impact}</b></span>`;
     }
     if (aU.length || bU.length) {
-      html += `<br><span style="color:var(--yellow)">Unmatched: ${[...aU,...bU].join(', ')}</span>`;
+      html += `<br><span style="color:var(--yellow)">⚠ Not in player DB: ${[...aU,...bU].join(', ')}</span>`;
     }
-    if (data.lock_cleared) {
-      html += `<br><span style="color:var(--blue)">Lock cleared — recalibrating with new XI…</span>`;
-    } else {
-      html += `<br><span style="color:var(--muted)">Model refreshing…</span>`;
-    }
+    html += `<br><span style="color:var(--muted)">Recalculating… refreshing in 5s</span>`;
     if (resEl) resEl.innerHTML = html;
     document.getElementById('xi-src-tag').innerHTML = '<span style="color:var(--green);font-weight:700">✓ XI set manually</span>';
-    setTimeout(loadMatch, 1500);
+    // Refresh twice: background recompute is async (usually done in 3-6s)
+    setTimeout(loadMatch, 5000);
+    setTimeout(loadMatch, 10000);
   } catch(e) {
     if (resEl) resEl.innerHTML = `<span style="color:var(--red)">Network error: ${e.message}</span>`;
   }
