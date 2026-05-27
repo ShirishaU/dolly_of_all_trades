@@ -181,16 +181,25 @@ def train_winner_model(verbose: bool = False) -> dict:
     # Class balance overall
     bat_win_rate = float(y.mean())
 
-    # ── 2026-only validation (the most important metric) ─────────────────
+    # ── True out-of-sample 2026 accuracy ─────────────────────────────────
+    # Train a shadow model on pre-2026 data only, then test on 2026 matches.
+    # This is genuinely unseen data for the shadow model — honest holdout.
+    # (The main model above still trains on everything for best live accuracy.)
     current_year = str(datetime.now().year)
-    cur_records  = [(r, l) for r, l in zip(records, labels)
-                    if str(r.get("date", ""))[:4] == current_year]
+    pre_idx  = [i for i, r in enumerate(records) if str(r.get("date", ""))[:4] != current_year]
+    cur_idx  = [i for i, r in enumerate(records) if str(r.get("date", ""))[:4] == current_year]
     acc_2026 = None
-    if len(cur_records) >= 20:
-        X_cur  = np.array([_build_winner_features(r) for r, _ in cur_records])
-        y_cur  = np.array([l for _, l in cur_records])
-        preds  = model.predict(X_cur)
-        acc_2026 = float((preds == y_cur).mean())
+    bat_win_rate_2026 = None
+    if len(cur_idx) >= 20 and len(pre_idx) >= 100:
+        X_pre = X[pre_idx];  y_pre = y[pre_idx];  W_pre = W[pre_idx]
+        X_cur = X[cur_idx];  y_cur = y[cur_idx]
+        shadow = GradientBoostingClassifier(
+            n_estimators=400, learning_rate=0.05,
+            max_depth=3, subsample=0.8, random_state=42,
+        )
+        shadow.fit(X_pre, y_pre, sample_weight=W_pre)
+        preds        = shadow.predict(X_cur)
+        acc_2026     = float((preds == y_cur).mean())
         bat_win_rate_2026 = float(y_cur.mean())
 
     WINNER_MODEL_PATH.parent.mkdir(exist_ok=True)
@@ -210,7 +219,7 @@ def train_winner_model(verbose: bool = False) -> dict:
     if verbose:
         _print_training_report(acc, auc, bat_win_rate, len(records), top,
                                acc_2026=acc_2026,
-                               n_2026=len(cur_records) if cur_records else 0)
+                               n_2026=len(cur_idx))
 
     return {
         "status":             "success",
@@ -317,8 +326,8 @@ def _print_training_report(acc, auc, bat_win_rate, n, top_features,
     print(f"  Training matches : {n}  (all years, recency-weighted)")
     print(f"  Accuracy (CV-5)  : {acc:.1%}  ← overall across all years")
     if acc_2026 is not None:
-        marker = "✅" if acc_2026 >= acc else "⚠️"
-        print(f"  Accuracy 2026    : {acc_2026:.1%}  ← {n_2026} current-season matches {marker}")
+        marker = "✅" if acc_2026 >= 0.60 else "⚠️"
+        print(f"  Accuracy 2026    : {acc_2026:.1%}  ← {n_2026} matches, TRUE holdout (shadow model trained pre-2026 only) {marker}")
     print(f"  AUC (CV-5)       : {auc:.4f}  (0.5=random, 1.0=perfect)")
     print(f"  Bat-first wins   : {bat_win_rate:.1%}  (historical avg — 2026 is lower)")
     print(f"\n  Top predictive features:")
