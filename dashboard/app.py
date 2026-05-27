@@ -853,6 +853,44 @@ def api_lock_prediction(match_id: str):
     return jsonify({"ok": True, "match_id": match_id, "team": team, "prob": prob})
 
 
+@app.route("/api/rerun-conviction/<match_id>", methods=["POST"])
+@login_required
+def api_rerun_conviction(match_id: str):
+    """
+    Clear the stored conviction for a match and immediately recompute it
+    in a background thread. Returns in <100ms; poll /api/all_matches for
+    the fresh result (usually ready within 3-6s).
+
+    Does NOT clear the locked prediction — the bet call stays frozen.
+    Only clears the conviction so pre-match analysis refreshes (e.g. after
+    entering XI, updating toss, or if the conviction looks stale).
+    """
+    mid = str(match_id)
+    # Clear conviction so recompute produces a fresh result
+    if mid in _model_convictions:
+        del _model_convictions[mid]
+        _save_convictions()
+
+    def _bg(mid_str: str):
+        try:
+            for _m in _fetch_all_matches_cache:
+                _mid = str(_m.get("id") or _m.get("match_id") or "")
+                if _mid == mid_str:
+                    conv = _compute_conviction(_m)
+                    if conv:
+                        _m["conviction"] = conv
+                        _model_convictions[mid_str] = conv
+                        _save_convictions()
+                    break
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).warning("rerun-conviction failed: %s", exc)
+
+    import threading
+    threading.Thread(target=_bg, args=(mid,), daemon=True).start()
+    return jsonify({"ok": True, "match_id": mid, "status": "recomputing"})
+
+
 @app.route("/api/admin/clear-conviction/<match_id>", methods=["POST"])
 @login_required
 def api_clear_conviction(match_id):

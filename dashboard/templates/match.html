@@ -357,10 +357,16 @@
     <div class="card" id="readiness-card" style="padding:16px 20px">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
         <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)">Match Readiness</span>
-        <button onclick="refreshReadiness()" id="readiness-refresh-btn"
-          style="background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.2);
-                 color:var(--accent);border-radius:6px;padding:3px 10px;font-size:10px;
-                 font-weight:600;cursor:pointer">↻ Refresh</button>
+        <div style="display:flex;gap:6px">
+          <button onclick="rerunConviction()" id="rerun-conv-btn"
+            style="background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.2);
+                   color:var(--purple);border-radius:6px;padding:3px 10px;font-size:10px;
+                   font-weight:600;cursor:pointer;white-space:nowrap">⟳ Rerun</button>
+          <button onclick="refreshReadiness()" id="readiness-refresh-btn"
+            style="background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.2);
+                   color:var(--accent);border-radius:6px;padding:3px 10px;font-size:10px;
+                   font-weight:600;cursor:pointer">↻ Check</button>
+        </div>
       </div>
       <ul style="list-style:none;display:flex;flex-direction:column;gap:4px">
         <li class="r-step" id="rs-match">
@@ -715,6 +721,32 @@ async function refreshReadiness() {
   if (btn) btn.textContent = '↻ …';
   await loadMatch();
   if (btn) btn.textContent = '↻ Check';
+}
+
+async function rerunConviction() {
+  const matchId = _lastMid || '';
+  if (!matchId) return;
+  const btn     = document.getElementById('rerun-conv-btn');
+  const pickEl  = document.getElementById('readiness-pick');
+  if (btn) { btn.textContent = '⟳ Running…'; btn.disabled = true; }
+  if (pickEl) pickEl.innerHTML = '<span style="color:var(--muted);font-size:11px">Recomputing conviction…</span>';
+  try {
+    const r = await fetch(`/api/rerun-conviction/${matchId}`, { method: 'POST' });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || 'failed');
+    // Poll twice — conviction usually ready in 3-6s
+    setTimeout(loadMatch, 4000);
+    setTimeout(loadMatch, 8000);
+    if (btn) btn.textContent = '⟳ Refreshing…';
+  } catch(e) {
+    if (pickEl) pickEl.innerHTML = `<span style="color:var(--red);font-size:11px">Error: ${e.message}</span>`;
+    if (btn) { btn.textContent = '⟳ Rerun'; btn.disabled = false; }
+    return;
+  }
+  // Re-enable button after 10s regardless
+  setTimeout(() => {
+    if (btn) { btn.textContent = '⟳ Rerun'; btn.disabled = false; }
+  }, 10000);
 }
 
 async function _fetchWithTimeout(url, ms = 8000) {
