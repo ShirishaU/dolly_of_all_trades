@@ -773,12 +773,13 @@ async function loadMatch() {
     // Update readiness checklist
     const proj  = m.projection || {};
     const cv    = m.conviction  || {};
-    const xiSrc = (m.xi_source || '').toLowerCase();
+    // xi_set: use explicit boolean from xi_store (real-time, not cached source string)
+    const xiSet = !!(m.xi_set || m.xi_source === 'manual_override' || m.xi_source === 'manual');
     const pickTeam = proj.locked_team || cv.team || '';
     const pickProb = proj.locked_prob || cv.prob  || null;
     _updateReadiness({
       match_identified: true,
-      xi_set:           xiSrc === 'manual_override' || xiSrc === 'manual',
+      xi_set:           xiSet,
       toss_known:       !!(proj.toss_known || m.tossWinner),
       locked:           !!(proj.locked_team),
       conviction:       !!(cv.team || cv.prob),
@@ -3114,19 +3115,37 @@ function renderXIPanel(m) {
   const srcTag = document.getElementById('xi-src-tag');
   if (srcTag) {
     const src = (m.projection || {}).xi_source || '';
-    if (src === 'manual_override') {
+    if (m.xi_set || src === 'manual_override') {
       srcTag.innerHTML = '<span style="color:var(--green);font-weight:700">✓ XI set manually</span>';
     } else {
       srcTag.innerHTML = src ? `<span style="color:var(--yellow);font-size:10px">${src}</span>` : '▾';
     }
   }
-  // Pre-fill textareas if XI already set
-  const batXI  = (m.projection || {}).batting_xi  || [];
-  const bowlXI = (m.projection || {}).bowling_xi  || [];
+  // Pre-fill textareas — prefer xi_stored (has raw names + impact sub) over projection names
   const inpA = document.getElementById('xi-inp-a');
   const inpB = document.getElementById('xi-inp-b');
-  if (inpA && !inpA.value && batXI.length)  inpA.value = batXI.join(', ');
-  if (inpB && !inpB.value && bowlXI.length) inpB.value = bowlXI.join(', ');
+  const xiSt = m.xi_stored;
+  if (xiSt && inpA && inpB) {
+    // Determine which stored team maps to textarea A (batting) and B (bowling)
+    const labelA = ((document.getElementById('xi-label-a') || {}).textContent || '').replace(' XI','').toLowerCase();
+    const aIsTeamA = labelA && xiSt.team_a_name && xiSt.team_a_name.toLowerCase().includes(labelA.split(' ')[0]);
+    const storedBat  = aIsTeamA ? xiSt.team_a_xi : xiSt.team_b_xi;
+    const storedBowl = aIsTeamA ? xiSt.team_b_xi : xiSt.team_a_xi;
+    const impactBat  = aIsTeamA ? xiSt.team_a_impact : xiSt.team_b_impact;
+    const impactBowl = aIsTeamA ? xiSt.team_b_impact : xiSt.team_a_impact;
+    if (!inpA.value && storedBat && storedBat.length) {
+      inpA.value = impactBat ? storedBat.join(', ') + ', ' + impactBat : storedBat.join(', ');
+    }
+    if (!inpB.value && storedBowl && storedBowl.length) {
+      inpB.value = impactBowl ? storedBowl.join(', ') + ', ' + impactBowl : storedBowl.join(', ');
+    }
+  } else {
+    // Fallback to matched player names from projection (no impact sub, but better than nothing)
+    const batXI  = (m.projection || {}).batting_xi  || [];
+    const bowlXI = (m.projection || {}).bowling_xi  || [];
+    if (inpA && !inpA.value && batXI.length)  inpA.value = batXI.join(', ');
+    if (inpB && !inpB.value && bowlXI.length) inpB.value = bowlXI.join(', ');
+  }
 }
 
 function renderAll(m) {

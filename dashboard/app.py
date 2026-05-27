@@ -1633,18 +1633,41 @@ def api_match_data():
                 return m
         return None
 
+    def _inject_xi(match_dict):
+        """Inject real-time xi_set + xi_stored from xi_store (bypasses stale cache)."""
+        mid = str(match_dict.get("id") or match_dict.get("match_id") or "")
+        if not mid:
+            return match_dict
+        try:
+            from data.xi_store import get_xi as _get_xi
+            xi_stored = _get_xi(mid)
+            out = dict(match_dict)
+            out["xi_set"] = bool(xi_stored)
+            if xi_stored:
+                out["xi_stored"] = {
+                    "team_a_name":   xi_stored.get("team_a_name", ""),
+                    "team_a_xi":     xi_stored.get("team_a_xi", []),
+                    "team_a_impact": xi_stored.get("team_a_impact") or "",
+                    "team_b_name":   xi_stored.get("team_b_name", ""),
+                    "team_b_xi":     xi_stored.get("team_b_xi", []),
+                    "team_b_impact": xi_stored.get("team_b_impact") or "",
+                }
+            return out
+        except Exception:
+            return match_dict
+
     # Serve from SSE cache first — it's always warm and avoids a slow re-fetch
     cached = _fetch_all_matches_cache[:]
     if cached:
         hit = _search(cached)
         if hit:
-            return jsonify(hit)
+            return jsonify(_inject_xi(hit))
 
     # Cache miss (server just started) — do a full fetch
     matches = _fetch_all_matches()
     hit = _search(matches)
     if hit:
-        return jsonify(hit)
+        return jsonify(_inject_xi(hit))
     return jsonify({"error": "not found"}), 404
 
 
