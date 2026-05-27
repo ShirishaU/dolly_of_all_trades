@@ -1,6 +1,16 @@
 """
-ML Projection Layer — Mechanism 4 (activates after 500+ trades).
-Trains a Gradient Boosting model on accumulated trade data.
+ML Projection Layer — Mechanism 4.
+Trains a Gradient Boosting model on historical match data.
+
+Two training sources (used in priority order):
+  1. historical_matches.json — 2135+ completed T20 matches with full scores.
+     Always available. Used as primary training set.
+  2. trades.db (actual_final_score) — real scored trades from live system.
+     Appended to historical data as it accumulates.
+
+Predicts: first innings score (used to generate YES/NO on 20-over total).
+Separate ml_winner.py handles match winner probability.
+
 Retrains every Sunday night automatically.
 """
 import pickle
@@ -10,6 +20,7 @@ from typing import Optional, Tuple
 
 MODEL_PATH = Path(__file__).parent.parent / "database" / "ml_model.pkl"
 MIN_TRADES = 100
+_HIST_PATH = Path(__file__).parent.parent / "database" / "historical_matches.json"
 
 
 _BSS_SCORE = {"ELITE": 2, "STRONG": 1, "AVERAGE": 0, "WEAK": -1, "DEPLETED": -2}
@@ -68,9 +79,63 @@ def _build_feature_vector(trade: dict) -> list:
     ]
 
 
+def _load_historical_records() -> list:
+    """
+    Load historical_matches.json and convert to feature-vector-ready dicts.
+    These are the primary training records for the score projector.
+
+    Key: projection_mid is set to the VENUE AVERAGE (what we know before
+    the match), NOT the actual score. The actual score is only the label (y).
+    This ensures the model learns to correct projection errors, not memorise scores.
+    """
+    import json
+    if not _HIST_PATH.exists():
+        return []
+    try:
+        from data.venues import get_venue
+        raw = json.loads(_HIST_PATH.read_text())
+        matches = raw.get("matches", []) if isinstance(raw, dict) else raw
+        records = []
+        for m in matches:
+            score = m.get("first_innings", 0)
+            if score < 50:   # skip abandoned / rain-affected
+                continue
+            # Use venue average as baseline projection (what we'd know pre-match)
+            venue_key = m.get("venue_key", "")
+            venue = get_venue(venue_key) if venue_key else None
+            venue_avg = int(venue.effective_avg()) if venue else 170
+
+            pp_runs = m.get("pp_runs", 0) or 0
+            pp_wkts = m.get("pp_wickets", 0) or 0
+            records.append({
+                "league":              m.get("league", ""),
+                "is_night_game":       int(bool(m.get("is_night_game", False))),
+                "projection_mid":      venue_avg,   # venue baseline — NOT actual score
+                "current_score":       pp_runs,
+                "current_wickets":     pp_wkts,
+                "current_over":        6.0 if pp_runs > 0 else 0.0,
+                "weather_cloud_cover": 0.0,
+                "edge_pct":            0.0,
+                "confidence":          0.60,
+                "batting_team_bss":    "AVERAGE",
+                "bowling_team_bss":    "AVERAGE",
+                "absent_players":      [],
+                "trigger_variables":   [],
+                "powerplay_runs":      pp_runs,
+                "powerplay_wickets":   pp_wkts,
+                "actual_final_score":  score,
+            })
+        return records
+    except Exception as e:
+        print(f"[ml_projection] Warning loading history: {e}")
+        return []
+
+
 def train_ml_model() -> dict:
     """
-    Train Gradient Boosting on all accumulated trade data.
+    Train Gradient Boosting score projector.
+    Primary source: historical_matches.json (2135+ matches).
+    Secondary: scored trades from trades.db (appended if available).
     Returns a training report.
     """
     try:
@@ -80,23 +145,26 @@ def train_ml_model() -> dict:
     except ImportError:
         return {"status": "error", "message": "scikit-learn not installed. Run: pip install scikit-learn"}
 
-    from learning.trade_logger import get_all_completed_trades, get_total_trade_count
+    # Primary: historical match data
+    all_records = _load_historical_records()
 
-    total = get_total_trade_count()
-    if total < MIN_TRADES:
+    # Secondary: append any scored live trades
+    try:
+        from learning.trade_logger import get_all_completed_trades
+        live_trades = [t for t in get_all_completed_trades()
+                       if t.get("actual_final_score") is not None]
+        all_records.extend(live_trades)
+    except Exception:
+        pass
+
+    if len(all_records) < MIN_TRADES:
         return {
             "status": "insufficient_data",
-            "message": f"Need {MIN_TRADES} trades, have {total}. ML activates in {MIN_TRADES - total} more trades.",
+            "message": f"Need {MIN_TRADES} records, found {len(all_records)}",
         }
 
-    trades = get_all_completed_trades()
-    trades_with_score = [t for t in trades if t.get("actual_final_score") is not None]
-
-    if len(trades_with_score) < MIN_TRADES:
-        return {"status": "insufficient_data", "message": "Not enough completed score trades"}
-
-    X = [_build_feature_vector(t) for t in trades_with_score]
-    y = [t["actual_final_score"] for t in trades_with_score]
+    X = [_build_feature_vector(r) for r in all_records]
+    y = [r["actual_final_score"] for r in all_records]
 
     X = np.array(X)
     y = np.array(y)
@@ -105,34 +173,39 @@ def train_ml_model() -> dict:
         n_estimators=500,
         learning_rate=0.05,
         max_depth=4,
+        subsample=0.8,
         random_state=42,
     )
     model.fit(X, y)
 
-    # Cross-validation R²
     cv_scores = cross_val_score(model, X, y, cv=5, scoring="r2")
-    r2 = cv_scores.mean()
+    r2 = float(cv_scores.mean())
+    mae_scores = -cross_val_score(model, X, y, cv=5, scoring="neg_mean_absolute_error")
+    mae = float(mae_scores.mean())
 
-    # Feature importances for diagnostics
     importances = dict(zip(FEATURE_NAMES, model.feature_importances_.tolist()))
     top_features = sorted(importances.items(), key=lambda x: x[1], reverse=True)[:5]
 
     MODEL_PATH.parent.mkdir(exist_ok=True)
     with open(MODEL_PATH, "wb") as f:
         pickle.dump({
-            "model": model,
-            "trained_at": datetime.utcnow().isoformat(),
-            "r2": r2,
+            "model":              model,
+            "trained_at":         datetime.utcnow().isoformat(),
+            "r2":                 r2,
+            "mae":                mae,
+            "n_historical":       len(_load_historical_records()),
+            "n_live":             len(all_records) - len(_load_historical_records()),
             "feature_importances": importances,
         }, f)
 
     return {
-        "status": "success",
-        "trades_used": len(trades_with_score),
-        "r2": round(r2, 4),
-        "trained_at": datetime.utcnow().isoformat(),
+        "status":        "success",
+        "records_used":  len(all_records),
+        "r2":            round(r2, 4),
+        "mae_runs":      round(mae, 1),
+        "trained_at":    datetime.utcnow().isoformat(),
         "model_version": f"v{datetime.now().strftime('%Y%m%d')}",
-        "top_features": top_features,
+        "top_features":  top_features,
     }
 
 

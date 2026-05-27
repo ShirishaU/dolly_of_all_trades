@@ -1073,6 +1073,30 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     batting_win_prob = (1 - shrink) * batting_win_prob + shrink * 0.50
     batting_win_prob = max(0.05, min(0.95, batting_win_prob))
 
+    # ── ML match winner blend ─────────────────────────────────────────────
+    # Blend the rule-based probability with the trained GradientBoosting
+    # classifier (2135 historical matches, AUC 0.74).
+    # Pre-match: 30% ML / 70% rules.  Live (post-PP): 50% ML / 50% rules.
+    try:
+        from learning.ml_winner import ml_winner_predict, blend_with_rules
+        is_live_pp = match.current_over >= 6.0 and match.current_score > 0
+        ml_prob = ml_winner_predict(
+            league=match.league,
+            venue_key=match.venue_key,
+            projected_score=mid,
+            pp_runs=match.current_score if is_live_pp else 0,
+            pp_wickets=match.current_wickets if is_live_pp else 0,
+            is_night_game=match.is_night_game,
+        )
+        if ml_prob is not None:
+            batting_win_prob = blend_with_rules(batting_win_prob, ml_prob, is_live=is_live_pp)
+            adjustments.append(
+                f"ML winner blend ({'live 50/50' if is_live_pp else 'pre-match 70/30'}): "
+                f"rules {batting_win_prob:.0%} | ML {ml_prob:.0%}"
+            )
+    except Exception:
+        pass   # ML blend is additive — never block the core projection
+
     # ── Self-learning calibration correction ─────────────────────────────
     # Applies the historically-learned calibration factor from confidence_calibrator.
     # Factor > 1.0 means we've been underconfident (win rate > stated probability) —
