@@ -11,8 +11,14 @@ Two training sources (used in priority order):
 Predicts: first innings score (used to generate YES/NO on 20-over total).
 Separate ml_winner.py handles match winner probability.
 
+RECENCY WEIGHTING: Each year gets exponentially less weight as it ages.
+Current year = 1.0, prior year ≈ 0.60, two years ago ≈ 0.37, etc.
+This ensures the model is calibrated to THIS season's conditions, not
+averaged across years where rosters, pitches and rules differed.
+
 Retrains every Sunday night automatically.
 """
+import math
 import pickle
 from datetime import datetime
 from pathlib import Path
@@ -21,6 +27,24 @@ from typing import Optional, Tuple
 MODEL_PATH = Path(__file__).parent.parent / "database" / "ml_model.pkl"
 MIN_TRADES = 100
 _HIST_PATH = Path(__file__).parent.parent / "database" / "historical_matches.json"
+
+# How steeply to decay past seasons. 0.5 = prior year at 61%, 2 yrs ago 37%.
+# Higher value = more aggressive recency bias toward current season.
+RECENCY_DECAY = 0.5
+
+
+def recency_weight(date_str: str) -> float:
+    """
+    Exponential decay: current year = 1.0, each prior year multiplied by e^-DECAY.
+    2026=1.0, 2025=0.607, 2024=0.368, 2023=0.223, 2022=0.135, 2021=0.082
+    """
+    try:
+        match_year   = int(str(date_str)[:4])
+        current_year = datetime.now().year
+        years_ago    = max(0, current_year - match_year)
+        return math.exp(-RECENCY_DECAY * years_ago)
+    except Exception:
+        return 0.5
 
 
 _BSS_SCORE = {"ELITE": 2, "STRONG": 1, "AVERAGE": 0, "WEAK": -1, "DEPLETED": -2}
@@ -34,7 +58,7 @@ _LEAGUE_MAE = {
 FEATURE_NAMES = [
     "projection_mid", "current_score", "current_wickets", "current_over",
     "weather_cloud_cover", "is_night_game", "edge_pct", "confidence",
-    "league_mae",
+    "league_mae", "match_year",   # ← year captures scoring era drift
     "lg_IPL", "lg_PSL", "lg_T20_BLAST", "lg_THE_HUNDRED",
     "lg_CPL", "lg_ILT20", "lg_SA20", "lg_BBL", "lg_MLC",
     "bat_bss_score", "bowl_bss_score",
@@ -48,6 +72,9 @@ def _build_feature_vector(trade: dict) -> list:
     league = trade.get("league", "")
     bat_bss = trade.get("batting_team_bss", "AVERAGE")
     bowl_bss = trade.get("bowling_team_bss", "AVERAGE")
+    # Encode year so model can learn era drift (scoring up +17 runs 2021→2026)
+    date_str   = trade.get("_date") or trade.get("logged_at") or ""
+    match_year = int(str(date_str)[:4]) if len(str(date_str)) >= 4 else datetime.now().year
     return [
         trade.get("projection_mid", 175),
         trade.get("current_score", 0),
@@ -58,6 +85,7 @@ def _build_feature_vector(trade: dict) -> list:
         trade.get("edge_pct", 0.0),
         trade.get("confidence", 0.6),
         _LEAGUE_MAE.get(league, 27.0),
+        match_year,                  # era drift: scores +17 runs from 2021→2026
         # League one-hot (all major leagues now covered)
         1 if league == "IPL" else 0,
         1 if league == "PSL" else 0,
@@ -107,6 +135,7 @@ def _load_historical_records() -> list:
 
             pp_runs = m.get("pp_runs", 0) or 0
             pp_wkts = m.get("pp_wickets", 0) or 0
+            date_str = m.get("date", "2024-01-01")
             records.append({
                 "league":              m.get("league", ""),
                 "is_night_game":       int(bool(m.get("is_night_game", False))),
@@ -124,6 +153,8 @@ def _load_historical_records() -> list:
                 "powerplay_runs":      pp_runs,
                 "powerplay_wickets":   pp_wkts,
                 "actual_final_score":  score,
+                "_date":               date_str,     # kept for sample_weight calc
+                "_recency_weight":     recency_weight(date_str),
             })
         return records
     except Exception as e:
@@ -163,11 +194,13 @@ def train_ml_model() -> dict:
             "message": f"Need {MIN_TRADES} records, found {len(all_records)}",
         }
 
-    X = [_build_feature_vector(r) for r in all_records]
-    y = [r["actual_final_score"] for r in all_records]
+    X       = [_build_feature_vector(r) for r in all_records]
+    y       = [r["actual_final_score"] for r in all_records]
+    weights = [r.get("_recency_weight", 1.0) for r in all_records]
 
-    X = np.array(X)
-    y = np.array(y)
+    X       = np.array(X)
+    y       = np.array(y)
+    weights = np.array(weights)
 
     model = GradientBoostingRegressor(
         n_estimators=500,
@@ -176,12 +209,14 @@ def train_ml_model() -> dict:
         subsample=0.8,
         random_state=42,
     )
-    model.fit(X, y)
+    # sample_weight: 2026 data = 1.0, older years decay exponentially.
+    # Current year effectively dominates: 171 matches × 1.0 vs 485 × 0.61 for 2025.
+    model.fit(X, y, sample_weight=weights)
 
-    cv_scores = cross_val_score(model, X, y, cv=5, scoring="r2")
-    r2 = float(cv_scores.mean())
+    cv_scores  = cross_val_score(model, X, y, cv=5, scoring="r2")
+    r2         = float(cv_scores.mean())
     mae_scores = -cross_val_score(model, X, y, cv=5, scoring="neg_mean_absolute_error")
-    mae = float(mae_scores.mean())
+    mae        = float(mae_scores.mean())
 
     importances = dict(zip(FEATURE_NAMES, model.feature_importances_.tolist()))
     top_features = sorted(importances.items(), key=lambda x: x[1], reverse=True)[:5]

@@ -30,32 +30,38 @@ _ROOT = Path(__file__).parent.parent
 # ── Core stats ─────────────────────────────────────────────────────────────────
 
 def _brier_score(outcomes: list) -> float:
-    """Lower is better. Perfect = 0, random = 0.25."""
+    """Weighted Brier score. Lower is better. Perfect = 0, random = 0.25."""
     if not outcomes:
         return 0.25
-    total = sum((p - o) ** 2 for p, o in outcomes)
-    return round(total / len(outcomes), 4)
+    # Support both (p, o) and (p, o, w) tuples
+    total_w = sum(t[2] if len(t) > 2 else 1.0 for t in outcomes)
+    if total_w == 0:
+        return 0.25
+    total = sum(((t[0] - t[1]) ** 2) * (t[2] if len(t) > 2 else 1.0) for t in outcomes)
+    return round(total / total_w, 4)
 
 
 def _log_loss(outcomes: list) -> float:
-    """Lower is better. Log-likelihood loss."""
+    """Weighted log-loss."""
     if not outcomes:
         return 1.0
     eps = 1e-7
+    total_w = sum(t[2] if len(t) > 2 else 1.0 for t in outcomes)
+    if total_w == 0:
+        return 1.0
     total = sum(
-        -(o * math.log(max(p, eps)) + (1 - o) * math.log(max(1 - p, eps)))
-        for p, o in outcomes
+        (-(t[1] * math.log(max(t[0], eps)) + (1 - t[1]) * math.log(max(1 - t[0], eps))))
+        * (t[2] if len(t) > 2 else 1.0)
+        for t in outcomes
     )
-    return round(total / len(outcomes), 4)
+    return round(total / total_w, 4)
 
 
 def _calibration_curve(outcomes: list, bins: int = 10) -> list:
     """
-    Returns list of dicts:
-      { prob_low, prob_high, predicted_mean, actual_win_rate, count }
-
-    Bins the outcomes by predicted probability and computes actual win rate
-    in each bin. A perfectly calibrated model has predicted_mean ≈ actual_win_rate.
+    Weighted calibration curve.
+    Each (p, o, w) triplet contributes w to the bin totals so recent
+    predictions dominate the bin statistics.
     """
     if not outcomes:
         return []
@@ -64,28 +70,49 @@ def _calibration_curve(outcomes: list, bins: int = 10) -> list:
     for i in range(bins):
         lo = i * step
         hi = lo + step
-        bucket = [(p, o) for p, o in outcomes if lo <= p < hi]
+        bucket = [t for t in outcomes if lo <= t[0] < hi]
         if not bucket:
             continue
-        pred_mean  = sum(p for p, _ in bucket) / len(bucket)
-        actual_wr  = sum(o for _, o in bucket) / len(bucket)
+        total_w    = sum(t[2] if len(t) > 2 else 1.0 for t in bucket)
+        pred_mean  = sum(t[0] * (t[2] if len(t) > 2 else 1.0) for t in bucket) / total_w
+        actual_wr  = sum(t[1] * (t[2] if len(t) > 2 else 1.0) for t in bucket) / total_w
         result.append({
-            "prob_low":       round(lo, 2),
-            "prob_high":      round(hi, 2),
-            "predicted_mean": round(pred_mean, 3),
+            "prob_low":        round(lo, 2),
+            "prob_high":       round(hi, 2),
+            "predicted_mean":  round(pred_mean, 3),
             "actual_win_rate": round(actual_wr, 3),
-            "count":          len(bucket),
-            "gap":            round(actual_wr - pred_mean, 3),
+            "count":           len(bucket),
+            "eff_weight":      round(total_w, 1),
+            "gap":             round(actual_wr - pred_mean, 3),
         })
     return result
 
 
 # ── Data loading ───────────────────────────────────────────────────────────────
 
+def _recency_weight(logged_at: str, decay: float = 0.5) -> float:
+    """
+    Exponential decay so recent predictions dominate calibration.
+    Uses months rather than full years for finer granularity.
+    Within current season: weight ≈ 1.0. One year ago: ≈ 0.61.
+    """
+    import math
+    try:
+        from datetime import datetime as dt
+        match_date   = dt.fromisoformat(logged_at[:10])
+        days_ago     = (dt.now() - match_date).days
+        years_ago    = days_ago / 365.25
+        return math.exp(-decay * years_ago)
+    except Exception:
+        return 0.5
+
+
 def _load_outcomes_from_json() -> tuple[list, dict]:
     """
     Returns (all_outcomes_pairs, by_league_dict).
-    Each pair is (locked_prob, 1 if correct else 0).
+    Each pair is (locked_prob, 1 if correct else 0, recency_weight).
+    Recent predictions weighted more heavily — last season's results
+    matter more than what happened in 2022 with completely different squads.
     """
     path = _ROOT / "database" / "outcomes.json"
     if not path.exists():
@@ -98,20 +125,22 @@ def _load_outcomes_from_json() -> tuple[list, dict]:
     from learning.outcomes_bridge import _infer_league
 
     for entry in raw:
-        prob    = entry.get("locked_prob")
-        correct = entry.get("correct")
-        rain    = entry.get("rain_affected", False)
+        prob      = entry.get("locked_prob")
+        correct   = entry.get("correct")
+        rain      = entry.get("rain_affected", False)
+        logged_at = entry.get("logged_at", "")
 
         if prob is None or correct is None or rain:
             continue
 
         p = float(prob)
         o = 1 if correct else 0
-        pair = (p, o)
+        w = _recency_weight(logged_at)
+        triplet = (p, o, w)
 
-        all_pairs.append(pair)
+        all_pairs.append(triplet)
         league = _infer_league(entry.get("title", ""))
-        by_league[league].append(pair)
+        by_league[league].append(triplet)
 
     return all_pairs, dict(by_league)
 
@@ -120,23 +149,17 @@ def _load_outcomes_from_json() -> tuple[list, dict]:
 
 def _compute_correction_factor(outcomes: list) -> float:
     """
-    Simple correction: if mean_predicted > mean_actual, we're overconfident.
-    Returns a multiplicative correction factor to apply to raw probabilities.
-
-    e.g. if we call 65% avg but win 60% → factor = 60/65 = 0.923
-    Applied as: corrected_prob = 0.5 + (raw_prob - 0.5) * factor
-    (shrinks toward 50% by the factor, preserving direction)
+    Weighted correction factor — recent predictions count more.
+    Returns a factor applied as: corrected = 0.5 + (raw - 0.5) * factor.
+    Factor > 1.0: we've been underconfident. Factor < 1.0: overconfident.
     """
     if len(outcomes) < 20:
-        return 1.0  # Not enough data to correct
-
-    mean_pred   = sum(p for p, _ in outcomes) / len(outcomes)
-    mean_actual = sum(o for _, o in outcomes) / len(outcomes)
-
-    if mean_pred <= 0.50 or mean_actual <= 0.0:
         return 1.0
 
-    # How far above 50% is our mean prediction vs actual win rate above 50%?
+    total_w     = sum(t[2] if len(t) > 2 else 1.0 for t in outcomes)
+    mean_pred   = sum(t[0] * (t[2] if len(t) > 2 else 1.0) for t in outcomes) / total_w
+    mean_actual = sum(t[1] * (t[2] if len(t) > 2 else 1.0) for t in outcomes) / total_w
+
     pred_edge   = mean_pred - 0.50
     actual_edge = mean_actual - 0.50
 
@@ -144,7 +167,6 @@ def _compute_correction_factor(outcomes: list) -> float:
         return 1.0
 
     factor = actual_edge / pred_edge
-    # Clamp to sensible range: [0.6, 1.2]
     return round(max(0.60, min(1.20, factor)), 3)
 
 
@@ -219,8 +241,9 @@ def run_calibration_report(save_correction: bool = True) -> dict:
     curve    = _calibration_curve(all_outcomes)
     factor   = _compute_correction_factor(all_outcomes)
 
-    overall_wr     = sum(o for _, o in all_outcomes) / len(all_outcomes)
-    mean_conf      = sum(p for p, _ in all_outcomes) / len(all_outcomes)
+    total_w    = sum(t[2] if len(t) > 2 else 1.0 for t in all_outcomes)
+    overall_wr = sum(t[1] * (t[2] if len(t) > 2 else 1.0) for t in all_outcomes) / total_w
+    mean_conf  = sum(t[0] * (t[2] if len(t) > 2 else 1.0) for t in all_outcomes) / total_w
     overconfidence = mean_conf - overall_wr
 
     if save_correction:
@@ -231,8 +254,9 @@ def run_calibration_report(save_correction: bool = True) -> dict:
     for league, pairs in by_league.items():
         if len(pairs) < 5:
             continue
-        wr  = sum(o for _, o in pairs) / len(pairs)
-        mc  = sum(p for p, _ in pairs) / len(pairs)
+        tw = sum(t[2] if len(t) > 2 else 1.0 for t in pairs)
+        wr = sum(t[1] * (t[2] if len(t) > 2 else 1.0) for t in pairs) / tw
+        mc = sum(t[0] * (t[2] if len(t) > 2 else 1.0) for t in pairs) / tw
         league_stats[league] = {
             "count":        len(pairs),
             "win_rate":     round(wr, 3),
