@@ -142,6 +142,20 @@
 
   .empty { color: var(--muted); text-align: center; padding: 32px; font-size: 12px; }
 
+  @media (max-width: 768px) {
+    .header { padding: 10px 14px; flex-wrap: wrap; gap: 8px; }
+    .header-left { gap: 10px; }
+    .page-title { font-size: 12px; }
+    .main { padding: 14px 10px; }
+    .flow-grid { grid-template-columns: 1fr; }
+    .check-row { grid-template-columns: 24px 1fr; }
+    .check-row .check-badge { grid-column: 2; margin-top: 2px; }
+    .summary-bar { gap: 14px; padding: 12px 14px; }
+    .summary-num { font-size: 18px; }
+    .check-label { font-size: 12px; }
+    .check-detail { font-size: 10px; }
+  }
+
   /* auto-refresh indicator */
   .auto-refresh-info {
     font-size: 10px; color: var(--muted); display: flex; align-items: center; gap: 5px;

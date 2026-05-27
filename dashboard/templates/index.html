@@ -1002,6 +1002,20 @@
     .stat-cell:nth-child(n+3) { display: none; }
     .header-right { display: none; }
     .players-row { grid-template-columns: 1fr; }
+    .sc-player-row { grid-template-columns: 1fr 36px 50px; }
+    .sc-player-row > *:nth-child(3) { display: none; }
+  }
+
+  /* Override inline 2-col grids injected by JS on all small screens */
+  @media (max-width: 768px) {
+    [style*="grid-template-columns:1fr 1fr"],
+    [style*="grid-template-columns: 1fr 1fr"] {
+      grid-template-columns: 1fr !important;
+    }
+    .sc-player-row { grid-template-columns: 1fr 36px 36px 50px; font-size: 11px; }
+    /* Prevent horizontal overflow */
+    body { overflow-x: hidden; }
+    .modal { overflow-x: hidden; }
   }
 </style>
 </head>

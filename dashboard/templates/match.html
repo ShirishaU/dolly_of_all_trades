@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#07090f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dolly">
 <title>Match Analysis — Dolly</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
@@ -274,9 +279,10 @@
   }
 
   @media (max-width: 768px) {
-    .topbar { padding: 10px 12px; gap: 8px; }
-    .topbar-title { font-size: 12px; }
+    .topbar { padding: 10px 12px; gap: 6px; }
+    .topbar-title { font-size: 12px; max-width: 45vw; }
     .league-chip  { display: none; }
+    .back-btn { font-size: 11px; padding: 4px 8px; white-space: nowrap; }
     .page {
       grid-template-columns: 1fr;
       grid-template-areas:
@@ -285,26 +291,66 @@
         "pg-left"
         "pg-right"
         "pg-bottom";
-      padding: 10px; gap: 10px;
+      padding: 10px 8px; gap: 10px;
     }
     #summary-card { grid-area: pg-summary; grid-column: unset; }
     .col-bottom { grid-template-columns: 1fr; }
-    .card { padding: 12px; }
+    .card { padding: 12px 10px; }
+    .card-title { font-size: 10px; }
+    /* Win prob */
     .wp-team { width: 70px; }
     .wp-pct  { font-size: 20px; }
     .wp-name { font-size: 10px; }
+    /* Projection */
     .proj-mid { font-size: 32px; }
     .proj-low, .proj-high { font-size: 20px; }
-    .pt-pct { font-size: 20px; }
+    .proj-meta { grid-template-columns: 1fr 1fr; }
+    /* Phase / score / stat grids */
+    .phase-row  { grid-template-columns: 1fr 1fr; }
+    .score-grid { grid-template-columns: 1fr; }
+    .pt-grid    { grid-template-columns: 1fr; }
+    .stat-grid  { grid-template-columns: 1fr; }
+    .pt-pct     { font-size: 20px; }
     .signal-grid { grid-template-columns: 1fr; }
+    /* Override all inline 2-col grids injected by JS */
+    [style*="grid-template-columns:1fr 1fr"],
+    [style*="grid-template-columns: 1fr 1fr"] {
+      grid-template-columns: 1fr !important;
+    }
+    /* Readiness card */
+    #readiness-card { padding: 12px; }
+    #readiness-card > div:first-child { flex-wrap: wrap; gap: 6px; }
+    /* Conviction locked box */
+    #conv-body .locked-box { padding: 10px; }
+    /* Playing XI textareas */
+    #xi-inp-a, #xi-inp-b { font-size: 12px; }
+    /* Breakdown rows */
+    .adj-row { font-size: 11px; }
+    /* Scrollbar */
     ::-webkit-scrollbar { width: 0; }
+    /* Floating alert pill */
+    #m-alert-fab { bottom: 16px; right: 12px; font-size: 11px; padding: 8px 14px; }
+    /* Entry guide text */
+    #entry-guide-text { font-size: 10px; line-height: 1.6; }
+  }
+
+  @media (max-width: 480px) {
+    .topbar { padding: 8px 10px; }
+    .topbar-title { font-size: 11px; max-width: 40vw; }
+    .page { padding: 8px 6px; gap: 8px; }
+    .card { padding: 10px 8px; }
+    /* Projection — go fully single column */
+    .proj-meta  { grid-template-columns: 1fr; }
+    .phase-row  { grid-template-columns: 1fr; }
+    /* Readiness buttons wrap gracefully */
+    #readiness-card > div:first-child button { padding: 3px 8px; font-size: 9px; }
   }
 
   @media (max-width: 420px) {
     .wp-team { width: 55px; }
     .wp-pct  { font-size: 17px; }
     .proj-mid { font-size: 28px; }
-    .topbar-title { font-size: 11px; }
+    .topbar-title { font-size: 10px; max-width: 38vw; }
     .card-title { font-size: 9px; }
   }
 </style>
