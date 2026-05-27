@@ -48,14 +48,13 @@
   @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
   .league-chip { background: rgba(79,142,247,.1); border: 1px solid rgba(79,142,247,.25); border-radius: 6px; padding: 3px 10px; font-size: 10px; font-weight: 700; color: var(--accent); white-space: nowrap; letter-spacing: .5px; }
 
-  /* ── Match readiness strip ─────────────────────────────────────────── */
-  .r-step { display:flex; align-items:center; gap:5px; padding:2px 8px; border-radius:6px; transition:background .2s; }
+  /* ── Match readiness card ───────────────────────────────────────────── */
+  .r-step { display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:8px; transition:background .15s; }
   .r-step.done    { color:var(--green); }
   .r-step.pending { color:var(--muted); }
-  .r-step.current { color:var(--yellow); background:rgba(251,191,36,.08); font-weight:700; }
-  .r-icon { font-size:13px; }
-  .r-lbl  { font-size:11px; font-weight:600; }
-  .r-arrow { color:var(--border2); padding:0 2px; font-size:13px; }
+  .r-step.current { color:var(--yellow); background:rgba(251,191,36,.07); font-weight:700; }
+  .r-icon { font-size:15px; width:18px; text-align:center; flex-shrink:0; }
+  .r-lbl  { font-size:13px; font-weight:600; }
 
   /* ── Page body ───────────────────────────────────────────────────────── */
   .page {
@@ -344,39 +343,6 @@
   <!-- Status bar — full width -->
   <div id="status-bar"></div>
 
-  <!-- MATCH READINESS STRIP -->
-  <div id="readiness-strip" style="
-    display:flex; align-items:center; gap:0; flex-wrap:wrap;
-    background:rgba(12,18,32,.7); border:1px solid var(--border);
-    border-radius:10px; padding:8px 14px; font-size:11px; overflow:hidden;
-  ">
-    <div class="r-step" id="rs-match">
-      <span class="r-icon">○</span><span class="r-lbl">Match</span>
-    </div>
-    <div class="r-arrow">›</div>
-    <div class="r-step" id="rs-xi">
-      <span class="r-icon">○</span><span class="r-lbl">XI entered</span>
-    </div>
-    <div class="r-arrow">›</div>
-    <div class="r-step" id="rs-toss">
-      <span class="r-icon">○</span><span class="r-lbl">Toss set</span>
-    </div>
-    <div class="r-arrow">›</div>
-    <div class="r-step" id="rs-locked">
-      <span class="r-icon">○</span><span class="r-lbl">Locked</span>
-    </div>
-    <div class="r-arrow">›</div>
-    <div class="r-step" id="rs-conviction">
-      <span class="r-icon">○</span><span class="r-lbl">Conviction</span>
-    </div>
-    <div style="flex:1"></div>
-    <button onclick="refreshReadiness()" id="readiness-refresh-btn"
-      style="background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.2);
-             color:var(--accent);border-radius:6px;padding:3px 10px;font-size:10px;
-             font-weight:600;cursor:pointer;white-space:nowrap">
-      ↻ Check
-    </button>
-  </div>
 
   <!-- PLAIN-ENGLISH SUMMARY — full width, always first -->
   <div id="summary-card" style="display:none; grid-column:1/-1; background:#1a2535; border:1px solid #2a3f5f; border-radius:10px; padding:14px 18px; margin-bottom:4px">
@@ -386,6 +352,36 @@
 
   <!-- LEFT COLUMN: Signals & model output -->
   <div class="col-left">
+
+    <!-- MATCH READINESS CARD -->
+    <div class="card" id="readiness-card" style="padding:16px 20px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)">Match Readiness</span>
+        <button onclick="refreshReadiness()" id="readiness-refresh-btn"
+          style="background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.2);
+                 color:var(--accent);border-radius:6px;padding:3px 10px;font-size:10px;
+                 font-weight:600;cursor:pointer">↻ Refresh</button>
+      </div>
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:4px">
+        <li class="r-step" id="rs-match">
+          <span class="r-icon">·</span><span class="r-lbl">Match identified</span>
+        </li>
+        <li class="r-step" id="rs-xi">
+          <span class="r-icon">·</span><span class="r-lbl">Playing XI entered</span>
+        </li>
+        <li class="r-step" id="rs-toss">
+          <span class="r-icon">·</span><span class="r-lbl">Toss result entered</span>
+        </li>
+        <li class="r-step" id="rs-locked">
+          <span class="r-icon">·</span><span class="r-lbl">Prediction locked</span>
+        </li>
+        <li class="r-step" id="rs-conviction">
+          <span class="r-icon">·</span><span class="r-lbl">Conviction scored</span>
+        </li>
+      </ul>
+      <div id="readiness-pick" style="display:none;margin-top:12px;padding-top:12px;
+           border-top:1px solid var(--border);font-size:12px;color:var(--muted)"></div>
+    </div>
 
     <!-- PRE-MATCH CONVICTION — computed once, never changes -->
     <div class="card" id="conviction-card" style="display:none">
@@ -658,25 +654,31 @@ let _lastGoodTime = null;
 let _errCount = 0;
 
 // ── Match readiness checklist ─────────────────────────────────────────────
+let _readinessState = {};
+
 function _updateReadiness(overrides) {
-  // Called from loadMatch() each poll, and from submitXIMatch / resetXI
-  const state = Object.assign({
+  // Merge with previous state so partial updates (e.g. xi_set:true) don't wipe other steps
+  _readinessState = Object.assign({
     match_identified: !!_lastMid,
     xi_set:           false,
     toss_known:       false,
     locked:           false,
     conviction:       false,
-  }, overrides || {});
+    pick_team:        '',
+    pick_prob:        null,
+  }, _readinessState, overrides || {});
+
+  const state = _readinessState;
 
   const steps = [
-    { id:'rs-match',     key:'match_identified', label:'Match'     },
-    { id:'rs-xi',        key:'xi_set',           label:'XI entered'},
-    { id:'rs-toss',      key:'toss_known',        label:'Toss set'  },
-    { id:'rs-locked',    key:'locked',            label:'Locked'    },
-    { id:'rs-conviction',key:'conviction',        label:'Conviction'},
+    { id:'rs-match',      key:'match_identified', label:'Match identified'     },
+    { id:'rs-xi',         key:'xi_set',           label:'Playing XI entered'   },
+    { id:'rs-toss',       key:'toss_known',        label:'Toss result entered'  },
+    { id:'rs-locked',     key:'locked',            label:'Prediction locked'    },
+    { id:'rs-conviction', key:'conviction',        label:'Conviction scored'    },
   ];
 
-  // Find the first pending step (current arrow)
+  // First pending step = current (yellow arrow)
   let currentIdx = -1;
   for (let i = 0; i < steps.length; i++) {
     if (!state[steps[i].key]) { currentIdx = i; break; }
@@ -690,6 +692,18 @@ function _updateReadiness(overrides) {
     el.className  = 'r-step ' + (done ? 'done' : current ? 'current' : 'pending');
     el.querySelector('.r-icon').textContent = done ? '✓' : current ? '→' : '·';
   });
+
+  // Pick row at bottom of card
+  const pickEl = document.getElementById('readiness-pick');
+  if (pickEl) {
+    if (state.pick_team) {
+      const pct = state.pick_prob ? `<span style="font-family:var(--num-font);color:var(--accent);font-weight:700">${(state.pick_prob*100).toFixed(1)}%</span>` : '';
+      pickEl.innerHTML = `Pick: <strong style="color:var(--text)">${state.pick_team}</strong> ${pct}`;
+      pickEl.style.display = 'block';
+    } else {
+      pickEl.style.display = 'none';
+    }
+  }
 
   // Show reset button only when XI is manually set
   const resetBtn = document.getElementById('xi-reset-btn');
@@ -727,15 +741,19 @@ async function loadMatch() {
     _errCount = 0;
     document.getElementById('rb-text').textContent = 'Live · ' + _lastGoodTime.toLocaleTimeString();
     // Update readiness checklist
-    const proj = m.projection || {};
-    const cv   = m.conviction  || {};
+    const proj  = m.projection || {};
+    const cv    = m.conviction  || {};
     const xiSrc = (m.xi_source || '').toLowerCase();
+    const pickTeam = proj.locked_team || cv.team || '';
+    const pickProb = proj.locked_prob || cv.prob  || null;
     _updateReadiness({
       match_identified: true,
       xi_set:           xiSrc === 'manual_override' || xiSrc === 'manual',
       toss_known:       !!(proj.toss_known || m.tossWinner),
       locked:           !!(proj.locked_team),
       conviction:       !!(cv.team || cv.prob),
+      pick_team:        pickTeam,
+      pick_prob:        pickProb,
     });
   } catch(e) {
     _errCount++;
