@@ -256,7 +256,9 @@ def outcome_exists(match_id: str) -> bool:
 
 
 def insert_outcome(record: dict):
-    """Insert outcome. INSERT OR IGNORE on match_id — dedup is guaranteed by the schema."""
+    """Insert outcome. INSERT OR IGNORE on match_id — dedup is guaranteed by the schema.
+    Also syncs the new entry to trades.db so the self-learning system updates in real time.
+    """
     conn = get_conn()
     with _lock:
         conn.execute("""
@@ -277,6 +279,18 @@ def insert_outcome(record: dict):
             record.get("result", ""), record.get("logged_at", ""),
         ))
         conn.commit()
+
+    # ── Real-time sync to trades.db (self-learning feed) ──────────────────
+    # Every logged outcome immediately feeds the recalibrator and confidence
+    # calibrator so the learning system always reflects the latest results.
+    try:
+        from learning.outcomes_bridge import run_post_match_sync
+        from learning.confidence_calibrator import run_calibration_report
+        run_post_match_sync(record)
+        # Re-run calibration silently to keep correction factor current
+        run_calibration_report(save_correction=True)
+    except Exception:
+        pass   # Never let learning errors block the main outcome write
 
 
 # ── Bootstrap ─────────────────────────────────────────────────────────────────

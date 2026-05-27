@@ -1073,6 +1073,18 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     batting_win_prob = (1 - shrink) * batting_win_prob + shrink * 0.50
     batting_win_prob = max(0.05, min(0.95, batting_win_prob))
 
+    # ── Self-learning calibration correction ─────────────────────────────
+    # Applies the historically-learned calibration factor from confidence_calibrator.
+    # Factor > 1.0 means we've been underconfident (win rate > stated probability) —
+    # so we expand the edge above 50%.  Factor < 1.0 = overconfident, we shrink.
+    # This updates automatically every time outcomes are logged.
+    try:
+        from learning.confidence_calibrator import apply_calibration
+        batting_win_prob = apply_calibration(batting_win_prob)
+        batting_win_prob = max(0.05, min(0.95, batting_win_prob))
+    except Exception:
+        pass   # Fail silently — calibration is additive, not core to projection
+
     # ── Build structured context for UI analysis panel ────────────────────
     from config import TEAM_HOME_RECORD
     phase_avgs = LEAGUE_PHASE_AVERAGES.get(match.league, {})
