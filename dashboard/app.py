@@ -1082,6 +1082,23 @@ def api_toss_override(match_id):
     })
 
 
+@app.route("/api/clear-xi/<match_id>", methods=["POST"])
+@login_required
+def api_clear_xi(match_id: str):
+    """Remove the manual XI override for a match — reverts to scraped/auto XI."""
+    from data.xi_store import clear_xi as _clear_xi
+    from data.xi_scraper import _xi_cache
+    _clear_xi(str(match_id))
+    # Also bust the scraper cache so next poll re-fetches from Cricbuzz
+    _xi_cache.pop(str(match_id), None)
+    # Clear conviction so it recomputes without the manual XI
+    conv_cleared = str(match_id) in _model_convictions
+    if conv_cleared:
+        del _model_convictions[str(match_id)]
+        _save_convictions()
+    return jsonify({"ok": True, "match_id": match_id, "conv_cleared": conv_cleared})
+
+
 @app.route("/api/set-xi/<match_id>", methods=["POST"])
 @login_required
 def api_set_xi(match_id: str):

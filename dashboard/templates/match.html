@@ -48,6 +48,15 @@
   @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
   .league-chip { background: rgba(79,142,247,.1); border: 1px solid rgba(79,142,247,.25); border-radius: 6px; padding: 3px 10px; font-size: 10px; font-weight: 700; color: var(--accent); white-space: nowrap; letter-spacing: .5px; }
 
+  /* ── Match readiness strip ─────────────────────────────────────────── */
+  .r-step { display:flex; align-items:center; gap:5px; padding:2px 8px; border-radius:6px; transition:background .2s; }
+  .r-step.done    { color:var(--green); }
+  .r-step.pending { color:var(--muted); }
+  .r-step.current { color:var(--yellow); background:rgba(251,191,36,.08); font-weight:700; }
+  .r-icon { font-size:13px; }
+  .r-lbl  { font-size:11px; font-weight:600; }
+  .r-arrow { color:var(--border2); padding:0 2px; font-size:13px; }
+
   /* ── Page body ───────────────────────────────────────────────────────── */
   .page {
     max-width: 1440px; margin: 0 auto; padding: 16px 20px;
@@ -335,6 +344,40 @@
   <!-- Status bar — full width -->
   <div id="status-bar"></div>
 
+  <!-- MATCH READINESS STRIP -->
+  <div id="readiness-strip" style="
+    display:flex; align-items:center; gap:0; flex-wrap:wrap;
+    background:rgba(12,18,32,.7); border:1px solid var(--border);
+    border-radius:10px; padding:8px 14px; font-size:11px; overflow:hidden;
+  ">
+    <div class="r-step" id="rs-match">
+      <span class="r-icon">○</span><span class="r-lbl">Match</span>
+    </div>
+    <div class="r-arrow">›</div>
+    <div class="r-step" id="rs-xi">
+      <span class="r-icon">○</span><span class="r-lbl">XI entered</span>
+    </div>
+    <div class="r-arrow">›</div>
+    <div class="r-step" id="rs-toss">
+      <span class="r-icon">○</span><span class="r-lbl">Toss set</span>
+    </div>
+    <div class="r-arrow">›</div>
+    <div class="r-step" id="rs-locked">
+      <span class="r-icon">○</span><span class="r-lbl">Locked</span>
+    </div>
+    <div class="r-arrow">›</div>
+    <div class="r-step" id="rs-conviction">
+      <span class="r-icon">○</span><span class="r-lbl">Conviction</span>
+    </div>
+    <div style="flex:1"></div>
+    <button onclick="refreshReadiness()" id="readiness-refresh-btn"
+      style="background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.2);
+             color:var(--accent);border-radius:6px;padding:3px 10px;font-size:10px;
+             font-weight:600;cursor:pointer;white-space:nowrap">
+      ↻ Check
+    </button>
+  </div>
+
   <!-- PLAIN-ENGLISH SUMMARY — full width, always first -->
   <div id="summary-card" style="display:none; grid-column:1/-1; background:#1a2535; border:1px solid #2a3f5f; border-radius:10px; padding:14px 18px; margin-bottom:4px">
     <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--accent);margin-bottom:8px">📌 What this means</div>
@@ -375,11 +418,19 @@
           style="width:100%;margin:4px 0 8px;padding:6px;background:#161b22;border:1px solid var(--border);
                  border-radius:5px;color:var(--text);font-size:11px;resize:vertical;box-sizing:border-box"
           placeholder="Name 1, Name 2(w), Name 3(c), ..."></textarea>
-        <button onclick="submitXIMatch()"
-          style="width:100%;padding:7px;background:var(--accent);border:none;border-radius:6px;
-                 color:#000;font-size:12px;font-weight:700;cursor:pointer">
-          Set XI &amp; Re-run Model
-        </button>
+        <div style="display:flex;gap:6px">
+          <button onclick="submitXIMatch()"
+            style="flex:1;padding:7px;background:var(--accent);border:none;border-radius:6px;
+                   color:#000;font-size:12px;font-weight:700;cursor:pointer">
+            Set XI &amp; Re-run Model
+          </button>
+          <button onclick="resetXI()" id="xi-reset-btn"
+            style="padding:7px 10px;background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.25);
+                   border-radius:6px;color:var(--red);font-size:11px;font-weight:600;cursor:pointer;
+                   white-space:nowrap;display:none">
+            ✕ Reset
+          </button>
+        </div>
         <div id="xi-result" style="margin-top:6px;font-size:10px;color:var(--muted)"></div>
       </div>
     </div>
@@ -606,6 +657,52 @@ let _lastMid = null;
 let _lastGoodTime = null;
 let _errCount = 0;
 
+// ── Match readiness checklist ─────────────────────────────────────────────
+function _updateReadiness(overrides) {
+  // Called from loadMatch() each poll, and from submitXIMatch / resetXI
+  const state = Object.assign({
+    match_identified: !!_lastMid,
+    xi_set:           false,
+    toss_known:       false,
+    locked:           false,
+    conviction:       false,
+  }, overrides || {});
+
+  const steps = [
+    { id:'rs-match',     key:'match_identified', label:'Match'     },
+    { id:'rs-xi',        key:'xi_set',           label:'XI entered'},
+    { id:'rs-toss',      key:'toss_known',        label:'Toss set'  },
+    { id:'rs-locked',    key:'locked',            label:'Locked'    },
+    { id:'rs-conviction',key:'conviction',        label:'Conviction'},
+  ];
+
+  // Find the first pending step (current arrow)
+  let currentIdx = -1;
+  for (let i = 0; i < steps.length; i++) {
+    if (!state[steps[i].key]) { currentIdx = i; break; }
+  }
+
+  steps.forEach((s, i) => {
+    const el = document.getElementById(s.id);
+    if (!el) return;
+    const done    = state[s.key];
+    const current = i === currentIdx;
+    el.className  = 'r-step ' + (done ? 'done' : current ? 'current' : 'pending');
+    el.querySelector('.r-icon').textContent = done ? '✓' : current ? '→' : '·';
+  });
+
+  // Show reset button only when XI is manually set
+  const resetBtn = document.getElementById('xi-reset-btn');
+  if (resetBtn) resetBtn.style.display = state.xi_set ? 'block' : 'none';
+}
+
+async function refreshReadiness() {
+  const btn = document.getElementById('readiness-refresh-btn');
+  if (btn) btn.textContent = '↻ …';
+  await loadMatch();
+  if (btn) btn.textContent = '↻ Check';
+}
+
 async function _fetchWithTimeout(url, ms = 8000) {
   const ctrl = new AbortController();
   const tid = setTimeout(() => ctrl.abort(), ms);
@@ -629,6 +726,17 @@ async function loadMatch() {
     _lastGoodTime = new Date();
     _errCount = 0;
     document.getElementById('rb-text').textContent = 'Live · ' + _lastGoodTime.toLocaleTimeString();
+    // Update readiness checklist
+    const proj = m.projection || {};
+    const cv   = m.conviction  || {};
+    const xiSrc = (m.xi_source || '').toLowerCase();
+    _updateReadiness({
+      match_identified: true,
+      xi_set:           xiSrc === 'manual_override' || xiSrc === 'manual',
+      toss_known:       !!(proj.toss_known || m.tossWinner),
+      locked:           !!(proj.locked_team),
+      conviction:       !!(cv.team || cv.prob),
+    });
   } catch(e) {
     _errCount++;
     const ago = _lastGoodTime ? Math.round((Date.now() - _lastGoodTime) / 1000) + 's ago' : 'unknown';
@@ -682,9 +790,38 @@ async function submitXIMatch() {
     html += `<br><span style="color:var(--muted)">Recalculating… refreshing in 5s</span>`;
     if (resEl) resEl.innerHTML = html;
     document.getElementById('xi-src-tag').innerHTML = '<span style="color:var(--green);font-weight:700">✓ XI set manually</span>';
+    _updateReadiness({ xi_set: true });
     // Refresh twice: background recompute is async (usually done in 3-6s)
     setTimeout(loadMatch, 5000);
     setTimeout(loadMatch, 10000);
+  } catch(e) {
+    if (resEl) resEl.innerHTML = `<span style="color:var(--red)">Network error: ${e.message}</span>`;
+  }
+}
+
+async function resetXI() {
+  const matchId = _lastMid || '';
+  if (!matchId) return;
+  const resEl = document.getElementById('xi-result');
+  if (resEl) resEl.innerHTML = '<span style="color:var(--muted)">Clearing…</span>';
+  try {
+    const r = await fetch(`/api/clear-xi/${matchId}`, { method: 'POST' });
+    const data = await r.json();
+    if (!r.ok || !data.ok) {
+      if (resEl) resEl.innerHTML = `<span style="color:var(--red)">Error: ${data.error || 'Failed'}</span>`;
+      return;
+    }
+    // Clear the text areas
+    const inpA = document.getElementById('xi-inp-a');
+    const inpB = document.getElementById('xi-inp-b');
+    if (inpA) inpA.value = '';
+    if (inpB) inpB.value = '';
+    // Reset src tag and hide reset button
+    document.getElementById('xi-src-tag').innerHTML = '▾';
+    document.getElementById('xi-reset-btn').style.display = 'none';
+    if (resEl) resEl.innerHTML = '<span style="color:var(--yellow)">✓ XI cleared — reverted to auto-detected squad</span>';
+    _updateReadiness({ xi_set: false });
+    setTimeout(loadMatch, 3000);
   } catch(e) {
     if (resEl) resEl.innerHTML = `<span style="color:var(--red)">Network error: ${e.message}</span>`;
   }
