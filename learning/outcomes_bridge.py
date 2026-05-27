@@ -214,13 +214,15 @@ def sync_outcomes_to_trades(verbose: bool = False) -> dict:
         try:
             conn.execute("""
                 INSERT INTO trades (
+                    match_id,
                     timestamp, league, venue, batting_team, bowling_team,
                     signal_type, direction, market, line, odds, stake,
                     edge_pct, confidence, trigger_variables,
                     projection_low, projection_high, projection_mid,
                     outcome, actual_pnl
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
+                match_id,     # ← join key for trades_enricher
                 logged_at,
                 league,
                 "",           # venue_key: not stored historically
@@ -276,16 +278,20 @@ def run_post_match_sync(entry: dict):
     if not locked_team or not title or entry.get("rain_affected"):
         return
 
+    match_id = str(entry.get("match_id", ""))
+
     conn = _get_conn()
     conn.execute("""
         INSERT INTO trades (
+            match_id,
             timestamp, league, venue, batting_team, bowling_team,
             signal_type, direction, market, line, odds, stake,
             edge_pct, confidence, trigger_variables,
             projection_low, projection_high, projection_mid,
             outcome, actual_pnl
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
+        match_id,     # ← join key for trades_enricher
         logged_at,
         _infer_league(title),
         "",

@@ -26,6 +26,7 @@ def init_db():
     conn.executescript("""
         CREATE TABLE IF NOT EXISTS trades (
             id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+            match_id            TEXT DEFAULT '',   -- cricbuzz/cricsheet match ID (join key)
             timestamp           TEXT NOT NULL,
             league              TEXT NOT NULL,
             venue               TEXT NOT NULL,
@@ -113,19 +114,21 @@ def log_trade(
     current_over: float = 0.0,
     current_score: int = 0,
     current_wickets: int = 0,
+    match_id: str = "",
 ) -> int:
     """Insert a new trade record. Returns the trade ID."""
     init_db()
     conn = _get_conn()
     cursor = conn.execute("""
         INSERT INTO trades (
-            timestamp, league, venue, batting_team, bowling_team,
+            match_id, timestamp, league, venue, batting_team, bowling_team,
             signal_type, direction, market, line, odds, stake, edge_pct, confidence,
             trigger_variables, projection_low, projection_high, projection_mid,
             is_night_game, weather_cloud_cover, batting_team_bss, absent_players,
             current_over, current_score, current_wickets
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
+        match_id,
         datetime.utcnow().isoformat(),
         league, venue, batting_team, bowling_team,
         signal_type, direction, market, line, odds, stake, edge_pct, confidence,

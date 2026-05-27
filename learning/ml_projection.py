@@ -68,24 +68,28 @@ FEATURE_NAMES = [
 
 
 def _build_feature_vector(trade: dict) -> list:
-    """Convert a trade dict to a numeric feature vector."""
-    league = trade.get("league", "")
-    bat_bss = trade.get("batting_team_bss", "AVERAGE")
-    bowl_bss = trade.get("bowling_team_bss", "AVERAGE")
+    """Convert a trade dict to a numeric feature vector. All values are None-safe."""
+    league   = trade.get("league") or ""
+    bat_bss  = trade.get("batting_team_bss") or "AVERAGE"
+    bowl_bss = trade.get("bowling_team_bss") or "AVERAGE"
     # Encode year so model can learn era drift (scoring up +17 runs 2021→2026)
-    date_str   = trade.get("_date") or trade.get("logged_at") or ""
+    date_str   = trade.get("_date") or trade.get("logged_at") or trade.get("timestamp") or ""
     match_year = int(str(date_str)[:4]) if len(str(date_str)) >= 4 else datetime.now().year
+    # PP data: live trades store in current_score/current_wickets (after enrichment),
+    # pre-built historical records use powerplay_runs/powerplay_wickets directly
+    pp_runs = (trade.get("powerplay_runs") or trade.get("current_score") or 0)
+    pp_wkts = (trade.get("powerplay_wickets") or trade.get("current_wickets") or 0)
     return [
-        trade.get("projection_mid", 175),
-        trade.get("current_score", 0),
-        trade.get("current_wickets", 0),
-        trade.get("current_over", 0.0),
-        trade.get("weather_cloud_cover", 0.0),
-        int(trade.get("is_night_game", 1)),
-        trade.get("edge_pct", 0.0),
-        trade.get("confidence", 0.6),
-        _LEAGUE_MAE.get(league, 27.0),
-        match_year,                  # era drift: scores +17 runs from 2021→2026
+        float(trade.get("projection_mid") or 175),
+        float(trade.get("current_score") or 0),
+        float(trade.get("current_wickets") or 0),
+        float(trade.get("current_over") or 0.0),
+        float(trade.get("weather_cloud_cover") or 0.0),
+        int(bool(trade.get("is_night_game") or 1)),
+        float(trade.get("edge_pct") or 0.0),
+        float(trade.get("confidence") or 0.6),
+        float(_LEAGUE_MAE.get(league, 27.0)),
+        float(match_year),           # era drift: scores +17 runs from 2021→2026
         # League one-hot (all major leagues now covered)
         1 if league == "IPL" else 0,
         1 if league == "PSL" else 0,
@@ -97,13 +101,13 @@ def _build_feature_vector(trade: dict) -> list:
         1 if league == "BBL" else 0,
         1 if league == "MLC" else 0,
         # Team strength as ordinal score instead of sparse dummies
-        _BSS_SCORE.get(bat_bss, 0),
-        _BSS_SCORE.get(bowl_bss, 0),
-        len(trade.get("absent_players") or []),
-        len(trade.get("trigger_variables") or []),
+        float(_BSS_SCORE.get(bat_bss, 0)),
+        float(_BSS_SCORE.get(bowl_bss, 0)),
+        float(len(trade.get("absent_players") or [])),
+        float(len(trade.get("trigger_variables") or [])),
         # Phase data — 0 when not yet bowled (pre-match or still in PP)
-        trade.get("powerplay_runs", 0) or 0,
-        trade.get("powerplay_wickets", 0) or 0,
+        float(pp_runs),
+        float(pp_wkts),
     ]
 
 
