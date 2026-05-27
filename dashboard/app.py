@@ -1372,6 +1372,159 @@ def api_update_standings():
     })
 
 
+@app.route("/health")
+@login_required
+def health_page():
+    return render_template("health.html")
+
+
+@app.route("/api/system-health")
+@login_required
+def api_system_health():
+    """
+    Full system health check — runs every layer and returns a structured report.
+    Used by /health page to display a live, refreshable checklist.
+    """
+    checks = {}
+    match_flows = []
+
+    # ── 1. Score projector ────────────────────────────────────────────────────
+    try:
+        from learning.ml_projection import get_model_info
+        info = get_model_info()
+        r2   = info.get("r2")
+        ok   = info.get("status") == "active" and (r2 or 0) > 0.3
+        checks["score_projector"] = {
+            "label":  "Score projector (ML)",
+            "status": "ok" if ok else ("warn" if info.get("status") == "active" else "fail"),
+            "detail": f"R²={r2:.3f}  trained {(info.get('trained_at') or '')[:10]}" if r2 else info.get("message", "not trained"),
+        }
+    except Exception as e:
+        checks["score_projector"] = {"label": "Score projector (ML)", "status": "fail", "detail": str(e)}
+
+    # ── 2. Winner classifier ──────────────────────────────────────────────────
+    try:
+        from learning.ml_winner import get_winner_model_info
+        wi   = get_winner_model_info()
+        acc  = wi.get("accuracy")
+        n    = wi.get("n_matches", 0)
+        ok   = wi.get("status") == "active" and (acc or 0) >= 0.60
+        checks["winner_model"] = {
+            "label":  "Match winner ML model",
+            "status": "ok" if ok else ("warn" if wi.get("status") == "active" else "fail"),
+            "detail": f"{n} matches  acc={acc:.1%}  trained {(wi.get('trained_at') or '')[:10]}" if acc else wi.get("message", "not trained"),
+        }
+    except Exception as e:
+        checks["winner_model"] = {"label": "Match winner ML model", "status": "fail", "detail": str(e)}
+
+    # ── 3. Historical match database ──────────────────────────────────────────
+    try:
+        hist_path = Path(__file__).parent.parent / "database" / "historical_matches.json"
+        raw  = json.loads(hist_path.read_text())
+        hist = raw.get("matches", []) if isinstance(raw, dict) else raw
+        n_2026 = sum(1 for m in hist if str(m.get("date", ""))[:4] == "2026")
+        ok   = len(hist) >= 2100
+        checks["historical_data"] = {
+            "label":  "Historical match database",
+            "status": "ok" if ok else "warn",
+            "detail": f"{len(hist)} total  {n_2026} in 2026",
+        }
+    except Exception as e:
+        checks["historical_data"] = {"label": "Historical match database", "status": "fail", "detail": str(e)}
+
+    # ── 4. Outcomes database ──────────────────────────────────────────────────
+    try:
+        out_path = Path(__file__).parent.parent / "database" / "outcomes.json"
+        outcomes = json.loads(out_path.read_text()) if out_path.exists() else []
+        total   = len(outcomes)
+        correct = sum(1 for r in outcomes if r.get("correct"))
+        acc_str = f"  acc={correct/total:.1%}" if total else ""
+        checks["outcomes_db"] = {
+            "label":  "Outcomes log",
+            "status": "ok" if total > 0 else "warn",
+            "detail": f"{total} logged{acc_str}",
+        }
+    except Exception as e:
+        checks["outcomes_db"] = {"label": "Outcomes log", "status": "fail", "detail": str(e)}
+
+    # ── 5. Trades enrichment ──────────────────────────────────────────────────
+    try:
+        import sqlite3
+        db_path = Path(__file__).parent.parent / "database" / "trades.db"
+        if db_path.exists():
+            with sqlite3.connect(str(db_path)) as conn:
+                conn.row_factory = sqlite3.Row
+                total_tr = conn.execute("SELECT COUNT(*) FROM trades").fetchone()[0]
+                enriched = conn.execute(
+                    "SELECT COUNT(*) FROM trades WHERE second_innings IS NOT NULL"
+                ).fetchone()[0]
+            pct = enriched / total_tr if total_tr else 0
+            checks["trades_enrichment"] = {
+                "label":  "Trades enrichment (match_id join)",
+                "status": "ok" if pct >= 0.95 else ("warn" if pct >= 0.80 else "fail"),
+                "detail": f"{enriched}/{total_tr} enriched ({pct:.1%})",
+            }
+        else:
+            checks["trades_enrichment"] = {"label": "Trades enrichment", "status": "warn", "detail": "trades.db not found"}
+    except Exception as e:
+        checks["trades_enrichment"] = {"label": "Trades enrichment", "status": "fail", "detail": str(e)}
+
+    # ── 6. XI store ───────────────────────────────────────────────────────────
+    try:
+        from data.xi_store import all_xi
+        active = all_xi()
+        checks["xi_store"] = {
+            "label":  "XI store (manual overrides)",
+            "status": "ok",
+            "detail": f"{len(active)} active override{'s' if len(active) != 1 else ''}",
+        }
+    except Exception as e:
+        checks["xi_store"] = {"label": "XI store", "status": "fail", "detail": str(e)}
+
+    # ── 7. Per-match pre-match flow ───────────────────────────────────────────
+    try:
+        from data.xi_store import all_xi as _all_xi
+        xi_map = _all_xi()
+        for m in _fetch_all_matches_cache[:15]:
+            mid   = str(m.get("id") or m.get("match_id") or "")
+            title = (m.get("title") or m.get("matchDesc") or m.get("name") or "").strip()
+            state = m.get("state") or ""
+            if not mid or not title:
+                continue
+
+            xi_entry  = xi_map.get(mid)
+            lock      = _locked_predictions.get(mid) or _locked_predictions.get(int(mid) if mid.isdigit() else None, {})
+            conv      = _model_convictions.get(mid, {})
+            toss_known = bool(lock.get("toss_known")) if isinstance(lock, dict) else False
+
+            match_flows.append({
+                "match_id":  mid,
+                "title":     title,
+                "state":     state,
+                "steps": {
+                    "match_identified": True,
+                    "xi_set":     bool(xi_entry),
+                    "toss_known": toss_known,
+                    "locked":     bool(lock),
+                    "conviction": bool(conv),
+                },
+                "pick":   (conv or {}).get("team") or (lock or {}).get("team"),
+                "prob":   (conv or {}).get("prob") or (lock or {}).get("prob"),
+                "impact": {
+                    "bat": (xi_entry or {}).get("team_a_impact") or (xi_entry or {}).get("team_b_impact"),
+                }
+            })
+    except Exception:
+        pass
+
+    return jsonify({
+        "checks":      checks,
+        "match_flows": match_flows,
+        "ts":          time.time(),
+        "generated":   datetime.utcnow().isoformat() + "Z",
+    })
+
+
 @app.route("/api/accuracy")
 @login_required
 def api_accuracy():
