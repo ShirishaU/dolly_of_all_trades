@@ -39,6 +39,11 @@ database/trades.db
 # ephemeral live state files
 database/live_state.json
 database/seen_matches.json
+# runtime prediction state — per-environment, must never be pushed
+# (pushing from local wipes production XI / locks / convictions)
+database/manual_xi.json
+database/locked_predictions.json
+database/model_convictions.json
 # 30MB cricsheet zip files — too large for git, rebuilt by historical_loader.py
 database/cricsheet_cache/
 
