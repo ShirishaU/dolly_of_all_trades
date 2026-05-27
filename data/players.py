@@ -3803,6 +3803,13 @@ _IPL_2026_PLAYOFF = {
         teams=["SRH", "India"], flags=[],
         notes="SRH domestic Indian pace bowler. Economy ~9-10. Death/middle overs option.",
     ),
+    "salil_arora": Player(
+        "salil_arora", "Salil Arora", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["SRH", "India"], flags=[],
+        notes="SRH domestic Indian pace bowler. Impact sub option. Economy ~9.",
+    ),
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
