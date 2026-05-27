@@ -3756,6 +3756,53 @@ _IPL_2026_PLAYOFF = {
         notes="RCB NZ left-arm pace. Replaces Suyash Sharma in Q1 XI. "
               "Economical new-ball option. Economy ~8. Swing with the new ball.",
     ),
+
+    # ── SRH (Qualifier 2, 2026) ───────────────────────────────────────────────
+    "pat_cummins": Player(
+        "pat_cummins", "Pat Cummins", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-16, absence_batting_adj=0, absence_bowling_adj=14, absence_prob_adj=0.12,
+        teams=["SRH", "KKR", "Australia"], flags=["POWERPLAY_SPECIALIST", "DEATH_SPECIALIST"],
+        notes="SRH captain IPL 2026. World-class Australian pace. Economy ~8.0 in T20s. "
+              "PP + death specialist — equally lethal in overs 1-6 and 17-20. "
+              "Arguably top-5 T20 bowler globally. His absence is a massive projection uplift.",
+    ),
+    "smaran_ravichandran": Player(
+        "smaran_ravichandran", "Smaran Ravichandran", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=128, batting_adj=4, batting_sr_trigger=125, batting_cut_no_sr=140, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["SRH", "India"], flags=[],
+        notes="SRH young Indian middle-order bat. Domestic player breaking into IPL. SR ~128.",
+    ),
+    "shivang_kumar": Player(
+        "shivang_kumar", "Shivang Kumar", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["SRH", "India"], flags=[],
+        notes="SRH domestic Indian pace bowler. Economy ~9. Used as 4th/5th seamer.",
+    ),
+    "eshan_malinga": Player(
+        "eshan_malinga", "Eshan Malinga", "Sri Lanka", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.03,
+        teams=["SRH", "Sri Lanka"], flags=[],
+        notes="SRH Sri Lankan pace bowler. Right-arm medium-fast. Economy ~9. "
+              "Overseas pace option in SRH's bowling attack.",
+    ),
+    "sakib_hussain": Player(
+        "sakib_hussain", "Sakib Hussain", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["SRH", "India"], flags=[],
+        notes="SRH domestic Indian bowler. Lower-impact squad member.",
+    ),
+    "praful_hinge": Player(
+        "praful_hinge", "Praful Hinge", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["SRH", "India"], flags=[],
+        notes="SRH domestic Indian pace bowler. Economy ~9-10. Death/middle overs option.",
+    ),
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
