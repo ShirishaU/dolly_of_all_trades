@@ -372,8 +372,12 @@
         <li class="r-step" id="rs-match">
           <span class="r-icon">·</span><span class="r-lbl">Match identified</span>
         </li>
-        <li class="r-step" id="rs-xi">
-          <span class="r-icon">·</span><span class="r-lbl">Playing XI entered</span>
+        <li class="r-step" id="rs-xi" style="display:flex;align-items:center;justify-content:space-between">
+          <span><span class="r-icon">·</span><span class="r-lbl">Playing XI entered</span></span>
+          <button onclick="fetchStoredXI()" id="fetch-xi-btn"
+            style="background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.2);
+                   color:var(--accent);border-radius:5px;padding:2px 8px;font-size:9px;
+                   font-weight:600;cursor:pointer;white-space:nowrap;margin-left:8px">↓ Fetch XI</button>
         </li>
         <li class="r-step" id="rs-toss">
           <span class="r-icon">·</span><span class="r-lbl">Toss result entered</span>
@@ -719,6 +723,38 @@ async function refreshReadiness() {
   if (btn) btn.textContent = '↻ …';
   await loadMatch();
   if (btn) btn.textContent = '↻ Check';
+}
+
+async function fetchStoredXI() {
+  const matchId = _lastMid || '';
+  if (!matchId) return;
+  const btn = document.getElementById('fetch-xi-btn');
+  if (btn) { btn.textContent = '↓ …'; btn.disabled = true; }
+  try {
+    const r = await fetch(`/api/xi-store/${matchId}`);
+    const d = await r.json();
+    if (!r.ok || !d.stored) {
+      if (btn) { btn.textContent = '↓ None saved'; btn.disabled = false; }
+      return;
+    }
+    const xi = d.stored;
+    const inpA = document.getElementById('xi-inp-a');
+    const inpB = document.getElementById('xi-inp-b');
+    const labelA = ((document.getElementById('xi-label-a') || {}).textContent || '').replace(' XI','').toLowerCase();
+    const aIsTeamA = labelA && xi.team_a_name && xi.team_a_name.toLowerCase().includes(labelA.split(' ')[0]);
+    const batXI    = aIsTeamA ? xi.team_a_xi : xi.team_b_xi;
+    const bowlXI   = aIsTeamA ? xi.team_b_xi : xi.team_a_xi;
+    const batImp   = aIsTeamA ? xi.team_a_impact : xi.team_b_impact;
+    const bowlImp  = aIsTeamA ? xi.team_b_impact : xi.team_a_impact;
+    if (inpA && batXI && batXI.length)   inpA.value = batImp  ? batXI.join(', ')  + ', ' + batImp  : batXI.join(', ');
+    if (inpB && bowlXI && bowlXI.length) inpB.value = bowlImp ? bowlXI.join(', ') + ', ' + bowlImp : bowlXI.join(', ');
+    _updateReadiness({ xi_set: true });
+    const srcTag = document.getElementById('xi-src-tag');
+    if (srcTag) srcTag.innerHTML = '<span style="color:var(--green);font-weight:700">✓ XI set manually</span>';
+    if (btn) { btn.textContent = '✓ Done'; btn.disabled = false; }
+  } catch(e) {
+    if (btn) { btn.textContent = '↓ Fetch XI'; btn.disabled = false; }
+  }
 }
 
 async function rerunConviction() {

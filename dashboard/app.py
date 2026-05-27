@@ -1616,6 +1616,26 @@ def api_accuracy():
         return jsonify({"error": str(e)}), 500
 
 
+@app.route("/api/xi-store/<match_id>")
+@login_required
+def api_xi_store(match_id: str):
+    """Return the raw stored XI for a match (raw names + impact subs)."""
+    from data.xi_store import get_xi as _get_xi
+    stored = _get_xi(str(match_id))
+    if not stored:
+        return jsonify({"stored": None})
+    return jsonify({
+        "stored": {
+            "team_a_name":   stored.get("team_a_name", ""),
+            "team_a_xi":     stored.get("team_a_xi", []),
+            "team_a_impact": stored.get("team_a_impact") or "",
+            "team_b_name":   stored.get("team_b_name", ""),
+            "team_b_xi":     stored.get("team_b_xi", []),
+            "team_b_impact": stored.get("team_b_impact") or "",
+        }
+    })
+
+
 @app.route("/api/match-data")
 @login_required
 def api_match_data():
