@@ -56,6 +56,13 @@ def get_h2h_adj(batting_team: str, bowling_team: str, league: str,
     Return (prob_adjustment, note) for batting team win prob.
     Blends H2H win rate into the base model at `weight` (default 20%).
     Capped at ±max_adj so H2H never dominates.
+
+    Dynamic scaling (May 2026): when the sample is large AND the signal is
+    one-sided, raise both the weight and cap — 8/10 H2H shouldn't be diluted
+    to the same +6% as a 5/8 H2H. Scaled tiers:
+      - n ≥ 8 and |rate − 0.5| ≥ 0.25 (e.g. 7/10 or better): weight=0.30, cap=0.14
+      - n ≥ 5 and |rate − 0.5| ≥ 0.20 (e.g. 7/10 or 4/5):    weight=0.25, cap=0.11
+      - default:                                                 weight=0.20, cap=0.08
     Returns (0.0, "") if insufficient history.
     """
     if not _H2H:
@@ -102,6 +109,16 @@ def get_h2h_adj(batting_team: str, bowling_team: str, league: str,
 
     team_a_rate = rec["team_a_wins"] / rec["total"]
     bat_win_rate = team_a_rate if bat_is_a else (1.0 - team_a_rate)
+
+    # Dynamic weight / cap: scale up for large samples with clear dominance
+    n     = rec["total"]
+    signal = abs(bat_win_rate - 0.5)
+    if n >= 8 and signal >= 0.25:       # e.g. 8/10 = 80% → signal 0.30
+        weight  = 0.30
+        max_adj = 0.14
+    elif n >= 5 and signal >= 0.20:     # e.g. 7/10 = 70% → signal 0.20
+        weight  = 0.25
+        max_adj = 0.11
 
     adj = (bat_win_rate - 0.5) * weight
     adj = max(-max_adj, min(max_adj, adj))

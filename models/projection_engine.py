@@ -594,14 +594,19 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         pass
 
     # Step 3d — bowling team form (cold opponent = slightly easier attack for batting team)
+    # Winless bonus (May 2026): a team with 0 wins in last N games is strictly worse
+    # than "cold" (1/5 or 1/4). Add an extra +2 runs and +2% prob for 0/N winless.
     try:
         bowl_form = get_team_recent_form(match.bowling_team)
         if bowl_form["matches"] >= 3:
             bm_str = f"{bowl_form['wins']}/{bowl_form['matches']}"
             if bowl_form["momentum"] == "cold":
-                momentum_score_adj += 4
-                momentum_prob_adj  += 0.04 * _prob_scale
-                adjustments.append(f"Opp form ({match.bowling_team}): cold — {bm_str} wins, demoralised attack +4 runs")
+                _winless_extra_runs = 2 if bowl_form["wins"] == 0 else 0
+                _winless_extra_prob = 0.02 * _prob_scale if bowl_form["wins"] == 0 else 0.0
+                momentum_score_adj += 4 + _winless_extra_runs
+                momentum_prob_adj  += (0.04 + _winless_extra_prob) * _prob_scale
+                _winless_tag = f" [winless: +{_winless_extra_runs} runs +{_winless_extra_prob:.0%} extra]" if _winless_extra_runs else ""
+                adjustments.append(f"Opp form ({match.bowling_team}): cold — {bm_str} wins, demoralised attack +{4 + _winless_extra_runs} runs{_winless_tag}")
             elif bowl_form["momentum"] == "neutral" and bowl_form["wins"] <= 1:
                 momentum_score_adj += 2
                 momentum_prob_adj  += 0.02 * _prob_scale
