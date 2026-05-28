@@ -43053,6 +43053,46 @@
       "middle_wickets": 0,
       "death_runs": 0,
       "death_wickets": 0
+    },
+    {
+      "match_id": "rcb_vs_gt_ipl2026_qualifier1",
+      "date": "2026-05-26",
+      "league": "IPL",
+      "venue_key": "mullanpur",
+      "venue_name": "Maharaja Yadavindra Singh International Cricket Stadium, New Chandigarh",
+      "batting_team": "Royal Challengers Bengaluru",
+      "bowling_team": "Gujarat Titans",
+      "first_innings": 254,
+      "wickets": 5,
+      "second_innings": 92,
+      "is_night_game": true,
+      "event_name": "Indian Premier League 2026",
+      "pp_runs": 0,
+      "pp_wickets": 0,
+      "middle_runs": 0,
+      "middle_wickets": 0,
+      "death_runs": 0,
+      "death_wickets": 0
+    },
+    {
+      "match_id": "rr_vs_srh_ipl2026_eliminator",
+      "date": "2026-05-25",
+      "league": "IPL",
+      "venue_key": "mullanpur",
+      "venue_name": "Maharaja Yadavindra Singh International Cricket Stadium, New Chandigarh",
+      "batting_team": "Rajasthan Royals",
+      "bowling_team": "Sunrisers Hyderabad",
+      "first_innings": 243,
+      "wickets": 8,
+      "second_innings": 196,
+      "is_night_game": true,
+      "event_name": "Indian Premier League 2026",
+      "pp_runs": 0,
+      "pp_wickets": 0,
+      "middle_runs": 0,
+      "middle_wickets": 0,
+      "death_runs": 0,
+      "death_wickets": 0
     }
   ]
 }

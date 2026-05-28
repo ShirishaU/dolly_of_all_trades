@@ -102,30 +102,34 @@ HOME_ADVANTAGE: Dict[str, float] = {
 # Use when team is batting first (bat) or chasing (chs) at a specific venue.
 # These are applied as a small Bayesian-adjusted tweak ON TOP of venue + home signals.
 TEAM_VENUE_WIN_RATE: Dict[str, Dict[str, Dict[str, float]]] = {
+    # Recalibrated May 2026 from 389-match IPL dataset in historical_matches.json.
+    # Previous values were from small-sample backtest; updated to full dataset.
     "narendra_modi": {
-        "gujarat titans": {"bat": 0.75, "chs": 0.33},  # 9/12 bat, 3/9 chs — GT fortress
+        "gujarat titans": {"bat": 0.72, "chs": 0.54},  # 13/18 bat, 7/13 chs — bat fortress; chs was 0.33 (WRONG)
     },
     "wankhede": {
-        "mumbai indians": {"bat": 0.71, "chs": 0.57},  # 5/7 bat, 8/14 chs
+        "mumbai indians": {"bat": 0.56, "chs": 0.57},  # 5/9 bat, 13/23 chs — bat was 0.71 (overestimated)
+    },
+    "chepauk": {
+        "chennai super kings": {"bat": 0.41, "chs": 0.73},  # 7/17 bat, 8/11 chs — CSK POOR bat-first, elite chaser at home
     },
     "ma_chidambaram": {
-        "chennai super kings": {"bat": 0.43, "chs": 0.71},  # 6/14 bat, 5/7 chs — CSK POOR bat-first
-        "kolkata knight riders": {"bat": None, "chs": 0.75},  # 3/4 chs (small sample)
+        "chennai super kings": {"bat": 0.41, "chs": 0.73},  # same as chepauk (alternate key)
     },
     "eden_gardens": {
-        "kolkata knight riders": {"bat": 0.45, "chs": 0.44},  # 5/11 bat, 4/9 chs — KKR poor at home
+        "kolkata knight riders": {"bat": 0.50, "chs": 0.43},  # 7/14 bat, 6/14 chs — bat was 0.45 (slight underestimate)
     },
     "ekana": {
-        "lucknow super giants": {"bat": 0.31, "chs": 0.67},  # 4/13 bat, 4/6 chs — LSG weak bat-first
+        "lucknow super giants": {"bat": 0.39, "chs": 0.50},  # 7/18 bat, 5/10 chs — chs was 0.67 (WRONG — was overestimated)
     },
     "rajiv_gandhi": {
-        "sunrisers hyderabad": {"bat": 0.50, "chs": 0.67},  # 6/12 bat, 4/6 chs
+        "sunrisers hyderabad": {"bat": 0.53, "chs": 0.45},  # 8/15 bat, 5/11 chs — chs was 0.67 (WRONG — overestimated)
     },
     "chinnaswamy": {
-        "royal challengers": {"bat": 0.50, "chs": 0.71},  # 5/10 bat, 5/7 chs — RCB strong chasing
+        "royal challengers": {"bat": 0.50, "chs": 0.71},  # 5/10 bat, 5/7 chs — unchanged (OK)
     },
     "mullanpur": {
-        "punjab kings": {"bat": 0.33, "chs": 0.50},  # 3/9 bat, 3/6 chs — PBKS poor bat-first
+        "punjab kings": {"bat": 0.36, "chs": 0.38},  # 4/11 bat, 3/8 chs — chs was 0.50 (neutral; actual below avg)
     },
     # ── T20 Blast 2022-25 — team-venue records (n≥6) ──────────────────────────
     "edgbaston": {
@@ -264,17 +268,20 @@ VENUE_PAR_SCORE: Dict[str, int] = {
 # chase: prob subtracted from batting_win_prob when this team chases at home
 #        (positive = strong home chasers → batting-first away team less likely to win)
 TEAM_HOME_EDGE: Dict[str, Dict[str, float]] = {
-    # IPL — n=135 home games across franchises
-    "mumbai indians":         {"bat": +0.12, "chase": +0.13},  # 61.9%H/33.3%A (+28.6%)
-    "chennai super kings":    {"bat": +0.05, "chase": +0.10},  # 50.0%H/35.0%A (+15.0%)
-    "gujarat titans":         {"bat": +0.13, "chase": -0.04},  # 75% bat-first, 46% chasing
-    "royal challengers":      {"bat": -0.04, "chase": -0.08},  # 58.8%H but 66.7%A (better away)
-    "kolkata knight riders":  {"bat": -0.08, "chase": -0.10},  # 45%H/63.2%A (-18.2%)
-    "punjab kings":           {"bat": -0.10, "chase": -0.10},  # 40%H/60.7%A (-20.7%)
-    "lucknow super giants":   {"bat": -0.06, "chase": -0.07},  # 36.8%H/50%A (-13.2%)
-    "rajasthan royals":       {"bat": +0.03, "chase": +0.03},
-    "sunrisers hyderabad":    {"bat": +0.02, "chase": +0.02},
-    "delhi capitals":         {"bat": +0.00, "chase": +0.00},
+    # IPL — recalibrated May 2026 from 389-match historical dataset.
+    # bat:   home bat-first win% minus away bat-first win% (× 40% scaling).
+    # chase: home chase win% minus away chase win% (× 40% scaling). Positive = good HOME chaser.
+    # Sign flips corrected: KKR bat, RR bat+chase, LSG chase, DC bat+chase.
+    "mumbai indians":         {"bat": +0.09, "chase": +0.11},  # H=56%/A=33% bat; H=57%/A=30% chs
+    "chennai super kings":    {"bat": +0.00, "chase": +0.15},  # H=41%/A=41% bat (neutral); H=73%/A=36% chs (elite home chaser)
+    "gujarat titans":         {"bat": +0.09, "chase": -0.04},  # H=72%/A=50% bat; H=54%/A=63% chs (chases better away)
+    "royal challengers":      {"bat": -0.04, "chase": +0.00},  # H=50%/A=60% bat; H=71%/A=71% chs (same rate, no home effect)
+    "kolkata knight riders":  {"bat": +0.04, "chase": -0.09},  # H=50%/A=41% bat (SIGN FLIP: better at home). H=43%/A=66% chs.
+    "punjab kings":           {"bat": -0.04, "chase": -0.11},  # H=36%/A=45% bat; H=38%/A=65% chs (very poor home chasers)
+    "lucknow super giants":   {"bat": -0.10, "chase": +0.09},  # H=39%/A=65% bat (SIGN FLIP stronger). H=60%/A=38% chs (SIGN FLIP: good HOME chaser)
+    "rajasthan royals":       {"bat": -0.09, "chase": -0.07},  # H=33%/A=55% bat (SIGN FLIP). H=40%/A=57% chs (SIGN FLIP: bad home chasers)
+    "sunrisers hyderabad":    {"bat": +0.05, "chase": +0.00},  # H=53%/A=41% bat; H=45%/A=44% chs (near identical — no chase home effect)
+    "delhi capitals":         {"bat": -0.10, "chase": -0.06},  # H=31%/A=55% bat (BOTH SIGN FLIPS). H=36%/A=51% chs.
     # BBL — n=77 home games, strongest home effect of any league
     "brisbane heat":          {"bat": +0.18, "chase": +0.15},  # 71.4%H/37.5%A (+33.9%)
     "perth scorchers":        {"bat": +0.10, "chase": +0.08},  # 66.7%H/50.0%A (+16.7%)
@@ -492,37 +499,46 @@ TEAM_BOWLING_WIN_ADJ: Dict[str, float] = {
 # xi_weight = 0.60 when bowling_xi is known (half-strength: pitch conditions may override).
 TEAM_CHASE_WIN_ADJ: Dict[str, float] = {
     # ── Elite chasers ────────────────────────────────────────────────────────
-    "somerset":                    -0.07,  # 77% chs_w (2025), 74% all-time — best chaser in county circuit
-    "lancashire":                  -0.04,  # 56% chs_w (2025), 65% all-time
-    "lancashire lightning":        -0.04,
-    "surrey":                      -0.04,  # 67% chs_w (2025), 63% all-time — Kia Oval dew factor
-    "leicestershire":              +0.02,  # multi-yr 44.9% chase (TEAM_STATS n=69) — below avg chaser.
-                                          # 2025 had 83% but that was anomaly; 2026 winless (0/5). Reverted.
-    "leicestershire foxes":        +0.02,
-    "kent":                        -0.02,  # 67% chs_w (2025) — strong recent chase form
-    "kent spitfires":              -0.02,
-    "durham":                      -0.02,  # 60% chs_w (2025) — improved chase unit
+    # Recalibrated May 2026 from 635-match T20 Blast historical dataset (2022-25).
+    # Formula: adj ≈ 40% of (actual_chase_pct − 0.50). Capped at ±0.10.
+    "somerset":                    -0.10,  # 74% all-time chs (n=50) — elite. Was -0.07; actual gap demands -0.10
+    "lancashire":                  -0.06,  # 62% actual chs (n=37). Was -0.04; upgraded.
+    "lancashire lightning":        -0.06,
+    "surrey":                      -0.04,  # 60% actual chs (n=30) — Kia Oval dew factor. OK.
+    "hampshire":                   -0.02,  # 53% actual chs (n=30) — slightly above average. Added.
+    "hampshire hawks":             -0.02,
+    # ── Borderline / neutral ─────────────────────────────────────────────────
+    "leicestershire":              +0.06,  # 37% actual chs (n=35). Was +0.02 — still underestimated.
+                                          # multi-yr 44.9% was wrong; 637-match DB shows 37.1%. 2026 winless.
+    "leicestershire foxes":        +0.06,
+    "kent":                        +0.05,  # 41% actual chs (n=29) — SIGN FLIP WAS WRONG. Was -0.02.
+                                          # 2025 67% was single-season anomaly; all-time = 41% = below avg.
+    "kent spitfires":              +0.05,
+    "durham":                      +0.02,  # 44% actual chs (n=27) — SIGN FLIP. Was -0.02.
+                                          # 60% in 2025 was one good season; 3-yr all-time = 44%.
+    "birmingham bears":            +0.01,  # 47% actual chs (n=34) — near-neutral. OK.
+    "warwickshire":                +0.01,
+    "warwickshire bears":          +0.01,
     # ── Weak chasers ─────────────────────────────────────────────────────────
-    "middlesex":                   +0.06,  # 29% chs_w (2025) — worst in circuit, defend aggressively
-    "glamorgan":                   +0.04,  # 38% chs_w (2025) — Sophia Gardens bat-first bias reinforced
-    "glamorgan dragons":           +0.04,
-    "yorkshire":                   +0.05,  # 17% chs_w (2025) — worst year on record; increased from +0.03
-    "yorkshire vikings":           +0.05,
-    "sussex":                      +0.04,  # 20% chs_w (2025) — confirmed very poor; increased from +0.02
+    "middlesex":                   +0.10,  # 26% actual chs (n=38) — worst in circuit. Was +0.06; increased cap.
+    "glamorgan":                   +0.08,  # 32% actual chs (n=34). Was +0.04; doubled.
+    "glamorgan dragons":           +0.08,
+    "yorkshire":                   +0.07,  # 36% actual chs (n=33). Was +0.05; increased.
+    "yorkshire vikings":           +0.07,
+    "worcestershire":              +0.08,  # 33% actual chs (n=33). Was +0.02 — badly wrong. Tripled.
+    "worcestershire rapids":       +0.08,
+    "sussex":                      +0.04,  # 39% actual chs (n=33). Confirmed poor.
     "sussex sharks":               +0.04,
-    "gloucestershire":             +0.03,  # 25% chs_w (2025) — bat-first specialists; newly added
-    "northamptonshire":            +0.03,  # 33% chs_w (2025) — strong bat-first team, poor at chasing
-    "northamptonshire steelbacks": +0.03,
-    "derbyshire":                  +0.04,  # 27% chs_w (2025) — confirmed poor; increased from +0.02
+    "derbyshire":                  +0.04,  # 41% actual chs (n=42). OK — confirmed.
     "derbyshire falcons":          +0.04,
-    "essex":                       +0.06,  # 20% bat-first, 33% chs_w (2025) — worst combined record; raised from +0.02
-    "essex eagles":                +0.06,
-    # Hampshire omitted: 53% all-time chase (2021-25 n=30) — neutral; 2025 43% was outlier
-    "nottinghamshire":             +0.04,  # 42% chs_w (2025) — poor chaser; newly added
+    "essex":                       +0.00,  # 50% actual chs (n=42) — NEUTRAL in historical data!
+                                          # 2025 33% was an outlier. Was +0.06 — too aggressive.
+    "essex eagles":                +0.00,
+    "gloucestershire":             +0.03,  # 43% actual chs (n=37). Reasonable.
+    "northamptonshire":            +0.03,  # 44% actual chs (n=34). Reasonable.
+    "northamptonshire steelbacks": +0.03,
+    "nottinghamshire":             +0.04,  # 41% actual chs (n=42). OK.
     "nottinghamshire outlaws":     +0.04,
-    "birmingham bears":            +0.01,  # 50% chs_w (2025) — neutral; newly added
-    "worcestershire":              +0.02,  # 43% chs_w (2025) — reduced from +0.04; less extreme
-    "worcestershire rapids":       +0.02,
 }
 
 # ── Stake sizing limits ───────────────────────────────────────────────────────
