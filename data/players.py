@@ -1743,6 +1743,48 @@ T20_BLAST_PLAYERS = {
         teams=["Derbyshire"], flags=[],
         notes="Derbyshire left-arm spinner.",
     ),
+    "matt_critchley": Player(
+        "matt_critchley", "Matt Critchley", "England", "ALL_ROUNDER", "T2",
+        t20_sr=132, batting_adj=8, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=9,
+        bowling_adj=-6, absence_batting_adj=-7, absence_bowling_adj=5, absence_prob_adj=-0.05,
+        teams=["Derbyshire"], flags=["BLAST_SPECIALIST", "DUAL_THREAT"],
+        notes="Derbyshire captain. Leg-spin all-rounder. Quality county bat avg ~25 T20. Key wicket-taker. 2024-25 Blast mainstay.",
+    ),
+    "luis_reece": Player(
+        "luis_reece", "Luis Reece", "England", "OPENER", "T2",
+        t20_sr=128, batting_adj=7, batting_sr_trigger=126, batting_cut_no_sr=142, over_trigger=6,
+        bowling_adj=-4, absence_batting_adj=-6, absence_bowling_adj=3, absence_prob_adj=-0.04,
+        teams=["Derbyshire"], flags=["BLAST_SPECIALIST"],
+        notes="Derbyshire left-hand opener. Left-arm seam. Consistent county T20 opener. SR ~128.",
+    ),
+    "alex_thomson": Player(
+        "alex_thomson", "Alex Thomson", "England", "ALL_ROUNDER", "T2",
+        t20_sr=122, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=138, over_trigger=12,
+        bowling_adj=-3, absence_batting_adj=-4, absence_bowling_adj=2, absence_prob_adj=-0.02,
+        teams=["Derbyshire"], flags=[],
+        notes="Derbyshire middle-order all-rounder. Off-spin and reliable bat.",
+    ),
+    "mattie_mckiernan": Player(
+        "mattie_mckiernan", "Mattie McKiernan", "England", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=116, batting_cut_no_sr=132, over_trigger=13,
+        bowling_adj=-4, absence_batting_adj=-3, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["Derbyshire"], flags=[],
+        notes="Derbyshire off-spin all-rounder. Reliable middle-order bat. Economical spinner.",
+    ),
+    "tom_milnes": Player(
+        "tom_milnes", "Tom Milnes", "England", "BOWLER", "BOWLER",
+        t20_sr=90, batting_adj=1, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.03,
+        teams=["Derbyshire"], flags=[],
+        notes="Derbyshire right-arm seam. County T20 seamer.",
+    ),
+    "zak_chappell": Player(
+        "zak_chappell", "Zak Chappell", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.03,
+        teams=["Derbyshire"], flags=[],
+        notes="Derbyshire fast bowler. Pace and bounce. County T20 wicket threat.",
+    ),
 
     # ══════════════════════════════════════════════════════════════════════════
     # WORCESTERSHIRE  (domestic XI — had only Raza + Usama Mir)

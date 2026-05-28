@@ -623,6 +623,36 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     for n in player_notes:
         adjustments.append(n)
 
+    # Step 4b — batting XI quality differential (pre-match, both XIs confirmed)
+    # When both lineups are known, directly compare batting strength.
+    # Individual batting_adj values already feed into score (via step 4 / SR trigger),
+    # but win probability only uses historical team stats — this bridges the gap.
+    # Applied pre-match only (current_over == 0) to avoid double-counting live signals.
+    xi_bat_prob_adj = 0.0
+    if match.current_over == 0.0 and len(match.batting_xi) >= 8 and len(match.bowling_xi) >= 8:
+        _bat_total  = sum(
+            (get_player(n).batting_adj if get_player(n) else 0)
+            for n in match.batting_xi
+        )
+        _bowl_bat_total = sum(
+            (get_player(n).batting_adj if get_player(n) else 0)
+            for n in match.bowling_xi
+        )
+        _bat_diff = _bat_total - _bowl_bat_total
+        if abs(_bat_diff) >= 20:
+            xi_bat_prob_adj = 0.05 if _bat_diff > 0 else -0.05
+        elif abs(_bat_diff) >= 12:
+            xi_bat_prob_adj = 0.03 if _bat_diff > 0 else -0.03
+        elif abs(_bat_diff) >= 6:
+            xi_bat_prob_adj = 0.015 if _bat_diff > 0 else -0.015
+        if abs(xi_bat_prob_adj) >= 0.01:
+            _stronger = match.batting_team if _bat_diff > 0 else match.bowling_team
+            adjustments.append(
+                f"XI batting quality ({match.batting_team} +{_bat_total} vs "
+                f"{match.bowling_team} +{_bowl_bat_total}, diff {_bat_diff:+d}): "
+                f"{xi_bat_prob_adj:+.1%} for batting team"
+            )
+
     # Step 5 — weather (mandatory for England + SA + BBL)
     # Auto-fetch live weather if league is weather-sensitive and no manual value provided
     if match.league in WEATHER_SENSITIVE_LEAGUES and match.weather_cloud_cover == 0.0:
@@ -876,19 +906,25 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     # Squad bowling strength (pre-match only): elite attacks suppress batting team win prob
     batting_win_prob += squad_bowl_prob_adj
 
+    # ── Batting XI quality differential ───────────────────────────────────────
+    batting_win_prob += xi_bat_prob_adj
+
     # ── Team-specific chase batting quality ────────────────────────────────────
     # Strong chasers (e.g. Somerset 74%) are underweighted when they're bowling;
     # poor chasers (e.g. Middlesex 27%) give bat-first teams a structural edge.
     # Applied on the BOWLING/CHASING side so it interacts correctly with home advantage.
     # xi_weight = 0.60 when XI is known (pitch conditions may partly override form);
     # 1.0 when XI is unknown (pre-match conviction, structural signal only).
+    # Form quality scale also applied: a cold/winless chaser isn't an "elite chaser"
+    # regardless of their historical label.
     try:
         from config import TEAM_CHASE_WIN_ADJ
         bowl_key_lower = (match.bowling_team or "").lower()
         for team_kw, adj in TEAM_CHASE_WIN_ADJ.items():
             if team_kw in bowl_key_lower or bowl_key_lower.startswith(team_kw[:7]):
                 xi_weight = 0.60 if match.bowling_xi else 1.0
-                chase_batting_adj = adj * xi_weight
+                # Dampen the chase quality signal when the chasing team is in poor form
+                chase_batting_adj = adj * xi_weight * _venue_chase_quality_scale
                 if abs(chase_batting_adj) >= 0.015:
                     lbl = "elite chasers" if adj < 0 else "poor chasers"
                     adjustments.append(
@@ -900,6 +936,24 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         pass
 
     # Home advantage — team-specific where data available, league fallback otherwise
+    # H2H dominance dampening: when the batting team wins 70%+ of H2H matchups,
+    # those wins already include many home games for the bowling team — so the
+    # home advantage is largely captured in H2H and should not be double-applied.
+    # Compute H2H dominance for dampening before the home advantage block.
+    _h2h_dominance = 0.0   # batting team's H2H win rate (0 = unknown/insufficient)
+    try:
+        from models.h2h import get_h2h_adj as _h2h_fn, _H2H as _h2h_store
+        _bat_lo  = (match.batting_team  or "").lower()
+        _bowl_lo = (match.bowling_team  or "").lower()
+        _h2h_key = (_bat_lo, _bowl_lo, match.league) if _bat_lo <= _bowl_lo else (_bowl_lo, _bat_lo, match.league)
+        _bat_is_a = _bat_lo <= _bowl_lo
+        _h2h_rec  = _h2h_store.get(_h2h_key)
+        if _h2h_rec and _h2h_rec["total"] >= 5:
+            _ta_rate = _h2h_rec["team_a_wins"] / _h2h_rec["total"]
+            _h2h_dominance = _ta_rate if _bat_is_a else (1.0 - _ta_rate)
+    except Exception:
+        pass
+
     from config import HOME_ADVANTAGE, VENUE_HOME_TEAM, TEAM_HOME_EDGE
     home_team_kw = VENUE_HOME_TEAM.get(match.venue_key, "")
     bowl_lower   = (match.bowling_team or "").lower()
@@ -916,6 +970,9 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     if batting_is_home:
         edge = _team_edge(home_team_kw)
         adj  = edge["bat"] if edge else HOME_ADVANTAGE.get(match.league, 0.0)
+        # H2H dominance: if batting team dominates H2H even as a visitor, home adv is already captured
+        if _h2h_dominance >= 0.70:
+            adj *= 0.50
         batting_win_prob += adj
         label = match.batting_team or home_team_kw.title()
         if adj > 0:
@@ -933,9 +990,15 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
             adj *= 0.40   # e.g. Headingley (33%): 0.04 → 0.016
         elif _chase_pct <= 0.44:
             adj *= 0.65   # e.g. Sophia Gardens (42%): 0.04 → 0.026
+        # H2H dominance: batting team dominates H2H despite chasing team being at home
+        # → home advantage is already reflected in H2H record, halve the double-counting
+        if _h2h_dominance >= 0.70:
+            adj *= 0.50
+            if adj > 0.005:
+                adjustments.append(f"Home advantage halved: batting team wins {_h2h_dominance:.0%} H2H (home adv captured in H2H)")
         batting_win_prob -= adj   # positive adj = good home chaser → reduces batting-first team's prob
         label = match.bowling_team or home_team_kw.title()
-        if adj > 0:
+        if adj > 0 and not (_h2h_dominance >= 0.70):   # suppress note when halved (separate note above)
             adjustments.append(f"Home team chasing ({label}): -{adj:.0%} for bat-first (strong home chasers)")
         elif adj < 0:
             adjustments.append(f"Home team chasing ({label}): +{-adj:.0%} for bat-first ({label} chase poorly at home)")

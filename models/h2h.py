@@ -63,8 +63,19 @@ def get_h2h_adj(batting_team: str, bowling_team: str, league: str,
       - n ≥ 8 and |rate − 0.5| ≥ 0.25 (e.g. 7/10 or better): weight=0.30, cap=0.14
       - n ≥ 5 and |rate − 0.5| ≥ 0.20 (e.g. 7/10 or 4/5):    weight=0.25, cap=0.11
       - default:                                                 weight=0.20, cap=0.08
+
+    League-specific base weight (May 2026):
+      T20_BLAST / THE_HUNDRED: base weight 0.28, cap 0.12 — county squads are
+        stable year-to-year (same core 15-20 players, same captain). H2H between
+        counties is extremely predictive vs IPL where squads rotate every auction.
+      IPL / PSL / CPL / franchise leagues: default 0.20, cap 0.08.
     Returns (0.0, "") if insufficient history.
     """
+    # League-specific base weight — county cricket squads stable yr-to-yr
+    _county_leagues = {"T20_BLAST", "THE_HUNDRED"}
+    if league in _county_leagues:
+        weight  = 0.28
+        max_adj = 0.12
     if not _H2H:
         return 0.0, ""
 

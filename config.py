@@ -496,8 +496,9 @@ TEAM_CHASE_WIN_ADJ: Dict[str, float] = {
     "lancashire":                  -0.04,  # 56% chs_w (2025), 65% all-time
     "lancashire lightning":        -0.04,
     "surrey":                      -0.04,  # 67% chs_w (2025), 63% all-time — Kia Oval dew factor
-    "leicestershire":              -0.03,  # 83% chs_w (2025) — major upgrade; was +0.02 (2022-23 era)
-    "leicestershire foxes":        -0.03,
+    "leicestershire":              +0.02,  # multi-yr 44.9% chase (TEAM_STATS n=69) — below avg chaser.
+                                          # 2025 had 83% but that was anomaly; 2026 winless (0/5). Reverted.
+    "leicestershire foxes":        +0.02,
     "kent":                        -0.02,  # 67% chs_w (2025) — strong recent chase form
     "kent spitfires":              -0.02,
     "durham":                      -0.02,  # 60% chs_w (2025) — improved chase unit
