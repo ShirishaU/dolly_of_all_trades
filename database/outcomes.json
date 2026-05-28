@@ -1,5 +1,29 @@
 [
   {
+    "match_id": "145951",
+    "title": "Derbyshire vs Leicestershire \u2014 T20 Blast 2026",
+    "locked_team": "Leicestershire",
+    "locked_prob": 0.68,
+    "winner": "Derbyshire",
+    "correct": false,
+    "rain_affected": false,
+    "result": "Derbyshire won (batted first, strong PP start 36/0 in 3 overs)",
+    "notes": "Backed Leics at 68% \u2014 venue was CORRECTLY detected as Grace Road (avg 167, chase 61%). Root cause: weather auto-fetch applied -25 runs for 100% cloud cover (Leicester,GB), driving Derby projection to ~129. Compounded by Derby cold form (-6 runs, -6% prob). Donald + Andersson opened 36/0 in 3 overs at 12 RPO \u2014 individual quality overrode team form. Fixes applied May 2026: (1) weather penalty recalibrated -25\u2192-18 max; (2) form probability adj scaled 40% down when XI confirmed.",
+    "logged_at": "2026-05-28T06:37:13.707318"
+  },
+  {
+    "match_id": "155378",
+    "title": "Rajasthan Royals vs Sunrisers Hyderabad \u2014 IPL 2026 Qualifier 2",
+    "locked_team": "Sunrisers Hyderabad",
+    "locked_prob": 0.76,
+    "winner": "Rajasthan Royals",
+    "correct": false,
+    "rain_affected": false,
+    "result": "Rajasthan Royals won (chased successfully)",
+    "notes": "Backed SRH at 76%. Key drivers were: Pat Cummins bowling, SRH BSS=STRONG, Mullanpur 60% chase win rate, night dew HIGH. RR chased down despite projection \u2014 Jaiswal/Sooryavanshi PP partnership broke the game open. Third consecutive wrong IPL playoff call \u2014 review chase-friendly venue adjustments.",
+    "logged_at": "2026-05-27T17:34:51.067332"
+  },
+  {
     "match_id": "152020",
     "title": "Mumbai Indians vs Lucknow Super Giants",
     "locked_team": "Mumbai Indians",

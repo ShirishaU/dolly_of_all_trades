@@ -99,10 +99,14 @@ def get_weather_adjustment(match: MatchData) -> tuple[int, str]:
     wind = match.weather_wind_kmh
 
     if league in ("T20_BLAST", "THE_HUNDRED"):
+        # Recalibrated May 2026: -25 was too aggressive (Derby scored 12 RPO under 100% cloud).
+        # New scale: 90%+ cloud → -18, 70%+ → -12, 40%+ → -6.
+        if cloud >= 0.90:
+            return -18, f"Heavy overcast ({cloud:.0%} cloud cover) — significant swing/seam: -18 runs"
         if cloud >= 0.70:
-            return -25, f"Overcast ({cloud:.0%} cloud cover) — swing/seam dominant: -25 runs"
+            return -12, f"Overcast ({cloud:.0%} cloud cover) — moderate swing/seam: -12 runs"
         if cloud >= 0.40:
-            return -12, f"Partial cloud ({cloud:.0%}) — some movement: -12 runs"
+            return -6, f"Partial cloud ({cloud:.0%}) — some movement: -6 runs"
         return 0, ""
 
     if league == "SA20":
@@ -553,6 +557,15 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         adjustments.append(team_score_note)
 
     # Step 3c — team recent form / momentum (last 5 completed matches, zero extra API calls)
+    # XI confidence scaling (May 2026): when a confirmed XI is provided (≥8 players),
+    # individual player quality is already captured in player_adj (Step 4).
+    # Form is a TEAM signal; it over-penalizes when we know who's playing — reduce the
+    # probability component by 40% when XI is confirmed to avoid double-counting.
+    # Score component (runs) keeps full weight: batting conditions may genuinely differ
+    # even when quality players are present (e.g. poor form = misjudging lengths).
+    _xi_confirmed = len(match.batting_xi) >= 8
+    _prob_scale   = 0.60 if _xi_confirmed else 1.0   # 40% reduction in form prob adj when XI known
+
     momentum_score_adj = 0
     momentum_prob_adj  = 0.0
     try:
@@ -562,19 +575,20 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
             m_str = f"{form['wins']}/{form['matches']}"
             if form["momentum"] == "hot":
                 momentum_score_adj = 6
-                momentum_prob_adj  = 0.06   # data: form+3 → +12pp actual, was 0.04
+                momentum_prob_adj  = 0.06 * _prob_scale
                 adjustments.append(f"Team form ({match.batting_team}): hot — {m_str} recent wins +6 runs")
             elif form["momentum"] == "warm":
                 momentum_score_adj = 3
-                momentum_prob_adj  = 0.04   # data: form+2 → +7pp actual, was 0.02
+                momentum_prob_adj  = 0.04 * _prob_scale
                 adjustments.append(f"Team form ({match.batting_team}): good momentum — {m_str} recent wins +3 runs")
             elif form["momentum"] == "cold":
                 momentum_score_adj = -6
-                momentum_prob_adj  = -0.06  # symmetric with hot, was -0.04
-                adjustments.append(f"Team form ({match.batting_team}): poor form — {m_str} recent wins -6 runs")
+                momentum_prob_adj  = -0.06 * _prob_scale
+                adjustments.append(f"Team form ({match.batting_team}): poor form — {m_str} recent wins -6 runs"
+                                   + (" [XI confirmed: prob adj scaled 60%]" if _xi_confirmed else ""))
             elif form["momentum"] == "neutral" and form["wins"] <= 1:
                 momentum_score_adj = -3
-                momentum_prob_adj  = -0.03  # was -0.02
+                momentum_prob_adj  = -0.03 * _prob_scale
                 adjustments.append(f"Team form ({match.batting_team}): struggling — {m_str} recent wins -3 runs")
     except Exception:
         pass
@@ -586,15 +600,15 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
             bm_str = f"{bowl_form['wins']}/{bowl_form['matches']}"
             if bowl_form["momentum"] == "cold":
                 momentum_score_adj += 4
-                momentum_prob_adj  += 0.04   # was 0.03
+                momentum_prob_adj  += 0.04 * _prob_scale
                 adjustments.append(f"Opp form ({match.bowling_team}): cold — {bm_str} wins, demoralised attack +4 runs")
             elif bowl_form["momentum"] == "neutral" and bowl_form["wins"] <= 1:
                 momentum_score_adj += 2
-                momentum_prob_adj  += 0.02   # was 0.01
+                momentum_prob_adj  += 0.02 * _prob_scale
                 adjustments.append(f"Opp form ({match.bowling_team}): struggling — {bm_str} wins +2 runs")
             elif bowl_form["momentum"] == "hot":
                 momentum_score_adj -= 3
-                momentum_prob_adj  -= 0.03   # was -0.02
+                momentum_prob_adj  -= 0.03 * _prob_scale
                 adjustments.append(f"Opp form ({match.bowling_team}): hot — {bm_str} wins, sharp attack -3 runs")
     except Exception:
         pass

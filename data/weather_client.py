@@ -38,11 +38,18 @@ class WeatherReading:
         return 0.40 <= self.cloud_cover < 0.70
 
     def swing_adjustment(self) -> int:
-        """T20 Blast / Hundred: runs to subtract based on cloud cover."""
+        """T20 Blast / Hundred: runs to subtract based on cloud cover.
+        Recalibrated May 2026: original -25 was too aggressive — Derby scored
+        36/0 in 3 overs (12 RPO) under 100% cloud at Leicester.
+        -25 was fitted for extreme Manchester/October conditions; May average is milder.
+        New scale: 90%+ cloud → -18, 70%+ → -12, 40%+ → -6.
+        """
+        if self.cloud_cover >= 0.90:
+            return -18
         if self.cloud_cover >= 0.70:
-            return -25
-        if self.cloud_cover >= 0.40:
             return -12
+        if self.cloud_cover >= 0.40:
+            return -6
         return 0
 
     def cape_doctor_active(self) -> bool:
@@ -202,7 +209,7 @@ def print_venue_weather(venue_key: str):
     if reading:
         print(f"  🌤  {reading}")
         if reading.is_overcast():
-            print(f"      ⚠️  OVERCAST — swing/seam: -25 runs (mandatory T20 Blast rule)")
+            print(f"      ⚠️  OVERCAST — swing/seam: -12 to -18 runs (T20 Blast adjustment)")
         elif reading.is_partially_cloudy():
             print(f"      ⚠️  PARTIAL CLOUD — some movement: -12 runs")
         if reading.cape_doctor_active():
