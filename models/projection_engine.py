@@ -639,10 +639,39 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     # Step 6 — venue chase win % + dew factor (night games)
     # Use venue's historical chase_win_pct as the base win probability signal.
     # Dew factor adjusts on top for night games.
+    #
+    # TEAM-QUALITY GATE (May 2026): venue chase % is a structural tendency, not a
+    # guarantee. It only materialises when the chasing team is capable of chasing.
+    # A winless/cold team at a chase-friendly venue is still a bad chasing team.
+    # Scale down the venue chase adj based on the chasing team's recent form:
+    #   cold (≤30% wins) → reduce venue_chase_adj by 35%
+    #   winless (0/N)    → reduce venue_chase_adj by 55%
+    #   hot (≥70% wins)  → keep full weight (or mild 5% boost)
+    # Same logic applies to dew factor — dew helps good chasers, not bad ones.
+    # Pattern identified across 3 consecutive wrong calls (GT Q1, SRH Q2, Leics T20B):
+    # all three backed the chasing team on venue/dew signal; all three were in poor form.
     dew_adj = 0
     dew_prob_adj = 0.0
     venue_chase_adj = 0.0
+    _venue_chase_quality_scale = 1.0   # default: full venue signal
+    _chase_quality_note = ""
     if venue:
+        # Assess chasing team quality to gate the venue signal
+        try:
+            from data.team_form import get_team_recent_form as _gtrf
+            _chase_form = _gtrf(match.bowling_team)
+            if _chase_form["matches"] >= 3:
+                if _chase_form["wins"] == 0:
+                    _venue_chase_quality_scale = 0.45   # winless — venue stat barely applies
+                    _chase_quality_note = f"winless {_chase_form['wins']}/{_chase_form['matches']}: venue chase adj scaled 45%"
+                elif _chase_form["momentum"] == "cold":
+                    _venue_chase_quality_scale = 0.65   # cold — partial dampening
+                    _chase_quality_note = f"cold form {_chase_form['wins']}/{_chase_form['matches']}: venue chase adj scaled 65%"
+                elif _chase_form["momentum"] == "hot":
+                    _venue_chase_quality_scale = 1.00   # hot chaser — full weight
+        except Exception:
+            pass
+
         # Shift from neutral 50% based on actual historical chase record at this venue.
         # Damping scales with signal strength: neutral venues (50/50) use 0.80 to avoid
         # over-fitting small samples; extreme bat-first/chase venues (n≥25, clear signal)
@@ -652,15 +681,20 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         _abs_signal    = abs(_raw_chase_adj)
         # 0.80 base; scales to 1.00 when |raw| ≥ 0.20 (e.g. 30% or 70% chase rate)
         _damping       = min(1.00, 0.80 + _abs_signal)
-        venue_chase_adj = _raw_chase_adj * _damping
+        venue_chase_adj = _raw_chase_adj * _damping * _venue_chase_quality_scale
         if venue_chase_adj != 0:
+            _quality_tag = f" [{_chase_quality_note}]" if _chase_quality_note else ""
             adjustments.append(
-                f"Venue chase record ({venue.name}): chaser wins {venue.chase_win_pct:.0%} historically → {-venue_chase_adj:+.0%} adj"
+                f"Venue chase record ({venue.name}): chaser wins {venue.chase_win_pct:.0%} historically → {-venue_chase_adj:+.0%} adj{_quality_tag}"
             )
         if match.is_night_game:
-            dew_prob_adj = DEW_CHASE_BOOST.get(venue.dew_factor, 0.0)
+            # Dew helps good chasers — scale same as venue_chase_adj for consistency
+            _raw_dew = DEW_CHASE_BOOST.get(venue.dew_factor, 0.0)
+            dew_prob_adj = _raw_dew * _venue_chase_quality_scale
             if dew_prob_adj:
-                adjustments.append(f"Night dew ({venue.dew_factor}): +{dew_prob_adj:.0%} chasing team")
+                adjustments.append(f"Night dew ({venue.dew_factor}): +{dew_prob_adj:.0%} chasing team"
+                                   + (f" [scaled {_venue_chase_quality_scale:.0%} for chaser form]"
+                                      if _venue_chase_quality_scale < 1.0 and _raw_dew > 0 else ""))
 
     # Step 7 — pitch wear
     wear_adj, wear_note = get_pitch_wear_adjustment(match)
