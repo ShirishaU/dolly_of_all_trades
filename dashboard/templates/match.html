@@ -3010,31 +3010,104 @@ async function checkBetfairStatus() {
   }
 }
 
-async function logManualResult(matchId, winner, btn) {
-  btn.disabled = true;
-  btn.textContent = 'Saving…';
-  try {
-    const r = await fetch('/api/backfill-result', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({match_id: matchId, winner})
-    });
-    const d = await r.json();
-    if (d.status === 'logged') {
-      btn.textContent = d.correct ? '✅ Logged correct' : '❌ Logged wrong';
-      // hide the whole picker row
-      const picker = btn.closest('[id^="bf-picker-"]');
-      if (picker) { picker.style.opacity = '0.5'; }
-    } else {
-      btn.disabled = false;
-      btn.textContent = winner;
-      alert(d.error || 'Failed to log');
-    }
-  } catch(e) {
-    btn.disabled = false;
-    btn.textContent = winner;
-    alert('Network error');
+function logManualResult(matchId, winner, btn) {
+  // Show score entry modal before logging — captures both innings so the DB learns
+  const otherTeam = winner; // btn label is winner; find the other team from the picker
+  const picker = btn.closest('[id^="bf-picker-"]');
+  const allBtns = picker ? Array.from(picker.querySelectorAll('button')) : [];
+  const teams = allBtns.map(b => b.textContent.trim()).filter(t => t && !t.includes('Other'));
+
+  const existing = document.getElementById('score-log-modal');
+  if (existing) existing.remove();
+
+  const modal = document.createElement('div');
+  modal.id = 'score-log-modal';
+  modal.style.cssText = `
+    position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+    z-index:9999;background:#1a1f2e;border:1px solid rgba(88,166,255,.4);
+    border-radius:12px;padding:20px 24px;min-width:300px;max-width:380px;
+    box-shadow:0 8px 40px rgba(0,0,0,.7);font-family:inherit;
+  `;
+  const losers = teams.filter(t => t !== winner);
+  const loser  = losers[0] || '';
+  modal.innerHTML = `
+    <div style="font-size:13px;font-weight:700;color:#e2e8f0;margin-bottom:4px">📊 Log Match Scores</div>
+    <div style="font-size:10px;color:#94a3b8;margin-bottom:14px">Enter both innings so the model learns team scoring ability</div>
+
+    <div style="font-size:11px;font-weight:700;color:#10d9a0;margin-bottom:6px">🏏 1st Innings — batting team</div>
+    <div style="display:grid;grid-template-columns:1fr 80px 70px;gap:6px;margin-bottom:12px;align-items:center">
+      <select id="slog-team1" style="padding:6px 8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#e2e8f0;font-size:11px">
+        ${teams.map(t=>`<option value="${t}">${t}</option>`).join('')}
+      </select>
+      <input id="slog-runs1" type="number" placeholder="Runs" min="0" max="350"
+        style="padding:6px 8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#e2e8f0;font-size:11px;width:100%">
+      <input id="slog-wkts1" type="number" placeholder="Wkts" min="0" max="10"
+        style="padding:6px 8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#e2e8f0;font-size:11px;width:100%">
+    </div>
+
+    <div style="font-size:11px;font-weight:700;color:#58a6ff;margin-bottom:6px">🏏 2nd Innings — ${loser || 'chasing team'}</div>
+    <div style="display:grid;grid-template-columns:1fr 80px 70px;gap:6px;margin-bottom:16px;align-items:center">
+      <select id="slog-team2" style="padding:6px 8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#e2e8f0;font-size:11px">
+        ${teams.map(t=>`<option value="${t}" ${t===loser?'selected':''}>${t}</option>`).join('')}
+      </select>
+      <input id="slog-runs2" type="number" placeholder="Runs" min="0" max="350"
+        style="padding:6px 8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#e2e8f0;font-size:11px;width:100%">
+      <input id="slog-wkts2" type="number" placeholder="Wkts" min="0" max="10"
+        style="padding:6px 8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#e2e8f0;font-size:11px;width:100%">
+    </div>
+
+    <div style="display:flex;gap:8px">
+      <button id="slog-save-btn" style="flex:1;padding:8px;border-radius:6px;border:none;background:#10d9a0;color:#0d1117;font-size:12px;font-weight:700;cursor:pointer">Save & Log</button>
+      <button onclick="document.getElementById('score-log-modal').remove()" style="padding:8px 14px;border-radius:6px;border:1px solid #30363d;background:transparent;color:#94a3b8;font-size:12px;cursor:pointer">Skip scores</button>
+    </div>
+    <div style="font-size:9px;color:#475569;margin-top:8px">Scores optional — skip to log winner only</div>
+  `;
+  document.body.appendChild(modal);
+
+  // Auto-fill: if winner is one of teams, put the OTHER team as batting first (user can swap)
+  const team1Sel = document.getElementById('slog-team1');
+  const team2Sel = document.getElementById('slog-team2');
+  if (loser && team1Sel) {
+    // Batting first options — default depends on who won (winner might have batted first)
+    team1Sel.value = teams[0] || winner;
+    if (team2Sel) team2Sel.value = teams[1] || loser;
   }
+
+  async function doSave(skipScores) {
+    const fi_team  = skipScores ? '' : (document.getElementById('slog-team1')?.value || '');
+    const fi_runs  = skipScores ? 0  : parseInt(document.getElementById('slog-runs1')?.value || '0', 10);
+    const fi_wkts  = skipScores ? 0  : parseInt(document.getElementById('slog-wkts1')?.value || '0', 10);
+    const si_team  = skipScores ? '' : (document.getElementById('slog-team2')?.value || '');
+    const si_runs  = skipScores ? 0  : parseInt(document.getElementById('slog-runs2')?.value || '0', 10);
+    const si_wkts  = skipScores ? 0  : parseInt(document.getElementById('slog-wkts2')?.value || '0', 10);
+
+    modal.remove();
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    try {
+      const payload = {match_id: matchId, winner,
+        first_innings_team: fi_team, first_innings_score: fi_runs, first_innings_wickets: fi_wkts,
+        second_innings_team: si_team, second_innings_score: si_runs, second_innings_wickets: si_wkts,
+      };
+      const r = await fetch('/api/backfill-result', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const d = await r.json();
+      if (d.status === 'logged') {
+        const scoreTag = (fi_runs && si_runs) ? ` (${fi_runs}/${fi_wkts} vs ${si_runs}/${si_wkts})` : '';
+        btn.textContent = d.correct ? `✅ Correct${scoreTag}` : `❌ Wrong${scoreTag}`;
+        if (picker) picker.style.opacity = '0.5';
+      } else {
+        btn.disabled = false; btn.textContent = winner;
+        alert(d.error || 'Failed to log');
+      }
+    } catch(e) { btn.disabled = false; btn.textContent = winner; alert('Network error'); }
+  }
+
+  document.getElementById('slog-save-btn').onclick = () => doSave(false);
+  // "Skip scores" button calls log with no score data
+  modal.querySelector('button:last-of-type').onclick = () => doSave(true);
 }
 
 function tossOverrideModal(matchId, teamA, teamB) {

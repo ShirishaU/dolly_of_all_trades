@@ -43033,6 +43033,26 @@
       "middle_wickets": 0,
       "death_runs": 0,
       "death_wickets": 0
+    },
+    {
+      "match_id": "derbyshire_vs_leicestershire_20260527",
+      "date": "2026-05-27",
+      "league": "T20_BLAST",
+      "venue_key": "grace_road",
+      "venue_name": "Grace Road, Leicester",
+      "batting_team": "Derbyshire",
+      "bowling_team": "Leicestershire",
+      "first_innings": 230,
+      "wickets": 5,
+      "second_innings": 145,
+      "is_night_game": true,
+      "event_name": "Vitality T20 Blast 2026",
+      "pp_runs": 0,
+      "pp_wickets": 0,
+      "middle_runs": 0,
+      "middle_wickets": 0,
+      "death_runs": 0,
+      "death_wickets": 0
     }
   ]
 }

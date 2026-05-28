@@ -481,6 +481,15 @@ def api_backfill_result():
     winner      = body.get("winner", "").strip()
     result_text = body.get("result", "").strip()
     title       = body.get("title",  "").strip()
+    # Score fields — pass actual innings scores when logging a completed match
+    fi_score   = int(body.get("first_innings_score",   0) or 0)
+    fi_wickets = int(body.get("first_innings_wickets", 0) or 0)
+    fi_team    = body.get("first_innings_team",  "").strip()
+    si_score   = int(body.get("second_innings_score",   0) or 0)
+    si_wickets = int(body.get("second_innings_wickets", 0) or 0)
+    si_team    = body.get("second_innings_team",  "").strip()
+    _venue_key = body.get("venue_key", "").strip()
+    _league    = body.get("league",    "").strip()
 
     # Auto-fetch winner from Cricbuzz scraper if not provided
     if not winner:
@@ -529,6 +538,14 @@ def api_backfill_result():
         locked_prob=locked_prob,
         winner=winner,
         result_text=result_text,
+        first_innings_score=fi_score,
+        first_innings_wickets=fi_wickets,
+        first_innings_team=fi_team,
+        second_innings_score=si_score,
+        second_innings_wickets=si_wickets,
+        second_innings_team=si_team,
+        venue_key=_venue_key,
+        league=_league,
     )
     return jsonify({
         "status":       "logged",
@@ -1781,7 +1798,15 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
                  scenario_ok: bool | None = None,
                  skip_signal: bool = False,
                  locked_at_over: float = 0.0,
-                 toss_known: bool = True):
+                 toss_known: bool = True,
+                 # Actual match scores — logged for team performance tracking
+                 first_innings_score: int = 0,
+                 first_innings_wickets: int = 0,
+                 first_innings_team: str = "",
+                 second_innings_score: int = 0,
+                 second_innings_wickets: int = 0,
+                 second_innings_team: str = "",
+                 venue_key: str = ""):
     """Record whether the locked prediction was correct. Runs once per match."""
     mid = str(match_id)
     # BUG F-1: if no prediction was ever made (locked_team=None), there is nothing to
@@ -1856,6 +1881,13 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
         "correct":           correct,
         "rain_affected":     rain_affected,
         "result":            result_text,
+        # ── Actual match scores ───────────────────────────────────────────
+        "first_innings_score":    first_innings_score   or None,
+        "first_innings_wickets":  first_innings_wickets or None,
+        "first_innings_team":     first_innings_team    or None,
+        "second_innings_score":   second_innings_score  or None,
+        "second_innings_wickets": second_innings_wickets or None,
+        "second_innings_team":    second_innings_team   or None,
         "logged_at":         datetime.utcnow().isoformat(),
     }
     try:
@@ -1874,6 +1906,36 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
         _logged_outcomes.add(mid)
     except Exception:
         pass
+
+    # ── Write to historical_matches.json so future projections see real scores ──
+    # Only write when both innings scores are available — partial data is worse than nothing.
+    if first_innings_score and second_innings_score and first_innings_team:
+        try:
+            _hm_path = Path(__file__).parent.parent / "database" / "historical_matches.json"
+            _hm_data = json.loads(_hm_path.read_text()) if _hm_path.exists() else {"matches": []}
+            _existing_ids = {str(m.get("match_id","")) for m in _hm_data.get("matches", [])}
+            if mid not in _existing_ids:
+                _today = datetime.utcnow().strftime("%Y-%m-%d")
+                _hm_data["matches"].append({
+                    "match_id":        mid,
+                    "date":            _today,
+                    "league":          league or "",
+                    "venue_key":       venue_key or "",
+                    "venue_name":      "",
+                    "batting_team":    first_innings_team,
+                    "bowling_team":    second_innings_team or "",
+                    "first_innings":   first_innings_score,
+                    "wickets":         first_innings_wickets or 0,
+                    "second_innings":  second_innings_score,
+                    "is_night_game":   False,
+                    "event_name":      title or "",
+                    "pp_runs": 0, "pp_wickets": 0,
+                    "middle_runs": 0, "middle_wickets": 0,
+                    "death_runs": 0, "death_wickets": 0,
+                })
+                _hm_path.write_text(json.dumps(_hm_data, indent=2))
+        except Exception:
+            pass
 
 
 _load_logged_outcomes()

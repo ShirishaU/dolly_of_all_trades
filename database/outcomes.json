@@ -8,6 +8,13 @@
     "correct": false,
     "rain_affected": false,
     "result": "Derbyshire won (batted first, strong PP start 36/0 in 3 overs)",
+    "first_innings_score": 230,
+    "first_innings_wickets": 5,
+    "first_innings_team": "Derbyshire",
+    "second_innings_score": 145,
+    "second_innings_wickets": 10,
+    "second_innings_team": "Leicestershire",
+    "venue_key": "grace_road",
     "notes": "Backed Leics at 68% \u2014 venue was CORRECTLY detected as Grace Road (avg 167, chase 61%). Root cause: weather auto-fetch applied -25 runs for 100% cloud cover (Leicester,GB), driving Derby projection to ~129. Compounded by Derby cold form (-6 runs, -6% prob). Donald + Andersson opened 36/0 in 3 overs at 12 RPO \u2014 individual quality overrode team form. Fixes applied May 2026: (1) weather penalty recalibrated -25\u2192-18 max; (2) form probability adj scaled 40% down when XI confirmed.",
     "logged_at": "2026-05-28T06:37:13.707318"
   },
