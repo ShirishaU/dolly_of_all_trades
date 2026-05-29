@@ -2767,8 +2767,8 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         reasons = []
         if venue_key != "unknown":
             reasons.append(f"Venue: {venue_key.replace('_',' ').title()}")
-        if edge >= 0.08:
-            reasons.append(f"Model favours {fav_team} in both toss scenarios")
+        # "Model favours X in both scenarios" is added AFTER the TOSS-PENDING check
+        # (see below) to avoid the contradiction of showing it alongside TOSS-SENSITIVE.
         reasons.append(
             f"If A bats: {team_a} {round(bat_cal_a*100)}%"
             f" · If B bats: {team_a} {round(chs_cal_a*100)}%"
@@ -2881,6 +2881,10 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         _toss_pending = _winner_flips and _scen_diff >= _flip_threshold
         if _toss_pending:
             strength = "TOSS-PENDING"
+        elif edge >= 0.08:
+            # Only add "Model favours X in both scenarios" when not TOSS-PENDING.
+            # Inserting at index 1 (after Venue) keeps reasons in logical order.
+            reasons.insert(1, f"Model favours {fav_team} in both toss scenarios")
 
         # ── Cross-tier toss-matters ───────────────────────────────────────────
         # When the same team wins in both scenarios but the raw win-rates span

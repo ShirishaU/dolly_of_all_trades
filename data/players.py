@@ -2103,6 +2103,20 @@ T20_BLAST_PLAYERS = {
         teams=["Somerset", "England"], flags=[],
         notes="Somerset England seamer. Death specialist.",
     ),
+    "henry_hurle": Player(
+        "henry_hurle", "Henry Hurle", "England", "TOP_ORDER", "T2",
+        t20_sr=122, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=138, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["Somerset"], flags=[],
+        notes="Somerset young top-order batter. Academy product. Emerging county T20 talent.",
+    ),
+    "joshua_shaw": Player(
+        "joshua_shaw", "Joshua Shaw", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["Somerset"], flags=[],
+        notes="Somerset right-arm seam bowler. County T20 regular. Economy ~9.5.",
+    ),
 
     # ══════════════════════════════════════════════════════════════════════════
     # HAMPSHIRE  (domestic XI — Washington Sundar + Kyle Abbott NOT in squad)
@@ -2244,6 +2258,20 @@ T20_BLAST_PLAYERS = {
         teams=["Notts", "Pakistan"], flags=[],
         notes="Notts Pakistan off-spin. Economy ~8. Middle-overs wicket option.",
     ),
+    "james_hayes": Player(
+        "james_hayes", "James Hayes", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["Notts"], flags=[],
+        notes="Notts young right-arm seam bowler. Emerging county pace. Economy ~9.5.",
+    ),
+    "freddie_mccann": Player(
+        "freddie_mccann", "Freddie McCann", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["Notts"], flags=[],
+        notes="Notts young right-arm off-spin bowler. Emerging county spinner. Economy ~9.",
+    ),
 
     # ══════════════════════════════════════════════════════════════════════════
     # YORKSHIRE  (domestic XI — Rashid / Root / Gaikwad NOT in squad)
@@ -2289,6 +2317,14 @@ T20_BLAST_PLAYERS = {
         bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
         teams=["Yorkshire"], flags=[],
         notes="Yorkshire county batter.",
+    ),
+    "faheem_ashraf": Player(
+        "faheem_ashraf", "Faheem Ashraf", "Pakistan", "ALL_ROUNDER", "T2",
+        t20_sr=142, batting_adj=7, batting_sr_trigger=138, batting_cut_no_sr=155, over_trigger=15,
+        bowling_adj=-7, absence_batting_adj=-5, absence_bowling_adj=6, absence_prob_adj=-0.04,
+        teams=["Yorkshire", "Pakistan"], flags=["DUAL_THREAT"],
+        notes="Yorkshire Pakistan overseas. Right-arm fast-medium + hard-hitting lower-order bat. "
+              "PSL franchise regular. Economy ~8.5, wicket-taking seamer. SR 142+ in death.",
     ),
     "logan_van_beek": Player(
         "logan_van_beek", "Logan van Beek", "Netherlands", "ALL_ROUNDER", "T2",
@@ -2430,6 +2466,21 @@ T20_BLAST_PLAYERS = {
         bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
         teams=["Glamorgan"], flags=[],
         notes="Glamorgan seamer.",
+    ),
+    "joshua_thomas": Player(
+        "joshua_thomas", "Joshua Thomas", "Wales", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.03,
+        teams=["Glamorgan"], flags=[],
+        notes="Glamorgan Welsh left-arm pace bowler. Domestic T20 regular. Economy ~9.",
+    ),
+    "nathan_mcandrew": Player(
+        "nathan_mcandrew", "Nathan McAndrew", "Australia", "ALL_ROUNDER", "T2",
+        t20_sr=128, batting_adj=6, batting_sr_trigger=126, batting_cut_no_sr=142, over_trigger=13,
+        bowling_adj=-6, absence_batting_adj=-5, absence_bowling_adj=5, absence_prob_adj=-0.03,
+        teams=["Glamorgan", "Australia"], flags=["DUAL_THREAT"],
+        notes="Glamorgan Australian overseas all-rounder. Right-arm seam + hard-hitting lower order. "
+              "BBL franchise experience. Economy ~9, genuine wicket-taker. SR 128 in death.",
     ),
 
     # ══════════════════════════════════════════════════════════════════════════
@@ -2585,6 +2636,13 @@ T20_BLAST_PLAYERS = {
         bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.01,
         teams=["Essex"], flags=[],
         notes="Essex county all-rounder.",
+    ),
+    "charlie_allison": Player(
+        "charlie_allison", "Charlie Allison", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["Essex"], flags=[],
+        notes="Essex right-arm pace bowler. Young county seamer, T20 Blast regular. Economy ~9.5.",
     ),
 
     # ══════════════════════════════════════════════════════════════════════════
@@ -2984,6 +3042,27 @@ T20_BLAST_PLAYERS = {
         teams=["Lancashire"], flags=[],
         notes="Lancashire Ben Flintoff's son. Pace all-rounder. Emerging county talent.",
     ),
+    "george_balderson": Player(
+        "george_balderson", "George Balderson", "England", "ALL_ROUNDER", "T2",
+        t20_sr=122, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=138, over_trigger=13,
+        bowling_adj=-5, absence_batting_adj=-4, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["Lancashire"], flags=[],
+        notes="Lancashire seam all-rounder. Right-arm medium + useful lower-order hitting. County T20 regular. Economy ~8.5.",
+    ),
+    "harry_singh": Player(
+        "harry_singh", "Harry Singh", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.03,
+        teams=["Lancashire"], flags=[],
+        notes="Lancashire off-spin bowler. County T20 regular. Economy ~9. Middle-overs wicket option.",
+    ),
+    "thomas_aspinwall": Player(
+        "thomas_aspinwall", "Thomas Aspinwall", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["Lancashire"], flags=[],
+        notes="Lancashire young right-arm seam bowler. Emerging county pace. Economy ~9.5.",
+    ),
 
     # ── ESSEX additional overseas ─────────────────────────────────────────
     "dean_elgar": Player(
@@ -3029,6 +3108,13 @@ T20_BLAST_PLAYERS = {
         bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.02,
         teams=["Kent"], flags=[],
         notes="Kent seam all-rounder. County T20 regular.",
+    ),
+    "dian_forrester": Player(
+        "dian_forrester", "Dian Forrester", "West Indies", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.04,
+        teams=["Kent", "West Indies"], flags=[],
+        notes="Kent Barbados/WI overseas pace bowler. CPL franchise regular. Right-arm seam. Economy ~9, wicket-taking threat.",
     ),
 
     # ── NORTHANTS additional overseas ─────────────────────────────────────
@@ -3805,6 +3891,31 @@ _IPL_2026_PLAYOFF = {
         teams=["GT", "India"], flags=[],
         notes="GT left-arm pace. Domestic Indian bowler. Replaces Arshad Khan in Q1 XI. "
               "Economy ~9. Used as 4th seamer in GT's pace rotation.",
+    ),
+    "sai_kishore": Player(
+        "sai_kishore", "Sai Kishore", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.04,
+        teams=["GT", "India"], flags=[],
+        notes="GT left-arm orthodox spinner. Full name: Ravisrinivasan Sai Kishore (Tamil Nadu). "
+              "Economy ~8.5 in IPL 2025 (8 wkts in 10 games). Middle-overs wicket-taker. "
+              "Squad stored as 'Sai Kishore'; Cricbuzz may list full name.",
+    ),
+    # Full-name alias — Cricbuzz / manual XI uses complete birth name
+    "ravisrinivasan_sai_kishore": Player(
+        "sai_kishore", "Sai Kishore", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.04,
+        teams=["GT", "India"], flags=[],
+        notes="Alias for sai_kishore — full birth name as used by Cricbuzz.",
+    ),
+    # Short-form alias used by some score feeds
+    "r_sai_kishore": Player(
+        "sai_kishore", "Sai Kishore", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.04,
+        teams=["GT", "India"], flags=[],
+        notes="Alias for sai_kishore — abbreviated form R. Sai Kishore.",
     ),
     "jacob_duffy": Player(
         "jacob_duffy", "Jacob Duffy", "New Zealand", "BOWLER", "BOWLER",

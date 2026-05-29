@@ -509,7 +509,7 @@ VENUE_PAR_SCORE: Dict[str, int] = {
     "trent_bridge":     178,  # corrected May 2026: venues.py avg=178 (was 172, bat-first ground)
     "edgbaston":        170,  # corrected May 2026: avg_first_innings=170 (was 175)
     "county_bristol":   165,  # corrected May 2026: avg_first_innings=165 (was 170, wide variance 101-231)
-    "worcester":        178,  # flat New Road
+    "worcester":        174,  # updated May 2026: venues.py corrected 178→174 (bias +4.2, n=27)
     "lords":            177,  # corrected May 2026: venues.py avg=177 (was 169, slope helps seamers)
     "headingley":       196,  # corrected May 2026: venues.py avg=196 (was 168, variable conditions)
     "northampton":      180,  # corrected May 2026: avg_first_innings=180 (was 172, +8 bias fix)
