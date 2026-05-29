@@ -2865,15 +2865,20 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             pass
 
         # toss_pending: suppress pre-toss call when the toss can FLIP the winner.
-        # Two conditions both required:
+        # Conditions:
         #   1. The favoured team does NOT win in both scenarios (winner flips on toss)
-        #   2. The scenario swing is >= 25pp (meaningful sensitivity, not noise)
+        #   2. Scenario swing threshold:
+        #      - Winner FLIPS: use 0.15 (15pp) — a genuine flip is never noise,
+        #        even with a moderate swing the user cannot name a winner pre-toss.
+        #      - Same winner both sides: 0.25 (25pp) — margin varies but pick is clear.
         # If the same team wins in both scenarios (e.g. Surrey 93% / 76%) we keep
-        # the conviction visible even if the margin varies — toss doesn't change who to back.
+        # the conviction visible — toss doesn't change who to back, only the margin.
         _fav_wins_bat = (_fav_bat_cal >= 0.50)   # fav wins when in their preferred bat scenario
         _fav_wins_chs = (_fav_chs_cal >= 0.50)   # fav wins in the chase scenario
         _winner_flips = (_fav_wins_bat != _fav_wins_chs)
-        _toss_pending = _winner_flips and _scen_diff >= 0.25
+        _flip_threshold   = 0.15   # lower threshold: any real flip >=15pp is meaningful
+        _margin_threshold = 0.25   # higher threshold: same winner but margin varies
+        _toss_pending = _winner_flips and _scen_diff >= _flip_threshold
         if _toss_pending:
             strength = "TOSS-PENDING"
 

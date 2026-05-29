@@ -13,13 +13,25 @@ def get_team_recent_form(team_name: str, n: int = 5, league: str = None) -> dict
     """
     Compute recent form for a team from historical match data.
     Returns: wins, losses, matches, win_rate, streak, momentum
+
+    IMPORTANT: matches are sorted by date (descending) before scanning so that
+    matches appended out-of-order to historical_matches.json don't cause form
+    to skip recent seasons.  File-insertion order is NOT the same as date order.
     """
     try:
         with open(_DB_PATH) as f:
             data = json.load(f)
-        matches = data.get("matches", [])
+        raw = data.get("matches", [])
     except Exception:
         return _EMPTY
+
+    # Sort all matches by date descending so most-recent are always first.
+    # Fall back to empty string for missing dates so they sort last.
+    matches = sorted(
+        [m for m in raw if isinstance(m, dict)],
+        key=lambda m: m.get("date") or "",
+        reverse=True,
+    )
 
     team_lower = team_name.lower().strip()
     team_words = [w for w in team_lower.split() if len(w) >= 3]
@@ -31,7 +43,7 @@ def get_team_recent_form(team_name: str, n: int = 5, league: str = None) -> dict
         return any(w in nl for w in team_words)
 
     results: list[bool] = []
-    for m in reversed(matches):  # most recent first
+    for m in matches:  # already sorted most-recent first
         if league and m.get("league") != league:
             continue
         bat  = m.get("batting_team", "")
