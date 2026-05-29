@@ -133,6 +133,9 @@ def api_state():
     state = get_state()
     state["stats"] = _build_stats()
     state["recent_trades"] = _recent_trades()
+    # Use _fetch_all_matches() which now has a TTL guard — returns cache instantly
+    # if < _FETCH_CACHE_TTL seconds old.  SSE stream keeps the cache warm so
+    # home-page navigate-back is instant instead of blocking on a full re-fetch.
     state["all_matches"] = _fetch_all_matches()
     if not state.get("live_matches"):
         state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
@@ -1957,6 +1960,8 @@ def stream():
 # ── Helpers ────────────────────────────────────────────────────────────────
 
 _fetch_all_matches_cache: list = []   # stale-data guard: never flash empty on transient errors
+_fetch_all_matches_ts:    float = 0.0 # epoch-seconds of last successful full fetch
+_FETCH_CACHE_TTL = 20                 # seconds — return cache instantly if fresher than this
 
 # Locked predictions — set ONCE at match start, never changed during the match.
 # Persisted to disk so a server restart doesn't wipe existing calls mid-game.
@@ -3363,6 +3368,17 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
 
 
 def _fetch_all_matches() -> list:
+    global _fetch_all_matches_ts
+    # ── Cache TTL guard — return instantly if cache is fresh ─────────────────
+    # The SSE stream calls this every 2s; /api/state calls it on every page load.
+    # Without a TTL both compete, triggering duplicate full fetches (~5s each).
+    # If cache is < _FETCH_CACHE_TTL seconds old AND non-empty, return it now —
+    # no network calls, sub-millisecond response.  SSE keeps the cache warm so
+    # home-page navigate-back is instant instead of waiting for a fresh full fetch.
+    _now = time.time()
+    if _fetch_all_matches_cache and (_now - _fetch_all_matches_ts) < _FETCH_CACHE_TTL:
+        return _fetch_all_matches_cache[:]
+
     # ── Primary: Cricbuzz /api/home  (clean JSON, state inline, no scraping) ──
     try:
         from data.cricbuzz_scraper import (get_home_matches, get_miniscore,
@@ -3537,6 +3553,7 @@ def _fetch_all_matches() -> list:
 
             if enriched:
                 _fetch_all_matches_cache[:] = enriched
+                _fetch_all_matches_ts = time.time()
                 return enriched
     except Exception:
         pass
@@ -3605,6 +3622,7 @@ def _fetch_all_matches() -> list:
                     continue
             if enriched:
                 _fetch_all_matches_cache[:] = enriched
+                _fetch_all_matches_ts = time.time()
             return enriched if enriched else _fetch_all_matches_cache[:]
     except Exception:
         return _fetch_all_matches_cache[:]
