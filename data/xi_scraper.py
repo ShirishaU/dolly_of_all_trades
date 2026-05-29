@@ -71,6 +71,12 @@ def _normalise(name: str) -> str:
 
 def _match_player(raw_name: str) -> Optional[Player]:
     """Fuzzy-match a scraped name against PLAYER_DATABASE."""
+    # Strip "TeamName: " or "TeamName - " prefixes that appear in some
+    # scorecard / paste formats (e.g. "Hampshire: James Vince").
+    if ":" in raw_name:
+        raw_name = raw_name.split(":", 1)[1].strip()
+    elif " - " in raw_name:
+        raw_name = raw_name.split(" - ", 1)[1].strip()
     norm = _normalise(raw_name)
     # 1. Exact key match
     key = norm.replace(" ", "_")
