@@ -883,28 +883,34 @@ def api_rerun_conviction(match_id: str):
     entering XI, updating toss, or if the conviction looks stale).
     """
     mid = str(match_id)
-    # Clear conviction so recompute produces a fresh result
-    if mid in _model_convictions:
-        del _model_convictions[mid]
-        _save_convictions()
+    # Keep old conviction in place during recompute — avoids stale fallback to lock
+    # during the background thread gap. Thread overwrites when ready.
+    _stale_marker = _model_convictions.get(mid)
 
-    def _bg(mid_str: str):
+    def _bg(mid_str: str, stale: dict):
         try:
             for _m in _fetch_all_matches_cache:
                 _mid = str(_m.get("id") or _m.get("match_id") or "")
                 if _mid == mid_str:
+                    # Clear only now — right before we write the fresh one
+                    _model_convictions.pop(mid_str, None)
                     conv = _compute_conviction(_m)
                     if conv:
                         _m["conviction"] = conv
                         _model_convictions[mid_str] = conv
                         _save_convictions()
+                    elif stale:
+                        # Recompute failed — restore stale so badge doesn't go blank
+                        _model_convictions[mid_str] = stale
                     break
         except Exception as exc:
+            if stale:
+                _model_convictions[mid_str] = stale
             import logging
             logging.getLogger(__name__).warning("rerun-conviction failed: %s", exc)
 
     import threading
-    threading.Thread(target=_bg, args=(mid,), daemon=True).start()
+    threading.Thread(target=_bg, args=(mid, _stale_marker), daemon=True).start()
     return jsonify({"ok": True, "match_id": mid, "status": "recomputing"})
 
 
@@ -1569,6 +1575,29 @@ def api_system_health():
             conv      = _model_convictions.get(mid, {})
             toss_known = bool(lock.get("toss_known")) if isinstance(lock, dict) else False
 
+            # Pre-match only: show live conviction (calibrated) so badge matches card.
+            # Once match is live or ended, freeze to the locked prediction — conviction
+            # updates mid-innings and would mislead the user about their original call.
+            match_started = bool(m.get("matchStarted") or m.get("ms") == "live" or _is_live_match(m))
+            match_ended   = bool(m.get("matchEnded"))
+            is_pre_match  = not match_started and not match_ended
+
+            live_team = conv.get("team")
+            live_prob = conv.get("calibrated_prob") or conv.get("prob")
+            lock_team = (lock or {}).get("team")
+            lock_prob = (lock or {}).get("prob")
+
+            if is_pre_match:
+                pick_team = live_team or lock_team
+                pick_prob = live_prob or lock_prob
+                # Flip alert: conviction switched team vs locked call
+                flipped = bool(live_team and lock_team and live_team != lock_team)
+            else:
+                # Live/ended — show the frozen locked call only
+                pick_team = lock_team or live_team
+                pick_prob = lock_prob or live_prob
+                flipped   = False
+
             match_flows.append({
                 "match_id":  mid,
                 "title":     title,
@@ -1580,8 +1609,9 @@ def api_system_health():
                     "locked":     bool(lock),
                     "conviction": bool(conv),
                 },
-                "pick":   (conv or {}).get("team") or (lock or {}).get("team"),
-                "prob":   (conv or {}).get("prob") or (lock or {}).get("prob"),
+                "pick":     pick_team,
+                "prob":     pick_prob,
+                "flipped":  flipped,
                 "impact": {
                     "bat": (xi_entry or {}).get("team_a_impact") or (xi_entry or {}).get("team_b_impact"),
                 }
@@ -1650,6 +1680,193 @@ def api_xi_store(match_id: str):
             "team_b_xi":     stored.get("team_b_xi", []),
             "team_b_impact": stored.get("team_b_impact") or "",
         }
+    })
+
+
+# ── Post-match feedback ───────────────────────────────────────────────────────
+#
+# Error taxonomy (error_type values):
+#   weather_error        — weather model mis-estimated conditions
+#   venue_bias           — venue historical stats over-weighted vs actual lineup
+#   form_missing         — key player form data absent or stale
+#   xi_surprise          — unexpected XI (injury, rotation, late change)
+#   individual_brilliance — one player's exceptional game overrode all signals
+#   toss_impact          — toss was decisive; model was locked pre-toss
+#   data_error           — squad/player/stats data was wrong
+#   market_edge          — market was better calibrated than model
+#   model_correct        — model direction right, random variance caused upset
+#   skip_correct         — skip was right; model was correctly uncertain
+#   skip_wrong           — skip direction was wrong (even below threshold)
+#
+# fix_status values: "pending" | "applied" | "wont_fix"
+
+_VALID_ERROR_TYPES = {
+    "weather_error", "venue_bias", "form_missing", "xi_surprise",
+    "individual_brilliance", "toss_impact", "data_error", "market_edge",
+    "model_correct", "skip_correct", "skip_wrong",
+}
+_VALID_FIX_STATUS = {"pending", "applied", "wont_fix"}
+
+
+@app.route("/api/outcome/feedback/<match_id>", methods=["POST"])
+@login_required
+def api_outcome_feedback(match_id: str):
+    """
+    Add or update structured post-match feedback on an existing outcome.
+
+    Body (JSON):
+      error_type   — one of the error taxonomy values above
+      root_cause   — free-text explanation of why the call was wrong/right
+      fix_status   — "pending" | "applied" | "wont_fix"
+      signal_missed — optional: what signal would have called it right
+      notes        — optional: replaces the existing free-text notes field
+    """
+    body = request.get_json(force=True, silent=True) or {}
+    mid  = str(match_id)
+
+    error_type    = (body.get("error_type") or "").strip()
+    root_cause    = (body.get("root_cause") or "").strip()
+    fix_status    = (body.get("fix_status") or "pending").strip()
+    signal_missed = (body.get("signal_missed") or "").strip()
+    notes_override= (body.get("notes") or "").strip()
+
+    if error_type and error_type not in _VALID_ERROR_TYPES:
+        return jsonify({"error": f"Invalid error_type. Must be one of: {sorted(_VALID_ERROR_TYPES)}"}), 400
+    if fix_status not in _VALID_FIX_STATUS:
+        return jsonify({"error": f"Invalid fix_status. Must be one of: {sorted(_VALID_FIX_STATUS)}"}), 400
+    if not error_type and not root_cause:
+        return jsonify({"error": "Provide at least error_type or root_cause"}), 400
+
+    # Read outcomes file, find the match, patch the record
+    try:
+        existing = json.loads(_OUTCOMES_FILE.read_text()) if _OUTCOMES_FILE.exists() else []
+    except Exception:
+        return jsonify({"error": "Could not read outcomes file"}), 500
+
+    # Find the LATEST-logged record for this match_id (same dedup logic as backtest)
+    idx_to_update = None
+    latest_ts = ""
+    for i, rec in enumerate(existing):
+        if str(rec.get("match_id", "")) == mid:
+            ts = rec.get("logged_at", "")
+            if ts >= latest_ts:
+                latest_ts = ts
+                idx_to_update = i
+
+    if idx_to_update is None:
+        return jsonify({"error": f"No outcome found for match_id {mid}"}), 404
+
+    rec = existing[idx_to_update]
+
+    # Build or update the feedback block
+    feedback = rec.get("feedback") or {}
+    if error_type:
+        feedback["error_type"]    = error_type
+    if root_cause:
+        feedback["root_cause"]    = root_cause
+    if fix_status:
+        feedback["fix_status"]    = fix_status
+    if signal_missed:
+        feedback["signal_missed"] = signal_missed
+    feedback["reviewed_at"] = datetime.utcnow().isoformat()
+
+    existing[idx_to_update]["feedback"] = feedback
+    if notes_override:
+        existing[idx_to_update]["notes"] = notes_override
+
+    try:
+        _OUTCOMES_FILE.write_text(json.dumps(existing, indent=2))
+    except Exception as e:
+        return jsonify({"error": f"Write failed: {e}"}), 500
+
+    return jsonify({
+        "ok":        True,
+        "match_id":  mid,
+        "title":     rec.get("title", ""),
+        "feedback":  feedback,
+    })
+
+
+@app.route("/api/outcomes/pending-review")
+@login_required
+def api_outcomes_pending_review():
+    """
+    Return all completed outcomes that need post-match feedback:
+      - wrong calls with no feedback block
+      - skip calls with no feedback block
+      - optionally: all wrong calls (include those with feedback for reference)
+
+    Query params:
+      league   — filter by league (e.g. T20_BLAST, IPL)
+      include_reviewed — "1" to include already-reviewed outcomes too
+    """
+    league_filter     = request.args.get("league", "").upper()
+    include_reviewed  = request.args.get("include_reviewed", "0") == "1"
+
+    try:
+        all_outcomes = json.loads(_OUTCOMES_FILE.read_text()) if _OUTCOMES_FILE.exists() else []
+    except Exception:
+        return jsonify({"error": "Could not read outcomes file"}), 500
+
+    # Dedup by match_id, keep latest logged_at
+    seen: dict = {}
+    for rec in sorted(all_outcomes, key=lambda x: x.get("logged_at") or ""):
+        mid = str(rec.get("match_id", ""))
+        seen[mid] = rec
+
+    results = []
+    for rec in seen.values():
+        # Must be settled (has a winner)
+        if not rec.get("winner"):
+            continue
+        # Must be a real live call (6-digit Cricbuzz ID, has locked_team)
+        mid = str(rec.get("match_id", ""))
+        if not (mid.isdigit() and len(mid) <= 6):
+            continue
+        if not rec.get("locked_team"):
+            continue
+
+        lg = rec.get("league") or _infer_league_from_title(rec.get("title", ""))
+        if league_filter and lg != league_filter:
+            continue
+
+        is_wrong = not rec.get("correct", True)
+        is_skip  = (rec.get("locked_prob") or 1.0) < 0.53
+        needs_review = is_wrong or is_skip
+
+        if not needs_review:
+            continue
+
+        has_feedback = bool(rec.get("feedback"))
+        if has_feedback and not include_reviewed:
+            continue
+
+        prob   = rec.get("locked_prob", 0)
+        results.append({
+            "match_id":       mid,
+            "title":          rec.get("title", ""),
+            "league":         lg,
+            "pick":           rec.get("locked_team", ""),
+            "prob":           prob,
+            "winner":         rec.get("winner", ""),
+            "correct":        rec.get("correct", False),
+            "is_skip":        is_skip,
+            "result":         rec.get("result", ""),
+            "notes":          rec.get("notes", ""),
+            "feedback":       rec.get("feedback"),
+            "reviewed":       has_feedback,
+            "logged_at":      rec.get("logged_at", ""),
+        })
+
+    results.sort(key=lambda x: x["logged_at"])
+    pending  = [r for r in results if not r["reviewed"]]
+    reviewed = [r for r in results if r["reviewed"]]
+
+    return jsonify({
+        "pending_count":  len(pending),
+        "reviewed_count": len(reviewed),
+        "pending":        pending,
+        "reviewed":       reviewed,
     })
 
 
@@ -1815,6 +2032,16 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
         return
     if mid in _logged_outcomes:
         return
+
+    # ── DLS / rain auto-detection (safety net for all call paths) ─────────────
+    # If caller passed rain_affected=False but the result text mentions DLS or
+    # Duckworth-Lewis, override to True — model had no way to predict a reduced
+    # match and the outcome should be excluded from accuracy tracking.
+    _DLS_KEYWORDS = ("d/l", "dls", "duckworth", "revised target", "dl method",
+                     "duckworth-lewis", "due to rain", "rain reduced")
+    _result_lo = (result_text or "").lower()
+    if not rain_affected and any(kw in _result_lo for kw in _DLS_KEYWORDS):
+        rain_affected = True
     # Fuzzy match winner against locked_team — strip generic IPL words that appear
     # in multiple team names (e.g. "super" is in both "Chennai Super Kings" and
     # "Lucknow Super Giants") to avoid false positives.
@@ -1937,6 +2164,20 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
         except Exception:
             pass
 
+    # ── Auto-log player performance for form tracking ─────────────────────────
+    # Fires once per match outcome (match_id already in _logged_outcomes so
+    # re-entrant calls are blocked).  Silently skips if scorecard_logger fails
+    # or Cricbuzz doesn't return data yet.
+    if league:
+        try:
+            from data.scorecard_logger import log_match_from_cricbuzz
+            from data.player_form import invalidate_cache
+            logged = log_match_from_cricbuzz(mid, league, verbose=False)
+            if logged:
+                invalidate_cache()   # flush form cache so next projection sees new data
+        except Exception:
+            pass
+
 
 _load_logged_outcomes()
 
@@ -2015,6 +2256,13 @@ def _retroactive_outcome_log():
                 title = (hm.get("title") or
                          conv.get("team_a", bat) + " vs " + conv.get("team_b", bowl))
 
+                # Detect DLS / rain-reduced matches from the stored result text
+                _retro_rain = any(
+                    kw in (result or "").lower()
+                    for kw in ("d/l", "dls", "duckworth", "revised target",
+                               "dl method", "duckworth-lewis", "due to rain",
+                               "rain reduced")
+                )
                 _log_outcome(
                     match_id=mid,
                     title=title,
@@ -2022,6 +2270,7 @@ def _retroactive_outcome_log():
                     locked_prob=locked_prob,
                     winner=winner,
                     result_text=result,
+                    rain_affected=_retro_rain,
                 )
             except Exception:
                 continue

@@ -653,6 +653,63 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
                 f"{xi_bat_prob_adj:+.1%} for batting team"
             )
 
+    # Step 4c — individual player recent form (last-N match performance)
+    # Uses player_match_log.json (populated from cricsheet + Cricbuzz post-match).
+    # Applied when at least one XI is known. Cap: ±0.08 per team, ±0.12 combined.
+    player_form_prob_adj = 0.0
+    if len(match.batting_xi) >= 4 or len(match.bowling_xi) >= 4:
+        try:
+            from data.player_form import get_team_xi_form_adj
+            # Batting team's batters in form → positive adj
+            if len(match.batting_xi) >= 4:
+                bat_form_adj, bat_form_notes = get_team_xi_form_adj(
+                    match.batting_xi, batting_team=True, league=match.league
+                )
+                if abs(bat_form_adj) >= 0.01:
+                    player_form_prob_adj += bat_form_adj
+                    for note in bat_form_notes[:2]:   # cap at 2 notable notes
+                        adjustments.append(f"[PLAYER FORM] {note}")
+            # Bowling team's bowlers in form → negative adj (harder to bat)
+            if len(match.bowling_xi) >= 4:
+                bowl_form_adj, bowl_form_notes = get_team_xi_form_adj(
+                    match.bowling_xi, batting_team=False, league=match.league
+                )
+                if abs(bowl_form_adj) >= 0.01:
+                    player_form_prob_adj += bowl_form_adj
+                    for note in bowl_form_notes[:2]:
+                        adjustments.append(f"[PLAYER FORM] {note}")
+            # Cap combined player form signal (each team already capped at ±0.08)
+            player_form_prob_adj = max(-0.12, min(0.12, player_form_prob_adj))
+
+            # ── Venue-signal dampener ──────────────────────────────────────
+            # When venue history strongly favours one outcome (e.g. Edgbaston
+            # 67% chasers), 3-5 matches of player form should not override it
+            # by 20pp. Root cause: Warwickshire vs Somerset (May 2026) — model
+            # without XI said 43% correctly, XI form flipped it to 63% because
+            # 3 Warwickshire batters showed warm form.
+            #
+            # Rule: if the venue chase signal is strong (>60% or <40%), dampen
+            # form adj proportionally. At 67% chase → 40% effective form weight.
+            # At 50% → 100% (no dampening).  Smooth linear taper 50%→70%.
+            try:
+                _v_chase = getattr(venue, "chase_win_pct", 0.50)
+                _signal_strength = abs(_v_chase - 0.50)   # 0 at neutral, 0.20 at 70%
+                if _signal_strength > 0.08:               # start dampening above 58%
+                    # At signal_strength=0.08 → scale=1.0; at 0.20 → scale=0.40
+                    _scale = max(0.40, 1.0 - (_signal_strength - 0.08) / 0.12)
+                    _old = player_form_prob_adj
+                    player_form_prob_adj = round(player_form_prob_adj * _scale, 4)
+                    if abs(_old - player_form_prob_adj) >= 0.01:
+                        adjustments.append(
+                            f"Venue-signal dampener (chase {_v_chase:.0%}): "
+                            f"form adj {_old:+.1%} → {player_form_prob_adj:+.1%} "
+                            f"(scale {_scale:.0%})"
+                        )
+            except Exception:
+                pass
+        except Exception:
+            pass
+
     # Step 5 — weather (mandatory for England + SA + BBL)
     # Auto-fetch live weather if league is weather-sensitive and no manual value provided
     if match.league in WEATHER_SENSITIVE_LEAGUES and match.weather_cloud_cover == 0.0:
@@ -703,15 +760,16 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
             pass
 
         # Shift from neutral 50% based on actual historical chase record at this venue.
-        # Damping scales with signal strength: neutral venues (50/50) use 0.80 to avoid
-        # over-fitting small samples; extreme bat-first/chase venues (n≥25, clear signal)
-        # use progressively higher weight up to 1.0. This ensures Headingley (33% chase,
-        # n=27) and similar grounds don't get diluted by team-quality noise.
+        # Hard-capped at ±0.03 (May 2026 recalibration):
+        # A venue's historical chase % is an aggregate over many different lineups —
+        # it doesn't tell you anything about today's players. Good batters chase on
+        # any ground. Player form and consistency are the primary signal; venue chase
+        # rate is a weak secondary tilt, capped at 3% so it can't override player data.
         _raw_chase_adj = venue.chase_win_pct - 0.50
         _abs_signal    = abs(_raw_chase_adj)
-        # 0.80 base; scales to 1.00 when |raw| ≥ 0.20 (e.g. 30% or 70% chase rate)
-        _damping       = min(1.00, 0.80 + _abs_signal)
-        venue_chase_adj = _raw_chase_adj * _damping * _venue_chase_quality_scale
+        _damping       = min(1.00, 0.80 + _abs_signal)    # kept for logging continuity
+        _uncapped      = _raw_chase_adj * _damping * _venue_chase_quality_scale
+        venue_chase_adj = max(-0.03, min(0.03, _uncapped))
         if venue_chase_adj != 0:
             _quality_tag = f" [{_chase_quality_note}]" if _chase_quality_note else ""
             adjustments.append(
@@ -765,9 +823,10 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     if not match.bowling_xi:
         from config import TEAM_BOWLING_STRENGTH, TEAM_BOWLING_WIN_ADJ
         from data.players import PLAYER_DATABASE
+        from config import team_matches as _tm
         bowl_key = (match.bowling_team or "").lower()
         for team_kw, runs_adj in TEAM_BOWLING_STRENGTH.items():
-            if team_kw in bowl_key or bowl_key.startswith(team_kw[:7]):
+            if _tm(team_kw, bowl_key):
                 squad_bowl_score_adj = runs_adj
                 squad_bowl_prob_adj  = TEAM_BOWLING_WIN_ADJ.get(team_kw, 0.0)
 
@@ -841,9 +900,10 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     adjustments.append(f"Era adjustment ({match.league}): {era_adj:+d} runs")
     half_w = PROJ_HALF_WIDTH.get(match.league, 25)
     # Widen further for known high-variance teams (erratic batting sides)
+    from config import team_matches as _tm
     bat_lower = (match.batting_team or "").lower()
     for team_kw, bonus in HIGH_VAR_TEAMS.items():
-        if team_kw in bat_lower or bat_lower in team_kw:
+        if _tm(team_kw, bat_lower):
             half_w += bonus
             break
     # Live data narrows the range: at 0 overs full width, at 20 overs width = 6
@@ -909,6 +969,9 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     # ── Batting XI quality differential ───────────────────────────────────────
     batting_win_prob += xi_bat_prob_adj
 
+    # ── Individual player recent form (last-N match performance) ───────────────
+    batting_win_prob += player_form_prob_adj
+
     # ── Team-specific chase batting quality ────────────────────────────────────
     # Strong chasers (e.g. Somerset 74%) are underweighted when they're bowling;
     # poor chasers (e.g. Middlesex 27%) give bat-first teams a structural edge.
@@ -918,10 +981,10 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     # Form quality scale also applied: a cold/winless chaser isn't an "elite chaser"
     # regardless of their historical label.
     try:
-        from config import TEAM_CHASE_WIN_ADJ
+        from config import TEAM_CHASE_WIN_ADJ, team_matches as _tm
         bowl_key_lower = (match.bowling_team or "").lower()
         for team_kw, adj in TEAM_CHASE_WIN_ADJ.items():
-            if team_kw in bowl_key_lower or bowl_key_lower.startswith(team_kw[:7]):
+            if _tm(team_kw, bowl_key_lower):
                 xi_weight = 0.60 if match.bowling_xi else 1.0
                 # Dampen the chase quality signal when the chasing team is in poor form
                 chase_batting_adj = adj * xi_weight * _venue_chase_quality_scale
@@ -954,16 +1017,17 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     except Exception:
         pass
 
-    from config import HOME_ADVANTAGE, VENUE_HOME_TEAM, TEAM_HOME_EDGE
+    from config import HOME_ADVANTAGE, VENUE_HOME_TEAM, TEAM_HOME_EDGE, team_matches as _tm
     home_team_kw = VENUE_HOME_TEAM.get(match.venue_key, "")
     bowl_lower   = (match.bowling_team or "").lower()
-    batting_is_home  = bool(home_team_kw and home_team_kw in bat_lower)
-    bowling_is_home  = bool(home_team_kw and home_team_kw in bowl_lower)
-    # Find team edge entry (match on any keyword in the TEAM_HOME_EDGE key)
+    # Use team_matches() so canonical keys and all aliases resolve correctly
+    batting_is_home  = bool(home_team_kw and _tm(home_team_kw, bat_lower))
+    bowling_is_home  = bool(home_team_kw and _tm(home_team_kw, bowl_lower))
+    # Find team edge entry — use team_matches() so franchise aliases hit correctly
     def _team_edge(kw):
         if not kw: return None
         for team_key, edge in TEAM_HOME_EDGE.items():
-            if team_key in kw or kw in team_key:
+            if _tm(team_key, kw):
                 return edge
         return None
 
@@ -1014,11 +1078,12 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     from config import TEAM_VENUE_WIN_RATE
     tv_entry = TEAM_VENUE_WIN_RATE.get(match.venue_key, {})
     if tv_entry:
+        from config import team_matches as _tm
         bat_lower_tv = (match.batting_team or "").lower()
         bowl_lower_tv = (match.bowling_team or "").lower()
         for team_kw, rates in tv_entry.items():
             # Check if batting team matches
-            if team_kw in bat_lower_tv or bat_lower_tv.startswith(team_kw[:6]):
+            if _tm(team_kw, bat_lower_tv):
                 raw_bat = rates.get("bat")
                 if raw_bat is not None:
                     # Venue base rate (batting first)
@@ -1036,7 +1101,7 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
                             f"{raw_bat:.0%} win rate, {tv_adj:+.0%} vs venue base"
                         )
             # Check if bowling (chasing) team matches
-            if team_kw in bowl_lower_tv or bowl_lower_tv.startswith(team_kw[:6]):
+            if _tm(team_kw, bowl_lower_tv):
                 raw_chs = rates.get("chs")
                 if raw_chs is not None:
                     venue_chs_base = venue.chase_win_pct if venue else 0.50
@@ -1196,13 +1261,18 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     except Exception:
         pass
 
-    # ── Calibration shrinkage — correct severe overconfidence at extremes ──
+    # ── Calibration shrinkage — correct overconfidence at extremes ───────────
     # Calibration: blend raw probability toward 50% baseline.
-    # Pre-match (no live data): strong shrinkage to correct overconfidence.
-    # Live match (past PP): lighter shrinkage so live signal has real effect.
+    # Pre-match: reduced from 0.20 to 0.12 (May 2026 audit of 1,314 outcomes).
+    #   Actual accuracy exceeds stated confidence at every bucket (model is
+    #   systematically underconfident). Calibration factor capped at 1.20
+    #   was insufficient to compensate for 20% shrinkage. Reduced to 0.12 so
+    #   the self-learning calibrator can do its job without fighting the shrinkage.
+    #   Effect: raw 0.72 → was 0.676 (shrink 20%), now 0.694 (shrink 12%).
+    # Live match (past PP): 0.08 (was 0.10) — less regression so live signal lands.
     # Variable pitches add extra uncertainty — shrink further toward 50%.
     is_live = match.current_over > 6.0 and match.current_score > 0
-    shrink = 0.10 if is_live else 0.20   # 10% vs 20% baseline blend
+    shrink = 0.08 if is_live else 0.12   # reduced from 0.10/0.20 — model is underconfident
     if _pitch_type_is_variable and not is_live:
         shrink += 0.05   # Variable surface: harder to call pre-match
         adjustments.append("Venue pitch (Variable): +5% shrinkage toward 50% (unpredictable surface)")
@@ -1241,9 +1311,73 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     try:
         from learning.confidence_calibrator import apply_calibration
         batting_win_prob = apply_calibration(batting_win_prob)
-        batting_win_prob = max(0.05, min(0.95, batting_win_prob))
+        # Hard pre-match cap at 85% — T20 cricket does not have genuine 90%+
+        # pre-match situations. Two 94% calls (KKR vs GT, SRH vs RCB) were both
+        # wrong. The calibrator 1.20× expansion is correct for 50-70% but
+        # catastrophic above 82% (actual win rate in 90%+ bucket: 50%).
+        # Live match (mid-innings) can go higher — ball-by-ball state is real signal.
+        _prematch_cap = 0.95 if is_live else 0.85
+        batting_win_prob = max(0.05, min(_prematch_cap, batting_win_prob))
+
+        # ── No-XI confidence cap ───────────────────────────────────────────────
+        # Without a confirmed playing XI, player quality and form signals are based
+        # on squad averages — significantly noisier than actual XI data.
+        # IPL playoff case (155376): GT 68.4% without XI → production with XI → RCB 56%.
+        # A 25pp swing between no-XI and with-XI means no-XI calls must be capped lower
+        # to avoid committing to a high-confidence wrong direction.
+        #   Playoff / knockout: cap at 62% without XI  (stakes are highest, variance highest)
+        #   Regular T20:       cap at 65% without XI
+        _has_xi = len(match.batting_xi) >= 6 or len(match.bowling_xi) >= 4
+        if not is_live and not _has_xi:
+            _no_xi_cap = 0.62 if match.is_playoff else 0.65
+            if batting_win_prob > _no_xi_cap:
+                adjustments.append(
+                    f"No-XI cap: {batting_win_prob:.1%} → {_no_xi_cap:.1%} "
+                    f"({'playoff' if match.is_playoff else 'regular'}) — "
+                    f"squad-average signals only, XI unknown"
+                )
+                batting_win_prob = _no_xi_cap
+            elif batting_win_prob < (1 - _no_xi_cap):
+                adjustments.append(
+                    f"No-XI cap: {batting_win_prob:.1%} → {1-_no_xi_cap:.1%} "
+                    f"({'playoff' if match.is_playoff else 'regular'}) — "
+                    f"squad-average signals only, XI unknown"
+                )
+                batting_win_prob = 1 - _no_xi_cap
     except Exception:
         pass   # Fail silently — calibration is additive, not core to projection
+
+    # ── Early-season sparse data cap ──────────────────────────────────────────
+    # Root cause of 3 T20B Round-1 wrong calls (145795, 145827, 145838):
+    # At the start of each season, the player match log has no current-season
+    # data for the league. The model runs on 2025 squad baselines which may be
+    # stale (squad changes, form reversals, new signings).  When fewer than
+    # _MIN_SEASON_MATCHES have been played in this league this season, the form
+    # and player-adj signals are inherently unreliable — cap confidence at 60%.
+    try:
+        if not is_live and match.league:
+            from data.player_form import _load_log, _LOG
+            import datetime as _dt
+            _load_log()
+            _season_year = str(_dt.date.today().year)
+            _league_matches_this_season = sum(
+                1 for _m in _LOG.get("matches", {}).values()
+                if _m.get("league") == match.league
+                and (_m.get("date", "") or "").startswith(_season_year)
+            )
+            _MIN_SEASON_MATCHES = 4   # need at least 4 matches of current-season data
+            if _league_matches_this_season < _MIN_SEASON_MATCHES:
+                _early_cap = 0.60
+                _old_bwp = batting_win_prob
+                batting_win_prob = max(1 - _early_cap, min(_early_cap, batting_win_prob))
+                if abs(_old_bwp - batting_win_prob) >= 0.01:
+                    adjustments.append(
+                        f"Early-season cap ({match.league}: {_league_matches_this_season} matches "
+                        f"this season < {_MIN_SEASON_MATCHES} threshold): "
+                        f"{_old_bwp:.1%} → {batting_win_prob:.1%} — form signals unreliable"
+                    )
+    except Exception:
+        pass   # Non-critical guard
 
     # ── Build structured context for UI analysis panel ────────────────────
     from config import TEAM_HOME_RECORD

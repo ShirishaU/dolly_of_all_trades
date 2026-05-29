@@ -215,11 +215,39 @@ def apply_calibration(raw_prob: float) -> float:
     Shrinks/expands the edge above 50% by the correction factor.
 
     e.g. raw_prob=0.70, factor=0.90 → corrected = 0.5 + 0.20*0.90 = 0.68
+
+    Tapering rule (prevents extreme inflation at high confidence):
+    ──────────────────────────────────────────────────────────────
+    The factor is learned from a dataset where 96% of calls sit in
+    the 50–70% range. Applying it uniformly to 90%+ predictions
+    caused 88% → 94% inflation on two calls that were both wrong
+    (actual win rate in 90-100% bucket: 50% — pure coin flip).
+
+    Taper schedule:
+      raw < 0.72  → full factor applies
+      0.72–0.82   → factor linearly tapered from 100% → 0%
+      raw > 0.82  → factor = 1.0 (no correction — return as-is)
     """
     factor = get_calibration_factor()
     if factor == 1.0:
         return raw_prob
-    corrected = 0.5 + (raw_prob - 0.5) * factor
+
+    # Mirror: work with the distance from 50%
+    edge = raw_prob - 0.5
+    if abs(edge) < 0.001:
+        return raw_prob
+
+    p = max(raw_prob, 1 - raw_prob)   # always the high side (e.g. 0.25 → 0.75)
+    if p < 0.72:
+        effective_factor = factor
+    elif p <= 0.82:
+        # Linear taper: 1.0 at p=0.72, 0.0 at p=0.82
+        taper = (0.82 - p) / (0.82 - 0.72)
+        effective_factor = 1.0 + (factor - 1.0) * taper
+    else:
+        effective_factor = 1.0   # no expansion above 82%
+
+    corrected = 0.5 + edge * effective_factor
     return round(max(0.01, min(0.99, corrected)), 4)
 
 

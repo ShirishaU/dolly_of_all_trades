@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Dict
+from typing import Dict, List, Optional
 
 # ── Era adjustment — accounts for modern T20 scoring being higher than
 #    historical venue averages. Derived from backtest bias (+34 runs, Apr 2026).
@@ -20,6 +20,234 @@ ERA_ADJUSTMENT: Dict[str, int] = {
     "MLC":          3,   # was 5  | bias −2.4 (overestimating) → 5−2=3
     "UNKNOWN":      0,
 }
+
+# ── Team canonical name mapping ───────────────────────────────────────────────
+# Maps each canonical team key (lowercase) → all known name variants (lowercase).
+# Used by team_matches() for reliable matching across short names, franchise names,
+# historical names, and alternate spellings.
+# ADD NEW VARIANTS HERE — do not rely on substring hacks in matching code.
+TEAM_CANONICAL_NAMES: Dict[str, List[str]] = {
+    # ── T20 Blast (county + franchise names) ──────────────────────────────────
+    "nottinghamshire": [
+        "nottinghamshire",
+        "nottinghamshire outlaws",
+        "notts outlaws",
+        "notts",                     # shorthand — NOT a substring of "nottinghamshire"
+    ],
+    "kent": [
+        "kent",
+        "kent spitfires",
+    ],
+    "lancashire": [
+        "lancashire",
+        "lancashire lightning",
+    ],
+    "yorkshire": [
+        "yorkshire",
+        "yorkshire vikings",
+    ],
+    "surrey": [
+        "surrey",
+        "surrey stars",
+    ],
+    "hampshire": [
+        "hampshire",
+        "hampshire hawks",
+    ],
+    "worcestershire": [
+        "worcestershire",
+        "worcestershire rapids",
+    ],
+    "warwickshire": [
+        "warwickshire",
+        "birmingham bears",
+        "warwickshire bears",
+    ],
+    "gloucestershire": [
+        "gloucestershire",
+        "gloucestershire gladiators",
+    ],
+    "somerset": [
+        "somerset",
+        "somerset sabres",
+    ],
+    "glamorgan": [
+        "glamorgan",
+        "glamorgan dragons",
+    ],
+    "middlesex": [
+        "middlesex",
+    ],
+    "essex": [
+        "essex",
+        "essex eagles",
+    ],
+    "sussex": [
+        "sussex",
+        "sussex sharks",
+    ],
+    "northamptonshire": [
+        "northamptonshire",
+        "northamptonshire steelbacks",
+    ],
+    "derbyshire": [
+        "derbyshire",
+        "derbyshire falcons",
+    ],
+    "leicestershire": [
+        "leicestershire",
+        "leicestershire foxes",
+    ],
+    "durham": [
+        "durham",
+        "durham jets",
+    ],
+    # ── IPL ───────────────────────────────────────────────────────────────────
+    "mumbai indians": [
+        "mumbai indians",
+    ],
+    "gujarat titans": [
+        "gujarat titans",
+    ],
+    "chennai super kings": [
+        "chennai super kings",
+        "csk",
+    ],
+    "royal challengers bangalore": [
+        "royal challengers bangalore",
+        "royal challengers bengaluru",    # renamed 2024
+        "royal challengers",
+        "rcb",
+    ],
+    "kolkata knight riders": [
+        "kolkata knight riders",
+        "kkr",
+    ],
+    "rajasthan royals": [
+        "rajasthan royals",
+    ],
+    "punjab kings": [
+        "punjab kings",
+        "kings xi punjab",               # old name
+    ],
+    "sunrisers hyderabad": [
+        "sunrisers hyderabad",
+        "srh",
+    ],
+    "delhi capitals": [
+        "delhi capitals",
+        "delhi daredevils",              # old name
+    ],
+    "lucknow super giants": [
+        "lucknow super giants",
+        "lsg",
+    ],
+    # ── BBL ───────────────────────────────────────────────────────────────────
+    "brisbane heat": ["brisbane heat"],
+    "perth scorchers": ["perth scorchers"],
+    "adelaide strikers": ["adelaide strikers"],
+    "sydney sixers": ["sydney sixers"],
+    "sydney thunder": ["sydney thunder"],
+    "melbourne stars": ["melbourne stars"],
+    "melbourne renegades": ["melbourne renegades"],
+    "hobart hurricanes": ["hobart hurricanes"],
+    # ── PSL ───────────────────────────────────────────────────────────────────
+    "karachi kings": ["karachi kings"],
+    "lahore qalandars": ["lahore qalandars"],
+    "islamabad united": ["islamabad united"],
+    "multan sultans": ["multan sultans"],
+    "peshawar zalmi": ["peshawar zalmi"],
+    "quetta gladiators": ["quetta gladiators"],
+    # ── SA20 ──────────────────────────────────────────────────────────────────
+    "mi cape town": [
+        "mi cape town",
+        "cape town blitz",              # old franchise name (SA20 Season 1)
+    ],
+    "joburg super kings": ["joburg super kings"],
+    "durban super giants": [
+        "durban super giants",
+        "durban's super giants",        # apostrophe variant seen in data
+    ],
+    "paarl royals": ["paarl royals"],
+    "pretoria capitals": ["pretoria capitals"],
+    "sunrisers eastern cape": ["sunrisers eastern cape"],
+    # ── ILT20 ─────────────────────────────────────────────────────────────────
+    "dubai capitals": ["dubai capitals"],
+    "sharjah warriors": [
+        "sharjah warriors",
+        "sharjah warriorz",             # alternate spelling seen in data
+    ],
+    "abu dhabi knight riders": ["abu dhabi knight riders"],
+    "desert vipers": ["desert vipers"],
+    "gulf giants": ["gulf giants"],
+    "mi emirates": ["mi emirates"],
+    # ── CPL ───────────────────────────────────────────────────────────────────
+    "trinbago knight riders": ["trinbago knight riders", "trinidad & tobago red steel"],
+    "barbados royals": ["barbados royals", "barbados tridents"],
+    "guyana amazon warriors": ["guyana amazon warriors"],
+    "jamaica tallawahs": ["jamaica tallawahs"],
+    "st kitts and nevis patriots": ["st kitts and nevis patriots"],
+    "saint lucia kings": ["saint lucia kings", "saint lucia zouks"],
+}
+
+# Build a reverse lookup: any variant → canonical key  (populated once at import time)
+_TEAM_VARIANT_TO_CANONICAL: Dict[str, str] = {
+    variant: canonical
+    for canonical, variants in TEAM_CANONICAL_NAMES.items()
+    for variant in variants
+}
+
+
+def get_canonical_team(name: str) -> Optional[str]:
+    """
+    Return the canonical team key for any name variant.
+    Returns None if the team is not in TEAM_CANONICAL_NAMES.
+
+    Examples:
+        get_canonical_team("Notts Outlaws")          → "nottinghamshire"
+        get_canonical_team("Royal Challengers Bengaluru") → "royal challengers bangalore"
+        get_canonical_team("Cape Town Blitz")        → "mi cape town"
+    """
+    name_lo = name.lower().strip()
+    # 1. Exact match in reverse lookup
+    if name_lo in _TEAM_VARIANT_TO_CANONICAL:
+        return _TEAM_VARIANT_TO_CANONICAL[name_lo]
+    # 2. Canonical key is itself the name
+    if name_lo in TEAM_CANONICAL_NAMES:
+        return name_lo
+    # 3. Partial match: check if any variant is a substring of name or vice-versa
+    #    (handles "Nottinghamshire Outlaws" → catches "nottinghamshire" variant)
+    for canonical, variants in TEAM_CANONICAL_NAMES.items():
+        for variant in variants:
+            if variant in name_lo or name_lo in variant:
+                return canonical
+    return None
+
+
+def team_matches(keyword: str, team_name: str) -> bool:
+    """
+    Reliable check: does `keyword` refer to the same team as `team_name`?
+
+    Replaces all bare substring checks ( `kw in name.lower()` ) which fail when
+    the key is a short form that isn't a substring of the full name (e.g. "notts"
+    is NOT in "nottinghamshire", "cape town blitz" is NOT in "mi cape town").
+
+    Matching order:
+      1. Both normalised to their canonical key — if they match, True.
+      2. Fallback to substring check (backward-compat for teams not yet in TEAM_CANONICAL_NAMES).
+    """
+    kw_lo   = keyword.lower().strip()
+    name_lo = team_name.lower().strip()
+    if not kw_lo or not name_lo:
+        return False
+    kw_canonical   = get_canonical_team(kw_lo)
+    name_canonical = get_canonical_team(name_lo)
+    # If both resolve to a canonical key, compare them
+    if kw_canonical and name_canonical:
+        return kw_canonical == name_canonical
+    # If only one resolves, fall back to checking if keyword is a substring
+    return kw_lo in name_lo or name_lo.startswith(kw_lo[:7])
+
 
 # ── League identifiers ────────────────────────────────────────────────────────
 LEAGUES = [
@@ -65,8 +293,11 @@ FORMAT_MULTIPLIER: Dict[str, float] = {
 
 # ── Dew factor map (impact on chasing probability) ───────────────────────────
 DEW_CHASE_BOOST: Dict[str, float] = {
-    "HIGH":   0.08,   # +8% probability boost for chasing team
-    "MEDIUM": 0.04,
+    # Reduced May 2026: dew is a real factor but was over-weighted vs player quality.
+    # Good players perform on any surface — dew tilts conditions slightly, not decisively.
+    # HIGH: 0.08 → 0.03  |  MEDIUM: 0.04 → 0.015
+    "HIGH":   0.03,
+    "MEDIUM": 0.015,
     "LOW":    0.00,
     "NONE":   0.00,
 }
@@ -105,31 +336,57 @@ TEAM_VENUE_WIN_RATE: Dict[str, Dict[str, Dict[str, float]]] = {
     # Recalibrated May 2026 from 389-match IPL dataset in historical_matches.json.
     # Previous values were from small-sample backtest; updated to full dataset.
     "narendra_modi": {
-        "gujarat titans": {"bat": 0.72, "chs": 0.54},  # 13/18 bat, 7/13 chs — bat fortress; chs was 0.33 (WRONG)
+        "gujarat titans":            {"bat": 0.72, "chs": 0.54},  # 13/18 bat, 7/13 chs — bat fortress
+        "chennai super kings":       {"bat": None, "chs": 0.00},  # 0/4 chs — CSK cannot chase here (n=4)
+        "mumbai indians":            {"bat": None, "chs": 0.00},  # 0/4 chs — MI also 0% chasing at Ahmedabad
+        "rajasthan royals":          {"bat": None, "chs": 0.75},  # 3/4 chs — strong visitors chasing here
+        "sunrisers hyderabad":       {"bat": 0.00, "chs": 0.00},  # 0/2 bat, 0/3 chs — SRH struggle badly here
     },
     "wankhede": {
-        "mumbai indians": {"bat": 0.56, "chs": 0.57},  # 5/9 bat, 13/23 chs — bat was 0.71 (overestimated)
+        "mumbai indians":            {"bat": 0.56, "chs": 0.57},  # 5/9 bat, 13/23 chs
+        "sunrisers hyderabad":       {"bat": 0.17, "chs": None},  # 1/6 bat — SRH very poor batting at Wankhede
+        "kolkata knight riders":     {"bat": 0.20, "chs": 1.00},  # 1/5 bat, 3/3 chs — KKR elite chasers but poor bat-first
+        "delhi capitals":            {"bat": None, "chs": 0.17},  # 1/6 chs — DC cannot chase at Wankhede
+        "gujarat titans":            {"bat": None, "chs": 0.60},  # 3/5 chs — GT solid chasers at Wankhede
     },
     "chepauk": {
-        "chennai super kings": {"bat": 0.41, "chs": 0.73},  # 7/17 bat, 8/11 chs — CSK POOR bat-first, elite chaser at home
+        "chennai super kings":       {"bat": 0.41, "chs": 0.73},  # 7/17 bat, 8/11 chs — CSK elite home chaser
+        "punjab kings":              {"bat": None, "chs": 1.00},  # 4/4 chs — PBKS perfect chasing at Chepauk
+        "kolkata knight riders":     {"bat": None, "chs": 0.75},  # 3/4 chs — KKR strong chasers here
+        "mumbai indians":            {"bat": 0.25, "chs": None},  # 1/4 bat — MI very poor batting at Chepauk
     },
     "ma_chidambaram": {
-        "chennai super kings": {"bat": 0.41, "chs": 0.73},  # same as chepauk (alternate key)
+        "chennai super kings":       {"bat": 0.41, "chs": 0.73},  # same as chepauk (alternate key)
     },
     "eden_gardens": {
-        "kolkata knight riders": {"bat": 0.50, "chs": 0.43},  # 7/14 bat, 6/14 chs — bat was 0.45 (slight underestimate)
+        "kolkata knight riders":     {"bat": 0.50, "chs": 0.43},  # 7/14 bat, 6/14 chs
+        "rajasthan royals":          {"bat": 0.00, "chs": 0.67},  # 0/2 bat, 2/3 chs — RR bad batting, good chasing here
+        "sunrisers hyderabad":       {"bat": 1.00, "chs": 0.00},  # 2/2 bat, 0/2 chs — SRH must bat first at Eden
     },
     "ekana": {
-        "lucknow super giants": {"bat": 0.39, "chs": 0.50},  # 7/18 bat, 5/10 chs — chs was 0.67 (WRONG — was overestimated)
+        "lucknow super giants":      {"bat": 0.39, "chs": 0.50},  # 7/18 bat, 5/10 chs
+        "delhi capitals":            {"bat": None, "chs": 0.75},  # 3/4 chs — DC strong chasers at Ekana
+        "punjab kings":              {"bat": None, "chs": 0.75},  # 3/4 chs — PBKS also strong chasers here
     },
     "rajiv_gandhi": {
-        "sunrisers hyderabad": {"bat": 0.53, "chs": 0.45},  # 8/15 bat, 5/11 chs — chs was 0.67 (WRONG — overestimated)
+        "sunrisers hyderabad":       {"bat": 0.53, "chs": 0.45},  # 8/15 bat, 5/11 chs
+        "rajasthan royals":          {"bat": None, "chs": 0.00},  # 0/3 chs — RR cannot chase at Hyderabad
+        "lucknow super giants":      {"bat": None, "chs": 1.00},  # 3/3 chs — LSG perfect chasers here
+    },
+    "sawai_mansingh": {
+        "rajasthan royals":          {"bat": 0.33, "chs": 0.40},  # 3/9 bat, 4/10 chs — RR surprisingly weak at own home
     },
     "chinnaswamy": {
-        "royal challengers": {"bat": 0.50, "chs": 0.71},  # 5/10 bat, 5/7 chs — unchanged (OK)
+        "royal challengers bangalore": {"bat": 0.50, "chs": 0.71},  # 5/10 bat, 5/7 chs
+        "royal challengers bengaluru": {"bat": 0.50, "chs": 0.71},  # alternate key
+        "gujarat titans":            {"bat": 0.00, "chs": 1.00},  # 0/2 bat, 2/2 chs — GT must chase at Chinnaswamy
+        "chennai super kings":       {"bat": None, "chs": 0.00},  # 0/3 chs — CSK cannot chase here
     },
     "mullanpur": {
-        "punjab kings": {"bat": 0.36, "chs": 0.38},  # 4/11 bat, 3/8 chs — chs was 0.50 (neutral; actual below avg)
+        "punjab kings":      {"bat": 0.36, "chs": 0.38},  # 4/11 bat, 3/8 chs
+        "rajasthan royals":  {"bat": 1.00, "chs": 1.00},  # 3/3 bat, 2/2 chs — dominant at this venue (5-0 overall)
+        "gujarat titans":    {"bat": None, "chs": 0.50},  # 0/1 bat (too small), 2/4 chs — below venue avg (60%)
+        "sunrisers hyderabad": {"bat": None, "chs": 0.00}, # 0/2 chs — notably bad chasers here
     },
     # ── T20 Blast 2022-25 — team-venue records (n≥6) ──────────────────────────
     "edgbaston": {
@@ -142,7 +399,7 @@ TEAM_VENUE_WIN_RATE: Dict[str, Dict[str, Dict[str, float]]] = {
         "surrey": {"bat": None, "chs": 0.71},  # 12/17 chs — Surrey elite home chasers with dew factor
     },
     "trent_bridge": {
-        "notts": {"bat": 0.75, "chs": 0.50},  # 9/12 bat, 11/22 chs — Notts dominate bat-first at home (n=34); key "notts" matches both "Notts Outlaws" and "Nottinghamshire"
+        "nottingham": {"bat": 0.75, "chs": 0.50},  # 9/12 bat, 11/22 chs — Notts dominate bat-first at home (n=34); key "nottingham" matches "Nottinghamshire" ("notts" was WRONG — didn't match)
     },
     "hove": {
         "sussex": {"bat": 0.47, "chs": 0.28},  # 7/15 bat, 5/18 chs — Sussex weak both ways at their own ground (n=33)
@@ -152,14 +409,17 @@ TEAM_VENUE_WIN_RATE: Dict[str, Dict[str, Dict[str, float]]] = {
     },
 }
 
-# ── Venue → home franchise (lowercase match substring) ────────────────────────
-# Used to identify which team is "at home" and apply TEAM_HOME_EDGE below.
+# ── Venue → home franchise (canonical team key) ───────────────────────────────
+# Values MUST be canonical keys from TEAM_CANONICAL_NAMES above so that
+# team_matches() resolves them correctly for all name variants.
+# Do NOT use short forms like "notts" or old names like "cape town blitz" —
+# those are handled by the alias mapping, but we must use the canonical key here.
 VENUE_HOME_TEAM: Dict[str, str] = {
-    # IPL — keys must match VENUE_KEYWORD_MAP values exactly
+    # IPL
     "wankhede":                  "mumbai indians",
     "narendra_modi":             "gujarat titans",
     "ma_chidambaram":            "chennai super kings",
-    "chinnaswamy":               "royal challengers",
+    "chinnaswamy":               "royal challengers bangalore",
     "eden_gardens":              "kolkata knight riders",
     "sawai_mansingh":            "rajasthan royals",
     "mullanpur":                 "punjab kings",
@@ -171,7 +431,7 @@ VENUE_HOME_TEAM: Dict[str, str] = {
     "perth_stadium":             "perth scorchers",
     "adelaide_oval":             "adelaide strikers",
     "scg":                       "sydney sixers",
-    "manuka_oval":               "sydney sixers",
+    "manuka_oval":               "sydney thunder",    # Manuka Oval is Thunder's ground
     "mcg":                       "melbourne stars",
     "marvel_stadium":            "melbourne renegades",
     # PSL
@@ -179,33 +439,33 @@ VENUE_HOME_TEAM: Dict[str, str] = {
     "gaddafi_lahore":            "lahore qalandars",
     "rawalpindi":                "islamabad united",
     "multan_stadium":            "multan sultans",
-    # SA20
-    "newlands":                  "cape town blitz",
+    # SA20 — use current canonical name (team_matches handles old "cape town blitz" alias)
+    "newlands":                  "mi cape town",
     "wanderers":                 "joburg super kings",
     "kingsmead":                 "durban super giants",
     # ILT20
     "dubai_international":       "dubai capitals",
     "sharjah":                   "sharjah warriors",
     "zayed_abu_dhabi":           "abu dhabi knight riders",
-    # T20 Blast 2026 — county/franchise keyword that appears in Cricbuzz team names
-    "edgbaston":                 "warwickshire",   # Warwickshire / Birmingham Bears
-    "old_trafford":              "lancashire",
-    "headingley":                "yorkshire",
-    "kia_oval":                  "surrey",
+    # T20 Blast — all canonical county names (franchise aliases handled by team_matches)
+    "edgbaston":                 "warwickshire",       # also matches "Birmingham Bears"
+    "old_trafford":              "lancashire",         # also matches "Lancashire Lightning"
+    "headingley":                "yorkshire",          # also matches "Yorkshire Vikings"
+    "kia_oval":                  "surrey",             # also matches "Surrey Stars"
     "lords":                     "middlesex",
-    "trent_bridge":              "notts",            # matches both "Notts Outlaws" and "Nottinghamshire"
+    "trent_bridge":              "nottinghamshire",    # also matches "Notts Outlaws"
     "taunton":                   "somerset",
-    "sophia_gardens":            "glamorgan",
-    "rose_bowl":                 "hampshire",
-    "hove":                      "sussex",
-    "chelmsford":                "essex",
-    "spitfire_ground":           "kent",
-    "worcester":                 "worcestershire",
-    "northampton":               "northamptonshire",
-    "riverside":                 "durham",
-    "grace_road":                "leicestershire",
+    "sophia_gardens":            "glamorgan",          # also matches "Glamorgan Dragons"
+    "rose_bowl":                 "hampshire",          # also matches "Hampshire Hawks"
+    "hove":                      "sussex",             # also matches "Sussex Sharks"
+    "chelmsford":                "essex",              # also matches "Essex Eagles"
+    "spitfire_ground":           "kent",               # also matches "Kent Spitfires"
+    "worcester":                 "worcestershire",     # also matches "Worcestershire Rapids"
+    "northampton":               "northamptonshire",   # also matches "Northamptonshire Steelbacks"
+    "riverside":                 "durham",             # also matches "Durham Jets"
+    "grace_road":                "leicestershire",     # also matches "Leicestershire Foxes"
     "county_bristol":            "gloucestershire",
-    "county_derby":              "derbyshire",
+    "county_derby":              "derbyshire",         # also matches "Derbyshire Falcons"
 }
 
 # ── Venue chasing profiles — T20 Blast 2022-2025 data, min 25 matches ────────
@@ -224,14 +484,14 @@ VENUE_CHASE_PROFILE: Dict[str, float] = {
     "worcester":        +0.01,  # 51.5% chase win rate (n=33) — near-neutral
     # ── Broadly neutral ──────────────────────────────────────────────────────
     "county_derby":     +0.00,  # 48% chase — neutral
-    "spitfire_ground":  +0.00,  # 50.0% chase win rate (n=36) — neutral; updated from +0.00 (was incorrectly 57% in venues.py)
+    "spitfire_ground":  +0.07,  # 59% chase win rate (n=37, weighted 60/40 recent/all-time) — trending chase-friendly
     "old_trafford":     +0.00,  # 51.5% chase win rate (n=33) — near-neutral
-    "riverside":        +0.00,  # 50.0% chase win rate (n=36) — genuinely neutral
+    "riverside":        -0.06,  # 38% chase win rate (n=37, weighted 60/40 recent/all-time) — bat-first ground
     # ── Bat-first favoured ───────────────────────────────────────────────────
     "hove":             -0.06,  # 39.4% chase win rate (n=33) — bat-first ground
     "trent_bridge":     -0.04,  # 43.8% chase win rate (n=32)
     "taunton":          -0.04,  # 45.9% chase win rate (n=37)
-    "rose_bowl":        -0.03,  # 52.9% chase win rate (n=34) — swing conditions
+    "rose_bowl":        +0.02,  # 53% chase win rate (n=34) — near-neutral; venues.py aligned to 0.53. Display updated.
     "edgbaston":        -0.04,  # 41.1% chase win rate (n=56) — updated from -0.02
     "northampton":      -0.04,  # 38.2% chase win rate (n=34) — updated from -0.02
     "sophia_gardens":   -0.07,  # 35.3% chase win rate (n=34) — strongly bat-first; updated from -0.03
@@ -242,24 +502,24 @@ VENUE_CHASE_PROFILE: Dict[str, float] = {
 # ── Par scores by venue — "competitive" 1st innings total at each T20 Blast ground ──
 # Used for contextual framing in signal trigger output. Not used in probability maths.
 VENUE_PAR_SCORE: Dict[str, int] = {
-    "taunton":          183,  # highest in county circuit, flat/short
-    "chelmsford":       183,  # flat Essex pitch
+    "taunton":          190,  # corrected May 2026: venues.py avg=190 (was 183, flat/short)
+    "chelmsford":       190,  # corrected May 2026: venues.py avg=190 (was 183, flat Essex pitch)
     "kia_oval":         173,  # dew factor at night
     "hove":             181,  # batter-friendly, scores rising — corrected from backtest
-    "trent_bridge":     172,  # bat-first ground, corrected from backtest
+    "trent_bridge":     178,  # corrected May 2026: venues.py avg=178 (was 172, bat-first ground)
     "edgbaston":        170,  # corrected May 2026: avg_first_innings=170 (was 175)
     "county_bristol":   165,  # corrected May 2026: avg_first_innings=165 (was 170, wide variance 101-231)
     "worcester":        178,  # flat New Road
-    "lords":            169,  # slope helps seamers
-    "headingley":       168,  # variable conditions
+    "lords":            177,  # corrected May 2026: venues.py avg=177 (was 169, slope helps seamers)
+    "headingley":       196,  # corrected May 2026: venues.py avg=196 (was 168, variable conditions)
     "northampton":      180,  # corrected May 2026: avg_first_innings=180 (was 172, +8 bias fix)
-    "sophia_gardens":   168,  # Cardiff, tougher for batters
-    "rose_bowl":        163,  # corrected May 2026: avg_first_innings=163 (was 173, −10 bias fix)
-    "spitfire_ground":  174,  # Canterbury, mid-high range
-    "grace_road":       167,  # Leicester, mid-range
-    "riverside":        168,  # corrected May 2026: avg_first_innings=168 (was 165, −14 bias fix)
-    "old_trafford":     163,  # Manchester: swing, lowest county par
-    "county_derby":     165,  # Derby, mid-range
+    "sophia_gardens":   174,  # Cardiff — corrected May 2026: venues.py avg=174 (was 168)
+    "rose_bowl":        171,  # corrected May 2026: avg_first_innings=171 (n=34, was 163)
+    "spitfire_ground":  175,  # Canterbury — updated May 2026: actual avg 175.4 (n=37)
+    "grace_road":       172,  # Leicester — updated May 2026: actual avg 171.8 (n=37)
+    "riverside":        165,  # Chester-le-Street — updated May 2026: actual avg 165.4 (n=37)
+    "old_trafford":     176,  # Emirates Old Trafford — corrected May 2026: venues.py avg=176 (was 163, badly stale)
+    "county_derby":     187,  # Derby flat track — corrected May 2026: venues.py avg=187 (was 165, badly stale)
 }
 
 # ── Per-team home advantage: bat-first vs chasing ─────────────────────────────
@@ -275,7 +535,7 @@ TEAM_HOME_EDGE: Dict[str, Dict[str, float]] = {
     "mumbai indians":         {"bat": +0.09, "chase": +0.11},  # H=56%/A=33% bat; H=57%/A=30% chs
     "chennai super kings":    {"bat": +0.00, "chase": +0.15},  # H=41%/A=41% bat (neutral); H=73%/A=36% chs (elite home chaser)
     "gujarat titans":         {"bat": +0.09, "chase": -0.04},  # H=72%/A=50% bat; H=54%/A=63% chs (chases better away)
-    "royal challengers":      {"bat": -0.04, "chase": +0.00},  # H=50%/A=60% bat; H=71%/A=71% chs (same rate, no home effect)
+    "royal challengers bangalore": {"bat": -0.04, "chase": +0.00},  # H=50%/A=60% bat; H=71%/A=71% chs (same rate, no home effect)
     "kolkata knight riders":  {"bat": +0.04, "chase": -0.09},  # H=50%/A=41% bat (SIGN FLIP: better at home). H=43%/A=66% chs.
     "punjab kings":           {"bat": -0.04, "chase": -0.11},  # H=36%/A=45% bat; H=38%/A=65% chs (very poor home chasers)
     "lucknow super giants":   {"bat": -0.10, "chase": +0.09},  # H=39%/A=65% bat (SIGN FLIP stronger). H=60%/A=38% chs (SIGN FLIP: good HOME chaser)
@@ -295,11 +555,28 @@ TEAM_HOME_EDGE: Dict[str, Dict[str, float]] = {
     "lahore qalandars":       {"bat": +0.03, "chase": +0.03},
     "islamabad united":       {"bat": +0.02, "chase": +0.02},
     "multan sultans":         {"bat": +0.03, "chase": +0.03},
-    # SA20
-    "cape town blitz":        {"bat": +0.03, "chase": +0.03},
+    # SA20 — use canonical key; team_matches() resolves "cape town blitz" alias automatically
+    "mi cape town":           {"bat": +0.03, "chase": +0.03},
     "joburg super kings":     {"bat": +0.05, "chase": +0.04},
-    "durban super giants":    {"bat": +0.04, "chase": +0.04},
+    "durban super giants":    {"bat": +0.04, "chase": +0.04},  # also handles "durban's super giants"
     "paarl royals":           {"bat": +0.07, "chase": +0.06},  # 66.7%H
+    # ── T20 Blast — n=37 home matches each, 3-year backtest (2023-2025) ─────────
+    # Derived from historical_matches.json. Formula: (home% − away%) × 40%, capped ±0.10.
+    # These override the flat +0.04 T20_BLAST default which was wrong for all three.
+    # NOTE: no duplicate "kent spitfires" / "leicestershire foxes" / "durham jets" entries
+    # needed — team_matches() resolves all franchise aliases via TEAM_CANONICAL_NAMES.
+    "kent":             {"bat": -0.05, "chase": +0.02},
+    # bat:   H=45.0%(9/20) A=56.5%(13/23) → (−11.5pp) × 0.40 = −0.046 → −0.05
+    # chase: H=43.8%(7/16) A=38.5%(5/13)  → (+5.3pp)  × 0.40 = +0.021 → +0.02
+    # Kent bats WORSE at home than away — was getting wrong +0.04 default. Sign flip.
+    "leicestershire":   {"bat": -0.04, "chase": +0.10},
+    # bat:   H=33.3%(5/15)  A=42.9%(9/21) → (−9.6pp)  × 0.40 = −0.038 → −0.04
+    # chase: H=52.4%(11/21) A=15.4%(2/13) → (+37.0pp) × 0.40 = +0.148 → capped +0.10
+    # Leicestershire: strong HOME chasers, weak AWAY chasers. Flat +0.04 was badly wrong.
+    "durham":           {"bat": +0.09, "chase": +0.03},
+    # bat:   H=58.3%(14/24) A=35.0%(7/20) → (+23.3pp) × 0.40 = +0.093 → +0.09
+    # chase: H=50.0%(6/12)  A=42.9%(6/14) → (+7.1pp)  × 0.40 = +0.028 → +0.03
+    # Durham: strong bat-first at Riverside. Was getting +0.04; correct is +0.09.
 }
 
 # ── Raw home record per team — for UI display only (not used in probability math) ─
@@ -310,7 +587,7 @@ TEAM_HOME_RECORD: Dict[str, Dict] = {
     "gujarat titans":         {"bat_w": 9,  "bat_g": 12, "chase_w": 6,  "chase_g": 13, "home_pct": 57.1, "away_pct": 47.8},
     "mumbai indians":         {"bat_w": 13, "bat_g": 21, "chase_w": 0,  "chase_g": 0,  "home_pct": 61.9, "away_pct": 33.3},
     "chennai super kings":    {"bat_w": 11, "bat_g": 22, "chase_w": 0,  "chase_g": 0,  "home_pct": 50.0, "away_pct": 35.0},
-    "royal challengers":      {"bat_w": 10, "bat_g": 17, "chase_w": 0,  "chase_g": 0,  "home_pct": 58.8, "away_pct": 66.7},
+    "royal challengers bangalore": {"bat_w": 10, "bat_g": 17, "chase_w": 0,  "chase_g": 0,  "home_pct": 58.8, "away_pct": 66.7},
     "kolkata knight riders":  {"bat_w": 9,  "bat_g": 20, "chase_w": 0,  "chase_g": 0,  "home_pct": 45.0, "away_pct": 63.2},
     "punjab kings":           {"bat_w": 6,  "bat_g": 15, "chase_w": 0,  "chase_g": 0,  "home_pct": 40.0, "away_pct": 60.7},
     "lucknow super giants":   {"bat_w": 7,  "bat_g": 19, "chase_w": 0,  "chase_g": 0,  "home_pct": 36.8, "away_pct": 50.0},
@@ -380,8 +657,7 @@ PROJ_HALF_WIDTH: Dict[str, int] = {
 HIGH_VAR_TEAMS: Dict[str, int] = {
     # IPL — explosive batting lineups with high floor AND ceiling
     "sunrisers hyderabad":         6,
-    "royal challengers bengaluru": 6,
-    "royal challengers bangalore": 6,
+    "royal challengers bangalore": 6,   # canonical key; "royal challengers bengaluru" is an alias in TEAM_CANONICAL_NAMES
     "punjab kings":                5,
     "delhi capitals":              8,   # most erratic — scored 75 AND 264 in same season
     # PSL — new/unproven franchises
@@ -418,35 +694,25 @@ TEAM_BOWLING_STRENGTH: Dict[str, int] = {
     "hyderabad kingsmen":           -2,  # new franchise, unproven
     "rawalpindiz":                  -3,
     # T20 Blast 2026  (50% pre-match discount applied; bowl_quality_adj caps at ±8)
-    "sussex":                      -10,  # Jofra Archer in squad — elite pace; absence captured separately
-    "sussex sharks":               -10,  # alternate key
-    "northamptonshire":             -4,  # Yuzvendra Chahal NOT in 2026 squad; domestic attack
-    "northamptonshire steelbacks":  -4,
-    "essex":                        -7,  # Mohammad Amir + Shardul Thakur
-    "surrey":                       -9,  # Zampa + Rahul Chahar + Mitch Santner = elite spin trio; Topley + Atkinson pace
-    "lancashire":                   -7,  # Saqib Mahmood + Liam Livingstone (legspin) + Anderson Phillip
-    "lancashire lightning":         -7,
-    "durham":                       -6,  # Mark Wood (express) + Brydon Carse + Stokes
-    "yorkshire":                    -6,  # Adil Rashid (elite legspin) + England depth
-    "warwickshire":                 -5,  # Moeen Ali off-spin + Chris Woakes seam
-    "warwickshire bears":           -5,
-    "birmingham bears":             -5,
-    "hampshire":                    -5,  # Washington Sundar off-spin + Brad Wheal pace
-    "hampshire hawks":              -5,
-    "glamorgan":                    -4,  # Imad Wasim left-arm + Asitha Fernando pace
-    "gloucestershire":              -6,  # Marchant de Lange IS in squad — express SA pace upgrade
-    "leicestershire":               -3,  # Rehan Ahmed + van Beek
-    "leicestershire foxes":         -3,
-    "nottinghamshire":              -3,  # Moises Henriques + domestic depth
-    "notts outlaws":                -3,
-    "middlesex":                    -3,  # Josh Little left-arm swing
-    "derbyshire":                   -2,
-    "derbyshire falcons":           -2,
-    "kent":                         -2,
-    "kent spitfires":               -2,
-    "somerset":                     -2,
-    "worcestershire":               -2,
-    "worcestershire rapids":        -2,
+    # NOTE: ONE entry per team — franchise aliases covered by team_matches().
+    "sussex":            -10,  # Jofra Archer in squad — elite pace (covers Sussex Sharks)
+    "northamptonshire":   -4,  # Chahal NOT in 2026 squad; domestic attack (covers Steelbacks)
+    "essex":              -7,  # Mohammad Amir + Shardul Thakur
+    "surrey":             -9,  # Zampa + Chahar + Santner elite spin trio; Topley + Atkinson pace
+    "lancashire":         -7,  # Saqib Mahmood + Livingstone spin + Anderson Phillip (covers Lightning)
+    "durham":            -6,  # Mark Wood (express) + Brydon Carse + Stokes
+    "yorkshire":         -6,  # Adil Rashid (elite legspin) + England depth (covers Yorkshire Vikings)
+    "warwickshire":      -5,  # Moeen Ali off-spin + Woakes seam (covers Birmingham Bears)
+    "hampshire":         -5,  # Washington Sundar off-spin + Wheal pace (covers Hampshire Hawks)
+    "glamorgan":         -4,  # Imad Wasim left-arm + Asitha Fernando pace
+    "gloucestershire":   -6,  # Marchant de Lange IS in squad — express SA pace upgrade
+    "leicestershire":    -3,  # Rehan Ahmed + van Beek (covers Leicestershire Foxes)
+    "nottinghamshire":   -3,  # Moises Henriques + domestic depth (covers Notts Outlaws)
+    "middlesex":         -3,  # Josh Little left-arm swing
+    "derbyshire":        -2,  # (covers Derbyshire Falcons)
+    "kent":              -2,  # (covers Kent Spitfires)
+    "somerset":          -2,
+    "worcestershire":    -2,  # (covers Worcestershire Rapids)
 }
 
 # Win probability adjustment from bowling attack quality.
@@ -468,26 +734,26 @@ TEAM_BOWLING_WIN_ADJ: Dict[str, float] = {
     "peshawar zalmi":              -0.03,
     "islamabad united":            -0.02,
     "multan sultans":              -0.02,
-    # T20 Blast 2026
-    "sussex":                      -0.06,  # Jofra Archer in squad — match-winning pace impact
-    "sussex sharks":               -0.06,
-    "northamptonshire":            -0.02,  # Chahal NOT in 2026 squad; domestic attack only
-    "northamptonshire steelbacks": -0.02,
-    "essex":                       -0.04,  # Amir + Thakur
-    "surrey":                      -0.06,  # Zampa + Chahar + Santner — three overseas spinners elite spin trio
-    "lancashire":                  -0.04,  # Mahmood + Livingstone spin + Phillip
-    "lancashire lightning":        -0.04,
-    "durham":                      -0.04,  # Mark Wood express pace
-    "yorkshire":                   -0.04,  # Adil Rashid elite legspin
-    "warwickshire":                -0.03,  # Moeen Ali + Woakes
-    "warwickshire bears":          -0.03,
-    "birmingham bears":            -0.03,
-    "hampshire":                   -0.03,  # Washington Sundar + depth
-    "hampshire hawks":             -0.03,
-    "glamorgan":                   -0.02,
-    "gloucestershire":             -0.03,  # Marchant de Lange IS in squad — de Lange upgrade
-    "leicestershire":              -0.02,
-    "leicestershire foxes":        -0.02,
+    # T20 Blast 2026 — ONE entry per team; franchise aliases handled by team_matches()
+    "sussex":            -0.06,  # Jofra Archer in squad (covers Sussex Sharks)
+    "northamptonshire":  -0.02,  # Chahal NOT in 2026 squad; domestic attack (covers Steelbacks)
+    "essex":             -0.04,  # Amir + Thakur
+    "surrey":            -0.06,  # Zampa + Chahar + Santner elite spin trio
+    "lancashire":        -0.04,  # Mahmood + Livingstone spin + Phillip (covers Lightning)
+    "durham":            -0.04,  # Mark Wood express pace
+    "yorkshire":         -0.04,  # Adil Rashid elite legspin (covers Yorkshire Vikings)
+    "warwickshire":      -0.03,  # Moeen Ali + Woakes (covers Birmingham Bears)
+    "hampshire":         -0.03,  # Washington Sundar + depth (covers Hampshire Hawks)
+    "glamorgan":         -0.02,
+    "gloucestershire":   -0.03,  # Marchant de Lange (covers Gloucestershire Gladiators)
+    "leicestershire":    -0.02,  # (covers Leicestershire Foxes)
+    # Weak T20B attacks — TEAM_BOWLING_STRENGTH = -2 to -3; absent = defaulted to 0.0 (wrong)
+    "kent":              -0.01,  # strength -2 (covers Kent Spitfires)
+    "somerset":          -0.01,  # strength -2
+    "worcestershire":    -0.01,  # strength -2 (covers Worcestershire Rapids)
+    "derbyshire":        -0.01,  # strength -2 (covers Derbyshire Falcons)
+    "nottinghamshire":   -0.02,  # strength -3 (covers Notts Outlaws)
+    "middlesex":         -0.02,  # strength -3
 }
 
 # ── Team-specific chase batting quality — T20 Blast 2022-2025 (n≥26 per team) ──
@@ -501,44 +767,35 @@ TEAM_CHASE_WIN_ADJ: Dict[str, float] = {
     # ── Elite chasers ────────────────────────────────────────────────────────
     # Recalibrated May 2026 from 635-match T20 Blast historical dataset (2022-25).
     # Formula: adj ≈ 40% of (actual_chase_pct − 0.50). Capped at ±0.10.
-    "somerset":                    -0.10,  # 74% all-time chs (n=50) — elite. Was -0.07; actual gap demands -0.10
-    "lancashire":                  -0.06,  # 62% actual chs (n=37). Was -0.04; upgraded.
-    "lancashire lightning":        -0.06,
-    "surrey":                      -0.04,  # 60% actual chs (n=30) — Kia Oval dew factor. OK.
-    "hampshire":                   -0.02,  # 53% actual chs (n=30) — slightly above average. Added.
-    "hampshire hawks":             -0.02,
+    # NOTE: only ONE entry per team needed — franchise aliases (Lightning, Spitfires etc.)
+    # are resolved by team_matches() via TEAM_CANONICAL_NAMES. Do NOT add duplicates.
+    "somerset":          -0.10,  # 74% all-time chs (n=50) — elite. Was -0.07; actual gap demands -0.10
+    "lancashire":        -0.06,  # 62% actual chs (n=37). Was -0.04; upgraded. (covers Lancashire Lightning)
+    "surrey":            -0.04,  # 60% actual chs (n=30) — Kia Oval dew factor. OK.
+    "hampshire":         -0.02,  # 53% actual chs (n=30) — slightly above average. (covers Hampshire Hawks)
     # ── Borderline / neutral ─────────────────────────────────────────────────
-    "leicestershire":              +0.06,  # 37% actual chs (n=35). Was +0.02 — still underestimated.
-                                          # multi-yr 44.9% was wrong; 637-match DB shows 37.1%. 2026 winless.
-    "leicestershire foxes":        +0.06,
-    "kent":                        +0.05,  # 41% actual chs (n=29) — SIGN FLIP WAS WRONG. Was -0.02.
-                                          # 2025 67% was single-season anomaly; all-time = 41% = below avg.
-    "kent spitfires":              +0.05,
-    "durham":                      +0.02,  # 44% actual chs (n=27) — SIGN FLIP. Was -0.02.
-                                          # 60% in 2025 was one good season; 3-yr all-time = 44%.
-    "birmingham bears":            +0.01,  # 47% actual chs (n=34) — near-neutral. OK.
-    "warwickshire":                +0.01,
-    "warwickshire bears":          +0.01,
+    "leicestershire":    +0.06,  # 37% actual chs (n=35). Was +0.02 — still underestimated.
+                                 # multi-yr 44.9% was wrong; 637-match DB shows 37.1%. 2026 winless.
+                                 # (covers Leicestershire Foxes)
+    "kent":              +0.05,  # 41% actual chs (n=29) — SIGN FLIP WAS WRONG. Was -0.02.
+                                 # 2025 67% was single-season anomaly; all-time = 41% = below avg.
+                                 # (covers Kent Spitfires)
+    "durham":            +0.02,  # 44% actual chs (n=27) — SIGN FLIP. Was -0.02.
+                                 # 60% in 2025 was one good season; 3-yr all-time = 44%.
+    "warwickshire":      +0.01,  # 47% actual chs (n=34) — near-neutral. (covers Birmingham Bears)
     # ── Weak chasers ─────────────────────────────────────────────────────────
-    "middlesex":                   +0.10,  # 26% actual chs (n=38) — worst in circuit. Was +0.06; increased cap.
-    "glamorgan":                   +0.08,  # 32% actual chs (n=34). Was +0.04; doubled.
-    "glamorgan dragons":           +0.08,
-    "yorkshire":                   +0.07,  # 36% actual chs (n=33). Was +0.05; increased.
-    "yorkshire vikings":           +0.07,
-    "worcestershire":              +0.08,  # 33% actual chs (n=33). Was +0.02 — badly wrong. Tripled.
-    "worcestershire rapids":       +0.08,
-    "sussex":                      +0.04,  # 39% actual chs (n=33). Confirmed poor.
-    "sussex sharks":               +0.04,
-    "derbyshire":                  +0.04,  # 41% actual chs (n=42). OK — confirmed.
-    "derbyshire falcons":          +0.04,
-    "essex":                       +0.00,  # 50% actual chs (n=42) — NEUTRAL in historical data!
-                                          # 2025 33% was an outlier. Was +0.06 — too aggressive.
-    "essex eagles":                +0.00,
-    "gloucestershire":             +0.03,  # 43% actual chs (n=37). Reasonable.
-    "northamptonshire":            +0.03,  # 44% actual chs (n=34). Reasonable.
-    "northamptonshire steelbacks": +0.03,
-    "nottinghamshire":             +0.04,  # 41% actual chs (n=42). OK.
-    "nottinghamshire outlaws":     +0.04,
+    "middlesex":         +0.10,  # 26% actual chs (n=38) — worst in circuit. Was +0.06; increased cap.
+    "glamorgan":         +0.08,  # 32% actual chs (n=34). Was +0.04; doubled. (covers Glamorgan Dragons)
+    "yorkshire":         +0.07,  # 36% actual chs (n=33). Was +0.05; increased. (covers Yorkshire Vikings)
+    "worcestershire":    +0.08,  # 33% actual chs (n=33). Was +0.02 — badly wrong. Tripled.
+                                 # (covers Worcestershire Rapids)
+    "sussex":            +0.04,  # 39% actual chs (n=33). Confirmed poor. (covers Sussex Sharks)
+    "derbyshire":        +0.04,  # 41% actual chs (n=42). OK. (covers Derbyshire Falcons)
+    "essex":             +0.00,  # 50% actual chs (n=42) — NEUTRAL in historical data!
+                                 # 2025 33% was an outlier. Was +0.06 — too aggressive. (covers Essex Eagles)
+    "gloucestershire":   +0.03,  # 43% actual chs (n=37). Reasonable.
+    "northamptonshire":  +0.03,  # 44% actual chs (n=34). Reasonable. (covers Northants Steelbacks)
+    "nottinghamshire":   +0.04,  # 41% actual chs (n=42). OK. (covers Notts Outlaws)
 }
 
 # ── Stake sizing limits ───────────────────────────────────────────────────────

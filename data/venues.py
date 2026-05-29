@@ -87,11 +87,12 @@ IPL_VENUES = {
         "ekana", "Bharat Ratna Shri Atal Bihari Vajpayee Ekana Stadium", "Lucknow", "India", "IPL",
         avg_first_innings=177, avg_low=162, avg_high=192,
         pitch_type="Variable", dew_factor="HIGH", swing_risk="NONE",
-        chase_win_pct=0.55,
+        chase_win_pct=0.57,  # Updated n=28: 16/28 chases won (57.1%). Was 0.55 (small-sample).
         notes="IPL 2026: balanced pitch, avg 170-185. Surface has pace and bounce early, "
               "settles into a true batting track. Spinners grip in later overs. "
               "Short square boundaries (~66m). LSG home (50,000 cap). "
-              "HEAVY DEW in evening matches — strongly aids chasers. Teams prefer bowling first.",
+              "HEAVY DEW in evening matches — strongly aids chasers. Teams prefer bowling first. "
+              "2026 season: 4/7 chases successful including 152152 (CSK 187 chased).",
     ),
     "sawai_mansingh": Venue(
         "sawai_mansingh", "Sawai Mansingh Stadium", "Jaipur", "India", "IPL",
@@ -312,8 +313,10 @@ BLAST_VENUES = {
         "rose_bowl", "Utilita Bowl", "Southampton", "England", "T20_BLAST",
         avg_first_innings=171, avg_low=156, avg_high=186,
         pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
-        chase_win_pct=0.56,  # Cricsheet 2022-25 n=27: avg 164.1, 56% chase — chase-friendly
-        notes="Recalibrated May 2026 (n=25, actual avg 167.4): backtest bias was −8.2. avg corrected 163→171. Chase-friendly (56%). Hampshire home ground.",
+        chase_win_pct=0.53,  # Corrected May 2026: larger n=34 sample → 52.9% chase (≈neutral, slight bat-first).
+                             # Previous 0.56 was from n=27 Cricsheet subset — config.py (n=34) overrides.
+                             # Swing conditions at Utilita Bowl reduce run chases. VENUE_CHASE_PROFILE=-0.03.
+        notes="Recalibrated May 2026 (n=34, actual avg 171): backtest bias was −8.2. avg corrected 163→171. Near-neutral chase (53%). Hampshire home ground.",
     ),
     "hove": Venue(
         "hove", "County Ground", "Hove", "England", "T20_BLAST",
@@ -331,13 +334,15 @@ BLAST_VENUES = {
     ),
     "spitfire_ground": Venue(
         "spitfire_ground", "St Lawrence Ground", "Canterbury", "England", "T20_BLAST",
-        avg_first_innings=174, avg_low=155, avg_high=205,
+        avg_first_innings=175, avg_low=158, avg_high=205,
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
-        chase_win_pct=0.50,  # Updated n=36: 50.0% chase — neutral ground, not chase-favoured as previously set (7pp correction)
-        notes="Cricsheet 2022-25 n=28: avg 173.9, chase-friendly (57%). Canterbury ground. "
-              "Band widened May 2026: high 189→205 (small sample n=28; opening day 2026 Kent scored 208). "
-              "Low nudged 159→155. Band is intentionally asymmetric (T20 scores are right-skewed; "
-              "avg=174 sits below band midpoint=180). Monitor — revisit after n≥50.",
+        chase_win_pct=0.59,  # Recalibrated May 2026 n=37: 51.4% all-time, 64.3% in 2024+2025 (9/14).
+                             # Weighted 60/40 recent/all-time → 0.59. Previously 0.50 (neutral) was too low.
+                             # avg nudged 174→175 (actual 175.4). Trending chase-friendly.
+        notes="n=37 all-time: avg 175.4, p25=158, p75=193. "
+              "2024: 4/7 chase (57.1%). 2025: 5/7 chase (71.4%). Trending more chase-friendly. "
+              "High band kept at 205 (2026 opening day 208 confirms outlier potential). "
+              "Kent home (Canterbury). Previously set to 0.50 neutral — chase trend now clear.",
     ),
     "worcester": Venue(
         "worcester", "County Ground New Road", "Worcester", "England", "T20_BLAST",
@@ -355,17 +360,27 @@ BLAST_VENUES = {
     ),
     "riverside": Venue(
         "riverside", "Seat Unique Riverside", "Chester-le-Street", "England", "T20_BLAST",
-        avg_first_innings=175, avg_low=157, avg_high=190,
+        avg_first_innings=165, avg_low=150, avg_high=185,
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
-        chase_win_pct=0.475,  # Revised: ~50/50 split across T20s
-        notes="Recalibrated May 2026 (n=24, actual avg 173.7): backtest bias was −6.8. avg corrected 168→175. Durham home — near-neutral (47.5% chase).",
+        chase_win_pct=0.38,  # Recalibrated May 2026 n=37: 45.9% all-time, 28.6% in 2024+2025 (4/14).
+                             # Weighted 60/40 recent/all-time → 0.36, rounded up to 0.38.
+                             # avg corrected 175→165 (actual 165.4). BAT-FIRST strongly favoured recently.
+        notes="n=37 all-time: avg 165.4, p25=150, p75=185. "
+              "2024: 2/7 chase (28.6%). 2025: 2/7 chase (28.6%). Strongly bat-first recent trend. "
+              "2023 was anomalous (83% chase) — do not overweight. Durham home (Chester-le-Street). "
+              "avg corrected 175→165 (was overstated by 10 runs).",
     ),
     "grace_road": Venue(
         "grace_road", "Grace Road", "Leicester", "England", "T20_BLAST",
-        avg_first_innings=167, avg_low=152, avg_high=182,
+        avg_first_innings=172, avg_low=156, avg_high=188,
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
-        chase_win_pct=0.61,  # Cricsheet 2022-25 n=28: avg 167.2, 61% chase — chase-friendly
-        notes="Cricsheet 2022-25 n=28: avg 167.2, chase-friendly (61%). Grace Road, Leicester.",
+        chase_win_pct=0.65,  # Recalibrated May 2026 n=37: 56.8% all-time, 78.6% in 2024+2025 (11/14).
+                             # Weighted 60/40 recent/all-time → 0.70, conservative at 0.65.
+                             # avg corrected 167→172 (actual 171.8). STRONG chase venue recently.
+        notes="n=37 all-time: avg 171.8, p25=156, p75=188. "
+              "2024: 5/7 chase (71.4%). 2025: 6/7 chase (85.7%). Strong recent chase trend. "
+              "avg corrected 167→172. Leicester home (Leicestershire Foxes). "
+              "Strongly chase-favoured in modern era — dew likely factor.",
     ),
     "county_bristol": Venue(
         "county_bristol", "County Ground", "Bristol", "England", "T20_BLAST",

@@ -80,7 +80,12 @@ VENUE_KEYWORD_MAP = {
     "northampton":     "northampton",
     "riverside":       "riverside",
     "chester-le-street": "riverside",
-    "leicester":       "grace_road",
+    # NOTE: "leicester" removed — matched "leicestershire" in team names causing
+    # away matches to be wrongly mapped to grace_road. "grace road" (line above)
+    # already covers the actual venue name. Do NOT re-add bare city fragments
+    # that appear in county team names (derbyshire/gloucestershire/etc. are safe
+    # because their city fragment *is* their home venue key).
+    "county ground, leicester": "grace_road",  # explicit full name only
     "bristol":         "county_bristol",
     "derby":           "county_derby",
     "brian lara":      "brian_lara",

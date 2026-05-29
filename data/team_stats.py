@@ -30,34 +30,65 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 _CURRENT_SEASON_LABEL = "2026"
 
-# IPL 2026 — direct from cricsheet ball-by-ball data (50 matches, May 2026)
-# Actual results, no blending — sample size is sufficient
+# IPL 2026 — verified from cricsheet ball-by-ball data (74 matches, full season May 2026)
+# Actual results, no blending — full season sample is reliable.
+# Previous entry was based on ~50 matches; updated to full 74-match season.
 CURRENT_SEASON_STATS: dict[str, dict] = {
-    "chennai super kings":         dict(avg=183.0, bat_w=0.500, chs_w=0.500, n_bat=6,  n_chs=4),
-    "delhi capitals":              dict(avg=163.0, bat_w=0.000, chs_w=0.571, n_bat=3,  n_chs=7),
-    "gujarat titans":              dict(avg=198.0, bat_w=0.333, chs_w=0.714, n_bat=3,  n_chs=7),
-    "kolkata knight riders":       dict(avg=186.0, bat_w=0.000, chs_w=0.500, n_bat=3,  n_chs=4),
-    "lucknow super giants":        dict(avg=179.0, bat_w=0.200, chs_w=0.500, n_bat=5,  n_chs=4),
-    "mumbai indians":              dict(avg=191.0, bat_w=0.200, chs_w=0.400, n_bat=5,  n_chs=5),
-    "punjab kings":                dict(avg=210.0, bat_w=0.333, chs_w=0.833, n_bat=3,  n_chs=6),
-    # BUG 13: n_bat=12, n_chs=16 (28 total) is ~2× too high for a single IPL season.
-    # Likely double-counted IPL 2025+2026. Normalised to ~14 games (1 season).
-    "rajasthan royals":            dict(avg=186.0, bat_w=0.500, chs_w=0.375, n_bat=6,  n_chs=8),
-    "royal challengers bengaluru": dict(avg=212.0, bat_w=0.400, chs_w=0.800, n_bat=5,  n_chs=5),
-    "royal challengers bangalore": dict(avg=212.0, bat_w=0.400, chs_w=0.800, n_bat=5,  n_chs=5),
-    "sunrisers hyderabad":         dict(avg=210.0, bat_w=0.556, chs_w=1.000, n_bat=9,  n_chs=2),
-    # PSL 2025-2026 — recalibrated May 2026 from 76 matches of actual data
-    "islamabad united":            dict(avg=177.0, bat_w=0.444, chs_w=0.667, n_bat=9,  n_chs=6),
-    "karachi kings":               dict(avg=173.0, bat_w=0.333, chs_w=0.556, n_bat=6,  n_chs=9),
-    "lahore qalandars":            dict(avg=175.0, bat_w=0.455, chs_w=0.500, n_bat=11, n_chs=8),
-    # Multan: bat_w was 0.412 but actual 2025-26 = 2/11 = 0.182 — massively overrated batting first
+    # CSK: bat_w 0.500→0.375 (3/8 bat-first), chs_w 0.500→0.429 (3/7 chases)
+    "chennai super kings":         dict(avg=184.0, bat_w=0.375, chs_w=0.429, n_bat=8,  n_chs=7),
+    # DC: avg 163→168, bat_w 0.000→0.200 (was n=3 extreme), chs_w 0.571→0.667
+    "delhi capitals":              dict(avg=168.0, bat_w=0.200, chs_w=0.667, n_bat=5,  n_chs=9),
+    # GT: bat_w 0.333→0.714 (5/7) — was massively wrong (n=3 extreme). avg 198→205.
+    "gujarat titans":              dict(avg=205.0, bat_w=0.714, chs_w=0.500, n_bat=7,  n_chs=10),
+    # KKR: avg 186→196, bat_w 0.000→0.167 (was n=3 extreme), chs_w 0.500→0.625
+    "kolkata knight riders":       dict(avg=196.0, bat_w=0.167, chs_w=0.625, n_bat=6,  n_chs=8),
+    # LSG: avg 179→188, bat_w 0.200→0.125 (1/8 bat-first wins — struggling)
+    "lucknow super giants":        dict(avg=188.0, bat_w=0.125, chs_w=0.500, n_bat=8,  n_chs=6),
+    # MI: avg 191→177 (was overestimated), bat_w 0.200→0.125 (1/8 bat-first)
+    "mumbai indians":              dict(avg=177.0, bat_w=0.125, chs_w=0.429, n_bat=8,  n_chs=7),
+    # PBKS: avg 210 unchanged, bat_w 0.333→0.200 (1/5), chs_w 0.833→0.750 (6/8)
+    "punjab kings":                dict(avg=210.0, bat_w=0.200, chs_w=0.750, n_bat=5,  n_chs=8),
+    # RR: bat_w 0.500→0.556, chs_w 0.375→0.667 (4/6) — was wrong (old BUG 13 normalisation)
+    "rajasthan royals":            dict(avg=196.0, bat_w=0.556, chs_w=0.667, n_bat=9,  n_chs=6),
+    # RCB: avg 212→219, bat_w 0.400→0.625 (5/8), chs_w 0.800→0.750 (6/8)
+    "royal challengers bengaluru": dict(avg=219.0, bat_w=0.625, chs_w=0.750, n_bat=8,  n_chs=8),
+    "royal challengers bangalore": dict(avg=219.0, bat_w=0.625, chs_w=0.750, n_bat=8,  n_chs=8),
+    # SRH: chs_w 1.000→0.600 — was based on n=2 (extreme/unreliable). Now n=5: 3/5.
+    "sunrisers hyderabad":         dict(avg=211.0, bat_w=0.600, chs_w=0.600, n_bat=10, n_chs=5),
+    # ── PSL 2025+2026 combined ────────────────────────────────────────────────
+    # Using 2025+2026 where 2026-alone n_bat < 5 (too small for reliable bat_w).
+    # Islamabad: 2026 bat_w=0.000 from n=3 — too thin. 2025+2026: 3/8 bat, 9/15 chase.
+    "islamabad united":            dict(avg=182.0, bat_w=0.375, chs_w=0.600, n_bat=8,  n_chs=15),
+    # Karachi: 2026 bat_w=0.250 n=4 — borderline. 2025+2026: 4/9 bat, 7/12 chase.
+    "karachi kings":               dict(avg=182.0, bat_w=0.444, chs_w=0.583, n_bat=9,  n_chs=12),
+    # Lahore: 2026 chs_w=0.500 n=2 — too thin. 2025+2026: 10/17 bat, 4/6 chase.
+    "lahore qalandars":            dict(avg=169.0, bat_w=0.588, chs_w=0.667, n_bat=17, n_chs=6),
+    # Multan: 2025+2026 unchanged (2/11 bat-first is consistent across both seasons)
     "multan sultans":              dict(avg=179.0, bat_w=0.182, chs_w=0.500, n_bat=11, n_chs=10),
-    "peshawar zalmi":              dict(avg=192.0, bat_w=0.700, chs_w=0.500, n_bat=10, n_chs=8),
-    "quetta gladiators":           dict(avg=182.0, bat_w=0.556, chs_w=0.444, n_bat=9,  n_chs=9),
-    # Hyderabad Kingsmen: chs_w was 0.500 but actual 2025-26 = 5/7 = 0.714 — strong chasers
+    # Peshawar: 2026 chs_w=1.000 n=5 — extreme. 2025+2026: 6/8 bat, 8/13 chase.
+    "peshawar zalmi":              dict(avg=208.0, bat_w=0.750, chs_w=0.615, n_bat=8,  n_chs=13),
+    # Quetta: 2026 chs_w=0.250 n=4 — too thin. 2025+2026: 7/12 bat, 4/10 chase.
+    "quetta gladiators":           dict(avg=189.0, bat_w=0.583, chs_w=0.400, n_bat=12, n_chs=10),
+    # Hyderabad Kingsmen: 2026 data only (same as 2025-26). Unchanged.
     "hyderabad kingsmen":          dict(avg=168.0, bat_w=0.333, chs_w=0.714, n_bat=6,  n_chs=7),
-    # Rawalpindiz: bat_w was 0.444 but actual 2025-26 = 0/6 = 0.000 — never wins batting first
+    # Rawalpindiz: 2026 data only (same as 2025-26). Unchanged.
     "rawalpindiz":                 dict(avg=173.0, bat_w=0.050, chs_w=0.250, n_bat=6,  n_chs=4),
+    # ── ILT20 2025 season (65 matches, Jan–Feb 2025) ─────────────────────────
+    # First time ILT20 teams appear in CURRENT_SEASON_STATS — previously fell back
+    # to TEAM_STATS (all-time avg) which gave stale signals. 2025 is the most recent
+    # completed ILT20 season; 2026 season not yet played (ILT20 runs Jan–Feb annually).
+    # Abu Dhabi: bat_w 0.400→0.462 (6/13 bat), chs_w 0.385→0.143 (1/7 chase) — very poor chasers in 2025
+    "abu dhabi knight riders":     dict(avg=168.0, bat_w=0.462, chs_w=0.143, n_bat=13, n_chs=7),
+    # Desert Vipers: bat_w 0.308→0.375 (3/8), chs_w 0.818→0.812 (13/16) — elite chasers confirmed
+    "desert vipers":               dict(avg=170.0, bat_w=0.375, chs_w=0.812, n_bat=8,  n_chs=16),
+    # Dubai Capitals: bat_w 0.412→0.417 (5/12), chs_w 0.684→0.800 (8/10) — strong chasers
+    "dubai capitals":              dict(avg=167.0, bat_w=0.417, chs_w=0.800, n_bat=12, n_chs=10),
+    # Gulf Giants: bat_w 0.263→0.000 (0/10) — never won batting first in 2025. chs_w 0.615→0.700
+    "gulf giants":                 dict(avg=155.0, bat_w=0.000, chs_w=0.700, n_bat=10, n_chs=10),
+    # MI Emirates: bat_w 0.611→0.545 (6/11), chs_w 0.556→0.545 (6/11) — consistent
+    "mi emirates":                 dict(avg=173.0, bat_w=0.545, chs_w=0.545, n_bat=11, n_chs=11),
+    # Sharjah Warriorz: unchanged from TEAM_STATS (2025 is only season under this name)
+    "sharjah warriorz":            dict(avg=147.0, bat_w=0.182, chs_w=0.636, n_bat=11, n_chs=11),
 }
 
 # ---------------------------------------------------------------------------
@@ -379,6 +410,13 @@ def get_team_win_adj(batting_team: str, bowling_team: str, league: str,
             if hist and hist["n_bat"] >= _MIN_GAMES:
                 n = bat_s["n_bat"]
                 w = 0.50 + (_CURRENT_SEASON_WEIGHT - 0.50) * min(1.0, max(0, n - 5) / 7.0)
+                # Decisive-signal boost: when current-season bat_w is extreme (≤0.20 or
+                # ≥0.80) with n≥4 games, the historical prior should yield more ground.
+                # Standard formula at n=10 gives w=0.75 — historical still drags e.g.
+                # Gulf Giants (0/10) up to 0.066 bat_w. A team that never wins batting first
+                # over 10 games is sending a clear signal; raise w to 0.92 (cap).
+                if abs(bat_s["bat_w"] - 0.50) >= 0.30 and n >= 4:
+                    w = min(0.92, w + 0.15)
                 bat_w = bat_w * w + hist["bat_w"] * (1.0 - w)
         raw_edge = (bat_w - 0.50) * _WIN_WEIGHT * bat_weight_mult
         denom = _CONF_DENOM_CUR if bat_cur else _CONF_DENOM_HIST
@@ -395,6 +433,9 @@ def get_team_win_adj(batting_team: str, bowling_team: str, league: str,
         if bowl_hist and bowl_hist["n_chs"] >= _MIN_GAMES:
             n = bowl_s["n_chs"]
             w = 0.50 + (_CURRENT_SEASON_WEIGHT - 0.50) * min(1.0, max(0, n - 5) / 7.0)
+            # Same decisive-signal boost for chase side.
+            if abs(bowl_s["chs_w"] - 0.50) >= 0.30 and n >= 4:
+                w = min(0.92, w + 0.15)
             chs_w = chs_w * w + bowl_hist["chs_w"] * (1.0 - w)
         denom = _CONF_DENOM_CUR
         conf = min(1.0, bowl_s["n_chs"] / denom)
