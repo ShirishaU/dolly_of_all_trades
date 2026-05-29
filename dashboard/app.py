@@ -2877,6 +2877,49 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         if _toss_pending:
             strength = "TOSS-PENDING"
 
+        # ── Cross-tier toss-matters ───────────────────────────────────────────
+        # When the same team wins in both scenarios but the raw win-rates span
+        # different strength buckets (e.g. STRONG 73% vs MODERATE 62%), the
+        # averaged headline overstates pre-toss certainty.
+        # Fix: downgrade strength to the lower (more conservative) tier and
+        # add a reason that tells the user exactly which scenario is which tier.
+        _toss_matters = False
+        if not _toss_pending:
+            _fav_bat_raw = a_if_a_bats if _fav_is_a else (1.0 - a_if_a_bats)
+            _fav_chs_raw = a_if_b_bats if _fav_is_a else (1.0 - a_if_b_bats)
+
+            def _tier_of(p: float) -> str:
+                e = p - 0.50
+                return "STRONG" if e >= 0.15 else "MODERATE" if e >= 0.05 else "SLIGHT"
+
+            _bat_raw_tier = _tier_of(_fav_bat_raw)
+            _chs_raw_tier = _tier_of(_fav_chs_raw)
+
+            if _bat_raw_tier != _chs_raw_tier:
+                _toss_matters = True
+                _TIER_RANK  = {"STRONG": 3, "MODERATE": 2, "SLIGHT": 1}
+                _lower_tier = (
+                    _bat_raw_tier if _TIER_RANK[_bat_raw_tier] < _TIER_RANK[_chs_raw_tier]
+                    else _chs_raw_tier
+                )
+                strength = _lower_tier
+                # Add an explicit reason only if the existing TOSS-SENSITIVE line
+                # didn't already fire (that fires at scen_diff >= 0.15 calibrated).
+                if _scen_diff < 0.15:
+                    # Express from fav's perspective: "if they bat" vs "if opp bats"
+                    if _fav_is_a:
+                        _fav_bats_raw, _fav_bats_tier = _fav_bat_raw, _bat_raw_tier
+                        _und_bats_raw, _und_bats_tier = _fav_chs_raw, _chs_raw_tier
+                    else:
+                        _fav_bats_raw, _fav_bats_tier = _fav_chs_raw, _chs_raw_tier
+                        _und_bats_raw, _und_bats_tier = _fav_bat_raw, _bat_raw_tier
+                    reasons.append(
+                        f"⚠️ Toss-matters: {fav_team} {_fav_bats_tier} "
+                        f"({round(_fav_bats_raw * 100)}%) if they bat | "
+                        f"{_und_bats_tier} ({round(_und_bats_raw * 100)}%) "
+                        f"if {und_team} bat"
+                    )
+
         conv = {
             "team":                  fav_team,
             "prob":                  round(fav_prob, 3),
@@ -2886,6 +2929,13 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             "calibrated_und":        cal_und,
             "strength":              strength,
             "toss_pending":          _toss_pending,   # True = do NOT show pre-toss call
+            "toss_matters":          _toss_matters,   # True = same winner both scenarios but different tiers
+            # Conservative calibrated prob for toss_matters badge: use the lower
+            # scenario's fav cal prob instead of the average — avoids overstating
+            # pre-toss certainty when scenarios span different strength tiers.
+            "toss_matters_cal_prob": (
+                round(min(_fav_bat_cal, _fav_chs_cal), 3) if _toss_matters else None
+            ),
             "scenario_diff":         round(_scen_diff, 3),
             "reasons":               reasons,
             "bat_first_win_pct":     round(a_if_a_bats * 100, 1),   # raw, team_a perspective

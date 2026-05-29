@@ -1672,6 +1672,7 @@ function openModal(matchData) {
     const lockedProb = proj.locked_prob ? Math.round(proj.locked_prob * 100) : null;
     const isLive     = matchData.matchStarted && !matchData.matchEnded;
     const isEnded    = matchData.matchEnded;
+    const tossMtrs   = !!conv.toss_matters;
 
     const lines = [];
 
@@ -1690,7 +1691,13 @@ function openModal(matchData) {
     } else if (favTeam && favProb) {
       const strengthMap = { STRONG: '🟢 Strong', MODERATE: '🟡 Moderate', SLIGHT: '⚪ Slight' };
       lines.push(`${strengthMap[strength]||'⚪'} pre-match edge on <strong>${favTeam}</strong> (${favProb}% · fair odds ${fairOdds}).`);
-      if (!tossKnown) lines.push(`Toss not yet decided — this pick holds in both toss outcomes.`);
+      if (!tossKnown) {
+        if (tossMtrs) {
+          lines.push(`⚠️ Toss-sensitive — <strong>${favTeam}</strong> wins in both scenarios but margin varies. Wait for toss for best-scenario probability.`);
+        } else {
+          lines.push(`Toss not yet decided — this pick holds in both toss outcomes.`);
+        }
+      }
     }
 
     // 2 — Projection
@@ -1701,10 +1708,14 @@ function openModal(matchData) {
 
     // 3 — What to do
     if (!isEnded) {
-      if (strength === 'STRONG' && favTeam) {
+      if (strength === 'STRONG' && favTeam && !tossMtrs) {
         lines.push(`💡 Strong conviction — consider backing <strong>${favTeam}</strong> before toss for best price.`);
       } else if (strength === 'MODERATE' && favTeam) {
-        lines.push(`💡 Moderate edge — worth backing <strong>${favTeam}</strong> if exchange odds are above <strong>${fairOdds}</strong>.`);
+        if (tossMtrs) {
+          lines.push(`💡 Toss-dependent edge — consider waiting for toss result before backing <strong>${favTeam}</strong> to get the correct scenario probability.`);
+        } else {
+          lines.push(`💡 Moderate edge — worth backing <strong>${favTeam}</strong> if exchange odds are above <strong>${fairOdds}</strong>.`);
+        }
       } else if (strength === 'SLIGHT' || !strength) {
         lines.push(`💡 Slight or no edge — use the Match Winner tab below to check if exchange odds offer value.`);
       }
@@ -2824,9 +2835,14 @@ function renderMatches(matches) {
         // Don't show pre-match conviction if a live lock is already active —
         // the lock + win-prob bar already communicates the position clearly.
         if (lockedTeam) return '';
-        const isSlight = cv.strength === 'SLIGHT';
+        const isSlight      = cv.strength === 'SLIGHT';
+        const tossMtrs      = !!cv.toss_matters;
         const col = cv.strength === 'STRONG' ? '#3fb950' : cv.strength === 'MODERATE' ? '#f59e0b' : '#94a3b8';
-        const dispProb = (!isSlight && cv.calibrated_prob) ? Math.round(cv.calibrated_prob * 100) : Math.round(cv.prob * 100);
+        // For toss_matters matches use the conservative worst-case calibrated prob;
+        // otherwise use average calibrated_prob (standard path).
+        const calBase = tossMtrs && cv.toss_matters_cal_prob
+            ? cv.toss_matters_cal_prob : cv.calibrated_prob;
+        const dispProb = (!isSlight && calBase) ? Math.round(calBase * 100) : Math.round(cv.prob * 100);
         if (isSlight) {
           return `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;padding:6px 10px;background:rgba(250,204,21,.06);border-radius:6px;border:1px solid rgba(250,204,21,.2)">
             <span style="font-size:14px">⚠️</span>
@@ -2836,11 +2852,14 @@ function renderMatches(matches) {
             </div>
           </div>`;
         }
+        const tossMtrsNote = tossMtrs
+            ? `<div style="font-size:9px;color:#f59e0b;margin-top:2px">⚠️ Toss-sensitive — shown at worst-case scenario</div>` : '';
         return `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;padding:6px 10px;background:${col}11;border-radius:6px;border:1px solid ${col}33">
           <span style="font-size:14px">${cv.strength === 'STRONG' ? '🔥' : '🎯'}</span>
           <div style="flex:1;min-width:0">
             <div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">Model Conviction · ${cv.strength}</div>
             <div style="font-size:12px;font-weight:800;color:${col}">BACK ${cv.team} <span style="font-weight:400;color:var(--muted)">${dispProb}%</span></div>
+            ${tossMtrsNote}
           </div>
           <div style="font-size:9px;color:var(--muted);text-align:right">${cv.strength === 'STRONG' ? '83%+ hist.<br>accuracy' : '74%+ hist.<br>accuracy'}</div>
         </div>`;
