@@ -3551,6 +3551,24 @@ def _fetch_all_matches() -> list:
             with _ProjTPE(max_workers=min(len(pre_proj), 12)) as _px:
                 enriched = list(_px.map(_do_proj, pre_proj))
 
+            # ── Sort: live → upcoming → completed ────────────────────────────
+            # Cricbuzz API returns matches in arbitrary order (often completed first).
+            # Re-order so the home page always shows live/upcoming at the top.
+            def _match_priority(m: dict) -> tuple:
+                _live    = _is_live_match(m)
+                _ended   = bool(m.get("matchEnded"))
+                _start   = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
+                if _live:
+                    return (0, _start)          # live — ascending by start time
+                elif not _ended:
+                    return (1, _start)          # upcoming — soonest first
+                else:
+                    # Completed — most recent first (invert string sort with "~")
+                    _inv = "".join(chr(0x7F - ord(c)) for c in _start) if _start else "~"
+                    return (2, _inv)
+
+            enriched.sort(key=_match_priority)
+
             if enriched:
                 _fetch_all_matches_cache[:] = enriched
                 _fetch_all_matches_ts = time.time()
@@ -3621,6 +3639,7 @@ def _fetch_all_matches() -> list:
                 except Exception:
                     continue
             if enriched:
+                enriched.sort(key=_match_priority)
                 _fetch_all_matches_cache[:] = enriched
                 _fetch_all_matches_ts = time.time()
             return enriched if enriched else _fetch_all_matches_cache[:]
