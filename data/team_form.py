@@ -8,6 +8,41 @@ import os
 _DB_PATH = os.path.join(os.path.dirname(__file__), "..", "database", "historical_matches.json")
 _EMPTY   = {"wins": 0, "losses": 0, "matches": 0, "win_rate": 0.5, "streak": 0, "momentum": "unknown"}
 
+# Franchise/nickname → canonical county name as it appears in historical_matches.json.
+# Required because the API returns "Notts Outlaws" but the DB stores "Nottinghamshire".
+_CANONICAL_NAMES: dict[str, str] = {
+    "notts outlaws":              "nottinghamshire",
+    "notts":                      "nottinghamshire",
+    "derbyshire falcons":         "derbyshire",
+    "yorkshire vikings":          "yorkshire",
+    "lancashire lightning":       "lancashire",
+    "kent spitfires":             "kent",
+    "northamptonshire steelbacks":"northamptonshire",
+    "warwickshire bears":         "warwickshire",
+    "worcestershire rapids":      "worcestershire",
+    "leicestershire foxes":       "leicestershire",
+    "sussex sharks":              "sussex",
+    "hampshire hawks":            "hampshire",
+    "durham dynamos":             "durham",
+    "glamorgan dragons":          "glamorgan",
+    "gloucestershire gladiators": "gloucestershire",
+    "middlesex panthers":         "middlesex",
+    "somerset sabres":            "somerset",
+    "surrey brown caps":          "surrey",
+    # IPL franchises
+    "royal challengers bengaluru":"royal challengers",
+    "rcb":                        "royal challengers",
+    "csk":                        "chennai super kings",
+    "mi":                         "mumbai indians",
+    "kkr":                        "kolkata knight riders",
+    "srh":                        "sunrisers hyderabad",
+    "rr":                         "rajasthan royals",
+    "pbks":                       "punjab kings",
+    "dc":                         "delhi capitals",
+    "lsg":                        "lucknow super giants",
+    "gt":                         "gujarat titans",
+}
+
 
 def get_team_recent_form(team_name: str, n: int = 5, league: str = None) -> dict:
     """
@@ -33,7 +68,10 @@ def get_team_recent_form(team_name: str, n: int = 5, league: str = None) -> dict
         reverse=True,
     )
 
+    # Normalise franchise/nickname → canonical county name
     team_lower = team_name.lower().strip()
+    team_lower = _CANONICAL_NAMES.get(team_lower, team_lower)
+
     team_words = [w for w in team_lower.split() if len(w) >= 3]
     if not team_words:
         return _EMPTY
