@@ -107,13 +107,6 @@
         "battingStyle": "Right-hand bat"
       },
       {
-        "id": "8271",
-        "name": "Sanju Samson",
-        "role": "WK-Batsman",
-        "imageId": 846035,
-        "battingStyle": "Right-hand bat"
-      },
-      {
         "id": "49557",
         "name": "Kartik Sharma",
         "role": "WK-Batsman",
@@ -191,6 +184,18 @@
         "imageId": 174146,
         "battingStyle": "Right-hand bat",
         "bowlingStyle": "Right-arm fast-medium"
+      },
+      {
+        "name": "Ravindra Jadeja",
+        "role": "All-Rounder"
+      },
+      {
+        "name": "Rachin Ravindra",
+        "role": "All-Rounder"
+      },
+      {
+        "name": "Matheesha Pathirana",
+        "role": "Bowler"
       }
     ],
     "Delhi Capitals": [
@@ -217,13 +222,6 @@
         "imageId": 174146,
         "battingStyle": "Right-hand bat",
         "bowlingStyle": "Right-arm offbreak"
-      },
-      {
-        "id": "6349",
-        "name": "David Miller",
-        "role": "Batsman",
-        "imageId": 846103,
-        "battingStyle": "Left-hand bat"
       },
       {
         "id": "13682",
@@ -589,6 +587,10 @@
         "imageId": 174146,
         "battingStyle": "Left-hand bat",
         "bowlingStyle": "Left-arm fast-medium"
+      },
+      {
+        "name": "David Miller",
+        "role": "Batsman"
       }
     ],
     "Royal Challengers Bengaluru": [
@@ -1066,22 +1068,6 @@
         "bowlingStyle": "Left-arm orthodox"
       },
       {
-        "id": "12225",
-        "name": "Cameron Green",
-        "role": "Batting Allrounder",
-        "imageId": 845943,
-        "battingStyle": "Right-hand bat",
-        "bowlingStyle": "Right-arm fast-medium"
-      },
-      {
-        "id": "11177",
-        "name": "Rachin Ravindra",
-        "role": "Batting Allrounder",
-        "imageId": 845519,
-        "battingStyle": "Left-hand bat",
-        "bowlingStyle": "Left-arm orthodox"
-      },
-      {
         "id": "2276",
         "name": "Sunil Narine",
         "role": "Bowling Allrounder",
@@ -1149,14 +1135,6 @@
         "name": "Kartik Tyagi",
         "role": "Bowler",
         "imageId": 593781,
-        "battingStyle": "Right-hand bat",
-        "bowlingStyle": "Right-arm fast"
-      },
-      {
-        "id": "16458",
-        "name": "Matheesha Pathirana",
-        "role": "Bowler",
-        "imageId": 847143,
         "battingStyle": "Right-hand bat",
         "bowlingStyle": "Right-arm fast"
       },
@@ -1443,14 +1421,6 @@
         "bowlingStyle": "Right-arm medium"
       },
       {
-        "id": "587",
-        "name": "Ravindra Jadeja",
-        "role": "Bowling Allrounder",
-        "imageId": 616520,
-        "battingStyle": "Left-hand bat",
-        "bowlingStyle": "Left-arm orthodox"
-      },
-      {
         "id": "14691",
         "name": "Dhruv Jurel",
         "role": "WK-Batsman",
@@ -1583,6 +1553,10 @@
         "imageId": 174146,
         "battingStyle": "Right-hand bat",
         "bowlingStyle": "Right-arm fast"
+      },
+      {
+        "name": "Sanju Samson",
+        "role": "Wicketkeeper"
       }
     ],
     "Lucknow Super Giants": [
@@ -1989,6 +1963,10 @@
         "imageId": 846109,
         "battingStyle": "Right-hand bat",
         "bowlingStyle": "Left-arm orthodox"
+      },
+      {
+        "name": "Cameron Green",
+        "role": "All-Rounder"
       }
     ]
   }
