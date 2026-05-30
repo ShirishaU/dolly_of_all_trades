@@ -235,13 +235,7 @@ TIER2_BATTERS = {
         teams=["IU_PSL", "Pakistan"], flags=["WICKET_CLUSTER"],
         notes="IU captain/spin. When Shadab fires = wickets in clusters = IU win signal.",
     ),
-    "moeen_ali": Player(
-        "moeen_ali", "Moeen Ali", "England", "ALL_ROUNDER", "T2",
-        t20_sr=130, batting_adj=8, batting_sr_trigger=140, batting_cut_no_sr=155, over_trigger=12,
-        bowling_adj=-10, absence_batting_adj=-5, absence_bowling_adj=8, absence_prob_adj=-0.06,
-        teams=["KK_PSL", "England"], flags=["SPIN_BOTH_ENDS"],
-        notes="KK PSL batter/spin. Spin both ends signal when Moeen + Abrar together.",
-    ),
+    # moeen_ali entry removed here — merged into T20_BLAST_PLAYERS entry below (teams now includes KK_PSL)
     "shai_hope": Player(
         "shai_hope", "Shai Hope", "West Indies", "TOP_ORDER", "T2",
         t20_sr=128, batting_adj=8, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=10,
@@ -1176,8 +1170,9 @@ T20_BLAST_PLAYERS = {
         "moeen_ali", "Moeen Ali", "England", "ALL_ROUNDER", "T1_POWER",
         t20_sr=148, batting_adj=14, batting_sr_trigger=145, batting_cut_no_sr=158, over_trigger=10,
         bowling_adj=-10, absence_batting_adj=-12, absence_bowling_adj=8, absence_prob_adj=-0.09,
-        teams=["Yorkshire", "England"], flags=["DUAL_THREAT"],
-        notes="Yorkshire England star (reversed retirement 2026). Off-spin + explosive bat. SR 148, franchise legend.",
+        teams=["Yorkshire", "KK_PSL", "England"], flags=["DUAL_THREAT", "SPIN_BOTH_ENDS"],
+        notes="Yorkshire England star (reversed retirement 2026). Off-spin + explosive bat. SR 148, franchise legend. "
+              "KK PSL: spin both ends signal when Moeen + Abrar together.",
     ),
     "jacob_bethell": Player(
         "jacob_bethell", "Jacob Bethell", "England", "ALL_ROUNDER", "T1_POWER",
@@ -1745,10 +1740,10 @@ T20_BLAST_PLAYERS = {
     ),
     "matt_critchley": Player(
         "matt_critchley", "Matt Critchley", "England", "ALL_ROUNDER", "T2",
-        t20_sr=132, batting_adj=8, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=9,
-        bowling_adj=-6, absence_batting_adj=-7, absence_bowling_adj=5, absence_prob_adj=-0.05,
-        teams=["Derbyshire"], flags=["BLAST_SPECIALIST", "DUAL_THREAT"],
-        notes="Derbyshire captain. Leg-spin all-rounder. Quality county bat avg ~25 T20. Key wicket-taker. 2024-25 Blast mainstay.",
+        t20_sr=136, batting_adj=9, batting_sr_trigger=134, batting_cut_no_sr=150, over_trigger=8,
+        bowling_adj=-5, absence_batting_adj=-7, absence_bowling_adj=4, absence_prob_adj=-0.05,
+        teams=["Essex"], flags=["BLAST_SPECIALIST", "DUAL_THREAT"],
+        notes="Essex top-order + leg-spin (moved from Derbyshire 2024). Alias for matthew_critchley. SR 136. Key wicket-taker.",
     ),
     "luis_reece": Player(
         "luis_reece", "Luis Reece", "England", "OPENER", "T2",
