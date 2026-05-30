@@ -118,11 +118,11 @@ TIER1_OPENERS = {
 # ─────────────────────────────────────────────────────────────────────────────
 TIER1_MIDDLE = {
     "suryakumar_yadav": Player(
-        "suryakumar_yadav", "Suryakumar Yadav", "India", "MIDDLE_ORDER", "T1_POWER",
-        t20_sr=168, batting_adj=20, batting_sr_trigger=180, batting_cut_no_sr=180, over_trigger=14,
-        bowling_adj=0, absence_batting_adj=-15, absence_bowling_adj=0, absence_prob_adj=-0.12,
-        teams=["MI", "India"], flags=["360_DEGREE"],
-        notes="World's most innovative batter. SR 168 career. Set at over 14 + SR 180+: +20 runs.",
+        "suryakumar_yadav", "Suryakumar Yadav", "India", "MIDDLE_ORDER", "T1_EXPLOSIVE",
+        t20_sr=187, batting_adj=22, batting_sr_trigger=170, batting_cut_no_sr=170, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-22, absence_bowling_adj=0, absence_prob_adj=-0.18,
+        teams=["MI", "India"], flags=["360_DEGREE", "BIMODAL"],
+        notes="World #1 T20I batter 2024-25. SR 187. 360° hitter. T1_EXPLOSIVE — corrected from T1_POWER May 2026.",
     ),
     "tilak_varma": Player(
         "tilak_varma", "Tilak Varma", "India", "MIDDLE_ORDER", "T1_POWER",
@@ -184,8 +184,8 @@ TIER1_MIDDLE = {
         "tristan_stubbs", "Tristan Stubbs", "South Africa", "MIDDLE_ORDER", "T1_POWER",
         t20_sr=137, batting_adj=10, batting_sr_trigger=135, batting_cut_no_sr=145, over_trigger=12,
         bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.08,
-        teams=["DC", "SA20", "Hampshire"], flags=["BLAST_SPECIALIST"],
-        notes="SA20 star. 900+ runs in 2025 T20s. Hampshire T20 Blast 2026 — 69* off debut vs Essex (May 26). Rising rapidly.",
+        teams=["SA20", "Hampshire"], flags=["BLAST_SPECIALIST"],
+        notes="SA20 star. 900+ runs in 2025 T20s. Hampshire T20 Blast 2026 — 69* off debut vs Essex (May 26). Not in IPL 2026. Rising rapidly.",
     ),
     "shimron_hetmyer": Player(
         "shimron_hetmyer", "Shimron Hetmyer", "West Indies", "FINISHER", "T1_POWER",
@@ -323,15 +323,15 @@ TIER2_BATTERS = {
         "sanju_samson", "Sanju Samson", "India", "WK_BATTER", "T2",
         t20_sr=148, batting_adj=10, batting_sr_trigger=145, batting_cut_no_sr=152, over_trigger=8,
         bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
-        teams=["CSK", "India"], flags=[],
-        notes="CSK WK-batter IPL 2026 (moved from RR). 192 runs last season. Loss = -12 runs projection.",
+        teams=["RR", "India"], flags=[],
+        notes="RR WK-batter IPL 2026. 192 runs last season. Loss = -12 runs projection. (Duplicate key — superseded by T1_EXPLOSIVE entry below)",
     ),
     "rishabh_pant": Player(
         "rishabh_pant", "Rishabh Pant", "India", "WK_BATTER", "T2",
         t20_sr=148, batting_adj=10, batting_sr_trigger=145, batting_cut_no_sr=152, over_trigger=8,
         bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.08,
-        teams=["DC", "LSG", "India"], flags=["CHECK_FORM"],
-        notes="DC/LSG captain. Inconsistent this season. Check form before entry.",
+        teams=["LSG", "India"], flags=["CHECK_FORM"],
+        notes="LSG captain IPL 2026 (moved from DC). Inconsistent this season. Check form before entry.",
     ),
     "rohit_sharma": Player(
         "rohit_sharma", "Rohit Sharma", "India", "OPENER", "T2",
@@ -526,8 +526,8 @@ TIER1_BOWLERS = {
         "sanju_samson", "Sanju Samson", "India", "OPENER", "T1_EXPLOSIVE",
         t20_sr=168, batting_adj=18, batting_sr_trigger=160, batting_cut_no_sr=165, over_trigger=4,
         bowling_adj=0, absence_batting_adj=-18, absence_bowling_adj=0, absence_prob_adj=-0.13,
-        teams=["CSK", "India"], flags=["BIMODAL"],
-        notes="CSK IPL 2026 (moved from RR). Explosive on day. Bimodal: big score or cheap dismissal.",
+        teams=["RR", "India"], flags=["BIMODAL"],
+        notes="RR IPL 2026. Explosive on day. Bimodal: big score or cheap dismissal.",
     ),
     "yashasvi_jaiswal": Player(
         "yashasvi_jaiswal", "Yashasvi Jaiswal", "India", "OPENER", "T1_EXPLOSIVE",
@@ -818,8 +818,8 @@ IPL_2026_ADDITIONS = {
         "david_miller", "David Miller", "South Africa", "FINISHER", "T1_POWER",
         t20_sr=150, batting_adj=14, batting_sr_trigger=145, batting_cut_no_sr=160, over_trigger=13,
         bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.09,
-        teams=["DC", "South Africa"], flags=[],
-        notes="DC T1 finisher. 12,000+ T20 runs. IPL 2026: SR 146 for DC. Career franchise SR ~150. Elite death-over executioner.",
+        teams=["GT", "South Africa"], flags=[],
+        notes="GT T1 finisher IPL 2026. 12,000+ T20 runs. Career franchise SR ~150. Elite death-over executioner. (Superseded by IPL_2026_PLAYERS entry)",
     ),
     "mukesh_kumar": Player(
         "mukesh_kumar", "Mukesh Kumar", "India", "BOWLER", "BOWLER",
@@ -1251,8 +1251,8 @@ T20_BLAST_PLAYERS = {
         "cameron_green", "Cameron Green", "Australia", "ALL_ROUNDER", "T1_POWER",
         t20_sr=158, batting_adj=16, batting_sr_trigger=150, batting_cut_no_sr=162, over_trigger=10,
         bowling_adj=-8, absence_batting_adj=-14, absence_bowling_adj=6, absence_prob_adj=-0.11,
-        teams=["Gloucestershire", "Australia", "KKR"], flags=["DUAL_THREAT", "BLAST_SPECIALIST"],
-        notes="Gloucestershire Australia overseas. KKR IPL 2026 (moved from MI). SR 158+ big hitter + seam. Major signal.",
+        teams=["Gloucestershire", "Australia", "MI"], flags=["DUAL_THREAT", "BLAST_SPECIALIST"],
+        notes="Gloucestershire Australia overseas. MI IPL 2026. SR 158+ big hitter + seam. Major signal.",
     ),
     "dawid_malan": Player(
         "dawid_malan", "Dawid Malan", "England", "OPENER", "T2",
@@ -2627,8 +2627,8 @@ T20_BLAST_PLAYERS = {
         "zaman_akhter", "Zaman Akhter", "England", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
         bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
-        teams=["Essex", "Gloucestershire"], flags=[],
-        notes="Essex seamer in T20 Blast 2026. Previously Gloucestershire — teams tag corrected May 27 2026.",
+        teams=["Essex"], flags=[],
+        notes="Essex seamer in T20 Blast 2026. Previously Gloucestershire — moved to Essex.",
     ),
     "charlie_bennett": Player(
         "charlie_bennett", "Charlie Bennett", "England", "ALL_ROUNDER", "T2",
@@ -2874,8 +2874,8 @@ T20_BLAST_PLAYERS = {
         "ian_holland", "Ian Holland", "USA", "ALL_ROUNDER", "T2",
         t20_sr=118, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=135, over_trigger=13,
         bowling_adj=-7, absence_batting_adj=-4, absence_bowling_adj=5, absence_prob_adj=-0.03,
-        teams=["Leicestershire", "Hampshire", "USA"], flags=["DUAL_THREAT"],
-        notes="Leicestershire/Hampshire USA-born Australian all-rounder. Right-arm medium-fast + "
+        teams=["Hampshire", "USA"], flags=["DUAL_THREAT"],
+        notes="Hampshire USA-born all-rounder. Right-arm medium-fast + "
               "useful lower-order bat. Economy ~8.5. T20 Blast regular.",
     ),
     "alex_green": Player(
@@ -3194,7 +3194,7 @@ IPL_2026_PLAYERS = {
         t20_sr=187, batting_adj=22, batting_sr_trigger=170, batting_cut_no_sr=170, over_trigger=5,
         bowling_adj=0, absence_batting_adj=-22, absence_bowling_adj=0, absence_prob_adj=-0.18,
         teams=["MI", "India"], flags=["BIMODAL", "360_PLAYER"],
-        notes="World #1 T20I batter 2024-25. SR 187. 360° hitter. Alias for suryakumar_yadav.",
+        notes="Alias key for suryakumar_yadav (squad JSON spells with space). Same player — MI India. SR 187. World #1 T20I batter 2024-25.",
     ),
 
     # ── MI — additional squad ───────────────────────────────────────────────
@@ -3379,8 +3379,8 @@ IPL_2026_PLAYERS = {
         "ravindra_jadeja", "Ravindra Jadeja", "India", "ALL_ROUNDER", "T2",
         t20_sr=130, batting_adj=10, batting_sr_trigger=130, batting_cut_no_sr=150, over_trigger=14,
         bowling_adj=-12, absence_batting_adj=-5, absence_bowling_adj=10, absence_prob_adj=-0.08,
-        teams=["RR", "India"], flags=["DUAL_THREAT", "FIELD_IMPACT"],
-        notes="World-class allrounder. Economy 7.5 T20I. Batting SR 130+ late. Key RR asset.",
+        teams=["CSK", "India"], flags=["DUAL_THREAT", "FIELD_IMPACT"],
+        notes="World-class allrounder. Economy 7.5 T20I. Batting SR 130+ late. CSK IPL 2026.",
     ),
     "dasun_shanaka": Player(
         "dasun_shanaka", "Dasun Shanaka", "Sri Lanka", "ALL_ROUNDER", "T2",
@@ -3521,8 +3521,8 @@ IPL_2026_PLAYERS = {
         "matheesha_pathirana", "Matheesha Pathirana", "Sri Lanka", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
         bowling_adj=-14, absence_batting_adj=0, absence_bowling_adj=12, absence_prob_adj=0.10,
-        teams=["KKR", "Sri Lanka"], flags=["DEATH_WICKET_SPECIALIST", "YORKER_SPECIALIST"],
-        notes="SL death specialist. Slinging action. Economy 9 but consistent wickets. Absence = +12 runs.",
+        teams=["CSK", "Sri Lanka"], flags=["DEATH_WICKET_SPECIALIST", "YORKER_SPECIALIST"],
+        notes="CSK death specialist IPL 2026. Slinging action. Economy 9 but consistent wickets. Absence = +12 runs.",
     ),
     "finn_allen": Player(
         "finn_allen", "Finn Allen", "New Zealand", "OPENER", "T1_EXPLOSIVE",
@@ -3584,8 +3584,8 @@ IPL_2026_PLAYERS = {
         "rachin_ravindra", "Rachin Ravindra", "New Zealand", "ALL_ROUNDER", "T2",
         t20_sr=140, batting_adj=9, batting_sr_trigger=138, batting_cut_no_sr=155, over_trigger=10,
         bowling_adj=-7, absence_batting_adj=-6, absence_bowling_adj=5, absence_prob_adj=-0.05,
-        teams=["KKR", "New Zealand"], flags=["DUAL_THREAT"],
-        notes="NZ allrounder. Opener or 3. Useful left-arm spin. SR 140. T20 WC standout.",
+        teams=["CSK", "New Zealand"], flags=["DUAL_THREAT"],
+        notes="CSK IPL 2026. NZ allrounder. Opener or 3. Useful left-arm spin. SR 140. T20 WC standout.",
     ),
     "blessing_muzarabani": Player(
         "blessing_muzarabani", "Blessing Muzarabani", "Zimbabwe", "BOWLER", "BOWLER",
@@ -3657,7 +3657,7 @@ IPL_2026_PLAYERS = {
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
         bowling_adj=-16, absence_batting_adj=0, absence_bowling_adj=14, absence_prob_adj=0.12,
         teams=["DC", "Australia"], flags=["SWING_BOWLER", "POWERPLAY_SPECIALIST", "DEATH_SPECIALIST"],
-        notes="Elite AUS left-arm. 10 wickets KKR IPL 2024. Economy 8.5 + wickets. ABSENCE = +14 runs ceiling.",
+        notes="Elite AUS left-arm. DC IPL 2026. Economy 8.5 + wickets. ABSENCE = +14 runs ceiling.",
     ),
     "t_natarajan": Player(
         "t_natarajan", "T Natarajan", "India", "BOWLER", "BOWLER",
@@ -3698,8 +3698,8 @@ IPL_2026_PLAYERS = {
         "david_miller", "David Miller", "South Africa", "FINISHER", "T1_POWER",
         t20_sr=147, batting_adj=15, batting_sr_trigger=145, batting_cut_no_sr=165, over_trigger=15,
         bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
-        teams=["DC", "GT", "South Africa"], flags=["DEATH_FINISHER", "CHASE_MASTER"],
-        notes="Elite SA finisher. SR 147 T20I. Match-winner in death. Set over 15 = hold YES.",
+        teams=["GT", "South Africa"], flags=["DEATH_FINISHER", "CHASE_MASTER"],
+        notes="GT elite SA finisher IPL 2026. SR 147 T20I. Match-winner in death. Set over 15 = hold YES.",
     ),
     "lungi_ngidi": Player(
         "lungi_ngidi", "Lungi Ngidi", "South Africa", "BOWLER", "BOWLER",
@@ -3776,7 +3776,7 @@ _IPL_2026_PLAYOFF = {
         "venkatesh_iyer", "Venkatesh Iyer", "India", "OPENER", "T1_POWER",
         t20_sr=152, batting_adj=14, batting_sr_trigger=148, batting_cut_no_sr=162, over_trigger=6,
         bowling_adj=-5, absence_batting_adj=-12, absence_bowling_adj=4, absence_prob_adj=-0.09,
-        teams=["RCB", "KKR", "India"], flags=["PLAYOFF_SPECIALIST"],
+        teams=["RCB", "India"], flags=["PLAYOFF_SPECIALIST"],
         notes="RCB IPL 2026 playoffs. 50+ in each of last 4 playoff matches — elite pressure performer. "
               "T1_POWER opener/top-order. Left-arm medium-pace dual threat. SR 152+.",
     ),
@@ -3799,15 +3799,15 @@ _IPL_2026_PLAYOFF = {
         "jitesh_sharma", "Jitesh Sharma", "India", "WK_BATTER", "T2",
         t20_sr=145, batting_adj=8, batting_sr_trigger=142, batting_cut_no_sr=158, over_trigger=13,
         bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.04,
-        teams=["RCB", "PBKS", "India"], flags=[],
-        notes="RCB WK. Death finisher, SR 145. Replaced Salt behind the stumps.",
+        teams=["RCB", "India"], flags=[],
+        notes="RCB WK IPL 2026. Death finisher, SR 145. Replaced Salt behind the stumps.",
     ),
     "krunal_pandya": Player(
         "krunal_pandya", "Krunal Pandya", "India", "ALL_ROUNDER", "T2",
         t20_sr=130, batting_adj=6, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=14,
         bowling_adj=-7, absence_batting_adj=-5, absence_bowling_adj=5, absence_prob_adj=-0.03,
-        teams=["RCB", "LSG", "MI", "India"], flags=["DUAL_THREAT"],
-        notes="RCB left-arm spin all-rounder. Economy ~7.5 in middle overs. Lower-order hitting SR 130.",
+        teams=["MI", "India"], flags=["DUAL_THREAT"],
+        notes="MI left-arm spin all-rounder IPL 2026. Economy ~7.5 in middle overs. Lower-order hitting SR 130.",
     ),
     "rasikh_salam_dar": Player(
         "rasikh_salam_dar", "Rasikh Salam Dar", "India", "BOWLER", "BOWLER",
@@ -3873,8 +3873,8 @@ _IPL_2026_PLAYOFF = {
         "prasidh_krishna", "Prasidh Krishna", "India", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
         bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.06,
-        teams=["GT", "RR", "India"], flags=["POWERPLAY_SPECIALIST"],
-        notes="GT right-arm pace. Good bounce, PP wicket-taker. Economy ~8.5.",
+        teams=["RR", "India"], flags=["POWERPLAY_SPECIALIST"],
+        notes="RR right-arm pace IPL 2026. Good bounce, PP wicket-taker. Economy ~8.5.",
     ),
     "mohammed_siraj": Player(
         "mohammed_siraj", "Mohammed Siraj", "India", "BOWLER", "BOWLER",
@@ -3931,7 +3931,7 @@ _IPL_2026_PLAYOFF = {
         "pat_cummins", "Pat Cummins", "Australia", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
         bowling_adj=-16, absence_batting_adj=0, absence_bowling_adj=14, absence_prob_adj=0.12,
-        teams=["SRH", "KKR", "Australia"], flags=["POWERPLAY_SPECIALIST", "DEATH_SPECIALIST"],
+        teams=["SRH", "Australia"], flags=["POWERPLAY_SPECIALIST", "DEATH_SPECIALIST"],
         notes="SRH captain IPL 2026. World-class Australian pace. Economy ~8.0 in T20s. "
               "PP + death specialist — equally lethal in overs 1-6 and 17-20. "
               "Arguably top-5 T20 bowler globally. His absence is a massive projection uplift.",
