@@ -51,7 +51,9 @@ _load()
 
 def get_h2h_adj(batting_team: str, bowling_team: str, league: str,
                 min_games: int = 3, weight: float = 0.20,
-                max_adj: float = 0.08) -> tuple[float, str]:
+                max_adj: float = 0.08,
+                batting_new_signings: int = 0,
+                bowling_new_signings: int = 0) -> tuple[float, str]:
     """
     Return (prob_adjustment, note) for batting team win prob.
     Blends H2H win rate into the base model at `weight` (default 20%).
@@ -135,8 +137,18 @@ def get_h2h_adj(batting_team: str, bowling_team: str, league: str,
     adj = max(-max_adj, min(max_adj, adj))
 
     wins = rec["team_a_wins"] if bat_is_a else (rec["total"] - rec["team_a_wins"])
+
+    # Squad freshness discount: if either team has ≥3 new overseas/star signings
+    # vs the H2H period, the historical dominance signal is no longer reliable.
+    # Halve the adjustment to avoid over-weighting stale squad matchup data.
+    freshness_note = ""
+    max_new = max(batting_new_signings, bowling_new_signings)
+    if max_new >= 3:
+        adj = round(adj * 0.5, 4)
+        freshness_note = f" [squad freshness discount: {max_new} new signings → H2H halved]"
+
     note = (
         f"H2H ({rec['total']} games): {batting_team.split()[-1]} wins "
-        f"{wins}/{rec['total']} = {bat_win_rate:.0%} → {adj:+.0%} adj"
+        f"{wins}/{rec['total']} = {bat_win_rate:.0%} → {adj:+.0%} adj{freshness_note}"
     )
     return round(adj, 4), note

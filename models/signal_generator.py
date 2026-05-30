@@ -85,6 +85,21 @@ def generate_20over_signal(
     triggers = []
     signals_found: List[Signal] = []
 
+    # ── CONFIRM_BEFORE_MATCH hard gate ────────────────────────────────────────
+    # If any absent player on the BATTING team carries the CONFIRM_BEFORE_MATCH
+    # flag and the caller hasn't set xi_absences_acknowledged=True, block all
+    # signals.  Prevents locking a 75%+ call when a team's star is unconfirmed.
+    if match.absent_players and not match.xi_absences_acknowledged:
+        _bat_kw = match.batting_team.lower().split()
+        _cbm_blocked = [
+            name for name in match.absent_players
+            if (p := get_player(name))
+            and "CONFIRM_BEFORE_MATCH" in (p.flags or [])
+            and any(any(kw in t.lower() for kw in _bat_kw) for t in (p.teams or []))
+        ]
+        if _cbm_blocked:
+            return None   # hard block — set xi_absences_acknowledged=True to override
+
     # ── Rule 1: Basic projection vs line ──────────────────────────────────────
     if market_line < projection.low:
         edge = (projection.low - market_line) / projection.low
@@ -205,6 +220,18 @@ def generate_match_winner_signal(
     win_prob = projection.batting_team_win_prob
     edge_threshold = EDGE_THRESHOLDS.get(match.league, 0.10)
     triggers = []
+
+    # ── CONFIRM_BEFORE_MATCH hard gate ────────────────────────────────────────
+    if match.absent_players and not match.xi_absences_acknowledged:
+        _bat_kw = match.batting_team.lower().split()
+        _cbm_blocked = [
+            name for name in match.absent_players
+            if (p := get_player(name))
+            and "CONFIRM_BEFORE_MATCH" in (p.flags or [])
+            and any(any(kw in t.lower() for kw in _bat_kw) for t in (p.teams or []))
+        ]
+        if _cbm_blocked:
+            return None   # hard block — set xi_absences_acknowledged=True to override
 
     # Convert decimal odds to implied probabilities
     implied_back = 1.0 / batting_team_odds if batting_team_odds > 1 else 0.5

@@ -1968,7 +1968,7 @@
     "sr_death": 230.8
   },
   "RA Jadeja": {
-    "team": "Rajasthan Royals",
+    "team": "Chennai Super Kings",
     "bat_innings": 7,
     "runs": 152,
     "balls": 117,
@@ -2743,5 +2743,36 @@
     "bowl_balls": 197,
     "wickets": 10,
     "economy": 9.65
+  },
+  "MS Dhoni": {
+    "team": "Chennai Super Kings",
+    "bat_innings": 13,
+    "runs": 196,
+    "balls": 145,
+    "outs": 8,
+    "avg": 24.5,
+    "sr": 135.2,
+    "fours": 12,
+    "sixes": 12,
+    "bowl_innings": 0,
+    "bowl_balls": 0,
+    "wickets": 0,
+    "economy": null,
+    "sr_death": 135.2
+  },
+  "M Pathirana": {
+    "team": "Chennai Super Kings",
+    "bat_innings": 2,
+    "runs": 3,
+    "balls": 4,
+    "outs": 1,
+    "avg": 3.0,
+    "sr": 75.0,
+    "fours": 0,
+    "sixes": 0,
+    "bowl_innings": 9,
+    "bowl_balls": 200,
+    "wickets": 13,
+    "economy": 8.8
   }
 }

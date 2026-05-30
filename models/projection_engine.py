@@ -55,6 +55,13 @@ class MatchData:
     match_id: str = ""                 # Cricbuzz match ID for live API lookups
     pitch_condition: str = "unknown"   # "batting_friendly" | "bowling_friendly" | "neutral" | "unknown"
     toss_winner: str = ""              # team name that won the toss (blank if unknown/pre-toss)
+    # Absence gate: must be True when any absent player has CONFIRM_BEFORE_MATCH flag.
+    # Forces the caller to explicitly acknowledge absence before a signal can fire.
+    xi_absences_acknowledged: bool = False
+    # Squad freshness — set to number of new overseas/star signings vs H2H period.
+    # When batting or bowling team has ≥3 new signings, H2H weight is halved.
+    batting_new_signings: int = 0
+    bowling_new_signings: int = 0
 
 
 @dataclass
@@ -1129,7 +1136,11 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     # venue/form signals. Requires ≥3 historical matchups to activate.
     try:
         from models.h2h import get_h2h_adj
-        h2h_adj, h2h_note = get_h2h_adj(match.batting_team, match.bowling_team, match.league)
+        h2h_adj, h2h_note = get_h2h_adj(
+            match.batting_team, match.bowling_team, match.league,
+            batting_new_signings=match.batting_new_signings,
+            bowling_new_signings=match.bowling_new_signings,
+        )
         batting_win_prob = max(0.05, min(0.95, batting_win_prob + h2h_adj))
         if h2h_note:
             adjustments.append(h2h_note)
