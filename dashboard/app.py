@@ -1096,6 +1096,7 @@ def api_toss_override(match_id):
         "toss_override":   True,
         "batting_first":   bat_team,
         "absent_override": absent_players,
+        "absent_players":  absent_players, # stored for Guard 6 (CONFIRM_BEFORE_MATCH gate)
         "computed_at":     datetime.now().isoformat(),
     }
 
@@ -2439,6 +2440,12 @@ def _get_calibration() -> tuple[float, float]:
     Compute (slope, intercept) of the linear calibration fit from outcomes.json.
     Cached for 1 hour — recomputes automatically as results are logged.
     Falls back to hand-fitted constants if fewer than 50 outcomes exist.
+
+    Stability improvements (May 2026):
+    - Only use outcomes with locked_prob >= 0.55 to exclude coin-flip noise
+    - Minimum slope raised to 0.72 (floor of 0.5 was causing over-dampening)
+    - EMA smoothing: new_slope = 0.40 × computed + 0.60 × previous
+      Prevents wild swings (e.g. 1.465 → 0.50 after one bad day)
     """
     global _cal_cache
     if time.time() - _cal_cache["ts"] < _CAL_CACHE_TTL:
@@ -2449,8 +2456,13 @@ def _get_calibration() -> tuple[float, float]:
             data = get_all_outcomes()
         except Exception:
             data = json.loads(_OUTCOMES_FILE.read_text())
-        probs   = [o["locked_prob"] for o in data if "locked_prob" in o]
-        actuals = [1.0 if o.get("correct") else 0.0 for o in data if "locked_prob" in o]
+        # Only meaningful predictions — exclude coin-flip noise and rain-affected
+        data = [o for o in data
+                if "locked_prob" in o
+                and o.get("locked_prob", 0) >= 0.55
+                and not o.get("rain_affected")]
+        probs   = [o["locked_prob"] for o in data]
+        actuals = [1.0 if o.get("correct") else 0.0 for o in data]
         n = len(probs)
         if n >= 50:
             x_mean = sum(probs) / n
@@ -2458,10 +2470,19 @@ def _get_calibration() -> tuple[float, float]:
             cov = sum((x - x_mean) * (y - y_mean) for x, y in zip(probs, actuals))
             var = sum((x - x_mean) ** 2 for x in probs)
             if var > 0:
-                slope = cov / var
-                intercept = y_mean - slope * x_mean
-                # Sanity clamp: slope must be plausible (0.5–3.0), intercept plausible (-0.7–0.3)
-                slope     = max(0.5, min(3.0, slope))
+                new_slope = cov / var
+                new_intercept = y_mean - new_slope * x_mean
+                # Clamp to plausible range — min raised to 0.72 to prevent over-dampening
+                new_slope     = max(0.72, min(3.0, new_slope))
+                new_intercept = max(-0.7, min(0.3, new_intercept))
+                # EMA smoothing: blend 40% new signal with 60% prior
+                # Prevents the slope crashing from 1.465 → 0.5 after one bad day
+                prev_slope     = _cal_cache.get("slope", 1.465)
+                prev_intercept = _cal_cache.get("intercept", -0.179)
+                slope     = round(0.40 * new_slope     + 0.60 * prev_slope,     4)
+                intercept = round(0.40 * new_intercept + 0.60 * prev_intercept, 4)
+                # Re-clamp after blend
+                slope     = max(0.72, min(3.0, slope))
                 intercept = max(-0.7, min(0.3, intercept))
                 _cal_cache = {"ts": time.time(), "slope": slope, "intercept": intercept}
                 return slope, intercept
@@ -2699,15 +2720,18 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         # Adds up to ±8% based on batting SR and bowling economy vs league avg.
         xi_adj_a = xi_adj_b = 0.0
         xi_notes = []
+        xi_found_a = xi_found_b = 0   # players matched in each XI — stored in conviction
         try:
             from data.cricbuzz_scorecard import get_team_xi_strength
             xi_a = get_team_xi_strength(match_id, team_a)
             xi_b = get_team_xi_strength(match_id, team_b)
-            xi_adj_a = xi_a.get("xi_adj", 0.0)
-            xi_adj_b = xi_b.get("xi_adj", 0.0)
-            if xi_a.get("players_found", 0) >= 3:
+            xi_adj_a   = xi_a.get("xi_adj", 0.0)
+            xi_adj_b   = xi_b.get("xi_adj", 0.0)
+            xi_found_a = xi_a.get("players_found", 0)
+            xi_found_b = xi_b.get("players_found", 0)
+            if xi_found_a >= 3:
                 xi_notes += [f"XI {team_a.split()[-1]}: {n}" for n in xi_a.get("notes", [])]
-            if xi_b.get("players_found", 0) >= 3:
+            if xi_found_b >= 3:
                 xi_notes += [f"XI {team_b.split()[-1]}: {n}" for n in xi_b.get("notes", [])]
         except Exception:
             pass
@@ -2958,6 +2982,8 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             "is_night_game":         is_night,        # preserved for toss-override re-projection
             "xi_adj_a":              round(xi_adj_a, 4),
             "xi_adj_b":              round(xi_adj_b, 4),
+            "xi_players_found_a":    xi_found_a,   # used by lock-quality guards
+            "xi_players_found_b":    xi_found_b,
             "computed_at":           datetime.now().isoformat(),
         }
         _model_convictions[match_id] = conv
@@ -4425,36 +4451,35 @@ def _attach_projection(m: dict) -> dict:
                 else:
                     _scenario_ok = (_in_bat_scenario != _preferred_bat)
                 # ── Scenario sensitivity guards ──────────────────────────
-                # Guard 1: Over-0 hard cap — no match is 94% certain from
-                # the toss. First-innings variance alone can swing ±30 runs.
-                # 0.82 is the ceiling any model should ever assert at ball 0.
+                # Guard 1: Over-0 hard cap.
+                # Empirical data (T20B last 100): 80-90% band = 33% accurate,
+                # 70-80% = 64%, 60-70% = 73%.  Confidence and accuracy DIVERGE
+                # above 76% — the model never earns that level of certainty
+                # at ball 0. Hard ceiling lowered from 0.82 → 0.76.
                 if sc_over == 0.0:
-                    initial_prob = min(initial_prob, 0.82)
+                    initial_prob = min(initial_prob, 0.76)
 
                 # Guard 2: Sensitivity dampener for large scenario swings.
                 # Large scenario_diff means the outcome flips 35-65 pp on toss.
                 # Even in the "right" scenario the batting team can post a
                 # monster (SRH 255, KKR vs GT etc.) and blow up the assumption.
-                # Formula: cap = max(0.76, 0.88 - diff × 0.35)
-                #   diff=0.22 → cap 0.80  diff=0.35 → cap 0.76  diff≥0.50 → skip
+                # Formula: cap = max(0.72, 0.85 - diff × 0.35)
+                #   diff=0.22 → cap 0.77  diff=0.35 → cap 0.73  diff≥0.50 → skip
                 if _scenario_diff >= 0.35:
-                    _sens_cap    = max(0.76, round(0.88 - _scenario_diff * 0.35, 3))
+                    _sens_cap    = max(0.72, round(0.85 - _scenario_diff * 0.35, 3))
                     initial_prob = min(initial_prob, _sens_cap)
 
                 # Guard 3: Toss inversion — locked team got the WRONG scenario
                 # and the swing between scenarios is meaningful (≥ 0.25).
                 # They are competing from structural disadvantage (e.g. built
-                # to bat but bowling first). Dampen and skip — don't bet a
-                # team out of position regardless of how high the raw prob was.
+                # to bat but bowling first). Dampen and skip.
                 _toss_inversion = not _scenario_ok and _scenario_diff >= 0.25
                 if _toss_inversion:
                     _inv_cap     = max(0.56, round(0.72 - _scenario_diff * 0.35, 3))
                     initial_prob = min(initial_prob, _inv_cap)
 
-                # Guard 4: Weak raw scenario cap — calibration inflates a 51% raw
-                # call by ~7-9pp (e.g. 51% → 0.58, but sometimes up to 0.65+).
-                # When the toss-specific raw signal is genuinely weak, cap the lock
-                # so we don't enter with false confidence (Essex/Warwickshire cases).
+                # Guard 4: Weak raw scenario cap — calibration inflates thin
+                # raw edges more than the data justifies.
                 _bat_raw_p = _conv_for_lock.get("bat_first_win_pct", 50) / 100
                 _chs_raw_p = _conv_for_lock.get("chase_win_pct", 50) / 100
                 _scen_raw_a = _bat_raw_p if _team_a_is_bat else _chs_raw_p
@@ -4464,16 +4489,57 @@ def _attach_projection(m: dict) -> dict:
                 elif _locked_scen_raw < 0.58:    # raw edge 5-8%: borderline SLIGHT
                     initial_prob = min(initial_prob, 0.65)
 
-                # SKIP only when genuinely unsure:
-                #   • Wrong scenario AND prob still thin after dampening (< 0.65)
-                #   • Toss inversion (wrong position + meaningful structural diff)
-                #   • Raw scenario signal is a coin-flip (< 3% raw edge)
-                # High-confidence calls (≥ 0.65 after all guards) are kept even if
-                # scenario_diff is large — the model is still saying "this team wins."
+                # Guard 5: XI confirmation gate.
+                # If Cricbuzz hasn't announced the XI (< 6 players found for the
+                # batting team), the XI adj is stale squad data — cap at 0.68 so
+                # a missing star doesn't silently inflate the probability.
+                _bat_is_a_team = initial_team.lower() == _conv_for_lock.get("team_a", "").lower()
+                _bat_xi_found = (
+                    _conv_for_lock.get("xi_players_found_a", 0) if _bat_is_a_team
+                    else _conv_for_lock.get("xi_players_found_b", 0)
+                )
+                if _bat_xi_found < 6:
+                    initial_prob = min(initial_prob, 0.68)
+
+                # Guard 6: CONFIRM_BEFORE_MATCH absent-player gate.
+                # If any player on the batting team has the CONFIRM_BEFORE_MATCH
+                # flag and is listed as absent, mark as skip — the model cannot
+                # price their absence reliably without an acknowledged replacement.
+                # Mirrors the gate in signal_generator.py.
+                _cbm_skip = False
+                try:
+                    from data.players import get_player as _gp_lock
+                    _absent_lock = _conv_for_lock.get("absent_players", []) or []
+                    if _absent_lock:
+                        _bat_kw_lock = initial_team.lower().split()
+                        _cbm_absent = [
+                            _n for _n in _absent_lock
+                            if (_pp := _gp_lock(_n))
+                            and "CONFIRM_BEFORE_MATCH" in (_pp.flags or [])
+                            and any(
+                                any(_kw in _t.lower() for _kw in _bat_kw_lock)
+                                for _t in (_pp.teams or [])
+                            )
+                        ]
+                        if _cbm_absent:
+                            _cbm_skip = True
+                except Exception:
+                    pass
+
+                # SKIP conditions — extended:
+                #   • Wrong scenario AND calibrated prob still thin (< 0.65)
+                #   • Toss inversion (wrong position + diff ≥ 0.25)
+                #   • Raw signal is a coin-flip (< 3% raw edge after raising floor to 0.53)
+                #   • Raw signal below new minimum (< 8% edge = raw < 0.58)
+                #   • Absolute minimum gate — below 0.63 in ANY scenario (no value)
+                #   • CONFIRM_BEFORE_MATCH absent player on batting team
                 _skip_signal = (
                     (initial_prob < 0.65 and not _scenario_ok) or
                     _toss_inversion or
-                    _locked_scen_raw < 0.53     # true coin-flip — no edge to bet
+                    _locked_scen_raw < 0.53 or    # true coin-flip
+                    _locked_scen_raw < 0.58 and initial_prob < 0.63 or  # thin + cold
+                    initial_prob < 0.63 or         # absolute floor — never lock at < 63%
+                    _cbm_skip                       # CONFIRM_BEFORE_MATCH absent
                 )
             else:
                 # Conviction still empty after pre-computation attempt — _compute_conviction
