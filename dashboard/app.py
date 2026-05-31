@@ -1687,6 +1687,69 @@ def api_xi_store(match_id: str):
     })
 
 
+@app.route("/api/xi-auto/<match_id>", methods=["POST"])
+@login_required
+def api_xi_auto(match_id: str):
+    """
+    Auto-detect playing XI from the Cricbuzz scorecard once innings 1 starts.
+    Called by the frontend poll loop when state='In Progress' and no manual XI set.
+    Extracts names from batsmen+bowlers data (clean, no squad page guessing).
+    Saves to xi_store so it persists across polls and triggers the lock quality guards.
+    Returns {ok, team_a, team_b, players_a, players_b} or {ok:false, reason}.
+    """
+    mid = str(match_id)
+    try:
+        from data.xi_store import get_xi as _get_xi, save_xi as _save_xi
+        # Don't overwrite a manually set XI
+        if _get_xi(mid):
+            return jsonify({"ok": False, "reason": "manual_xi_exists"})
+
+        from data.cricbuzz_scorecard import get_scorecard as _get_sc
+        sc_data = _get_sc(mid)
+        innings_list = sc_data.get("scoreCard", [])
+        if not innings_list:
+            return jsonify({"ok": False, "reason": "no_scorecard_yet"})
+
+        # Build team → player set from all innings
+        teams: dict = {}
+        for inn in innings_list:
+            bat  = inn.get("batTeamDetails", {})
+            bowl = inn.get("bowlTeamDetails", {})
+            bat_id, bat_name = bat.get("batTeamId"), bat.get("batTeamName", "")
+            bowl_id, bowl_name = bowl.get("bowlTeamId"), bowl.get("bowlTeamName", "")
+            if bat_id:
+                teams.setdefault(bat_id, {"name": bat_name, "players": set()})
+                for p in bat.get("batsmenData", {}).values():
+                    if p.get("batName"): teams[bat_id]["players"].add(p["batName"])
+            if bowl_id:
+                teams.setdefault(bowl_id, {"name": bowl_name, "players": set()})
+                for p in bowl.get("bowlersData", {}).values():
+                    if p.get("bowlName"): teams[bowl_id]["players"].add(p["bowlName"])
+
+        team_list = [{"name": v["name"], "players": sorted(v["players"])} for v in teams.values()]
+        if len(team_list) < 2:
+            return jsonify({"ok": False, "reason": "only_one_innings_started"})
+
+        # Only save when we have reasonable XI sizes (≥8 per team means innings is well underway)
+        if len(team_list[0]["players"]) < 8 or len(team_list[1]["players"]) < 8:
+            return jsonify({
+                "ok": False,
+                "reason": f"innings_too_early ({len(team_list[0]['players'])}/{len(team_list[1]['players'])} players found)",
+            })
+
+        a, b = team_list[0], team_list[1]
+        _save_xi(mid, a["name"], list(a["players"]), b["name"], list(b["players"]))
+        return jsonify({
+            "ok": True,
+            "team_a": a["name"],
+            "players_a": a["players"],
+            "team_b": b["name"],
+            "players_b": b["players"],
+        })
+    except Exception as e:
+        return jsonify({"ok": False, "reason": str(e)})
+
+
 # ── Post-match feedback ───────────────────────────────────────────────────────
 #
 # Error taxonomy (error_type values):

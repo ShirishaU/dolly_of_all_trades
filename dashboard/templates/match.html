@@ -856,7 +856,8 @@ async function loadMatch() {
     const proj  = m.projection || {};
     const cv    = m.conviction  || {};
     // xi_set: use explicit boolean from xi_store (real-time, not cached source string)
-    const xiSet = !!(m.xi_set || m.xi_source === 'manual_override' || m.xi_source === 'manual');
+    const xiSet = !!(m.xi_set || m.xi_source === 'manual_override' || m.xi_source === 'manual'
+                     || m.xi_source === 'scorecard_auto');
     const pickTeam = proj.locked_team || cv.team || '';
     const pickProb = proj.locked_prob || cv.prob  || null;
     _updateReadiness({
@@ -868,6 +869,30 @@ async function loadMatch() {
       pick_team:        pickTeam,
       pick_prob:        pickProb,
     });
+
+    // ── Auto-detect XI from scorecard once innings 1 starts ─────────────────
+    // Fires once per match: when match is live, no manual XI set, and no
+    // auto-detect done yet.  Calls the backend which reads scorecard batsmen/
+    // bowlers (clean 11 per team) and saves to xi_store.
+    const _mid = m.id || m.matchId || '';
+    const _matchIsLive = !m.matchEnded && m.matchStarted;
+    const _xiAlreadySet = !!(m.xi_set);
+    if (_mid && _matchIsLive && !_xiAlreadySet && !window._xiAutoAttempted) {
+      window._xiAutoAttempted = true;   // only try once per page load
+      fetch(`/api/xi-auto/${_mid}`, { method: 'POST' })
+        .then(r => r.json())
+        .then(d => {
+          if (d.ok) {
+            const el = document.getElementById('xi-result');
+            if (el) el.innerHTML = `<span style="color:var(--green)">✓ XI auto-detected: ${d.team_a} (${d.players_a.length}) · ${d.team_b} (${d.players_b.length})</span>`;
+            window._xiAutoAttempted = false;  // allow retry if players were < 8 on first attempt
+          } else if (d.reason !== 'manual_xi_exists') {
+            // Not ready yet — reset flag so next poll tries again
+            window._xiAutoAttempted = false;
+          }
+        })
+        .catch(() => { window._xiAutoAttempted = false; });
+    }
   } catch(e) {
     _errCount++;
     const ago = _lastGoodTime ? Math.round((Date.now() - _lastGoodTime) / 1000) + 's ago' : 'unknown';
@@ -3306,31 +3331,49 @@ function renderXIPanel(m) {
       srcTag.innerHTML = src ? `<span style="color:var(--yellow);font-size:10px">${src}</span>` : '▾';
     }
   }
-  // Pre-fill textareas — prefer xi_stored (has raw names + impact sub) over projection names
+  // Pre-fill textareas — ONLY from manually saved XI (xi_stored) or scorecard auto-detect.
+  // Squad page / local DB data is deliberately NOT shown — it's unreliable (wrong players,
+  // duplicates, full 20-player squad instead of confirmed 11).
   const inpA = document.getElementById('xi-inp-a');
   const inpB = document.getElementById('xi-inp-b');
   const xiSt = m.xi_stored;
+  const xiSrc = (m.projection || {}).xi_source || '';
+  const xiResultEl = document.getElementById('xi-result');
+
   if (xiSt && inpA && inpB) {
-    // Determine which stored team maps to textarea A (batting) and B (bowling)
+    // Manual override — always restore
     const labelA = ((document.getElementById('xi-label-a') || {}).textContent || '').replace(' XI','').toLowerCase();
     const aIsTeamA = labelA && xiSt.team_a_name && xiSt.team_a_name.toLowerCase().includes(labelA.split(' ')[0]);
     const storedBat  = aIsTeamA ? xiSt.team_a_xi : xiSt.team_b_xi;
     const storedBowl = aIsTeamA ? xiSt.team_b_xi : xiSt.team_a_xi;
     const impactBat  = aIsTeamA ? xiSt.team_a_impact : xiSt.team_b_impact;
     const impactBowl = aIsTeamA ? xiSt.team_b_impact : xiSt.team_a_impact;
-    // Always restore from xi_stored — skip only if user is actively typing in that field
-    if (storedBat && storedBat.length && document.activeElement !== inpA) {
+    if (storedBat && storedBat.length && document.activeElement !== inpA)
       inpA.value = impactBat ? storedBat.join(', ') + ', ' + impactBat : storedBat.join(', ');
-    }
-    if (storedBowl && storedBowl.length && document.activeElement !== inpB) {
+    if (storedBowl && storedBowl.length && document.activeElement !== inpB)
       inpB.value = impactBowl ? storedBowl.join(', ') + ', ' + impactBowl : storedBowl.join(', ');
-    }
-  } else {
-    // Fallback to matched player names from projection (no impact sub, but better than nothing)
+
+  } else if (xiSrc === 'scorecard' || xiSrc === 'scorecard_page') {
+    // Scorecard auto-detect — available once innings 1 starts (~10 min after toss).
+    // Pull raw names from projection and fill silently only if user hasn't typed yet.
     const batXI  = (m.projection || {}).batting_xi  || [];
     const bowlXI = (m.projection || {}).bowling_xi  || [];
-    if (inpA && !inpA.value && batXI.length)  inpA.value = batXI.join(', ');
+    if (inpA && !inpA.value && batXI.length) inpA.value = batXI.join(', ');
     if (inpB && !inpB.value && bowlXI.length) inpB.value = bowlXI.join(', ');
+    if (xiResultEl && batXI.length)
+      xiResultEl.innerHTML = '<span style="color:var(--green)">✓ XI auto-detected from live scorecard</span>';
+
+  } else {
+    // No reliable XI yet (squad_page / local_squad_db / none) — leave blank.
+    // Show a status note so user knows what to expect.
+    if (inpA && inpB && !inpA.value && !inpB.value && xiResultEl) {
+      const isTossKnown = !!(m.projection || {}).toss_known;
+      if (isTossKnown) {
+        xiResultEl.innerHTML = '<span style="color:#fbbf24">⏳ Innings not started yet — XI will auto-fill from Cricbuzz once first ball is bowled, or enter manually now</span>';
+      } else {
+        xiResultEl.innerHTML = '<span style="color:var(--muted)">Enter XI after toss is announced</span>';
+      }
+    }
   }
 }
 
