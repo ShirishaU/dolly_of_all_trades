@@ -4527,14 +4527,18 @@ def _attach_projection(m: dict) -> dict:
                     pass
 
                 # SKIP conditions — extended:
-                #   • Wrong scenario AND calibrated prob still thin (< 0.65)
+                #   • Wrong scenario AND calibrated prob still thin (< 0.72)
+                #     Raised from 0.65: Guard 5 caps XI-less locks at 0.68, so any
+                #     unconfirmed-XI match with wrong scenario now always skips.
+                #   • No XI data at all (< 4 players confirmed) — never lock blind
                 #   • Toss inversion (wrong position + diff ≥ 0.25)
                 #   • Raw signal is a coin-flip (< 3% raw edge after raising floor to 0.53)
                 #   • Raw signal below new minimum (< 8% edge = raw < 0.58)
                 #   • Absolute minimum gate — below 0.63 in ANY scenario (no value)
                 #   • CONFIRM_BEFORE_MATCH absent player on batting team
                 _skip_signal = (
-                    (initial_prob < 0.65 and not _scenario_ok) or
+                    (initial_prob < 0.72 and not _scenario_ok) or
+                    _bat_xi_found < 4 or           # no XI confirmed — never lock blind
                     _toss_inversion or
                     _locked_scen_raw < 0.53 or    # true coin-flip
                     _locked_scen_raw < 0.58 and initial_prob < 0.63 or  # thin + cold

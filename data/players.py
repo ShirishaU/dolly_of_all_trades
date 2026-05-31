@@ -1860,10 +1860,10 @@ T20_BLAST_PLAYERS = {
     ),
     "max_holden": Player(
         "max_holden", "Max Holden", "England", "OPENER", "T2",
-        t20_sr=132, batting_adj=7, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=7,
-        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.04,
-        teams=["Middlesex"], flags=[],
-        notes="Middlesex opener. Left-hand. Solid county T20 performer.",
+        t20_sr=148, batting_adj=11, batting_sr_trigger=144, batting_cut_no_sr=165, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-9, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["Middlesex"], flags=["BLAST_SPECIALIST"],
+        notes="Middlesex opener. Left-hand. 77(41) SR 188 vs Sussex May 31 2026 — 5 sixes. Seriously underrated. SR updated 132→148.",
     ),
     "ryan_higgins": Player(
         "ryan_higgins", "Ryan Higgins", "England", "ALL_ROUNDER", "T2",
@@ -3746,16 +3746,16 @@ _COUNTY_FRINGE: dict[str, Player] = {
     ),
     "joshua_de_caires": Player(
         "joshua_de_caires", "Joshua De Caires", "England", "TOP_ORDER", "T2",
-        t20_sr=118, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=10,
-        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
-        teams=["Middlesex"], flags=[],
-        notes="Young Middlesex batsman, limited T20 data.",
+        t20_sr=145, batting_adj=10, batting_sr_trigger=140, batting_cut_no_sr=160, over_trigger=8,
+        bowling_adj=-4, absence_batting_adj=-8, absence_bowling_adj=3, absence_prob_adj=-0.06,
+        teams=["Middlesex"], flags=["BLAST_SPECIALIST"],
+        notes="Middlesex #3. 80(44) SR 182 vs Sussex May 31 2026 — Blast breakout. Also bowled 2-0-19-1. SR updated 118→145.",
     ),
     "josh_de_caires": Player(
         "joshua_de_caires", "Joshua De Caires", "England", "TOP_ORDER", "T2",
-        t20_sr=118, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=10,
-        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
-        teams=["Middlesex"], flags=[],
+        t20_sr=145, batting_adj=10, batting_sr_trigger=140, batting_cut_no_sr=160, over_trigger=8,
+        bowling_adj=-4, absence_batting_adj=-8, absence_bowling_adj=3, absence_prob_adj=-0.06,
+        teams=["Middlesex"], flags=["BLAST_SPECIALIST"],
         notes="Alias for joshua_de_caires.",
     ),
 }

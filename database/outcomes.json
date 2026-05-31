@@ -24038,5 +24038,32 @@
       "fix_status": "wont_fix",
       "fix_note": "TOSS-SENSITIVE call behaved correctly \u2014 flagged pre-toss uncertainty. Once toss confirmed Durham bat first, model should have flipped to Durham ~75%. This is correct model behaviour; outcome is expected variance for a toss-sensitive match."
     }
+  },
+  {
+    "match_id": "158445",
+    "title": "Middlesex vs Sussex \u2014 T20 Blast 2026",
+    "locked_team": "Sussex",
+    "locked_prob": 0.68,
+    "winner": "Middlesex",
+    "correct": false,
+    "rain_affected": false,
+    "result": "Middlesex won by 31 runs (Middlesex 213/4, Sussex 182 ao)",
+    "first_innings_team": "Middlesex",
+    "first_innings_score": 213,
+    "first_innings_wickets": 4,
+    "second_innings_team": "Sussex",
+    "second_innings_score": 182,
+    "venue_key": "hove",
+    "league": "T20_BLAST",
+    "logged_at": "2026-05-31T12:43:20.711811",
+    "feedback": {
+      "error_type": "player_sr_underrated + no_xi_data",
+      "root_cause": "Set-Toss not used (xi_players_found=0). Model locked pre-match conviction at over 16.3 with stale data. Middlesex 213/4 driven by Holden 77(41) SR 188 and De Caires 80(44) SR 182 \u2014 both ~60-70 SR points above model ratings.",
+      "fix_status": "applied",
+      "signal_missed": "Holden SR 132 modelled vs 188 actual; De Caires SR 118 modelled vs 182 actual. No in-play recalibration.",
+      "reviewed_at": "2026-05-31T12:43:20.711818",
+      "fix_applied_at": "2026-05-31T12:43:20.711819",
+      "fix_note": "Guard 5 scenario_ok threshold raised 0.65\u21920.72. xi_players_found < 4 now hard skip. Max Holden SR updated 132\u2192148. De Caires SR updated 118\u2192145."
+    }
   }
 ]
