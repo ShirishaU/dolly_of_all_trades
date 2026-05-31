@@ -1730,11 +1730,13 @@ def api_xi_auto(match_id: str):
         if len(team_list) < 2:
             return jsonify({"ok": False, "reason": "only_one_innings_started"})
 
-        # Only save when we have reasonable XI sizes (≥8 per team means innings is well underway)
-        if len(team_list[0]["players"]) < 8 or len(team_list[1]["players"]) < 8:
+        # Need at least 4 players per team visible in scorecard.
+        # Auto-poll waits for ≥8; manual button fetch accepts ≥4 (early overs usable).
+        min_players = 4
+        if len(team_list[0]["players"]) < min_players or len(team_list[1]["players"]) < min_players:
             return jsonify({
                 "ok": False,
-                "reason": f"innings_too_early ({len(team_list[0]['players'])}/{len(team_list[1]['players'])} players found)",
+                "reason": f"innings_too_early ({len(team_list[0]['players'])}/{len(team_list[1]['players'])} players found — need {min_players} per team)",
             })
 
         a, b = team_list[0], team_list[1]

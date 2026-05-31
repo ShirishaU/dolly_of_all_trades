@@ -470,7 +470,7 @@
           style="width:100%;margin:4px 0 8px;padding:6px;background:#161b22;border:1px solid var(--border);
                  border-radius:5px;color:var(--text);font-size:11px;resize:vertical;box-sizing:border-box"
           placeholder="Name 1, Name 2(w), Name 3(c), ..."></textarea>
-        <div style="display:flex;gap:6px">
+        <div style="display:flex;gap:6px;margin-bottom:6px">
           <button onclick="submitXIMatch()"
             style="flex:1;padding:7px;background:var(--accent);border:none;border-radius:6px;
                    color:#000;font-size:12px;font-weight:700;cursor:pointer">
@@ -483,6 +483,11 @@
             ✕ Reset
           </button>
         </div>
+        <button id="xi-fetch-btn" onclick="fetchXIFromScorecard()"
+          style="width:100%;padding:7px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.35);
+                 border-radius:6px;color:#fbbf24;font-size:11px;font-weight:600;cursor:pointer">
+          📡 Fetch XI from Cricbuzz Scorecard
+        </button>
         <div id="xi-result" style="margin-top:6px;font-size:10px;color:var(--muted)"></div>
       </div>
     </div>
@@ -952,6 +957,45 @@ async function submitXIMatch() {
     setTimeout(loadMatch, 10000);
   } catch(e) {
     if (resEl) resEl.innerHTML = `<span style="color:var(--red)">Network error: ${e.message}</span>`;
+  }
+}
+
+async function fetchXIFromScorecard() {
+  const matchId = _lastMid || '';
+  if (!matchId) return;
+  const btn   = document.getElementById('xi-fetch-btn');
+  const resEl = document.getElementById('xi-result');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Fetching from Cricbuzz…'; }
+  if (resEl) resEl.innerHTML = '<span style="color:var(--muted)">Calling scorecard API…</span>';
+  try {
+    // Force-clear any existing auto-detect block so this manual trigger always runs
+    window._xiAutoAttempted = false;
+    const r = await fetch(`/api/xi-auto/${matchId}`, { method: 'POST' });
+    const d = await r.json();
+    if (d.ok) {
+      const inpA = document.getElementById('xi-inp-a');
+      const inpB = document.getElementById('xi-inp-b');
+      // Fill textareas with fetched names so user can review before submitting
+      if (inpA) inpA.value = d.players_a.join(', ');
+      if (inpB) inpB.value = d.players_b.join(', ');
+      if (resEl) resEl.innerHTML =
+        `<span style="color:var(--green)">✓ Fetched — ${d.team_a}: ${d.players_a.length} players · ${d.team_b}: ${d.players_b.length} players<br>` +
+        `Review above then click <b>Set XI &amp; Re-run Model</b></span>`;
+      if (btn) { btn.disabled = false; btn.textContent = '📡 Fetch XI from Cricbuzz Scorecard'; }
+    } else {
+      const msgs = {
+        'no_scorecard_yet':          'Scorecard not available yet — innings hasn\'t started',
+        'only_one_innings_started':  'Only one innings in scorecard — try again in a few overs',
+        'manual_xi_exists':          'Manual XI already set — Reset first if you want to re-fetch',
+      };
+      const msg = msgs[d.reason] || (d.reason && d.reason.includes('innings_too_early')
+        ? `Too early (${d.reason}) — wait until ~3 overs in` : d.reason || 'Could not fetch XI');
+      if (resEl) resEl.innerHTML = `<span style="color:#fbbf24">⚠ ${msg}</span>`;
+      if (btn) { btn.disabled = false; btn.textContent = '📡 Fetch XI from Cricbuzz Scorecard'; }
+    }
+  } catch(e) {
+    if (resEl) resEl.innerHTML = `<span style="color:var(--red)">Network error: ${e.message}</span>`;
+    if (btn) { btn.disabled = false; btn.textContent = '📡 Fetch XI from Cricbuzz Scorecard'; }
   }
 }
 
