@@ -2916,6 +2916,36 @@ function renderSummary(m) {
 
   const isSlight = strength === 'SLIGHT';
 
+  // ── XI gate: toss known, no lock yet, XI not confirmed ─────────────────────
+  // If we know who's batting but haven't been told the playing XI, prompt the
+  // user to enter it before showing any call.  Model cannot price the match
+  // reliably without knowing who's playing.
+  const _xiFoundA = conv.xi_players_found_a || 0;
+  const _xiFoundB = conv.xi_players_found_b || 0;
+  const _xiTotal  = _xiFoundA + _xiFoundB;
+  const _xiGate   = tossKnown && !lockedTeam && _xiTotal < 4;
+  if (_xiGate) {
+    card.style.background  = 'rgba(251,191,36,.05)';
+    card.style.borderColor = 'rgba(251,191,36,.3)';
+    const _xMid = m.id || m.matchId || '';
+    const _xTa  = conv.team_a || '';
+    const _xTb  = conv.team_b || '';
+    el.innerHTML = `
+      <div style="font-size:22px;font-weight:900;color:#fbbf24;margin-bottom:8px">🏏 ENTER PLAYING XI</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5">
+        Toss is known but no XI confirmed (${_xiTotal} players matched).<br>
+        <b style="color:var(--text)">The model will not call this match without the playing 11.</b>
+      </div>
+      <button onclick="tossOverrideModal('${_xMid}','${_xTa}','${_xTb}')"
+        style="font-size:13px;font-weight:700;padding:10px 24px;border-radius:10px;
+               border:1px solid rgba(251,191,36,.5);background:rgba(251,191,36,.12);
+               color:#fbbf24;cursor:pointer;width:100%">
+        🪙 Set Toss + Enter Both XIs → Get Prediction
+      </button>`;
+    card.style.display = 'block';
+    return;
+  }
+
   if (false) {
     // (SLIGHT skip warning removed — all signals shown as BACK calls)
   } else {
