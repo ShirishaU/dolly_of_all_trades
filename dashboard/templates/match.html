@@ -2686,12 +2686,15 @@ function renderConviction(m) {
           </div>
         </div>`;
     } else if (skipSignal) {
+      const skipReason = scenarioOk
+        ? `Confidence (${lockedProb}%) is below the 63% minimum. Model identified the right team but edge too thin to bet.`
+        : `Toss went the wrong way. Model confidence in this scenario (${lockedProb}%) is too thin to bet.`;
       scenBanner = `
         <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.35);border-radius:8px;margin-bottom:8px">
           <span style="font-size:16px">🚫</span>
           <div>
-            <div style="font-size:11px;font-weight:800;color:#f43f5e;letter-spacing:.3px">SKIP — WRONG SCENARIO</div>
-            <div style="font-size:10px;color:var(--muted);margin-top:2px">Toss went the wrong way. Model confidence in this scenario (${lockedProb}%) is too thin to bet.</div>
+            <div style="font-size:11px;font-weight:800;color:#f43f5e;letter-spacing:.3px">SKIP — ${scenarioOk ? 'EDGE TOO THIN' : 'WRONG SCENARIO'}</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:2px">${skipReason}</div>
           </div>
         </div>`;
     } else if (!scenarioOk && scenDiff >= 0.12) {
