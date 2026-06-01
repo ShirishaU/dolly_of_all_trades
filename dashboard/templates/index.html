@@ -895,13 +895,9 @@
   .mob-tab.active .tab-icon { filter: drop-shadow(0 0 6px var(--accent)); }
 
   /* ── PREDICTION HISTORY ── */
-  .pred-history-wrap {
-    padding: 0 20px 32px;
-    border-top: 1px solid var(--border);
-  }
   .pred-history-hdr {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 18px 0 14px;
+    padding: 4px 0 12px;
   }
   .pred-history-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); }
   .pred-date-grid { display: flex; flex-direction: column; gap: 10px; }
@@ -1293,22 +1289,31 @@
 
   </div>
 
-  <!-- RIGHT: Trades + Model Status -->
+  <!-- RIGHT: Prediction History + Recent Trades -->
   <div class="right-panel">
 
-    <!-- Model Status and Adjustment Key removed — not needed in UI -->
+    <!-- Recent Trades -->
+    <div id="trades-section">
+      <div class="section-header">
+        <span class="section-title">Recent Calls</span>
+        <span class="count-badge" id="trades-count">0</span>
+      </div>
+      <div id="trades-container">
+        <div style="text-align:center;color:var(--muted);font-size:11px;padding:20px 0">No calls yet today</div>
+      </div>
+    </div>
 
-  </div>
-</div>
+    <!-- Prediction History -->
+    <div>
+      <div class="section-header" style="margin-bottom:10px">
+        <span class="section-title">Prediction History</span>
+        <span class="count-badge" id="pred-history-badge" style="font-size:10px">loading…</span>
+      </div>
+      <div class="pred-date-grid" id="pred-date-grid">
+        <div style="text-align:center;color:var(--muted);font-size:11px;padding:20px 0">Loading…</div>
+      </div>
+    </div>
 
-<!-- PREDICTION HISTORY -->
-<div class="pred-history-wrap">
-  <div class="pred-history-hdr">
-    <span class="pred-history-title">Prediction History &nbsp;<span style="font-size:9px;color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0">IPL &amp; T20 Blast</span></span>
-    <span class="count-badge" id="pred-history-badge" style="font-size:10px">loading…</span>
-  </div>
-  <div class="pred-date-grid" id="pred-date-grid">
-    <div style="text-align:center;color:var(--muted);font-size:11px;padding:24px 0">Loading…</div>
   </div>
 </div>
 
