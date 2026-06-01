@@ -24167,5 +24167,57 @@
       "fix_note": "Venue detection now searches venue fields only (not slug/title). Spitfires team name no longer matches spitfire_ground keyword. Lintott bowling_adj -6\u2192-8, Forrester -6\u2192-8.",
       "reviewed_at": "2026-06-01T14:02:33.290236"
     }
+  },
+  {
+    "match_id": "158500",
+    "title": "Middlesex vs Hampshire Hawks \u2014 T20 Blast 2026",
+    "locked_team": "Hampshire Hawks",
+    "locked_prob": 0.68,
+    "winner": "Hampshire Hawks",
+    "correct": true,
+    "result": "Hampshire Hawks won by 8 wkts",
+    "rain_affected": false,
+    "league": "T20_BLAST",
+    "venue_key": "lords",
+    "logged_at": "2026-06-01T19:37:12.920839"
+  },
+  {
+    "match_id": "158511",
+    "title": "Durham vs Notts Outlaws \u2014 T20 Blast 2026",
+    "locked_team": "Durham",
+    "locked_prob": 0.68,
+    "winner": "Nottinghamshire",
+    "correct": false,
+    "result": "Nottinghamshire won by 6 wkts",
+    "rain_affected": false,
+    "league": "T20_BLAST",
+    "venue_key": "riverside",
+    "logged_at": "2026-06-01T19:37:12.921242"
+  },
+  {
+    "match_id": "158467",
+    "title": "Warwickshire Bears vs Northamptonshire Steelbacks \u2014 T20 Blast 2026",
+    "locked_team": "Warwickshire Bears",
+    "locked_prob": 0.68,
+    "winner": "Northamptonshire",
+    "correct": false,
+    "result": "Northamptonshire won by 6 wkts",
+    "rain_affected": false,
+    "league": "T20_BLAST",
+    "venue_key": "edgbaston",
+    "logged_at": "2026-06-01T19:37:12.921244"
+  },
+  {
+    "match_id": "156718",
+    "title": "Aakash Tigers MWS vs MSC Maratha Royals \u2014 T20 Mumbai 2026",
+    "locked_team": "MSC Maratha Royals",
+    "locked_prob": 0.59,
+    "winner": "MSC Maratha Royals",
+    "correct": true,
+    "result": "MSC Maratha Royals won by 5 wkts",
+    "rain_affected": false,
+    "league": "T20_BLAST",
+    "venue_key": "wankhede",
+    "logged_at": "2026-06-01T19:37:12.921246"
   }
 ]
