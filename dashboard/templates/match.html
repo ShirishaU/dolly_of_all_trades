@@ -69,16 +69,14 @@
     grid-template-areas:
       "pg-status  pg-status"
       "pg-summary pg-summary"
-      "pg-left    pg-right"
-      "pg-bottom  pg-bottom";
+      "pg-left    pg-right";
     gap: 14px;
     align-items: start;
   }
-  #status-bar  { grid-area: pg-status; }
+  #status-bar   { grid-area: pg-status; }
   #summary-card { grid-area: pg-summary; }
-  .col-left    { grid-area: pg-left;   display: flex; flex-direction: column; gap: 14px; }
-  .col-right   { grid-area: pg-right;  display: flex; flex-direction: column; gap: 14px; }
-  .col-bottom  { grid-area: pg-bottom; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .col-left     { grid-area: pg-left;  display: flex; flex-direction: column; gap: 14px; }
+  .col-right    { grid-area: pg-right; display: flex; flex-direction: column; gap: 14px; }
 
   /* ── Cards ───────────────────────────────────────────────────────────── */
   .card {
@@ -293,12 +291,10 @@
         "pg-status"
         "pg-summary"
         "pg-left"
-        "pg-right"
-        "pg-bottom";
+        "pg-right";
       padding: 10px 8px; gap: 10px;
     }
     #summary-card { grid-area: pg-summary; grid-column: unset; }
-    .col-bottom { grid-template-columns: 1fr; }
     .card { padding: 12px 10px; }
     .card-title { font-size: 10px; }
     /* Win prob */
@@ -653,19 +649,12 @@
       <div id="bbb-content"></div>
     </div>
 
-  </div>
-
-  <!-- BOTTOM ROW: Deep analysis (full width) -->
-  <div class="col-bottom">
-
-    <!-- PROJECTION BREAKDOWN -->
+    <!-- PROJECTION BREAKDOWN — moved from bottom row to keep right column full -->
     <div class="card" id="adj-card" style="display:none">
       <div class="card-title">Projection Breakdown</div>
       <div style="font-size:10px;color:var(--muted);margin-bottom:8px">Why the model shifted from the venue average. Each row = one factor that pushed the expected score up ↑ or down ↓.</div>
       <div id="adj-list"></div>
     </div>
-
-    <!-- MODEL INTELLIGENCE removed — internal data not useful in UI -->
 
   </div>
 
