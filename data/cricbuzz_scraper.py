@@ -138,9 +138,18 @@ def get_over_by_over(match_id: str, innings_id: int) -> dict:
         # Most recent over entry for current state
         latest = overs_raw[0]
         latest_ov_num = latest.get("overs", 0)
-        latest_balls  = len([t for t in latest.get("ovrSummary", "").strip().split(" ") if t])
-        # current_over: e.g. after over 14 completes → 14.0;
-        # during over 15 with 3 balls bowled → 14.3 (standard cricket notation)
+        # BUG-FIX (Jun 2026): count LEGAL deliveries only — wides and no-balls
+        # don't increment the over count in cricket.  Counting all tokens caused
+        # current_over to be overstated during overs with extras, which fed a
+        # wrong current_over into MatchData and corrupted live projections.
+        _all_tokens  = [t for t in latest.get("ovrSummary", "").strip().split(" ") if t]
+        _legal_balls = sum(
+            1 for t in _all_tokens
+            if t.lower() not in ("wd", "wide") and not t.lower().startswith("nb")
+        )
+        latest_balls = _legal_balls
+        # current_over: e.g. after over 14 completes -> 14.0;
+        # during over 15 with 3 legal balls bowled -> 14.3 (standard cricket notation)
         if latest.get("event") == "over-break":
             current_over = float(latest_ov_num)
         else:
@@ -555,7 +564,14 @@ def get_miniscore(match_id: str) -> dict:
             result["new_ball"] = bool(balls and balls[-1]["type"] == "W")
 
         # Middle overs estimate
-        total_balls = int(overs) * 6 + round((overs % 1) * 10)
+        # BUG-FIX (Jun 2026): overs can be a string (e.g. "14.3") from some
+        # Cricbuzz API responses — int() on a string raises ValueError.
+        # Always cast through float() first.
+        try:
+            _overs_f = float(overs)
+        except (TypeError, ValueError):
+            _overs_f = 0.0
+        total_balls = int(_overs_f) * 6 + round((_overs_f % 1) * 10)
         if total_balls > 36:   # past powerplay
             result["mid_runs"]    = max(0, score - result["pp_runs"])
             result["mid_wickets"] = max(0, wickets - result["pp_wickets"])
@@ -589,6 +605,8 @@ _MAJOR_SERIES_KW = (
     "super smash",
     "t20 world cup", "icc men's t20",
     "t20i", "t20 international",
+    # T20 Mumbai League (MCA domestic, Wankhede)
+    "t20 mumbai", "mumbai t20", "mca t20",
 )
 
 _SERIES_LEAGUE_MAP = (
@@ -607,6 +625,10 @@ _SERIES_LEAGUE_MAP = (
     ("super smash",           "SUPER_SMASH"),
     ("t20 world cup",         "T20WC"),
     ("t20i",                  "T20I"),
+    # T20 Mumbai League (MCA domestic, Wankhede, Jun-Jul each year)
+    ("t20 mumbai",            "T20_MUMBAI"),
+    ("mumbai t20",            "T20_MUMBAI"),
+    ("mca t20",               "T20_MUMBAI"),
 )
 
 
@@ -705,15 +727,28 @@ def get_home_matches() -> list:
             toss_winner   = ""
             toss_choice   = ""
             status_lo = status.lower()
-            if any(p in status_lo for p in ("opt to bat", "elected to bat", "chose to bat")):
+
+            def _tn_in_status(tn: str) -> bool:
+                if not tn:
+                    return False
+                tn_lo = tn.lower()
+                if tn_lo in status_lo:
+                    return True
+                # Partial match: any significant word (≥3 chars) from the team name
+                return any(w in status_lo for w in tn_lo.split() if len(w) >= 3)
+
+            if any(p in status_lo for p in ("opt to bat", "opted to bat",
+                                             "elected to bat", "chose to bat")):
                 for tn in (t1_name, t2_name, t1_sn, t2_sn):
-                    if tn and tn.lower() in status_lo:
+                    if _tn_in_status(tn):
                         batting_first = tn; toss_winner = tn; toss_choice = "bat"
                         break
-            elif any(p in status_lo for p in ("opt to bowl", "elected to field",
+            elif any(p in status_lo for p in ("opt to bowl", "opted to bowl",
+                                               "opted to field",
+                                               "elected to field",
                                                "elected to bowl", "chose to bowl")):
                 for tn in (t1_name, t2_name, t1_sn, t2_sn):
-                    if tn and tn.lower() in status_lo:
+                    if _tn_in_status(tn):
                         toss_winner = tn; toss_choice = "bowl"
                         batting_first = t2_name if tn in (t1_name, t1_sn) else t1_name
                         break
@@ -830,12 +865,14 @@ def get_comm_state(match_id: str) -> dict:
         with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
             data = json.loads(r.read())
 
-        state  = data.get("state", "")
-        status = data.get("status", "")
+        # API nests state/status under matchHeader (not top-level)
+        mh     = data.get("matchHeader", {}) or {}
+        state  = mh.get("state", "") or data.get("state", "")
+        status = mh.get("status", "") or data.get("status", "")
         state_lo = state.lower()
 
         # winProbability.odds — free Cricbuzz market odds
-        wp = data.get("winProbability", {}) or {}
+        wp = data.get("winProbability", {}) or mh.get("winProbability", {}) or {}
         odds_raw = wp.get("odds", {}) or {}
         win_prob_odds = {}
         if odds_raw.get("team1_point") or odds_raw.get("team2_point"):
@@ -844,12 +881,18 @@ def get_comm_state(match_id: str) -> dict:
                 "team2_point": float(odds_raw.get("team2_point", 0)),
             }
 
+        # XI from matchCommentary dict (keyed by timestamp)
+        mc_dict = data.get("matchCommentary", {}) or {}
+        comm_texts = [v.get("commText", "") for v in mc_dict.values()
+                      if isinstance(v, dict) and v.get("commText")]
+
         result = {
             "state":          state,
             "status":         status,
             "is_live":        state_lo in _LIVE_STATES,
             "is_complete":    state_lo == "complete",
             "win_prob_odds":  win_prob_odds,
+            "comm_texts":     comm_texts,
         }
 
     except Exception:
@@ -858,6 +901,121 @@ def get_comm_state(match_id: str) -> dict:
     if result:
         _comm_cache[match_id] = {"data": result, "ts": now}
     return result
+
+
+def _fetch_commentary_pages(match_id: str, max_pages: int = 8) -> list:
+    """
+    Fetch commentary commText strings from /api/mcenter/comm/{matchId}.
+    matchCommentary can be EITHER:
+      - a dict keyed by timestamp: {"1716400001": {"commText": "..."}, ...}
+      - a list of objects:         [{"commText": "..."}, ...]
+    Both are handled. Returns flat list of commText strings.
+    BUG-FIX (Jun 2026): original code assumed dict only; when Cricbuzz returns
+    a list, mc_dict.values() raises AttributeError → caught silently → empty
+    list → get_xi_from_commentary and get_toss_from_commentary both return {}.
+    """
+    try:
+        url = f"{BASE}/api/mcenter/comm/{match_id}"
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
+            data = json.loads(r.read())
+        mc = data.get("matchCommentary", {}) or {}
+        # Handle both list and dict formats
+        if isinstance(mc, list):
+            items = mc
+        else:
+            items = mc.values()
+        return [v.get("commText", "") for v in items
+                if isinstance(v, dict) and v.get("commText")]
+    except Exception:
+        return []
+
+
+def get_xi_from_commentary(match_id: str) -> dict:
+    """
+    Parse playing XI from Cricbuzz commentary-pagination API.
+    Available before first ball — Cricbuzz posts XI as a commentary entry.
+
+    Handles all observed Cricbuzz XI announcement formats:
+      '<b>TeamName</b> (Playing XI): Player1, Player2, ...'    ← with bold tag
+      '<b>TeamName</b> (Playing 11): Player1, Player2, ...'    ← "11" variant
+      'TeamName (Playing XI): Player1, Player2, ...'           ← no bold tag
+    Also handles:
+      - re.search instead of re.match so prefix text doesn't block detection
+      - All role suffixes stripped: (c), (w), (wk), (c/w), (vc), etc.
+      - Dagger/star wicketkeeper symbols: † *
+
+    Returns {"team_a": str, "xi_a": [...], "team_b": str, "xi_b": [...]}
+    or empty dict if not found yet.
+
+    BUG-FIX (Jun 2026):
+      - re.match required <b> at position 0 — any prefix text broke detection
+      - "Playing 11" variant not recognised (Cricbuzz uses both)
+      - Only the LAST role suffix was stripped: "Bairstow(c)(w)" → "Bairstow(c)"
+      - Dagger symbol † was left in player names, breaking PLAYER_DATABASE lookup
+    """
+    import re as _re
+
+    # Pattern 1: bold-tag format (most common)
+    _XI_B  = _re.compile(r"<b>([^<]+)</b>\s*\(Playing (?:XI|11)\):\s*(.+)", _re.IGNORECASE)
+    # Pattern 2: plain text format (no bold tags)
+    _XI_NB = _re.compile(r"^([A-Z][A-Za-z\s&\'\-]{2,40}?)\s*\(Playing (?:XI|11)\):\s*(.+)", _re.IGNORECASE)
+
+    def _clean(raw: str) -> str:
+        """Strip all role markers and symbols from a player name."""
+        p = raw.strip()
+        p = _re.sub(r'\s*\([^)]{0,10}\)', '', p)   # remove all (x) / (x/y) suffixes
+        p = _re.sub(r'[†*]', '', p)                   # remove wicketkeeper dagger/star
+        return p.strip()
+
+    texts = _fetch_commentary_pages(match_id, max_pages=8)
+    teams = {}
+    for text in texts:
+        m = _XI_B.search(text) or _XI_NB.match(text)
+        if m:
+            team_name = m.group(1).strip()
+            players = [_clean(p) for p in m.group(2).split(",") if p.strip()]
+            players = [p for p in players if len(p) > 2]   # drop empty/junk
+            if players:
+                teams[team_name] = players
+        if len(teams) == 2:
+            break
+
+    if len(teams) < 2:
+        return {}
+
+    names = list(teams.keys())
+    return {
+        "team_a": names[0], "xi_a": teams[names[0]],
+        "team_b": names[1], "xi_b": teams[names[1]],
+    }
+
+
+def get_toss_from_commentary(match_id: str) -> dict:
+    """
+    Parse toss result from commentary pagination.
+    Cricbuzz posts a commentary entry like:
+      'Surrey won the toss and elected to bat'
+    Returns {"toss_winner": str, "toss_choice": "bat"|"bowl"} or {}
+    """
+    import re as _re
+    texts = _fetch_commentary_pages(match_id, max_pages=8)
+    for text in texts:
+        clean = _re.sub(r"<[^>]+>", "", text).strip()   # strip HTML tags
+        m = _re.search(
+            r'^(.+?)\s+(?:have\s+)?won\s+the\s+toss\s+and\s+(?:have\s+)?(?:elected|opt(?:ed)?|chose)\s+to\s+(bat|bowl|field)',
+            clean, _re.IGNORECASE
+        )
+        if not m:
+            m = _re.search(
+                r'^(.+?)\s+(?:opt(?:ed)?|elected|chose)\s+to\s+(bat|bowl|field)',
+                clean, _re.IGNORECASE
+            )
+        if m:
+            winner = m.group(1).strip()
+            choice = "bat" if "bat" in m.group(2).lower() else "bowl"
+            return {"toss_winner": winner, "toss_choice": choice}
+    return {}
 
 
 def get_match_slugs(html_list_page: str) -> dict:
@@ -893,11 +1051,13 @@ def get_slug(match_id: str) -> str:
 
 # ── Live matches list ─────────────────────────────────────────────────────
 
-_TRADEABLE = {"ipl", "psl", "t20 blast", "the hundred", "cpl", "ilt20", "sa20", "bbl", "mlc", "t20i", "t20"}
+_TRADEABLE = {"ipl", "psl", "t20 blast", "the hundred", "cpl", "ilt20", "sa20", "bbl", "mlc",
+              "t20i", "t20", "t20 mumbai", "mumbai t20", "mca t20"}
 
 _T20_KEYWORDS = ("t20", "ipl", "indian-premier", "psl", "pakistan-super", "bbl", "big-bash",
                   "ilt20", "international-league", "sa20", "cpl", "caribbean-premier",
-                  "blast", "vitality", "hundred", "mlc", "major-league")
+                  "blast", "vitality", "hundred", "mlc", "major-league",
+                  "mumbai", "mca")
 
 _match_info_cache: dict = {}  # match_id → {"startTimeEpoch": int, "ts": float}
 _MATCH_INFO_TTL = 3600  # 1 hour — start times don't change

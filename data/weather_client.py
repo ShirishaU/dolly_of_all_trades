@@ -39,10 +39,15 @@ class WeatherReading:
 
     def swing_adjustment(self) -> int:
         """T20 Blast / Hundred: runs to subtract based on cloud cover.
-        Recalibrated May 2026: original -25 was too aggressive — Derby scored
-        36/0 in 3 overs (12 RPO) under 100% cloud at Leicester.
+        Recalibrated May 2026: original -25 was too aggressive.
+        Calibration event: Derbyshire scored 36/0 in 3 overs (12 RPO) under 100% cloud
+        at Grace Road, LEICESTER (BUG-FIX: previous comment incorrectly said 'Derby').
+        The match was Derbyshire vs Leicestershire at Grace Road on 22 May 2026 —
+        Grace Road (grace_road key) in Leicester, not the County Ground Derby.
         -25 was fitted for extreme Manchester/October conditions; May average is milder.
-        New scale: 90%+ cloud → -18, 70%+ → -12, 40%+ → -6.
+        New scale applied uniformly to all English grounds: 90%+ cloud → -18, 70%+ → -12, 40%+ → -6.
+        Note: Grace Road already has a high chase_win_pct (0.65) that partly captures
+        conditions there; the weather adj is additive on top for overcast days.
         """
         if self.cloud_cover >= 0.90:
             return -18

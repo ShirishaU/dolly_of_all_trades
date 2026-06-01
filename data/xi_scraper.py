@@ -149,14 +149,26 @@ def _parse_squad_page(html: str) -> tuple[list[str], list[str]]:
     # Also try simpler span pattern
     names.extend(re.findall(r'class="[^"]*cb-col[^"]*"[^>]*>\s*([A-Z][a-zA-Z]{2,} [A-Z][a-zA-Z]{2,}[a-zA-Z .\']*)\s*<', html))
 
-    # Deduplicate while preserving order
+    # Filter and deduplicate — reject JS identifiers and HTML artefacts
+    _JS_JUNK = {
+        "RenderLeaderBoardAds", "KWordsScript", "CTNonLoggedIn", "BlankStateCard",
+        "MatchSquadsContainer", "TaboolaAdUnit", "TaboolaAdProvider", "CbScreenNameEvent",
+        "About Us", "Privacy Notice", "Terms of Service",
+    }
     seen: set[str] = set()
     unique = []
     for n in names:
         n = n.strip()
-        if n and n not in seen and len(n) > 4:
-            seen.add(n)
-            unique.append(n)
+        if not n or len(n) <= 4 or n in seen or n in _JS_JUNK:
+            continue
+        # Reject camelCase JS identifiers (no space, mixes lower+uppercase)
+        if ' ' not in n and re.search(r'[a-z][A-Z]', n):
+            continue
+        # Reject strings with code characters
+        if any(c in n for c in ('<', '>', '{', '}', '(', ')', '=', ';', '/', '_')):
+            continue
+        seen.add(n)
+        unique.append(n)
 
     # Split roughly in half between two teams (Cricbuzz lists team A then team B)
     mid = len(unique) // 2
@@ -343,6 +355,47 @@ def get_playing_xi(
         "ts":                time.time(),
     }
     _xi_cache[cache_key] = result
+
+    # ── Auto-save to xi_store when we have a clean scraped result ─────────
+    # Only scorecard_page source — squad_page can contain JS code as "names".
+    # Requires ≥8 valid names per team and passes a basic name sanity check.
+    _auto_save_sources = {"scorecard_page"}
+
+    def _looks_like_player(name: str) -> bool:
+        """Reject JS identifiers, script tags, and other HTML/code artefacts."""
+        import re as _re_n
+        if len(name) < 3 or len(name) > 40:
+            return False
+        if any(c in name for c in ('<', '>', '{', '}', '(', ')', '=', ';', '/')):
+            return False
+        # JS camelCase identifiers have no spaces and mix lower+uppercase runs
+        if ' ' not in name and _re_n.search(r'[a-z][A-Z]', name):
+            return False
+        # Must contain at least one letter
+        if not _re_n.search(r'[A-Za-z]', name):
+            return False
+        return True
+
+    _clean_bat  = [n for n in raw_bat  if _looks_like_player(n)]
+    _clean_bowl = [n for n in raw_bowl if _looks_like_player(n)]
+
+    if source in _auto_save_sources and len(_clean_bat) >= 8 and len(_clean_bowl) >= 8:
+        try:
+            from data.xi_store import get_xi as _get_xi_s, set_xi as _set_xi_s
+            _existing_s = _get_xi_s(match_id)
+            _existing_source = (_existing_s or {}).get("source", "")
+            _existing_total  = len((_existing_s or {}).get("team_a_xi", [])) + len((_existing_s or {}).get("team_b_xi", []))
+            _new_total = len(raw_bat) + len(raw_bowl)
+            # Only save if no XI exists yet — never overwrite any existing entry
+            _new_total = len(_clean_bat) + len(_clean_bowl)
+            if not _existing_s:
+                _set_xi_s(match_id,
+                          batting_team, _clean_bat[:11],
+                          bowling_team, _clean_bowl[:11],
+                          source="scorecard_auto")
+        except Exception:
+            pass
+
     return result
 
 

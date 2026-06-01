@@ -24065,5 +24065,107 @@
       "fix_applied_at": "2026-05-31T12:43:20.711819",
       "fix_note": "Guard 5 scenario_ok threshold raised 0.65\u21920.72. xi_players_found < 4 now hard skip. Max Holden SR updated 132\u2192148. De Caires SR updated 118\u2192145."
     }
+  },
+  {
+    "match_id": "155409",
+    "title": "Gujarat Titans vs Royal Challengers Bengaluru \u2014 IPL 2026",
+    "locked_team": "Royal Challengers Bengaluru",
+    "locked_prob": 0.6,
+    "winner": "Royal Challengers Bengaluru",
+    "correct": true,
+    "rain_affected": false,
+    "result": "RCB won by 5 wkts (GT 155/8, RCB 161/5 in 18 ov)",
+    "first_innings_team": "Gujarat Titans",
+    "first_innings_score": 155,
+    "first_innings_wickets": 8,
+    "second_innings_team": "Royal Challengers Bengaluru",
+    "second_innings_score": 161,
+    "venue_key": "narendra_modi",
+    "league": "IPL",
+    "logged_at": "2026-06-01T13:57:10.905571",
+    "feedback": {
+      "error_type": "model_overconfidence",
+      "root_cause": "GT 155/8 \u2014 under-par score on flat Motera pitch. RCB chased 161 in 18 ov. Model overrated GT home advantage / bowling attack post-Qualifier losses.",
+      "fix_status": "calibration_updated",
+      "fix_note": "Calibration slope floor lowered 0.72\u21920.35. Hard cap lowered 0.76\u21920.72.",
+      "reviewed_at": "2026-06-01T14:02:33.290218"
+    },
+    "notes": "GT locked with skip_signal=True \u2014 model flagged skip, RCB backed as counter. RCB won by 5 wkts. CORRECT call."
+  },
+  {
+    "match_id": "158478",
+    "title": "Gloucestershire vs Yorkshire \u2014 T20 Blast 2026",
+    "locked_team": "Yorkshire",
+    "locked_prob": 0.723,
+    "winner": "Gloucestershire",
+    "correct": false,
+    "rain_affected": false,
+    "result": "Gloucestershire won by 56 runs (Gloucs 217/6, Yorkshire 161 ao in 17.4 ov)",
+    "first_innings_team": "Gloucestershire",
+    "first_innings_score": 217,
+    "first_innings_wickets": 6,
+    "second_innings_team": "Yorkshire",
+    "second_innings_score": 161,
+    "venue_key": "bristol",
+    "league": "T20_BLAST",
+    "logged_at": "2026-06-01T13:57:10.905582",
+    "feedback": {
+      "error_type": "batting_strength_overrated",
+      "root_cause": "Yorkshire 161 ao in 17.4 ov vs Gloucs 217/6. Gloucs massively outbatted \u2014 217 is above venue average. Yorkshire collapse not predicted. Model had Yorkshire at 72% with insufficient weight on Gloucs batting depth.",
+      "fix_status": "monitor",
+      "fix_note": "Yorkshire form/venue data needs review for next T20 Blast match.",
+      "reviewed_at": "2026-06-01T14:02:33.290233"
+    }
+  },
+  {
+    "match_id": "158456",
+    "title": "Derbyshire Falcons vs Essex \u2014 T20 Blast 2026",
+    "locked_team": "Derbyshire Falcons",
+    "locked_prob": 0.734,
+    "winner": "Essex",
+    "correct": false,
+    "rain_affected": false,
+    "result": "Essex won by 5 wkts (Derbyshire 173 ao, Essex 179/5 in 19.4 ov)",
+    "first_innings_team": "Derbyshire Falcons",
+    "first_innings_score": 173,
+    "first_innings_wickets": 10,
+    "second_innings_team": "Essex",
+    "second_innings_score": 179,
+    "venue_key": "county_ground_derby",
+    "league": "T20_BLAST",
+    "logged_at": "2026-06-01T13:57:10.905583",
+    "feedback": {
+      "error_type": "toss_detection_failure + venue_data_missing",
+      "root_cause": "Toss was not detected pre-match (comm API parsing bug \u2014 fixed today). Model ran on stale pre-toss conviction. Essex chased 174 in 19.4 ov with 5 wkts \u2014 comfortable win.",
+      "fix_status": "applied",
+      "fix_note": "Toss detection fixed: now reads matchHeader.status from comm API. fetchData\u2192loadMatch fix for manual Set Toss.",
+      "reviewed_at": "2026-06-01T14:02:33.290235"
+    }
+  },
+  {
+    "match_id": "158489",
+    "title": "Surrey vs Kent Spitfires \u2014 T20 Blast 2026",
+    "locked_team": "Surrey",
+    "locked_prob": 0.742,
+    "winner": "Kent Spitfires",
+    "correct": false,
+    "rain_affected": false,
+    "result": "Kent won by 8 wkts (Surrey 116 ao in 19.5 ov, Kent 118/2 in 14 ov)",
+    "first_innings_team": "Surrey",
+    "first_innings_score": 116,
+    "first_innings_wickets": 10,
+    "second_innings_team": "Kent Spitfires",
+    "second_innings_score": 118,
+    "venue_key": "kia_oval",
+    "league": "T20_BLAST",
+    "logged_at": "2026-06-01T13:57:10.905585",
+    "notes": "Venue bug fixed post-match (was showing St Lawrence instead of The Oval). Surrey bowled out 116 \u2014 Kent chased with 8 wkts in hand. Lintott/Forrester/Klaassen bowling unit dominant.",
+    "feedback": {
+      "error_type": "venue_lookup_bug + data_errors",
+      "root_cause": "Venue showed St Lawrence (Kent home) instead of The Oval. Kent bowling unit (Lintott/Forrester/Klaassen) completely dominant \u2014 Surrey bowled out 116. Kent chased in 14 ov losing 2 wkts. Venue bug cascaded through base score (+10 runs wrong), chase record, pitch type, home advantage.",
+      "fix_status": "applied",
+      "fix_note": "Venue detection now searches venue fields only (not slug/title). Spitfires team name no longer matches spitfire_ground keyword. Lintott bowling_adj -6\u2192-8, Forrester -6\u2192-8.",
+      "reviewed_at": "2026-06-01T14:02:33.290236"
+    }
   }
 ]

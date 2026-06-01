@@ -65,7 +65,20 @@ def _load():
         winner_lo = winner.lower()
         # Determine which team won using fuzzy word match
         team_a_won = any(w in winner_lo for w in team_a.lower().split() if len(w) > 3)
-        league = "IPL"  # safe default — form weight is small so league mismatch is tolerable
+        # BUG-FIX (Jun 2026): infer league from the outcome record rather than
+        # hardcoding "IPL". T20 Blast (and other leagues) log outcomes via the
+        # same outcomes table and were previously invisible to their own form signal.
+        # Fall back to "IPL" only when the record carries no league field at all.
+        _raw_lg = (o.get("league") or o.get("competition") or "").strip()
+        if _raw_lg:
+            league = _raw_lg.upper().replace(" ", "_").replace("-", "_")
+            # Normalise common T20 Blast variant names
+            if "BLAST" in league or "VITALITY" in league:
+                league = "T20_BLAST"
+            elif "HUNDRED" in league:
+                league = "THE_HUNDRED"
+        else:
+            league = "IPL"  # fallback for legacy records with no league field
         store[(team_a, league)].append((logged, team_a_won))
         store[(team_b, league)].append((logged, not team_a_won))
 

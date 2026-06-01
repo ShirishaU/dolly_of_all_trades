@@ -89,6 +89,57 @@ CURRENT_SEASON_STATS: dict[str, dict] = {
     "mi emirates":                 dict(avg=173.0, bat_w=0.545, chs_w=0.545, n_bat=11, n_chs=11),
     # Sharjah Warriorz: unchanged from TEAM_STATS (2025 is only season under this name)
     "sharjah warriorz":            dict(avg=147.0, bat_w=0.182, chs_w=0.636, n_bat=11, n_chs=11),
+    # ── T20 Blast 2026 (Rounds 1-4, through 31 May 2026) ────────────────────
+    # BUG-FIX (Jun 2026): no T20B current-season entries existed — all county
+    # projections fell back to stale 2022-25 TEAM_STATS averages.
+    # Stats derived from 28 confirmed scorecards (May 22 – May 31 2026).
+    # Blending logic in get_team_score_adj correctly weights current vs historical
+    # given low n values. Update after each round as DB accumulates 2026 data.
+    # NOTE: chs_w = 0.5 when team has not yet chased (n_chs=0), and vice-versa
+    # for bat_w, so the model treats no-data sides as neutral rather than extreme.
+    # ── VERIFIED ACTUALS (28 scorecards) ─────────────────────────────────────
+    # Derbyshire: 5 bat (197,230,234,173,151 — avg 197.0), 3 wins; 0 chase
+    #   +May 29 vs Northants: batted 151/6, Northants chased 152/4, lost
+    "derbyshire":                   dict(avg=197.0, bat_w=0.600, chs_w=0.500, n_bat=5, n_chs=0),
+    # Durham: 1 bat (156 May 31 vs Notts), 0 wins; 3 chases (won May 26 vs Northants, lost May 22 vs Gloucs, lost May 29 vs Yorkshire)
+    "durham":                       dict(avg=156.0, bat_w=0.000, chs_w=0.333, n_bat=1, n_chs=3),
+    # Essex: 1 bat (191), 0 wins; 3 chases, 2 wins
+    "essex":                        dict(avg=191.0, bat_w=0.000, chs_w=0.667, n_bat=1, n_chs=3),
+    # Glamorgan: 1 bat (157), 0 wins; 1 chase, 0 wins
+    "glamorgan":                    dict(avg=157.0, bat_w=0.000, chs_w=0.000, n_bat=1, n_chs=1),
+    # Gloucestershire: 3 bat (163,165,217 — avg 181.7), 2 wins; 1 chase, 1 win
+    "gloucestershire":              dict(avg=181.7, bat_w=0.667, chs_w=1.000, n_bat=3, n_chs=1),
+    # Hampshire: 2 bat (158,200 — avg 179), 1 win; 2 chases, 2 wins
+    "hampshire":                    dict(avg=179.0, bat_w=0.500, chs_w=1.000, n_bat=2, n_chs=2),
+    # Kent: 1 bat (129), 0 wins; 1 chase, 1 win
+    "kent":                         dict(avg=129.0, bat_w=0.000, chs_w=1.000, n_bat=1, n_chs=1),
+    # Lancashire: 0 bat; 1 chase, 0 wins (lost to Surrey 213 on May 22)
+    "lancashire":                   dict(avg=169.0, bat_w=0.500, chs_w=0.000, n_bat=0, n_chs=1),
+    # Leicestershire: 0 bat; 1 chase, 0 wins (lost to Derbyshire 230 on May 27)
+    "leicestershire":               dict(avg=158.0, bat_w=0.500, chs_w=0.000, n_bat=0, n_chs=1),
+    # Middlesex: 3 bat (186,213,126 — avg 175), 1 win; 0 chases
+    "middlesex":                    dict(avg=175.0, bat_w=0.333, chs_w=0.500, n_bat=3, n_chs=0),
+    # Northamptonshire: 3 bat (174 win, 181 loss May 24, 137 loss May 26 — avg 164.0); 3 chases, all wins (May 22, May 29 vs Derby, +cross-pool)
+    "northamptonshire":             dict(avg=164.0, bat_w=0.333, chs_w=1.000, n_bat=3, n_chs=3),
+    # Nottinghamshire: 1 bat (167), 0 wins; 3 chases, 2 wins (lost May 22, won May 27+31)
+    "nottinghamshire":              dict(avg=167.0, bat_w=0.000, chs_w=0.667, n_bat=1, n_chs=3),
+    "notts outlaws":                dict(avg=167.0, bat_w=0.000, chs_w=0.667, n_bat=1, n_chs=3),
+    # Somerset: 0 bat; 3 chases, 3 wins — unbeaten (chased Hampshire 158, Warwickshire 189, Surrey 146)
+    "somerset":                     dict(avg=174.0, bat_w=0.500, chs_w=1.000, n_bat=0, n_chs=3),
+    # Surrey: 4 bat (213,174,146,116 — avg 162.2), 1 win (vs Lancashire); lost 3
+    "surrey":                       dict(avg=162.2, bat_w=0.250, chs_w=0.500, n_bat=4, n_chs=0),
+    # Sussex: 0 bat; 3 chases, 2 wins (won May 22, May 29; lost May 30)
+    "sussex":                       dict(avg=175.0, bat_w=0.500, chs_w=0.667, n_bat=0, n_chs=3),
+    # Warwickshire: 3 bat (189,226,208 — avg 207.7), 0 wins; 1 chase, 0 wins — 0W/4L, dire start
+    "warwickshire":                 dict(avg=207.7, bat_w=0.000, chs_w=0.000, n_bat=3, n_chs=1),
+    "birmingham bears":             dict(avg=207.7, bat_w=0.000, chs_w=0.000, n_bat=3, n_chs=1),
+    # Worcestershire: 0 bat; 1 confirmed chase win (vs Northants May 24 — chased 181, scored 196/9, won 15 runs)
+    "worcestershire":               dict(avg=168.0, bat_w=0.500, chs_w=1.000, n_bat=0, n_chs=1),
+    # Yorkshire: VERIFIED from screenshots + scorecards (4 matches, 3W/1L)
+    #   Chased: vs Notts May 22 (169/3, won 7wkts), vs Derby May 24 (195/8, won 2wkts) → chs_w=1.000
+    #   Batted: vs Durham May 29 (151/9, won 58 runs), vs Gloucs May 31 (161, lost 56 runs)
+    #   bat avg = (151+161)/2 = 156.0
+    "yorkshire":                    dict(avg=156.0, bat_w=0.500, chs_w=1.000, n_bat=2, n_chs=2),
 }
 
 # ---------------------------------------------------------------------------

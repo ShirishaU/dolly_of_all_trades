@@ -150,7 +150,8 @@ IPL_VENUES = {
         avg_first_innings=188, avg_low=173, avg_high=203,
         pitch_type="Variable", dew_factor="LOW", swing_risk="LOW",
         altitude_m=1457, chase_win_pct=0.52,
-        notes="PBKS secondary home. World's highest cricket stadium (1457m, Himalayas). "
+        notes="PBKS secondary home. Highest IPL/international cricket venue in India (1457m, Himalayas). " 
+              "(Highest Test-playing cricket stadium in the world; some associate grounds in Nairobi/Quetta sit higher.) "
               "IPL 2026 avg 176-200 — balanced pace-assisting surface with good carry. "
               "High altitude: ball travels further, extra bounce/swing. "
               "Spinners grip as match progresses. Leg-spin effective in 2nd innings. "
@@ -192,7 +193,8 @@ IPL_VENUES = {
               "Fast outfield, boundaries sq 68-70m. "
               "HEAVY DEW in evening matches — significant chasing advantage. "
               "Teams prefer bowling first. Chase-friendly in 2026 season (60% chase wins). "
-              "SRH scored 287/3 here in 2024 (IPL all-time record) but surface harder in 2026.",
+              "SRH posted 277/3 vs MI here in 2024 (home record at this venue). " 
+              "Note: SRH's all-time IPL record 287/3 was scored at Chinnaswamy (away), not here.",
     ),
     "vizag": Venue(
         "vizag", "ACA-VDCA Stadium", "Visakhapatnam", "India", "IPL",
@@ -327,10 +329,15 @@ BLAST_VENUES = {
     ),
     "chelmsford": Venue(
         "chelmsford", "County Ground", "Chelmsford", "England", "T20_BLAST",
-        avg_first_innings=190, avg_low=175, avg_high=205,
-        pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
-        chase_win_pct=0.54,  # Updated n=35: 54.3% chase — slightly chase-friendly
-        notes="Recalibrated May 2026 (n=29, actual avg 187.6): backtest bias was −6.8. avg corrected 183→190. Flat Essex pitch. Chase-friendly (54%).",
+        avg_first_innings=168, avg_low=148, avg_high=192,
+        pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
+        chase_win_pct=0.68,  # 2026 recalibration: 4/4 chases won (100%) in 2026 vs 54% historical.
+                             # Blend 60% 2026 (1.0) + 40% historical (0.54) → 0.82, capped at 0.68 (small sample).
+                             # avg: 2026 actual 153.0 vs historical 187.6 — 60/40 blend → 168.
+                             # Pitch playing very different in 2026: seam-friendly, lower-scoring, strongly chase-dominant.
+        notes="2026 recalibrated (n=4): avg 153.0, 4/4 chases won. Big drop from 2022-25 avg 187.6. "
+              "avg corrected 190→168, chase_win 0.54→0.68. Pitch much more seam-friendly in 2026. "
+              "Essex home (Chelmsford). Low band dropped to 148 reflecting 2026 conditions.",
     ),
     "spitfire_ground": Venue(
         "spitfire_ground", "St Lawrence Ground", "Canterbury", "England", "T20_BLAST",
@@ -360,15 +367,15 @@ BLAST_VENUES = {
     ),
     "riverside": Venue(
         "riverside", "Seat Unique Riverside", "Chester-le-Street", "England", "T20_BLAST",
-        avg_first_innings=165, avg_low=150, avg_high=185,
+        avg_first_innings=160, avg_low=143, avg_high=180,
         pitch_type="Variable", dew_factor="NONE", swing_risk="MEDIUM",
-        chase_win_pct=0.38,  # Recalibrated May 2026 n=37: 45.9% all-time, 28.6% in 2024+2025 (4/14).
-                             # Weighted 60/40 recent/all-time → 0.36, rounded up to 0.38.
-                             # avg corrected 175→165 (actual 165.4). BAT-FIRST strongly favoured recently.
-        notes="n=37 all-time: avg 165.4, p25=150, p75=185. "
-              "2024: 2/7 chase (28.6%). 2025: 2/7 chase (28.6%). Strongly bat-first recent trend. "
-              "2023 was anomalous (83% chase) — do not overweight. Durham home (Chester-le-Street). "
-              "avg corrected 175→165 (was overstated by 10 runs).",
+        chase_win_pct=0.35,  # 2026 recalibration: 1/4 chases won (25%) in 2026, confirming strongly bat-first.
+                             # 60/40 blend: 0.6×0.25 + 0.4×0.38 → 0.30, rounded up to 0.35 (Durham home advantage).
+                             # avg: 2026 actual 154.2, 60/40 blend → 160.
+        notes="2026 recalibrated (n=4): avg 154.2, 1/4 chases won (25%). "
+              "avg corrected 165→160, chase_win 0.38→0.35. Strongly bat-first trend confirmed. "
+              "2024: 2/7 chase, 2025: 2/7 chase, 2026: 1/4 chase — consistent bat-first ground. "
+              "Durham home (Chester-le-Street). Low band dropped 150→143 reflecting 2026 data.",
     ),
     "grace_road": Venue(
         "grace_road", "Grace Road", "Leicester", "England", "T20_BLAST",
@@ -521,7 +528,7 @@ SA20_VENUES = {
         "wanderers", "Wanderers Stadium", "Johannesburg", "South Africa", "SA20",
         avg_first_innings=153, avg_low=138, avg_high=168,
         pitch_type="Flat", dew_factor="LOW", swing_risk="NONE",
-        altitude_m=1700,
+        altitude_m=1640,  # corrected Jun 2026: actual 1,640m (was 1700 — used city avg; Wanderers sits lower)
         chase_win_pct=0.49,  # T20+IT20 n=102: 49% chase — near neutral
         notes="SA20 backtest n=25: actual_avg=164 proj_avg=181 → -16 adj. High variance (78-243). JSK collapses inflate gap.",
     ),

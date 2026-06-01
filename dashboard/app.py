@@ -161,21 +161,29 @@ _BLAST_KEYWORDS = {
     "leicestershire","bears","outlaws","foxes","spitfires","steelbacks",
     "hawks","rapids","vikings","falcons",
 }
+# T20 Mumbai 2026 — 8 franchises at Wankhede
+_T20_MUMBAI_KEYWORDS = {
+    "triumph knights","sobo","sobo mumbai","sobo falcons",
+    "north mumbai panthers","arcs andheri","bandra blasters",
+    "eagle thane","aakash tigers","maratha royals",
+}
 
 
 def _infer_league(match_id: str, title: str) -> str:
-    """Return league string: IPL | T20_BLAST | OTHER.
+    """Return league string: IPL | T20_BLAST | T20_MUMBAI | OTHER.
 
     Priority: conviction record → title keyword heuristic.
     """
     conv = _model_convictions.get(str(match_id), {})
     league = conv.get("league", "")
-    if league in ("IPL", "T20_BLAST"):
+    if league in ("IPL", "T20_BLAST", "T20_MUMBAI"):
         return league
 
     tl = title.lower()
     if any(k in tl for k in _IPL_KEYWORDS):
         return "IPL"
+    if any(k in tl for k in _T20_MUMBAI_KEYWORDS):
+        return "T20_MUMBAI"
     if any(k in tl for k in _BLAST_KEYWORDS):
         return "T20_BLAST"
     return "OTHER"
@@ -213,8 +221,8 @@ def api_outcomes_by_date():
             conv   = _model_convictions.get(str(mid), {})
             league = _infer_league(mid, conv.get("team_a", "") + " vs " + conv.get("team_b", ""))
 
-            # IPL + T20 Blast men's only
-            if league not in ("IPL", "T20_BLAST"):
+            # IPL + T20 Blast + T20 Mumbai men's only
+            if league not in ("IPL", "T20_BLAST", "T20_MUMBAI"):
                 continue
 
             # Build title from conviction or outcome record
@@ -718,10 +726,12 @@ def api_clear_entry(match_id):
 def api_refresh_match(match_id):
     """Force-expire all cached data for a match — use after toss or to unstick a stale state."""
     try:
-        from data.cricbuzz_scraper import _score_cache
+        from data.cricbuzz_scraper import _score_cache, _comm_cache
         for key in list(_score_cache.keys()):
             if match_id in str(key):
                 del _score_cache[key]
+        if match_id in _comm_cache:
+            del _comm_cache[match_id]
         _fetch_all_matches_cache.clear()
         # Clear conviction so it recomputes with post-toss data on next poll
         conviction_cleared = match_id in _model_convictions
@@ -1215,7 +1225,8 @@ def api_set_xi(match_id: str):
         return jsonify({"error": "No player names found in team_a_xi / team_b_xi"}), 400
 
     _set_xi(match_id, team_a_name, team_a_xi, team_b_name, team_b_xi,
-            team_a_impact=team_a_impact, team_b_impact=team_b_impact)
+            team_a_impact=team_a_impact, team_b_impact=team_b_impact,
+            source="manual")
 
     # Invalidate xi_scraper cache so next poll picks up the new XI
     try:
@@ -1699,10 +1710,30 @@ def api_xi_auto(match_id: str):
     """
     mid = str(match_id)
     try:
-        from data.xi_store import get_xi as _get_xi, save_xi as _save_xi
-        # Don't overwrite a manually set XI
-        if _get_xi(mid):
-            return jsonify({"ok": False, "reason": "manual_xi_exists"})
+        from data.xi_store import get_xi as _get_xi, set_xi as _save_xi
+        # Smart duplicate / overwrite logic:
+        #   • Manual XI (source="manual") — never overwrite; user entered it deliberately.
+        #   • Scorecard XI (source="scorecard_auto") — allow update ONLY if the new
+        #     scorecard data has MORE players (i.e. match has progressed, fresher data).
+        #     Same or fewer players → don't re-save (idempotent, avoids pointless writes).
+        _existing = _get_xi(mid)
+        if _existing:
+            if _existing.get("source", "manual") == "manual":
+                return jsonify({"ok": False, "reason": "manual_xi_exists"})
+
+        # ── Try commentary XI first (available before first ball) ───────────
+        from data.cricbuzz_scraper import get_xi_from_commentary as _get_comm_xi
+        _comm_xi = _get_comm_xi(mid)
+        if _comm_xi and len(_comm_xi.get("xi_a", [])) >= 4 and len(_comm_xi.get("xi_b", [])) >= 4:
+            from data.xi_store import set_xi as _save_xi2
+            _save_xi2(mid, _comm_xi["team_a"], _comm_xi["xi_a"],
+                          _comm_xi["team_b"], _comm_xi["xi_b"], source="scorecard_auto")
+            return jsonify({
+                "ok": True,
+                "source": "commentary",
+                "team_a": _comm_xi["team_a"], "players_a": _comm_xi["xi_a"],
+                "team_b": _comm_xi["team_b"], "players_b": _comm_xi["xi_b"],
+            })
 
         from data.cricbuzz_scorecard import get_scorecard as _get_sc
         sc_data = _get_sc(mid)
@@ -1740,13 +1771,37 @@ def api_xi_auto(match_id: str):
             })
 
         a, b = team_list[0], team_list[1]
-        _save_xi(mid, a["name"], list(a["players"]), b["name"], list(b["players"]))
+        new_total = len(a["players"]) + len(b["players"])
+
+        # If a scorecard_auto entry already exists, only overwrite when we have
+        # MORE players — same count means same data, no point re-writing.
+        if _existing:
+            _existing_total = (
+                len(_existing.get("team_a_xi") or []) +
+                len(_existing.get("team_b_xi") or [])
+            )
+            if new_total <= _existing_total:
+                # Same or less data — return existing as if it were a fresh fetch
+                return jsonify({
+                    "ok": False,
+                    "reason": "same_data",
+                    "team_a": _existing.get("team_a_name", a["name"]),
+                    "players_a": _existing.get("team_a_xi", a["players"]),
+                    "team_b": _existing.get("team_b_name", b["name"]),
+                    "players_b": _existing.get("team_b_xi", b["players"]),
+                    "stored_total": _existing_total,
+                })
+            # More players now visible — update with fresher scorecard data
+
+        _save_xi(mid, a["name"], list(a["players"]), b["name"], list(b["players"]),
+                 source="scorecard_auto")
         return jsonify({
             "ok": True,
             "team_a": a["name"],
             "players_a": a["players"],
             "team_b": b["name"],
             "players_b": b["players"],
+            "updated": _existing is not None,   # True = refreshed an existing entry
         })
     except Exception as e:
         return jsonify({"ok": False, "reason": str(e)})
@@ -2538,16 +2593,17 @@ def _get_calibration() -> tuple[float, float]:
                 new_slope = cov / var
                 new_intercept = y_mean - new_slope * x_mean
                 # Clamp to plausible range — min raised to 0.72 to prevent over-dampening
-                new_slope     = max(0.72, min(3.0, new_slope))
+                new_slope     = max(0.35, min(3.0, new_slope))
                 new_intercept = max(-0.7, min(0.3, new_intercept))
-                # EMA smoothing: blend 40% new signal with 60% prior
-                # Prevents the slope crashing from 1.465 → 0.5 after one bad day
+                # EMA smoothing: blend 60% new signal with 40% prior
+                # Increased new-signal weight (was 40/60) so calibration tracks
+                # actual performance faster — 0.72 floor was masking real overconfidence.
                 prev_slope     = _cal_cache.get("slope", 1.465)
                 prev_intercept = _cal_cache.get("intercept", -0.179)
-                slope     = round(0.40 * new_slope     + 0.60 * prev_slope,     4)
-                intercept = round(0.40 * new_intercept + 0.60 * prev_intercept, 4)
-                # Re-clamp after blend
-                slope     = max(0.72, min(3.0, slope))
+                slope     = round(0.60 * new_slope     + 0.40 * prev_slope,     4)
+                intercept = round(0.60 * new_intercept + 0.40 * prev_intercept, 4)
+                # Re-clamp after blend — floor lowered to 0.35 to allow real dampening
+                slope     = max(0.35, min(3.0, slope))
                 intercept = max(-0.7, min(0.3, intercept))
                 _cal_cache = {"ts": time.time(), "slope": slope, "intercept": intercept}
                 return slope, intercept
@@ -2673,13 +2729,18 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         if not team_a or not team_b:
             return None
 
-        # Venue — detect from API fields, but validate against league
+        # Venue — detect from API fields, but validate against league.
+        # IMPORTANT: search only venue fields (not title/slug) to avoid team-name
+        # false-matches (e.g. "spitfire" in "Kent Spitfires" → wrong ground).
         cricapi_venue = (m.get("cricapiVenue", "") or m.get("venue", "")
                          or m.get("venueGround", "") + " " + m.get("venueCity", ""))
-        search_str = (place + " " + cricapi_venue + " " + title + " " + slug).lower()
+        venue_search  = (place + " " + cricapi_venue).lower()
+        # Fall back to including slug only when venue fields are empty
+        if not venue_search.strip():
+            venue_search = slug.lower()
         venue_key  = "unknown"
         for frag, key in VENUE_KEYWORD_MAP.items():
-            if frag in search_str:
+            if frag in venue_search:
                 venue_key = key
                 break
 
@@ -2688,6 +2749,10 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             venue_key = "unknown"
         if league == "PSL" and venue_key in _IPL_VENUE_KEYS:
             venue_key = "unknown"
+        # T20 Mumbai domestic matches at Wankhede use MCA scoring baseline (avg 176),
+        # not the IPL baseline (avg 200). Override before home-venue fallback.
+        if league == "T20_MUMBAI" and venue_key == "wankhede":
+            venue_key = "mca_wankhede"
 
         if venue_key == "unknown":
             venue_key = _detect_home_venue(team_a, team_b, team_a)
@@ -2727,6 +2792,28 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         except Exception:
             _pre_bss_b = "AVERAGE"
 
+        # ── Toss detection: if we already know the batting order, run single scenario ──
+        # When tossWinner is set in the match dict (toss already happened), compute
+        # only the ACTUAL batting scenario rather than averaging both.
+        # This prevents _auto_toss_refresh from looping: without this, _compute_conviction
+        # always returns toss_pending=True for toss-sensitive matches (winner flips),
+        # and _auto_toss_refresh fires every poll cycle in an infinite wipe-recompute loop.
+        _toss_winner_m = m.get("tossWinner", "")
+        _toss_choice_m = (m.get("tossChoice", "") or "").lower()
+        _batting_first_m = m.get("battingFirst", "")
+        _known_batting_first = ""
+        if _toss_winner_m or _batting_first_m:
+            if _batting_first_m:
+                _known_batting_first = _batting_first_m
+            elif _toss_winner_m and _toss_choice_m:
+                _tw_lo = _toss_winner_m.lower()
+                _t1_words = [w for w in team_a.lower().split() if len(w) >= 3]
+                _tw_is_a = any(w in _tw_lo for w in _t1_words) or _tw_lo in team_a.lower()
+                if "bat" in _toss_choice_m:
+                    _known_batting_first = team_a if _tw_is_a else team_b
+                else:
+                    _known_batting_first = team_b if _tw_is_a else team_a
+
         # ── Dead rubber detection ──────────────────────────────────────────
         # Read database/ipl_standings.json to auto-flag eliminated/qualified teams.
         # This ensures the motivation adjustment fires without manual input.
@@ -2762,23 +2849,53 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         proj_a = calculate_projection(md_a)
 
         # Scenario 2: team_b bats first — swap batting/bowling XIs and BSS
-        md_b = _dc.replace(md_a,
-            batting_team=team_b, bowling_team=team_a,
-            batting_xi=_pre_bat_b, bowling_xi=_pre_bat_a,
-            batting_team_bss=_pre_bss_b,
-            is_dead_rubber_batting=_dr_b_dead,   # team_b (now batting) dead rubber?
-            is_dead_rubber_bowling=_dr_a_dead,   # team_a (now bowling) dead rubber?
-            batting_impact_sub=_pre_impact_b,
-            bowling_impact_sub=_pre_impact_a,
-        )
-        proj_b = calculate_projection(md_b)
+        # Skip if toss is already known — use actual batting order only (single scenario).
+        # This prevents _auto_toss_refresh from looping: dual-scenario always produces
+        # toss_pending=True for toss-sensitive matches, causing an infinite wipe cycle.
+        if _known_batting_first:
+            # Determine which proj represents the ACTUAL batting order
+            _kbf_lo = _known_batting_first.lower()
+            _a_words = [w for w in team_a.lower().split() if len(w) >= 3]
+            _a_is_batting = any(w in _kbf_lo for w in _a_words)
+            if _a_is_batting:
+                # team_a actually bats first — proj_a is correct, skip proj_b
+                a_if_a_bats = proj_a.batting_team_win_prob
+                a_if_b_bats = a_if_a_bats   # mirror so avg = actual scenario
+            else:
+                # team_b actually bats first — compute proj_b, skip the average
+                md_b = _dc.replace(md_a,
+                    batting_team=team_b, bowling_team=team_a,
+                    batting_xi=_pre_bat_b, bowling_xi=_pre_bat_a,
+                    batting_team_bss=_pre_bss_b,
+                    is_dead_rubber_batting=_dr_b_dead,
+                    is_dead_rubber_bowling=_dr_a_dead,
+                    batting_impact_sub=_pre_impact_b,
+                    bowling_impact_sub=_pre_impact_a,
+                )
+                proj_b = calculate_projection(md_b)
+                a_if_b_bats = 1.0 - proj_b.batting_team_win_prob
+                a_if_a_bats = a_if_b_bats   # mirror so avg = actual scenario
+            avg_a = a_if_a_bats
+            avg_b = 1.0 - avg_a
+        else:
+            # Toss unknown: run both scenarios and average
+            md_b = _dc.replace(md_a,
+                batting_team=team_b, bowling_team=team_a,
+                batting_xi=_pre_bat_b, bowling_xi=_pre_bat_a,
+                batting_team_bss=_pre_bss_b,
+                is_dead_rubber_batting=_dr_b_dead,   # team_b (now batting) dead rubber?
+                is_dead_rubber_bowling=_dr_a_dead,   # team_a (now bowling) dead rubber?
+                batting_impact_sub=_pre_impact_b,
+                bowling_impact_sub=_pre_impact_a,
+            )
+            proj_b = calculate_projection(md_b)
 
-        # prob_a_wins in each scenario
-        a_if_a_bats = proj_a.batting_team_win_prob          # team_a bats → this is team_a's win prob
-        a_if_b_bats = 1.0 - proj_b.batting_team_win_prob   # team_b bats → team_a = bowling team
+            # prob_a_wins in each scenario
+            a_if_a_bats = proj_a.batting_team_win_prob          # team_a bats → this is team_a's win prob
+            a_if_b_bats = 1.0 - proj_b.batting_team_win_prob   # team_b bats → team_a = bowling team
 
-        avg_a = (a_if_a_bats + a_if_b_bats) / 2.0
-        avg_b = 1.0 - avg_a
+            avg_a = (a_if_a_bats + a_if_b_bats) / 2.0
+            avg_b = 1.0 - avg_a
 
         # ── Playing XI adjustment (Cricbuzz scorecard) ──────────────────────
         # Cross-reference actual XI against player_stats_2026.json.
@@ -2967,7 +3084,8 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         _winner_flips = (_fav_wins_bat != _fav_wins_chs)
         _flip_threshold   = 0.15   # lower threshold: any real flip >=15pp is meaningful
         _margin_threshold = 0.25   # higher threshold: same winner but margin varies
-        _toss_pending = _winner_flips and _scen_diff >= _flip_threshold
+        # Never mark toss_pending when the toss is already known in the match dict
+        _toss_pending = (not _known_batting_first) and _winner_flips and _scen_diff >= _flip_threshold
         if _toss_pending:
             strength = "TOSS-PENDING"
         elif edge >= 0.08:
@@ -3513,6 +3631,49 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                 m["winner"]  = score.get("winner", "")
                 m["cricapiStatus"] = score.get("result", "")
 
+        # ── Server-side auto XI: save scorecard XI to xi_store when match goes live ──
+        # Uses the Cricbuzz scorecard JSON API (same as /api/xi-auto) which returns
+        # batsmen + bowlers for BOTH teams — more complete than HTML scraping.
+        # Only runs when NO XI exists yet — never overwrites an existing entry
+        # (manual or auto) to avoid clobbering user-entered data.
+        if match_started and not match_ended:
+            try:
+                from data.xi_store import get_xi as _gxi_sup, set_xi as _sxi_sup
+                _xi_sup = _gxi_sup(mid)
+                _sup_total  = len((_xi_sup or {}).get("team_a_xi", [])) + len((_xi_sup or {}).get("team_b_xi", []))
+                if not _xi_sup:
+                    from data.cricbuzz_scorecard import get_scorecard as _gsc_sup
+                    _sc_sup = _gsc_sup(mid)
+                    _inn_sup = _sc_sup.get("scoreCard", [])
+                    if _inn_sup:
+                        _teams_sup: dict = {}
+                        for _inn in _inn_sup:
+                            _bat  = _inn.get("batTeamDetails", {})
+                            _bowl = _inn.get("bowlTeamDetails", {})
+                            for _td, _pd_key in [(_bat, "batsmenData"), (_bowl, "bowlersData")]:
+                                _tid  = _td.get("batTeamId") or _td.get("bowlTeamId")
+                                _tnam = _td.get("batTeamName") or _td.get("bowlTeamName", "")
+                                if not _tid:
+                                    continue
+                                _teams_sup.setdefault(_tid, {"name": _tnam, "players": set()})
+                                for _p in _td.get(_pd_key, {}).values():
+                                    _pn = _p.get("batName") or _p.get("bowlName", "")
+                                    if _pn:
+                                        _teams_sup[_tid]["players"].add(_pn)
+                        _tlist = [{"name": v["name"], "players": sorted(v["players"])}
+                                  for v in _teams_sup.values()]
+                        if (len(_tlist) >= 2
+                                and len(_tlist[0]["players"]) >= 4
+                                and len(_tlist[1]["players"]) >= 4):
+                            _new_total_sup = len(_tlist[0]["players"]) + len(_tlist[1]["players"])
+                            if _new_total_sup > _sup_total:
+                                _sxi_sup(mid,
+                                         _tlist[0]["name"], sorted(_tlist[0]["players"]),
+                                         _tlist[1]["name"], sorted(_tlist[1]["players"]),
+                                         source="scorecard_auto")
+            except Exception:
+                pass
+
         results.append(m)
     return results
 
@@ -3608,7 +3769,7 @@ def _fetch_all_matches() -> list:
                                 m["tossWinner"] = score["tossWinner"]
                             if score.get("tossChoice") and not m.get("tossChoice"):
                                 m["tossChoice"] = score["tossChoice"]
-                            # Fallback: parse toss from update text (e.g. "GT won the toss and elected to bat")
+                            # Fallback 1: parse toss from update text (e.g. "GT won the toss and elected to bat")
                             if not m.get("tossWinner") and _upd:
                                 from data.cricket_client import parse_toss_from_update
                                 _title = m.get("title", "")
@@ -3619,6 +3780,43 @@ def _fetch_all_matches() -> list:
                                     m["tossChoice"]  = _toss.get("toss_choice", "")
                                     if _toss.get("batting_first") and not m.get("battingFirst"):
                                         m["battingFirst"] = _toss["batting_first"]
+                            # Fallback 2: parse toss from comm_state status (pre-fetched above)
+                            # e.g. comm["status"] = "Surrey opted to bat" — not in update text
+                            if not m.get("tossWinner"):
+                                _comm_status = (_comm_prefetch.get(match_id) or {}).get("status", "")
+                                if _comm_status:
+                                    from data.cricket_client import parse_toss_from_update
+                                    _title2 = m.get("title", "")
+                                    _pts2 = _title2.split(" vs ")
+                                    _toss2 = parse_toss_from_update(_comm_status, _pts2[0].strip(), _pts2[1].strip() if len(_pts2) > 1 else "")
+                                    if _toss2.get("toss_winner"):
+                                        m["tossWinner"] = _toss2["toss_winner"]
+                                        m["tossChoice"]  = _toss2.get("toss_choice", "")
+                                        if _toss2.get("batting_first") and not m.get("battingFirst"):
+                                            m["battingFirst"] = _toss2["batting_first"]
+                            # Fallback 3: HTML scraper — scrapes tossWinnerName from page JSON.
+                            # Only triggered when all other sources return empty tossWinner.
+                            # Cricbuzz's live-scores page embeds tossResults in its JSON blob,
+                            # which is more reliable than the miniscore API at toss time.
+                            if not m.get("tossWinner"):
+                                try:
+                                    _html_score = get_live_score(match_id, m.get("slug", ""))
+                                    if _html_score.get("tossWinner"):
+                                        m["tossWinner"] = _html_score["tossWinner"]
+                                        m["tossChoice"]  = _html_score.get("tossChoice", "")
+                                except Exception:
+                                    pass
+                            # Fallback 4: commentary pagination — always has the toss
+                            # announcement as a commText entry; works even mid-innings.
+                            if not m.get("tossWinner"):
+                                try:
+                                    from data.cricbuzz_scraper import get_toss_from_commentary as _gtc
+                                    _ctoss = _gtc(match_id)
+                                    if _ctoss.get("toss_winner"):
+                                        m["tossWinner"] = _ctoss["toss_winner"]
+                                        m["tossChoice"]  = _ctoss.get("toss_choice", "")
+                                except Exception:
+                                    pass
                             if not m.get("matchEnded"):
                                 m["matchEnded"] = bool(score.get("result", "")) or any(
                                     w in _upd.lower()
@@ -4046,18 +4244,80 @@ def _attach_projection(m: dict) -> dict:
         # Detect venue — home API provides venueGround/venueCity directly; also check cricapiVenue
         cricapi_venue = (m.get("cricapiVenue", "") or m.get("venue", "")
                          or m.get("venueGround", "") + " " + m.get("venueCity", ""))
-        search_str = (place + " " + cricapi_venue + " " + title + " " + slug).lower()
+        # Build search string: venue fields only first (place + API venue).
+        # Slug is NOT included — team names in slugs (e.g. "spitfires" in
+        # "surrey-vs-kent-spitfires") can match venue keywords and produce
+        # completely wrong ground assignments.
+        venue_only_str  = (place + " " + cricapi_venue).lower().strip()
+        search_str_no_title = venue_only_str or slug.lower()  # slug fallback if no venue data
+        search_str_full     = (search_str_no_title + " " + title).lower()
         venue_key = "unknown"
         for frag, key in VENUE_KEYWORD_MAP.items():
-            if frag in search_str:
+            if frag in search_str_no_title:
                 venue_key = key
                 break
+        # Second pass: if still unknown and we have explicit venue fields, use full string
+        if venue_key == "unknown" and (place or cricapi_venue):
+            for frag, key in VENUE_KEYWORD_MAP.items():
+                if frag in search_str_full:
+                    venue_key = key
+                    break
+        # Third pass: T20 Blast home-venue lookup.
+        # Also runs when venue was matched from the slug abbreviation only (no explicit
+        # venue field) — in that case team2 might actually be the home side
+        # (e.g. "derby-vs-ess" at Chelmsford: "derby" falsely matches county_derby).
+        _slug_venue_only = venue_key != "unknown" and not (place or cricapi_venue) and venue_key != "unknown"
+        if (venue_key == "unknown" or _slug_venue_only) and league == "T20_BLAST":
+            _home_team_lo = title.split(" vs ")[0].strip().lower() if " vs " in title else ""
+            _BLAST_HOME_VENUES = {
+                "warwickshire": "edgbaston",
+                "birmingham":   "edgbaston",
+                "surrey":       "oval",
+                "kent":         "spitfire_ground",
+                "hampshire":    "ageas_bowl",
+                "somerset":     "taunton",
+                "gloucestershire": "bristol",
+                "middlesex":    "lords",
+                "sussex":       "hove",
+                "essex":        "chelmsford",
+                "nottinghamshire": "trent_bridge",
+                "lancashire":   "old_trafford",
+                "yorkshire":    "headingley",
+                "durham":       "chester_le_street",
+                "leicestershire": "grace_road",
+                "northamptonshire": "northampton",
+                "worcestershire": "worcester",
+                "derbyshire":   "derby",
+                "glamorgan":    "sophia_gardens",
+            }
+            # Check team1 (home side) first, then team2 as fallback
+            # e.g. "Derbyshire vs Essex" at Chelmsford → team1=Derbyshire is AWAY
+            # In Cricbuzz supplement matches, team order can be away vs home
+            _away_team_lo = title.split(" vs ")[1].strip().lower() if " vs " in title else ""
+            for team_kw, home_vk in _BLAST_HOME_VENUES.items():
+                if team_kw in _home_team_lo:
+                    venue_key = home_vk
+                    break
+            # If team1-based lookup returned a venue that clearly belongs to the away
+            # team name (slug has away team first), also try team2
+            if venue_key == "unknown" or (venue_key != "unknown" and _away_team_lo):
+                for team_kw, home_vk in _BLAST_HOME_VENUES.items():
+                    if team_kw in _away_team_lo and home_vk != venue_key:
+                        # Only replace if team2 is a recognised home side AND
+                        # the venue from team1 lookup was actually the away team's ground
+                        _t1_has_own_venue = any(k in _home_team_lo for k in _BLAST_HOME_VENUES)
+                        if not _t1_has_own_venue:
+                            venue_key = home_vk
+                        break
 
         # Sanity check: reject cross-league venue mismatches
         if league == "IPL" and venue_key in _PSL_VENUE_KEYS:
             venue_key = "unknown"
         if league == "PSL" and venue_key in _IPL_VENUE_KEYS:
             venue_key = "unknown"
+        # T20 Mumbai: use MCA scoring baseline (176), not IPL (200)
+        if league == "T20_MUMBAI" and venue_key == "wankhede":
+            venue_key = "mca_wankhede"
 
         # Parse team names
         parts = title.split(" vs ") if " vs " in title else [title, ""]
@@ -4517,12 +4777,11 @@ def _attach_projection(m: dict) -> dict:
                     _scenario_ok = (_in_bat_scenario != _preferred_bat)
                 # ── Scenario sensitivity guards ──────────────────────────
                 # Guard 1: Over-0 hard cap.
-                # Empirical data (T20B last 100): 80-90% band = 33% accurate,
-                # 70-80% = 64%, 60-70% = 73%.  Confidence and accuracy DIVERGE
-                # above 76% — the model never earns that level of certainty
-                # at ball 0. Hard ceiling lowered from 0.82 → 0.76.
+                # Empirical data (all seasons): 70-75% band = 68.8% actual,
+                # 75-80% = 77.8%, 80%+ = 33.3%.  70%+ calls are only 64% accurate.
+                # Cap lowered from 0.76 → 0.72 to match real accuracy ceiling.
                 if sc_over == 0.0:
-                    initial_prob = min(initial_prob, 0.76)
+                    initial_prob = min(initial_prob, 0.72)
 
                 # Guard 2: Sensitivity dampener for large scenario swings.
                 # Large scenario_diff means the outcome flips 35-65 pp on toss.
@@ -4849,8 +5108,9 @@ def _attach_projection(m: dict) -> dict:
         m["venue_detected"]  = venue_key
         m["batting_team"]    = batting_team
         m["bowling_team"]    = bowling_team
-        # Try to fetch live Betfair market line (requires credentials)
-        m["betfair_line"] = _fetch_betfair_line(title)
+        # Betfair line — serve from cache only here; background thread refreshes it.
+        # Never block _attach_projection on a live HTTP call (was causing 5s+ load times).
+        m["betfair_line"] = (_betfair_cache.get(title) or {}).get("line")
         # Exchange odds gating — odds_api is 500 req/month, use carefully:
         #   • Live → refresh every 30 s via normal _exchange_cache TTL
         #   • Pre-match (today's match or no datetime) → fetch ONCE, cache until live
@@ -4889,35 +5149,28 @@ def _attach_projection(m: dict) -> dict:
         for k in _pm_stale:
             del _prematch_odds[k]
 
+        # Exchange odds — serve from cache only; never block page load with live HTTP.
+        # Background thread (_refresh_exchange_odds_bg) keeps cache warm every 30s.
         exchange = {}
-        if _match_live or _match_ms_live:
-            exchange = _fetch_live_exchange_odds(title, league=league, live=True) or {}
-            if not exchange:
-                # Live sources failed — try prematch odds_api (match may still be in upcoming feed)
-                cached_pm = _prematch_odds.get(title)
-                if cached_pm and cached_pm.get("odds"):
-                    ref = cached_pm["odds"].copy()
-                    ref["prematch_ref"] = True
-                    exchange = ref
-                else:
-                    fetched = _fetch_prematch_odds_api(title, league=league) or {}
+        cached_pm = _prematch_odds.get(title)
+        if cached_pm and cached_pm.get("odds"):
+            exchange = cached_pm["odds"]
+        cached_ex = _exchange_cache.get(title)
+        if cached_ex and cached_ex.get("odds"):
+            exchange = cached_ex["odds"]
+        # Kick off a background refresh if no cached odds yet (non-blocking)
+        if not exchange and _worth_fetching and not _match_ended:
+            import threading as _thr
+            def _bg_odds():
+                try:
+                    fetched = _fetch_live_exchange_odds(title, league=league) or {}
+                    if not fetched:
+                        fetched = _fetch_prematch_odds_api(title, league=league) or {}
                     if fetched:
-                        fetched["prematch_ref"] = True
                         _prematch_odds[title] = {"odds": fetched, "fetched_at": time.time()}
-                        exchange = fetched
-        elif _worth_fetching:
-            # Pre-match — try Betfair first (has pre-match markets), then odds_api.
-            # Cache until live; empty results are NOT cached so we retry each poll.
-            cached_pm = _prematch_odds.get(title)
-            if cached_pm and cached_pm.get("odds"):
-                exchange = cached_pm["odds"]
-            else:
-                fetched = _fetch_live_exchange_odds(title, league=league) or {}
-                if not fetched:
-                    fetched = _fetch_prematch_odds_api(title, league=league) or {}
-                if fetched:
-                    _prematch_odds[title] = {"odds": fetched, "fetched_at": time.time()}
-                exchange = fetched
+                except Exception:
+                    pass
+            _thr.Thread(target=_bg_odds, daemon=True).start()
         m["exchange_odds"] = exchange or None
 
         # ── Snapshot entry odds at first lock ─────────────────────────────

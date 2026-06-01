@@ -113,8 +113,15 @@ def set_xi(match_id: str,
            team_a_name: str, team_a_xi: list[str],
            team_b_name: str, team_b_xi: list[str],
            team_a_impact: str | None = None,
-           team_b_impact: str | None = None) -> None:
-    """Store confirmed playing XIs (and optional impact subs) for a match."""
+           team_b_impact: str | None = None,
+           source: str = "manual") -> None:
+    """Store confirmed playing XIs (and optional impact subs) for a match.
+
+    source values:
+      "manual"        — entered by user via Set XI & Re-run (never auto-overwritten)
+      "scorecard_auto" — fetched from Cricbuzz scorecard; can be updated if
+                         a subsequent fetch returns more players
+    """
     _store[str(match_id)] = {
         "team_a_name":   team_a_name,
         "team_a_xi":     team_a_xi,
@@ -122,6 +129,7 @@ def set_xi(match_id: str,
         "team_b_name":   team_b_name,
         "team_b_xi":     team_b_xi,
         "team_b_impact": team_b_impact,
+        "source":        source,
         "ts":            time.time(),
     }
     _save()

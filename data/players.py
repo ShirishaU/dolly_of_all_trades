@@ -29,7 +29,7 @@ class Player:
 TIER1_OPENERS = {
     "abhishek_sharma": Player(
         "abhishek_sharma", "Abhishek Sharma", "India", "OPENER", "T1_EXPLOSIVE",
-        t20_sr=190, batting_adj=20, batting_sr_trigger=180, batting_cut_no_sr=180, over_trigger=3,
+        t20_sr=190, batting_adj=16, batting_sr_trigger=231, batting_cut_no_sr=180, over_trigger=3,
         bowling_adj=0, absence_batting_adj=-20, absence_bowling_adj=0, absence_prob_adj=-0.15,
         teams=["SRH"], flags=["BIMODAL", "OVER_1_SIGNAL"],
         notes="World #1 T20I batter. SR 190+. Bimodal SRH signal — Over 1 tells everything.",
@@ -43,7 +43,7 @@ TIER1_OPENERS = {
     ),
     "travis_head": Player(
         "travis_head", "Travis Head", "Australia", "OPENER", "T1_EXPLOSIVE",
-        t20_sr=175, batting_adj=25, batting_sr_trigger=160, batting_cut_no_sr=160, over_trigger=2,
+        t20_sr=175, batting_adj=25, batting_sr_trigger=198, batting_cut_no_sr=160, over_trigger=2,
         bowling_adj=0, absence_batting_adj=-18, absence_bowling_adj=0, absence_prob_adj=-0.14,
         teams=["SRH", "Australia"], flags=[],
         notes="Former World #1. Explosive powerplay. Projection jumps 25 runs if SR 160+ after over 2.",
@@ -57,14 +57,14 @@ TIER1_OPENERS = {
     ),
     "jos_buttler": Player(
         "jos_buttler", "Jos Buttler", "England", "OPENER", "T1_EXPLOSIVE",
-        t20_sr=163, batting_adj=15, batting_sr_trigger=155, batting_cut_no_sr=155, over_trigger=5,
+        t20_sr=163, batting_adj=15, batting_sr_trigger=175, batting_cut_no_sr=155, over_trigger=5,
         bowling_adj=0, absence_batting_adj=-20, absence_bowling_adj=0, absence_prob_adj=-0.15,
         teams=["GT", "England"], flags=[],
         notes="Elite finisher + opener. SR 163 IPL 2025. Market underprices Buttler absence.",
     ),
     "fakhar_zaman": Player(
         "fakhar_zaman", "Fakhar Zaman", "Pakistan", "OPENER", "T1_EXPLOSIVE",
-        t20_sr=143, batting_adj=15, batting_sr_trigger=150, batting_cut_no_sr=150, over_trigger=10,
+        t20_sr=143, batting_adj=12, batting_sr_trigger=138, batting_cut_no_sr=150, over_trigger=10,
         bowling_adj=0, absence_batting_adj=-15, absence_bowling_adj=0, absence_prob_adj=-0.10,
         teams=["PZ", "Pakistan"], flags=["SLOW_STARTER"],
         notes="PSL anchor. Slow starter but accelerates hard. Set after over 10 + SR 150+ = hold YES.",
@@ -76,13 +76,7 @@ TIER1_OPENERS = {
         teams=["PZ", "Sri Lanka"], flags=[],
         notes="PZ PSL 2026. 500+ runs this season. Often outscores Babar.",
     ),
-    "ishan_kishan": Player(
-        "ishan_kishan", "Ishan Kishan", "India", "OPENER", "T1_EXPLOSIVE",
-        t20_sr=155, batting_adj=12, batting_sr_trigger=145, batting_cut_no_sr=150, over_trigger=2,
-        bowling_adj=0, absence_batting_adj=-15, absence_bowling_adj=0, absence_prob_adj=-0.12,
-        teams=["SRH", "India"], flags=[],
-        notes="SRH IPL 2026 (moved from MI). World Top 3 T20I batter. Aggressive left-hander.",
-    ),
+    # ishan_kishan — correct/updated entry is in IPL_2026_PLAYERS below (SR 162, T1_EXPLOSIVE, SRH+Notts+India). Removed stale duplicate here.
     "tim_seifert": Player(
         "tim_seifert", "Tim Seifert", "New Zealand", "OPENER", "T1_EXPLOSIVE",
         t20_sr=148, batting_adj=12, batting_sr_trigger=145, batting_cut_no_sr=148, over_trigger=3,
@@ -92,7 +86,7 @@ TIER1_OPENERS = {
     ),
     "nicholas_pooran": Player(
         "nicholas_pooran", "Nicholas Pooran", "West Indies", "TOP_ORDER", "T1_EXPLOSIVE",
-        t20_sr=196, batting_adj=20, batting_sr_trigger=160, batting_cut_no_sr=160, over_trigger=10,
+        t20_sr=196, batting_adj=20, batting_sr_trigger=187, batting_cut_no_sr=160, over_trigger=10,
         bowling_adj=0, absence_batting_adj=-18, absence_bowling_adj=0, absence_prob_adj=-0.14,
         teams=["LSG", "CPL", "ILT20"], flags=[],
         notes="Most runs in T20s 2025 — 1888 runs SR 163. Left-hand destroyer. Bats anywhere.",
@@ -106,7 +100,7 @@ TIER1_OPENERS = {
     ),
     "rahmanullah_gurbaz": Player(
         "rahmanullah_gurbaz", "Rahmanullah Gurbaz", "Afghanistan", "OPENER", "T1_EXPLOSIVE",
-        t20_sr=158, batting_adj=12, batting_sr_trigger=150, batting_cut_no_sr=155, over_trigger=2,
+        t20_sr=158, batting_adj=12, batting_sr_trigger=155, batting_cut_no_sr=155, over_trigger=2,
         bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
         teams=["ILT20", "CPL"], flags=[],
         notes="ILT20 and CPL. Explosive Afghanistan opener. Dangerous vs pace.",
@@ -119,10 +113,10 @@ TIER1_OPENERS = {
 TIER1_MIDDLE = {
     "suryakumar_yadav": Player(
         "suryakumar_yadav", "Suryakumar Yadav", "India", "MIDDLE_ORDER", "T1_EXPLOSIVE",
-        t20_sr=187, batting_adj=22, batting_sr_trigger=170, batting_cut_no_sr=170, over_trigger=5,
-        bowling_adj=0, absence_batting_adj=-22, absence_bowling_adj=0, absence_prob_adj=-0.18,
-        teams=["MI", "India"], flags=["360_DEGREE", "BIMODAL"],
-        notes="World #1 T20I batter 2024-25. SR 187. 360° hitter. T1_EXPLOSIVE — corrected from T1_POWER May 2026.",
+        t20_sr=187, batting_adj=15, batting_sr_trigger=170, batting_cut_no_sr=170, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-18, absence_bowling_adj=0, absence_prob_adj=-0.15,
+        teams=["MI", "India", "Triumph Knights"], flags=["360_DEGREE", "BIMODAL"],
+        notes="World #1 T20I batter 2024-25. SR 187. 360° hitter. FORM_CONCERN: IPL 2026 only 270 runs avg 20.77 SR 147 — worst since 2017. batting_adj temporarily reduced 22→15 until form returns. T20 WC 2026 winner as captain. Home Wankhede ground for T20 Mumbai.",
     ),
     "tilak_varma": Player(
         "tilak_varma", "Tilak Varma", "India", "MIDDLE_ORDER", "T1_POWER",
@@ -133,14 +127,14 @@ TIER1_MIDDLE = {
     ),
     "heinrich_klaasen": Player(
         "heinrich_klaasen", "Heinrich Klaasen", "South Africa", "MIDDLE_ORDER", "T1_POWER",
-        t20_sr=158, batting_adj=15, batting_sr_trigger=155, batting_cut_no_sr=155, over_trigger=13,
+        t20_sr=158, batting_adj=15, batting_sr_trigger=173, batting_cut_no_sr=155, over_trigger=13,
         bowling_adj=0, absence_batting_adj=-15, absence_bowling_adj=0, absence_prob_adj=-0.12,
         teams=["SRH", "SA20"], flags=["ORANGE_CAP_2026"],
         notes="SRH key batter. Orange Cap 2026. 320 runs this IPL. Death hitter confirmed.",
     ),
     "tim_david": Player(
         "tim_david", "Tim David", "Australia", "FINISHER", "T1_POWER",
-        t20_sr=190, batting_adj=25, batting_sr_trigger=180, batting_cut_no_sr=170, over_trigger=15,
+        t20_sr=190, batting_adj=25, batting_sr_trigger=234, batting_cut_no_sr=170, over_trigger=15,
         bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.08,
         teams=["RCB", "Australia"], flags=["DEATH_SPECIALIST"],
         notes="World #1 T20I middle order by impact. SR 190. Any time over 15+: Cut ALL NO. +25 runs.",
@@ -154,7 +148,7 @@ TIER1_MIDDLE = {
     ),
     "rinku_singh": Player(
         "rinku_singh", "Rinku Singh", "India", "FINISHER", "T1_POWER",
-        t20_sr=155, batting_adj=15, batting_sr_trigger=150, batting_cut_no_sr=155, over_trigger=17,
+        t20_sr=155, batting_adj=15, batting_sr_trigger=189, batting_cut_no_sr=155, over_trigger=17,
         bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.08,
         teams=["KKR", "India"], flags=["DEATH_SPECIALIST"],
         notes="KKR finisher. Death specialist. Can score 30+ in 2 overs.",
@@ -182,7 +176,7 @@ TIER1_MIDDLE = {
     ),
     "tristan_stubbs": Player(
         "tristan_stubbs", "Tristan Stubbs", "South Africa", "MIDDLE_ORDER", "T1_POWER",
-        t20_sr=137, batting_adj=10, batting_sr_trigger=135, batting_cut_no_sr=145, over_trigger=12,
+        t20_sr=137, batting_adj=10, batting_sr_trigger=120, batting_cut_no_sr=145, over_trigger=12,
         bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.08,
         teams=["SA20", "Hampshire"], flags=["BLAST_SPECIALIST"],
         notes="SA20 star. 900+ runs in 2025 T20s. Hampshire T20 Blast 2026 — 69* off debut vs Essex (May 26). Not in IPL 2026. Rising rapidly.",
@@ -200,13 +194,7 @@ TIER1_MIDDLE = {
 # TIER 2 — STRONG T20 BATTERS
 # ─────────────────────────────────────────────────────────────────────────────
 TIER2_BATTERS = {
-    "virat_kohli": Player(
-        "virat_kohli", "Virat Kohli", "India", "TOP_ORDER", "T2",
-        t20_sr=136, batting_adj=8, batting_sr_trigger=145, batting_cut_no_sr=160, over_trigger=15,
-        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.08,
-        teams=["RCB", "India"], flags=["ANCHOR"],
-        notes="Anchor batter. Rarely explosive early. +8 runs late innings when set.",
-    ),
+    # virat_kohli — correct entry is below in IPL_2026_PLAYERS (SR 139, adj 12). Removed stale duplicate here.
     "babar_azam": Player(
         "babar_azam", "Babar Azam", "Pakistan", "TOP_ORDER", "T2",
         t20_sr=138, batting_adj=8, batting_sr_trigger=140, batting_cut_no_sr=155, over_trigger=12,
@@ -230,7 +218,7 @@ TIER2_BATTERS = {
     ),
     "shadab_khan": Player(
         "shadab_khan", "Shadab Khan", "Pakistan", "ALL_ROUNDER", "T2",
-        t20_sr=115, batting_adj=0, batting_sr_trigger=130, batting_cut_no_sr=150, over_trigger=99,
+        t20_sr=115, batting_adj=6, batting_sr_trigger=159, batting_cut_no_sr=150, over_trigger=99,
         bowling_adj=-12, absence_batting_adj=0, absence_bowling_adj=10, absence_prob_adj=-0.10,
         teams=["IU_PSL", "Pakistan"], flags=["WICKET_CLUSTER"],
         notes="IU captain/spin. When Shadab fires = wickets in clusters = IU win signal.",
@@ -257,13 +245,7 @@ TIER2_BATTERS = {
         teams=["KKR", "CPL", "West Indies"], flags=["DEATH_SPECIALIST"],
         notes="KKR IPL 2026. CPL death specialist. SR 162. When he enters death overs = +15 runs projection.",
     ),
-    "faf_du_plessis": Player(
-        "faf_du_plessis", "Faf du Plessis", "South Africa", "TOP_ORDER", "T2",
-        t20_sr=135, batting_adj=0, batting_sr_trigger=145, batting_cut_no_sr=155, over_trigger=10,
-        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
-        teams=["SA20"], flags=["ANCHOR"],
-        notes="SA20 anchor. NOT in RCB/IPL 2026. Experienced T20 batter. No extreme variable.",
-    ),
+    # faf_du_plessis — correct entry is below (SR 142, NOT in RCB 2026, SA20 only). Removed stale duplicate here.
     "harry_brook": Player(
         "harry_brook", "Harry Brook", "England", "TOP_ORDER", "T2",
         t20_sr=152, batting_adj=15, batting_sr_trigger=148, batting_cut_no_sr=155, over_trigger=10,
@@ -287,53 +269,41 @@ TIER2_BATTERS = {
     ),
     "azam_khan": Player(
         "azam_khan", "Azam Khan", "Pakistan", "MIDDLE_ORDER", "T2",
-        t20_sr=145, batting_adj=10, batting_sr_trigger=148, batting_cut_no_sr=152, over_trigger=15,
+        t20_sr=145, batting_adj=10, batting_sr_trigger=169, batting_cut_no_sr=152, over_trigger=15,
         bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
         teams=["KK_PSL", "Pakistan"], flags=[],
         notes="PSL power hitter. SR 145. 236 runs this PSL.",
     ),
     "usman_khan": Player(
         "usman_khan", "Usman Khan", "Pakistan", "MIDDLE_ORDER", "T2",
-        t20_sr=158, batting_adj=15, batting_sr_trigger=155, batting_cut_no_sr=158, over_trigger=15,
+        t20_sr=158, batting_adj=16, batting_sr_trigger=199, batting_cut_no_sr=158, over_trigger=15,
         bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.08,
         teams=["HYD_PSL", "Pakistan"], flags=["DEATH_SPECIALIST"],
         notes="101 last PSL game. Death hitter. When set at death = +15 runs.",
     ),
     "sahibzada_farhan": Player(
         "sahibzada_farhan", "Sahibzada Farhan", "Pakistan", "OPENER", "T2",
-        t20_sr=148, batting_adj=10, batting_sr_trigger=145, batting_cut_no_sr=152, over_trigger=5,
+        t20_sr=148, batting_adj=13, batting_sr_trigger=168, batting_cut_no_sr=152, over_trigger=5,
         bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
         teams=["MS_PSL", "Pakistan"], flags=["ANCHOR"],
         notes="MS PSL anchor. 249 runs this season. Loss = projection drops 12 runs.",
     ),
     "dewald_brevis": Player(
         "dewald_brevis", "Dewald Brevis", "South Africa", "MIDDLE_ORDER", "T2",
-        t20_sr=170, batting_adj=15, batting_sr_trigger=165, batting_cut_no_sr=168, over_trigger=10,
+        t20_sr=170, batting_adj=15, batting_sr_trigger=153, batting_cut_no_sr=168, over_trigger=10,
         bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
         teams=["CSK", "SA20"], flags=["OUTLIER"],
         notes="CSK IPL 2026 (moved from MI). Returning star. 125 off 56 vs Australia 2025. If set = outlier threshold.",
     ),
-    "sanju_samson": Player(
-        "sanju_samson", "Sanju Samson", "India", "WK_BATTER", "T2",
-        t20_sr=148, batting_adj=10, batting_sr_trigger=145, batting_cut_no_sr=152, over_trigger=8,
-        bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
-        teams=["RR", "India"], flags=[],
-        notes="RR WK-batter IPL 2026. 192 runs last season. Loss = -12 runs projection. (Duplicate key — superseded by T1_EXPLOSIVE entry below)",
-    ),
+    # sanju_samson — correct T1_EXPLOSIVE entry (sr=168, OPENER) is in TIER1_BOWLERS below. Removed stale T2 duplicate here.
     "rishabh_pant": Player(
         "rishabh_pant", "Rishabh Pant", "India", "WK_BATTER", "T2",
-        t20_sr=148, batting_adj=10, batting_sr_trigger=145, batting_cut_no_sr=152, over_trigger=8,
+        t20_sr=148, batting_adj=10, batting_sr_trigger=152, batting_cut_no_sr=152, over_trigger=8,
         bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.08,
         teams=["LSG", "India"], flags=["CHECK_FORM"],
         notes="LSG captain IPL 2026 (moved from DC). Inconsistent this season. Check form before entry.",
     ),
-    "rohit_sharma": Player(
-        "rohit_sharma", "Rohit Sharma", "India", "OPENER", "T2",
-        t20_sr=140, batting_adj=8, batting_sr_trigger=145, batting_cut_no_sr=158, over_trigger=8,
-        bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
-        teams=["MI", "India"], flags=["ANCHOR"],
-        notes="Opening anchor. MI top order weakened when absent.",
-    ),
+    # rohit_sharma — correct entry (sr=139) is in TIER1_BOWLERS below. Removed stale TIER2 duplicate here.
     "aiden_markram": Player(
         "aiden_markram", "Aiden Markram", "South Africa", "TOP_ORDER", "T2",
         t20_sr=138, batting_adj=8, batting_sr_trigger=140, batting_cut_no_sr=152, over_trigger=12,
@@ -405,7 +375,7 @@ TIER1_BOWLERS = {
     ),
     "rashid_khan": Player(
         "rashid_khan", "Rashid Khan", "Afghanistan", "ALL_ROUNDER", "BOWLER",
-        t20_sr=130, batting_adj=5, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        t20_sr=130, batting_adj=5, batting_sr_trigger=157, batting_cut_no_sr=0, over_trigger=99,
         bowling_adj=-20, absence_batting_adj=0, absence_bowling_adj=18, absence_prob_adj=0.14,
         teams=["GT", "Afghanistan"], flags=["WORN_PITCH_DEVASTATOR"],
         notes="World's best T20 spinner. Economy under 6 guaranteed. Worn pitch: -20 runs.",
@@ -504,21 +474,21 @@ TIER1_BOWLERS = {
     ),
     "kl_rahul": Player(
         "kl_rahul", "KL Rahul", "India", "OPENER", "T2",
-        t20_sr=136, batting_adj=8, batting_sr_trigger=138, batting_cut_no_sr=150, over_trigger=8,
+        t20_sr=136, batting_adj=14, batting_sr_trigger=166, batting_cut_no_sr=150, over_trigger=8,
         bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.08,
         teams=["DC", "India"], flags=["ANCHOR"],
         notes="DC IPL 2026 (moved from LSG). Steady opener. DC top order significantly weaker without him.",
     ),
     "shubman_gill": Player(
         "shubman_gill", "Shubman Gill", "India", "OPENER", "T2",
-        t20_sr=148, batting_adj=10, batting_sr_trigger=145, batting_cut_no_sr=155, over_trigger=6,
+        t20_sr=148, batting_adj=16, batting_sr_trigger=173, batting_cut_no_sr=155, over_trigger=6,
         bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.08,
         teams=["GT", "India"], flags=[],
         notes="GT captain. Consistent 40-70 scorer. SR 148 in IPL. GT weakened if absent.",
     ),
     "sanju_samson": Player(
         "sanju_samson", "Sanju Samson", "India", "OPENER", "T1_EXPLOSIVE",
-        t20_sr=168, batting_adj=18, batting_sr_trigger=160, batting_cut_no_sr=165, over_trigger=4,
+        t20_sr=168, batting_adj=18, batting_sr_trigger=198, batting_cut_no_sr=165, over_trigger=4,
         bowling_adj=0, absence_batting_adj=-18, absence_bowling_adj=0, absence_prob_adj=-0.13,
         teams=["RR", "India"], flags=["BIMODAL"],
         notes="RR IPL 2026. Explosive on day. Bimodal: big score or cheap dismissal.",
@@ -527,8 +497,8 @@ TIER1_BOWLERS = {
         "yashasvi_jaiswal", "Yashasvi Jaiswal", "India", "OPENER", "T1_EXPLOSIVE",
         t20_sr=163, batting_adj=18, batting_sr_trigger=155, batting_cut_no_sr=160, over_trigger=3,
         bowling_adj=0, absence_batting_adj=-20, absence_bowling_adj=0, absence_prob_adj=-0.14,
-        teams=["RR", "India"], flags=["OVER_1_SIGNAL"],
-        notes="RR opener. IPL 2024 record-breaker. SR 163+. PP pace signal key.",
+        teams=["RR", "India", "Bandra Blasters"], flags=["OVER_1_SIGNAL"],
+        notes="RR opener. IPL 2024 record-breaker. SR 163+. PP pace signal key. Icon: Bandra Blasters (T20 Mumbai 2026).",
     ),
     "faf_du_plessis": Player(
         "faf_du_plessis", "Faf du Plessis", "South Africa", "OPENER", "T2",
@@ -540,7 +510,7 @@ TIER1_BOWLERS = {
     ),
     "virat_kohli": Player(
         "virat_kohli", "Virat Kohli", "India", "TOP_ORDER", "T2",
-        t20_sr=139, batting_adj=12, batting_sr_trigger=140, batting_cut_no_sr=150, over_trigger=10,
+        t20_sr=139, batting_adj=21, batting_sr_trigger=171, batting_cut_no_sr=150, over_trigger=10,
         bowling_adj=0, absence_batting_adj=-15, absence_bowling_adj=0, absence_prob_adj=-0.10,
         teams=["RCB", "India"], flags=["ANCHOR"],
         notes="RCB #3. Match-defining innings when set. Anchor role — absence hurts depth.",
@@ -554,7 +524,7 @@ TIER1_BOWLERS = {
     ),
     "ruturaj_gaikwad": Player(
         "ruturaj_gaikwad", "Ruturaj Gaikwad", "India", "OPENER", "T2",
-        t20_sr=136, batting_adj=8, batting_sr_trigger=138, batting_cut_no_sr=150, over_trigger=8,
+        t20_sr=136, batting_adj=8, batting_sr_trigger=148, batting_cut_no_sr=150, over_trigger=8,
         bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.07,
         teams=["CSK", "India"], flags=[],
         notes="CSK opener-captain. Consistent 40-60 scorer. CSK weakened at top without him.",
@@ -582,7 +552,7 @@ TIER1_BOWLERS = {
     ),
     "washington_sundar": Player(
         "washington_sundar", "Washington Sundar", "India", "ALL_ROUNDER", "T2",
-        t20_sr=138, batting_adj=5, batting_sr_trigger=138, batting_cut_no_sr=150, over_trigger=14,
+        t20_sr=138, batting_adj=10, batting_sr_trigger=172, batting_cut_no_sr=150, over_trigger=14,
         bowling_adj=-7, absence_batting_adj=-4, absence_bowling_adj=6, absence_prob_adj=-0.04,
         teams=["GT", "India"], flags=["DUAL_THREAT"],
         notes="GT off-spin all-rounder IPL 2026. Was SRH 2025. Powerplay restrictions specialist.",
@@ -613,7 +583,7 @@ IPL_2026_ADDITIONS = {
     ),
     "naman_dhir": Player(
         "naman_dhir", "Naman Dhir", "India", "FINISHER", "T2",
-        t20_sr=181, batting_adj=12, batting_sr_trigger=170, batting_cut_no_sr=185, over_trigger=10,
+        t20_sr=181, batting_adj=12, batting_sr_trigger=162, batting_cut_no_sr=185, over_trigger=10,
         bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.06,
         teams=["MI"], flags=[],
         notes="MI finisher. IPL career SR 180.64. IPL 2025: 252 runs at SR 182.61. Powerful lower-order hitter.",
@@ -657,7 +627,7 @@ IPL_2026_ADDITIONS = {
     ),
     "dhruv_jurel": Player(
         "dhruv_jurel", "Dhruv Jurel", "India", "WK_BATTER", "T2",
-        t20_sr=150, batting_adj=10, batting_sr_trigger=145, batting_cut_no_sr=162, over_trigger=8,
+        t20_sr=150, batting_adj=2, batting_sr_trigger=172, batting_cut_no_sr=162, over_trigger=8,
         bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
         teams=["RR"], flags=[],
         notes="RR WK-batter. IPL career SR ~150 (55 matches, 1100 runs). IPL 2025: 333 runs at SR 156. Reliable middle-order anchor.",
@@ -680,8 +650,8 @@ IPL_2026_ADDITIONS = {
         "tushar_deshpande", "Tushar Deshpande", "India", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
         bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.04,
-        teams=["RR"], flags=[],
-        notes="RR death-bowling specialist. IPL career 54 wickets in 49 matches, economy 9.96. Yorker focus.",
+        teams=["RR", "Maratha Royals"], flags=[],
+        notes="RR death-bowling specialist. IPL career 54 wickets in 49 matches, economy 9.96. Yorker focus. Icon: MSC Maratha Royals (T20 Mumbai 2026).",
     ),
     "sandeep_sharma": Player(
         "sandeep_sharma", "Sandeep Sharma", "India", "BOWLER", "BOWLER",
@@ -694,21 +664,21 @@ IPL_2026_ADDITIONS = {
     # ── KOLKATA KNIGHT RIDERS ─────────────────────────────────────────────────
     "ajinkya_rahane": Player(
         "ajinkya_rahane", "Ajinkya Rahane", "India", "OPENER", "T2",
-        t20_sr=155, batting_adj=8, batting_sr_trigger=148, batting_cut_no_sr=165, over_trigger=5,
+        t20_sr=155, batting_adj=8, batting_sr_trigger=136, batting_cut_no_sr=165, over_trigger=5,
         bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
-        teams=["KKR"], flags=[],
-        notes="KKR captain. IPL 2023 CSK: SR 199.05! SMAT 2024/25: 469 runs at SR 164. Reinvented T20 batter.",
+        teams=["KKR", "NM Panthers"], flags=[],
+        notes="KKR captain. IPL 2023 CSK: SR 199.05! SMAT 2024/25: 469 runs at SR 164. Reinvented T20 batter. Icon: North Mumbai Panthers (T20 Mumbai 2026).",
     ),
     "angkrish_raghuvanshi": Player(
         "angkrish_raghuvanshi", "Angkrish Raghuvanshi", "India", "TOP_ORDER", "T2",
-        t20_sr=145, batting_adj=8, batting_sr_trigger=138, batting_cut_no_sr=155, over_trigger=6,
-        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.05,
-        teams=["KKR"], flags=[],
-        notes="KKR young top-order. IPL 2026: 422 runs at SR 146.53. Career 885 runs in 35 matches. India U19 WC 2022 star.",
+        t20_sr=147, batting_adj=9, batting_sr_trigger=164, batting_cut_no_sr=155, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["KKR", "SoBo Falcons"], flags=["CONFIRM_BEFORE_MATCH"],
+        notes="KKR SoBo Falcons. IPL 2026: 422 runs in 13 matches, avg 42.20, SR 146.52, 5 fifties HS 82*. IPL 2025: 300 runs SR 139. CONFIRM_BEFORE_MATCH — concussion + finger injury late IPL 2026, potentially 3 months out. Verify fitness before Jun 1.",
     ),
     "manish_pandey": Player(
         "manish_pandey", "Manish Pandey", "India", "MIDDLE_ORDER", "T2",
-        t20_sr=121, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=135, over_trigger=10,
+        t20_sr=121, batting_adj=5, batting_sr_trigger=136, batting_cut_no_sr=135, over_trigger=10,
         bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.03,
         teams=["KKR"], flags=[],
         notes="KKR veteran anchor. Career 174 IPL matches, 3942 runs at SR 121.52. Impact player / middle-order stabiliser.",
@@ -722,7 +692,7 @@ IPL_2026_ADDITIONS = {
     ),
     "ramandeep_singh": Player(
         "ramandeep_singh", "Ramandeep Singh", "India", "FINISHER", "T2",
-        t20_sr=158, batting_adj=10, batting_sr_trigger=155, batting_cut_no_sr=168, over_trigger=13,
+        t20_sr=158, batting_adj=10, batting_sr_trigger=136, batting_cut_no_sr=168, over_trigger=13,
         bowling_adj=-2, absence_batting_adj=-8, absence_bowling_adj=2, absence_prob_adj=-0.05,
         teams=["KKR"], flags=[],
         notes="KKR finisher. IPL career SR 158.39. KKR 2024 title season SR 201.61. Part-time medium pace (economy 10.07).",
@@ -752,21 +722,21 @@ IPL_2026_ADDITIONS = {
     ),
     "abishek_porel": Player(
         "abishek_porel", "Abishek Porel", "India", "OPENER", "T2",
-        t20_sr=152, batting_adj=10, batting_sr_trigger=148, batting_cut_no_sr=162, over_trigger=4,
+        t20_sr=152, batting_adj=10, batting_sr_trigger=135, batting_cut_no_sr=162, over_trigger=4,
         bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
         teams=["DC"], flags=[],
         notes="DC left-hand WK-opener. IPL 2024: 327 runs at SR 159.51. IPL 2025: 301 runs. DC cornerstone top-order.",
     ),
     "sameer_rizvi": Player(
         "sameer_rizvi", "Sameer Rizvi", "India", "FINISHER", "T2",
-        t20_sr=147, batting_adj=8, batting_sr_trigger=145, batting_cut_no_sr=158, over_trigger=12,
+        t20_sr=147, batting_adj=21, batting_sr_trigger=159, batting_cut_no_sr=158, over_trigger=12,
         bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.05,
         teams=["DC"], flags=[],
         notes="DC finisher. IPL 2026: 252 runs at SR 147.37. IPL 2025: 58 off 25 balls maiden fifty. Clean hitter.",
     ),
     "ashutosh_sharma": Player(
         "ashutosh_sharma", "Ashutosh Sharma", "India", "FINISHER", "T2",
-        t20_sr=172, batting_adj=14, batting_sr_trigger=165, batting_cut_no_sr=180, over_trigger=13,
+        t20_sr=172, batting_adj=14, batting_sr_trigger=188, batting_cut_no_sr=180, over_trigger=13,
         bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.07,
         teams=["DC"], flags=[],
         notes="DC elite finisher. T20 career SR 184.6. IPL 2025: SR 160.63. IPL 2024: SR 167.25. Death-over destruction specialist.",
@@ -980,7 +950,7 @@ T20_BLAST_PLAYERS = {
     # ══════════════════════════════════════════════════════════════════════════
     "jos_buttler": Player(
         "jos_buttler", "Jos Buttler", "England", "OPENER", "T1_EXPLOSIVE",
-        t20_sr=150, batting_adj=20, batting_sr_trigger=145, batting_cut_no_sr=158, over_trigger=5,
+        t20_sr=150, batting_adj=20, batting_sr_trigger=175, batting_cut_no_sr=158, over_trigger=5,
         bowling_adj=0, absence_batting_adj=-20, absence_bowling_adj=0, absence_prob_adj=-0.16,
         teams=["Lancashire", "England", "GT"], flags=["POWERPLAY_SPECIALIST", "BLAST_SPECIALIST", "CONFIRM_BEFORE_MATCH"],
         notes="Lancashire #1 WK. Absent match 1. World's best T20 batter. Any big total starts with Buttler.",
@@ -1141,7 +1111,7 @@ T20_BLAST_PLAYERS = {
     # ══════════════════════════════════════════════════════════════════════════
     "ishan_kishan": Player(
         "ishan_kishan", "Ishan Kishan", "India", "OPENER", "T1_EXPLOSIVE",
-        t20_sr=162, batting_adj=18, batting_sr_trigger=155, batting_cut_no_sr=165, over_trigger=4,
+        t20_sr=162, batting_adj=18, batting_sr_trigger=172, batting_cut_no_sr=165, over_trigger=4,
         bowling_adj=0, absence_batting_adj=-16, absence_bowling_adj=0, absence_prob_adj=-0.13,
         teams=["Notts", "India", "SRH"], flags=["POWERPLAY_SPECIALIST", "CONFIRM_BEFORE_MATCH"],
         notes="Notts India WK opener. DEFAULT ABSENT for matches 1-3 (post-IPL travel), expect ~June 1. "
@@ -1170,8 +1140,10 @@ T20_BLAST_PLAYERS = {
         "moeen_ali", "Moeen Ali", "England", "ALL_ROUNDER", "T1_POWER",
         t20_sr=148, batting_adj=14, batting_sr_trigger=145, batting_cut_no_sr=158, over_trigger=10,
         bowling_adj=-10, absence_batting_adj=-12, absence_bowling_adj=8, absence_prob_adj=-0.09,
-        teams=["Yorkshire", "KK_PSL", "England"], flags=["DUAL_THREAT", "SPIN_BOTH_ENDS"],
-        notes="Yorkshire England star (reversed retirement 2026). Off-spin + explosive bat. SR 148, franchise legend. "
+        teams=["Warwickshire", "Yorkshire", "KK_PSL", "England"], flags=["DUAL_THREAT", "SPIN_BOTH_ENDS"],
+        notes="Warwickshire T20 Blast 2026 (BUG-FIX: was missing Warwickshire from teams list — "
+              "absence flags now fire correctly for Warwickshire matches). "
+              "Yorkshire England star (reversed retirement 2026). Off-spin + explosive bat. SR 148, franchise legend. "
               "KK PSL: spin both ends signal when Moeen + Abrar together.",
     ),
     "jacob_bethell": Player(
@@ -1201,14 +1173,14 @@ T20_BLAST_PLAYERS = {
     ),
     "dewald_brevis": Player(
         "dewald_brevis", "Dewald Brevis", "South Africa", "TOP_ORDER", "T1_EXPLOSIVE",
-        t20_sr=172, batting_adj=18, batting_sr_trigger=162, batting_cut_no_sr=172, over_trigger=7,
+        t20_sr=172, batting_adj=18, batting_sr_trigger=153, batting_cut_no_sr=172, over_trigger=7,
         bowling_adj=0, absence_batting_adj=-16, absence_bowling_adj=0, absence_prob_adj=-0.13,
         teams=["Hampshire", "South Africa", "CSK"], flags=["POWERPLAY_SPECIALIST", "CONFIRM_BEFORE_MATCH"],
         notes="Hampshire SA overseas. CSK IPL 2026 (moved from MI). Absent May 22. Baby AB de Villiers. SR 172+. One of world's best T20 hitters.",
     ),
     "washington_sundar": Player(
         "washington_sundar", "Washington Sundar", "India", "ALL_ROUNDER", "T2",
-        t20_sr=132, batting_adj=8, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=14,
+        t20_sr=132, batting_adj=5, batting_sr_trigger=172, batting_cut_no_sr=148, over_trigger=14,
         bowling_adj=-9, absence_batting_adj=-6, absence_bowling_adj=7, absence_prob_adj=-0.05,
         teams=["Hampshire", "India", "GT"], flags=["DUAL_THREAT", "CONFIRM_BEFORE_MATCH"],
         notes="Hampshire India overseas off-spin all-rounder. GT IPL 2026 (moved from SRH). Absent May 22. Economy ~7, lower-order hitting SR 132.",
@@ -1235,8 +1207,8 @@ T20_BLAST_PLAYERS = {
         "shardul_thakur", "Shardul Thakur", "India", "ALL_ROUNDER", "T2",
         t20_sr=130, batting_adj=6, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=15,
         bowling_adj=-8, absence_batting_adj=-5, absence_bowling_adj=6, absence_prob_adj=-0.05,
-        teams=["Essex", "India", "MI"], flags=["DUAL_THREAT"],
-        notes="Essex India overseas. MI IPL 2026 (moved from DC). Lord Shardul — wickets anywhere in innings. Economy ~9.",
+        teams=["Essex", "India", "MI", "Eagle Thane"], flags=["DUAL_THREAT"],
+        notes="Essex India overseas. MI IPL 2026 (moved from DC). Lord Shardul — wickets anywhere in innings. Economy ~9. Icon: Eagle Thane Strikers (T20 Mumbai 2026).",
     ),
 
     # ══════════════════════════════════════════════════════════════════════════
@@ -1244,7 +1216,7 @@ T20_BLAST_PLAYERS = {
     # ══════════════════════════════════════════════════════════════════════════
     "cameron_green": Player(
         "cameron_green", "Cameron Green", "Australia", "ALL_ROUNDER", "T1_POWER",
-        t20_sr=158, batting_adj=16, batting_sr_trigger=150, batting_cut_no_sr=162, over_trigger=10,
+        t20_sr=158, batting_adj=16, batting_sr_trigger=133, batting_cut_no_sr=162, over_trigger=10,
         bowling_adj=-8, absence_batting_adj=-14, absence_bowling_adj=6, absence_prob_adj=-0.11,
         teams=["Gloucestershire", "Australia", "MI"], flags=["DUAL_THREAT", "BLAST_SPECIALIST"],
         notes="Gloucestershire Australia overseas. MI IPL 2026. SR 158+ big hitter + seam. Major signal.",
@@ -1323,7 +1295,7 @@ T20_BLAST_PLAYERS = {
     # ══════════════════════════════════════════════════════════════════════════
     "shan_masood": Player(
         "shan_masood", "Shan Masood", "Pakistan", "OPENER", "T2",
-        t20_sr=126, batting_adj=6, batting_sr_trigger=128, batting_cut_no_sr=142, over_trigger=7,
+        t20_sr=126, batting_adj=3, batting_sr_trigger=162, batting_cut_no_sr=142, over_trigger=7,
         bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
         teams=["Leicestershire", "Pakistan"], flags=[],
         notes="Leicestershire Pakistan overseas. Pakistan T20I captain. Left-hand opener SR 126.",
@@ -1335,13 +1307,7 @@ T20_BLAST_PLAYERS = {
         teams=["Leicestershire", "Australia"], flags=[],
         notes="Leicestershire Australia WK overseas. Useful middle-order contribution. SR 132.",
     ),
-    "rehan_ahmed": Player(
-        "rehan_ahmed", "Rehan Ahmed", "England", "BOWLER", "BOWLER",
-        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
-        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.05,
-        teams=["Leicestershire", "England"], flags=["MYSTERY_SPIN"],
-        notes="Leicestershire legspinner. England youngest T20I bowler. Mystery action.",
-    ),
+    # rehan_ahmed — correct entry with DC + Leicestershire teams is in IPL_2026_PLAYERS below (bowling_adj=-10). Removed stale T20_BLAST duplicate here.
 
     # ══════════════════════════════════════════════════════════════════════════
     # SUSSEX SHARKS  (overseas: Jofra Archer)
@@ -1543,7 +1509,7 @@ T20_BLAST_PLAYERS = {
     # ══════════════════════════════════════════════════════════════════════════
     "sikandar_raza": Player(
         "sikandar_raza", "Sikandar Raza", "Zimbabwe", "ALL_ROUNDER", "T1_POWER",
-        t20_sr=158, batting_adj=15, batting_sr_trigger=150, batting_cut_no_sr=162, over_trigger=10,
+        t20_sr=158, batting_adj=6, batting_sr_trigger=150, batting_cut_no_sr=162, over_trigger=10,
         bowling_adj=-9, absence_batting_adj=-13, absence_bowling_adj=7, absence_prob_adj=-0.10,
         teams=["Worcestershire", "Zimbabwe"], flags=["DUAL_THREAT", "BLAST_SPECIALIST"],
         notes="Worcestershire Zimbabwe captain. Elite T20 all-rounder. SR 158+, off-spin wicket machine.",
@@ -1568,7 +1534,7 @@ T20_BLAST_PLAYERS = {
     ),
     "zafar_gohar": Player(
         "zafar_gohar", "Zafar Gohar", "Pakistan", "ALL_ROUNDER", "T2",
-        t20_sr=132, batting_adj=6, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=14,
+        t20_sr=132, batting_adj=6, batting_sr_trigger=98, batting_cut_no_sr=148, over_trigger=14,
         bowling_adj=-8, absence_batting_adj=-5, absence_bowling_adj=6, absence_prob_adj=-0.04,
         teams=["Middlesex", "Pakistan"], flags=["DUAL_THREAT"],
         notes="Middlesex Pakistan left-arm spin all-rounder. Economy ~7.5. Useful lower-order bat.",
@@ -1800,14 +1766,14 @@ T20_BLAST_PLAYERS = {
     ),
     "kashif_ali": Player(
         "kashif_ali", "Kashif Ali", "Scotland", "TOP_ORDER", "T2",
-        t20_sr=130, batting_adj=7, batting_sr_trigger=128, batting_cut_no_sr=145, over_trigger=8,
+        t20_sr=130, batting_adj=9, batting_sr_trigger=154, batting_cut_no_sr=145, over_trigger=8,
         bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
         teams=["Worcestershire", "Scotland"], flags=[],
         notes="Worcestershire Scotland international batter. Consistent county T20 scorer.",
     ),
     "isaac_mohammed": Player(
         "isaac_mohammed", "Isaac Mohammed", "England", "OPENER", "T2",
-        t20_sr=126, batting_adj=5, batting_sr_trigger=125, batting_cut_no_sr=142, over_trigger=7,
+        t20_sr=126, batting_adj=6, batting_sr_trigger=186, batting_cut_no_sr=142, over_trigger=7,
         bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
         teams=["Worcestershire"], flags=[],
         notes="Worcestershire domestic opener.",
@@ -1922,8 +1888,8 @@ T20_BLAST_PLAYERS = {
         "tawanda_muyeye", "Tawanda Muyeye", "Zimbabwe", "OPENER", "T1_POWER",
         t20_sr=148, batting_adj=13, batting_sr_trigger=145, batting_cut_no_sr=160, over_trigger=4,
         bowling_adj=0, absence_batting_adj=-11, absence_bowling_adj=0, absence_prob_adj=-0.08,
-        teams=["Kent", "Zimbabwe"], flags=["BLAST_SPECIALIST"],
-        notes="Kent Zimbabwe opener. Electric starter. County T20 boundary machine. SR 148+.",
+        teams=["Kent", "Zimbabwe"], flags=["BLAST_SPECIALIST", "CONFIRM_BEFORE_MATCH"],
+        notes="Kent Zimbabwe opener. Electric starter. County T20 boundary machine. SR 148+. Concussion protocol May 2026 (head injury vs Essex May 29) — verify availability before each match.",
     ),
     "daniel_bell_drummond": Player(
         "daniel_bell_drummond", "Daniel Bell-Drummond", "England", "OPENER", "T2",
@@ -1956,9 +1922,9 @@ T20_BLAST_PLAYERS = {
     "jake_lintott": Player(
         "jake_lintott", "Jake Lintott", "England", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
-        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.04,
-        teams=["Warwickshire"], flags=[],
-        notes="Warwickshire left-arm wrist-spin. Mystery action. Wicket-taker in middle overs.",
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.05,
+        teams=["Warwickshire", "Kent"], flags=[],
+        notes="Left-arm wrist-spin. Mystery action. 2-25 Kent T20B debut vs Middlesex (eco 6.25). Genuine wicket-taker. Upgraded from -6 on verified 2026 data.",
     ),
     "fred_klaassen": Player(
         "fred_klaassen", "Fred Klaassen", "Netherlands", "BOWLER", "BOWLER",
@@ -1966,6 +1932,29 @@ T20_BLAST_PLAYERS = {
         bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.03,
         teams=["Kent", "Netherlands"], flags=[],
         notes="Kent Netherlands left-arm pace. County T20 regular.",
+    ),
+    "harry_finch": Player(
+        "harry_finch", "Harry Finch", "England", "BATTER", "T2",
+        t20_sr=125, batting_adj=0, batting_sr_trigger=120, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=0, absence_batting_adj=2, absence_bowling_adj=0, absence_prob_adj=0.02,
+        teams=["Kent"], flags=[],
+        notes="Kent top-order batter.",
+    ),
+    "keith_dudgeon": Player(
+        "keith_dudgeon", "Keith Dudgeon", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Kent"], flags=[],
+        notes="Kent medium-pace bowler.",
+    ),
+    # NOTE: tom_lawes is a Surrey player — defined here to avoid dict key collision
+    # but teams=["Surrey"]. See Surrey section for context.
+    "tom_lawes": Player(
+        "tom_lawes", "Tom Lawes", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Surrey"], flags=[],
+        notes="Surrey seam bowler.",
     ),
     "thomas_rogers": Player(
         "thomas_rogers", "Thomas Rogers", "England", "BOWLER", "BOWLER",
@@ -2315,7 +2304,7 @@ T20_BLAST_PLAYERS = {
     ),
     "faheem_ashraf": Player(
         "faheem_ashraf", "Faheem Ashraf", "Pakistan", "ALL_ROUNDER", "T2",
-        t20_sr=142, batting_adj=7, batting_sr_trigger=138, batting_cut_no_sr=155, over_trigger=15,
+        t20_sr=142, batting_adj=7, batting_sr_trigger=171, batting_cut_no_sr=155, over_trigger=15,
         bowling_adj=-7, absence_batting_adj=-5, absence_bowling_adj=6, absence_prob_adj=-0.04,
         teams=["Yorkshire", "Pakistan"], flags=["DUAL_THREAT"],
         notes="Yorkshire Pakistan overseas. Right-arm fast-medium + hard-hitting lower-order bat. "
@@ -2511,7 +2500,7 @@ T20_BLAST_PLAYERS = {
     ),
     "kasey_aldridge": Player(
         "kasey_aldridge", "Kasey Aldridge", "England", "TOP_ORDER", "T2",
-        t20_sr=122, batting_adj=4, batting_sr_trigger=120, batting_cut_no_sr=138, over_trigger=10,
+        t20_sr=122, batting_adj=9, batting_sr_trigger=163, batting_cut_no_sr=138, over_trigger=10,
         bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
         teams=["Durham"], flags=[],
         notes="Durham county batter.",
@@ -2684,7 +2673,7 @@ T20_BLAST_PLAYERS = {
     # ══════════════════════════════════════════════════════════════════════════
     "miles_hammond": Player(
         "miles_hammond", "Miles Hammond", "England", "OPENER", "T2",
-        t20_sr=130, batting_adj=7, batting_sr_trigger=128, batting_cut_no_sr=145, over_trigger=7,
+        t20_sr=130, batting_adj=7, batting_sr_trigger=146, batting_cut_no_sr=145, over_trigger=7,
         bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
         teams=["Gloucestershire"], flags=["BLAST_SPECIALIST"],
         notes="Gloucestershire left-hand opener. County T20 regular. Powerplay anchor.",
@@ -2705,7 +2694,7 @@ T20_BLAST_PLAYERS = {
     ),
     "james_bracey": Player(
         "james_bracey", "James Bracey", "England", "WK_BATTER", "KEEPER",
-        t20_sr=122, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=138, over_trigger=11,
+        t20_sr=122, batting_adj=5, batting_sr_trigger=151, batting_cut_no_sr=138, over_trigger=11,
         bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
         teams=["Gloucestershire", "England"], flags=[],
         notes="Gloucestershire WK-batter. County T20 performer.",
@@ -2793,7 +2782,7 @@ T20_BLAST_PLAYERS = {
     ),
     "usman_tariq": Player(
         "usman_tariq", "Usman Tariq", "England", "TOP_ORDER", "T2",
-        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=132, over_trigger=10,
+        t20_sr=115, batting_adj=3, batting_sr_trigger=47, batting_cut_no_sr=132, over_trigger=10,
         bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
         teams=["Warwickshire"], flags=[],
         notes="Warwickshire county batter.",
@@ -2811,6 +2800,27 @@ T20_BLAST_PLAYERS = {
         bowling_adj=-4, absence_batting_adj=-5, absence_bowling_adj=3, absence_prob_adj=-0.03,
         teams=["Warwickshire", "England"], flags=["DUAL_THREAT"],
         notes="Warwickshire #6 (confirmed May 22). Left-arm spin all-rounder. England Lions. SR 128+.",
+    ),
+    "zen_malik": Player(
+        "zen_malik", "Zen Malik", "England", "OPENER", "T2",
+        t20_sr=148, batting_adj=6, batting_sr_trigger=140, batting_cut_no_sr=158, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["Warwickshire"], flags=[],
+        notes="Warwickshire opener. Attacking T20 batter. SR ~148 in county cricket.",
+    ),
+    "kai_smith": Player(
+        "kai_smith", "Kai Smith", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=132, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Warwickshire"], flags=["KEEPER"],
+        notes="Warwickshire wicket-keeper batter.",
+    ),
+    "tazeem_chaudry_ali": Player(
+        "tazeem_chaudry_ali", "Tazeem Chaudry Ali", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.01,
+        teams=["Warwickshire"], flags=[],
+        notes="Warwickshire spinner.",
     ),
 
     # ══════════════════════════════════════════════════════════════════════════
@@ -3107,9 +3117,9 @@ T20_BLAST_PLAYERS = {
     "dian_forrester": Player(
         "dian_forrester", "Dian Forrester", "West Indies", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
-        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.04,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.05,
         teams=["Kent", "West Indies"], flags=[],
-        notes="Kent Barbados/WI overseas pace bowler. CPL franchise regular. Right-arm seam. Economy ~9, wicket-taking threat.",
+        notes="Kent WI overseas pace. 3-25 T20B debut vs Sussex — genuine threat. Upgraded from -6 on verified 2026 data.",
     ),
 
     # ── NORTHANTS additional overseas ─────────────────────────────────────
@@ -3147,7 +3157,7 @@ T20_BLAST_PLAYERS = {
     # ── YORKSHIRE additional overseas ─────────────────────────────────────
     "abdullah_shafique": Player(
         "abdullah_shafique", "Abdullah Shafique", "Pakistan", "OPENER", "T2",
-        t20_sr=130, batting_adj=7, batting_sr_trigger=128, batting_cut_no_sr=145, over_trigger=8,
+        t20_sr=130, batting_adj=9, batting_sr_trigger=157, batting_cut_no_sr=145, over_trigger=8,
         bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
         teams=["Yorkshire", "Pakistan"], flags=[],
         notes="Yorkshire Pakistan opener. T20I regular. Left-hand aggressive starter.",
@@ -3346,8 +3356,8 @@ IPL_2026_PLAYERS = {
         "tushar_deshpande", "Tushar Deshpande", "India", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
         bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.05,
-        teams=["RR", "India"], flags=["DEATH_SPECIALIST"],
-        notes="Right-arm pace. Improving death bowling. Economy 8.5-9.5 with wickets.",
+        teams=["RR", "India", "Maratha Royals"], flags=["DEATH_SPECIALIST"],
+        notes="RR/Maratha Royals death specialist. IPL career 54 wickets. IPL 2026 mixed form, economy 9.96. Ankle surgery Oct 2024 disrupted peak. Icon: MSC Maratha Royals (T20 Mumbai 2026). Below 2023 peak but new-ball threat at Wankhede.",
     ),
     "sandeep_sharma": Player(
         "sandeep_sharma", "Sandeep Sharma", "India", "BOWLER", "BOWLER",
@@ -3464,11 +3474,11 @@ IPL_2026_PLAYERS = {
         notes="Solid top-order anchor. T20 SR 126. Useful against spin on slow tracks.",
     ),
     "angkrish_raghuvanshi": Player(
-        "angkrish_raghuvanshi", "Angkrish Raghuvanshi", "India", "OPENER", "T2",
-        t20_sr=148, batting_adj=10, batting_sr_trigger=145, batting_cut_no_sr=165, over_trigger=4,
-        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
-        teams=["KKR", "India"], flags=["BIMODAL"],
-        notes="Young explosive KKR opener. SR 148+. Bimodal — huge or cheap.",
+        "angkrish_raghuvanshi", "Angkrish Raghuvanshi", "India", "TOP_ORDER", "T2",
+        t20_sr=147, batting_adj=9, batting_sr_trigger=138, batting_cut_no_sr=155, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["KKR", "India", "SoBo Falcons"], flags=["CONFIRM_BEFORE_MATCH"],
+        notes="KKR SoBo Falcons. IPL 2026: 422 runs in 13 matches, avg 42.20, SR 146.52, 5 fifties HS 82*. IPL 2025: 300 runs SR 139. CONFIRM_BEFORE_MATCH — concussion + finger injury late IPL 2026, potentially 3 months out. Verify fitness before Jun 1.",
     ),
     "manish_pandey": Player(
         "manish_pandey", "Manish Pandey", "India", "MIDDLE_ORDER", "T2",
@@ -3486,7 +3496,7 @@ IPL_2026_PLAYERS = {
     ),
     "ramandeep_singh": Player(
         "ramandeep_singh", "Ramandeep Singh", "India", "FINISHER", "T2",
-        t20_sr=146, batting_adj=10, batting_sr_trigger=145, batting_cut_no_sr=162, over_trigger=16,
+        t20_sr=146, batting_adj=10, batting_sr_trigger=136, batting_cut_no_sr=162, over_trigger=16,
         bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
         teams=["KKR", "India"], flags=["DEATH_FINISHER"],
         notes="KKR death hitter. SR 146 in IPL. Key at 16-20 overs.",
@@ -3521,7 +3531,7 @@ IPL_2026_PLAYERS = {
     ),
     "finn_allen": Player(
         "finn_allen", "Finn Allen", "New Zealand", "OPENER", "T1_EXPLOSIVE",
-        t20_sr=168, batting_adj=18, batting_sr_trigger=160, batting_cut_no_sr=165, over_trigger=3,
+        t20_sr=168, batting_adj=18, batting_sr_trigger=225, batting_cut_no_sr=165, over_trigger=3,
         bowling_adj=0, absence_batting_adj=-15, absence_bowling_adj=0, absence_prob_adj=-0.12,
         teams=["KKR", "New Zealand"], flags=["BIMODAL", "POWER_HITTER"],
         notes="NZ explosive opener. SR 168+ T20I. Bimodal — 50 in 20 balls or cheap.",
@@ -3586,8 +3596,10 @@ IPL_2026_PLAYERS = {
         "blessing_muzarabani", "Blessing Muzarabani", "Zimbabwe", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
         bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.07,
-        teams=["KKR", "Zimbabwe"], flags=["PACE_BOWLER"],
-        notes="Zim express pacer 150+ kmh. Bounce and pace. Economy 9 but wickets.",
+        teams=["KKR", "Kent", "Zimbabwe"], flags=["PACE_BOWLER", "CONFIRM_BEFORE_MATCH"],
+        notes="Zim express pacer 150+ kmh. Bounce and pace. Economy 9 but wickets. "
+              "T20 Blast 2026: Kent overseas. CONFIRM_BEFORE_MATCH — concussion protocol "
+              "after head injury vs Essex May 29; availability match-by-match until cleared.",
     ),
 
     # ── DC — additional squad ───────────────────────────────────────────────
@@ -3728,8 +3740,8 @@ IPL_2026_PLAYERS = {
         "rehan_ahmed", "Rehan Ahmed", "England", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
         bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.07,
-        teams=["DC", "England"], flags=["MYSTERY_SPIN", "WICKET_CLUSTER"],
-        notes="England young leg-spin sensation. Googly + flipper. Economy 8-9. Wickets in clusters.",
+        teams=["DC", "Leicestershire", "England"], flags=["MYSTERY_SPIN", "WICKET_CLUSTER"],
+        notes="England young leg-spin sensation. Googly + flipper. Economy 8-9. Wickets in clusters. Plays DC (IPL) + Leicestershire (T20 Blast) — teams merged from duplicate entry.",
     ),
 }
 
@@ -3777,14 +3789,14 @@ _IPL_2026_PLAYOFF = {
     ),
     "devdutt_padikkal": Player(
         "devdutt_padikkal", "Devdutt Padikkal", "India", "TOP_ORDER", "T2",
-        t20_sr=136, batting_adj=8, batting_sr_trigger=134, batting_cut_no_sr=150, over_trigger=8,
+        t20_sr=136, batting_adj=8, batting_sr_trigger=152, batting_cut_no_sr=150, over_trigger=8,
         bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.05,
         teams=["RCB", "India"], flags=[],
         notes="RCB India top-order. Left-hander, consistent 30-50 scorer. SR 136.",
     ),
     "rajat_patidar": Player(
         "rajat_patidar", "Rajat Patidar", "India", "TOP_ORDER", "T2",
-        t20_sr=142, batting_adj=10, batting_sr_trigger=140, batting_cut_no_sr=155, over_trigger=10,
+        t20_sr=142, batting_adj=24, batting_sr_trigger=176, batting_cut_no_sr=155, over_trigger=10,
         bowling_adj=0, absence_batting_adj=-9, absence_bowling_adj=0, absence_prob_adj=-0.06,
         teams=["RCB", "India"], flags=["SHORT_BALL_VULNERABLE"],
         notes="RCB captain 2026. SR 142, explosive when set. Known short-ball vulnerability — "
@@ -3792,14 +3804,14 @@ _IPL_2026_PLAYOFF = {
     ),
     "jitesh_sharma": Player(
         "jitesh_sharma", "Jitesh Sharma", "India", "WK_BATTER", "T2",
-        t20_sr=145, batting_adj=8, batting_sr_trigger=142, batting_cut_no_sr=158, over_trigger=13,
+        t20_sr=145, batting_adj=8, batting_sr_trigger=150, batting_cut_no_sr=158, over_trigger=13,
         bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.04,
         teams=["RCB", "India"], flags=[],
         notes="RCB WK IPL 2026. Death finisher, SR 145. Replaced Salt behind the stumps.",
     ),
     "krunal_pandya": Player(
         "krunal_pandya", "Krunal Pandya", "India", "ALL_ROUNDER", "T2",
-        t20_sr=130, batting_adj=6, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=14,
+        t20_sr=130, batting_adj=6, batting_sr_trigger=158, batting_cut_no_sr=148, over_trigger=14,
         bowling_adj=-7, absence_batting_adj=-5, absence_bowling_adj=5, absence_prob_adj=-0.03,
         teams=["MI", "India"], flags=["DUAL_THREAT"],
         notes="MI left-arm spin all-rounder IPL 2026. Economy ~7.5 in middle overs. Lower-order hitting SR 130.",
@@ -3831,28 +3843,28 @@ _IPL_2026_PLAYOFF = {
     # ── GT ───────────────────────────────────────────────────────────────────
     "sai_sudharsan": Player(
         "sai_sudharsan", "Sai Sudharsan", "India", "OPENER", "T2",
-        t20_sr=138, batting_adj=9, batting_sr_trigger=136, batting_cut_no_sr=150, over_trigger=7,
+        t20_sr=138, batting_adj=17, batting_sr_trigger=156, batting_cut_no_sr=150, over_trigger=7,
         bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
         teams=["GT", "India"], flags=[],
         notes="GT India opener. Consistent 40-60 scorer, SR 138. Bhuvneshwar Kumar has dismissed him multiple times.",
     ),
     "jason_holder": Player(
         "jason_holder", "Jason Holder", "West Indies", "ALL_ROUNDER", "T2",
-        t20_sr=128, batting_adj=8, batting_sr_trigger=128, batting_cut_no_sr=145, over_trigger=14,
+        t20_sr=128, batting_adj=8, batting_sr_trigger=103, batting_cut_no_sr=145, over_trigger=14,
         bowling_adj=-8, absence_batting_adj=-6, absence_bowling_adj=6, absence_prob_adj=-0.04,
         teams=["GT", "West Indies"], flags=["DUAL_THREAT"],
         notes="GT WI tall pace all-rounder. Effective with new ball + bounce. Hard-hitting lower order.",
     ),
     "rahul_tewatia": Player(
         "rahul_tewatia", "Rahul Tewatia", "India", "FINISHER", "T2",
-        t20_sr=140, batting_adj=10, batting_sr_trigger=138, batting_cut_no_sr=155, over_trigger=15,
+        t20_sr=140, batting_adj=10, batting_sr_trigger=114, batting_cut_no_sr=155, over_trigger=15,
         bowling_adj=-4, absence_batting_adj=-7, absence_bowling_adj=3, absence_prob_adj=-0.05,
         teams=["GT", "India"], flags=["DEATH_SPECIALIST"],
         notes="GT death finisher. Legbreak + hard-hitting #7. IPL legend for last-over sixes. SR 140+ at death.",
     ),
     "nishant_sindhu": Player(
         "nishant_sindhu", "Nishant Sindhu", "India", "ALL_ROUNDER", "T2",
-        t20_sr=125, batting_adj=5, batting_sr_trigger=125, batting_cut_no_sr=142, over_trigger=14,
+        t20_sr=125, batting_adj=5, batting_sr_trigger=150, batting_cut_no_sr=142, over_trigger=14,
         bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=3, absence_prob_adj=-0.02,
         teams=["GT", "India"], flags=[],
         notes="GT left-arm spin all-rounder. Middle-overs wicket-taker, lower-order bat.",
@@ -3933,7 +3945,7 @@ _IPL_2026_PLAYOFF = {
     ),
     "smaran_ravichandran": Player(
         "smaran_ravichandran", "Smaran Ravichandran", "India", "MIDDLE_ORDER", "T2",
-        t20_sr=128, batting_adj=4, batting_sr_trigger=125, batting_cut_no_sr=140, over_trigger=14,
+        t20_sr=128, batting_adj=4, batting_sr_trigger=60, batting_cut_no_sr=140, over_trigger=14,
         bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
         teams=["SRH", "India"], flags=[],
         notes="SRH young Indian middle-order bat. Domestic player breaking into IPL. SR ~128.",
@@ -3977,6 +3989,1101 @@ _IPL_2026_PLAYOFF = {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
+# T20 MUMBAI 2026 — Season 4 (Jun 1–13 2026, Wankhede Stadium, 8 franchises)
+# No impact player rule. Standard 11-player T20, 4-over bowling cap.
+# Icon players already in DB (SKY, Jaiswal, Rahane, Shardul, Tushar, Angkrish)
+# — their team tags updated above. New profiles below for remaining 135 players.
+# Domestic SR baseline at Wankhede: ~125 (batting-friendly, dew factor evenings).
+# ─────────────────────────────────────────────────────────────────────────────
+T20_MUMBAI_2026_PLAYERS = {
+
+    # ── TRIUMPH KNIGHTS MUMBAI NORTH EAST (Icon: SKY — already in DB) ────────
+    "ayush_mhatre": Player(
+        "ayush_mhatre", "Ayush Mhatre", "India", "OPENER", "T2",
+        t20_sr=178, batting_adj=15, batting_sr_trigger=160, batting_cut_no_sr=170, over_trigger=3,
+        bowling_adj=0, absence_batting_adj=-13, absence_bowling_adj=0, absence_prob_adj=-0.10,
+        teams=["CSK", "Triumph Knights"], flags=["CONFIRM_BEFORE_MATCH"],
+        notes="Triumph Knights opener. IPL 2026 (CSK): 201 runs in 6 matches, avg 33.50, SR 177.87, 2 fifties before hamstring injury. Career IPL SR 183+. SMAT title-winner 2024-25. CONFIRM_BEFORE_MATCH — ruled out rest of IPL 2026 with hamstring tear. Verify fitness before Jun 1.",
+    ),
+    "suryansh_shedge": Player(
+        "suryansh_shedge", "Suryansh Shedge", "India", "FINISHER", "T2",
+        t20_sr=185, batting_adj=10, batting_sr_trigger=197, batting_cut_no_sr=185, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["PBKS", "Triumph Knights"], flags=["BIMODAL"],
+        notes="Triumph Knights death finisher. IPL 2026 (PBKS): 57 off 29 (SR 196) vs GT. SMAT 2024-25: SR 251.92 incl 36* off 15 in Mumbai title-win final. Low floor, very high ceiling when connects. Pure death-over option — over_trigger 14.",
+    ),
+    "akhil_herwadkar": Player(
+        "akhil_herwadkar", "Akhil Herwadkar", "India", "OPENER", "T2",
+        t20_sr=138, batting_adj=6, batting_sr_trigger=132, batting_cut_no_sr=150, over_trigger=4,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights opener. Mumbai domestic senior batter. SMAT regular.",
+    ),
+    "sagar_mishra": Player(
+        "sagar_mishra", "Sagar Mishra", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights spinner. Mumbai domestic off-spin bowler.",
+    ),
+    "sylvester_dsouza": Player(
+        "sylvester_dsouza", "Sylvester Dsouza", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights pace bowler. Mumbai domestic.",
+    ),
+    "vedant_gurav": Player(
+        "vedant_gurav", "Vedant Gurav", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=120, batting_adj=2, batting_sr_trigger=118, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights middle order. Mumbai domestic.",
+    ),
+    "nutan_goel": Player(
+        "nutan_goel", "Nutan Goel", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights middle order. Mumbai domestic.",
+    ),
+    "parikshit_valsangkar": Player(
+        "parikshit_valsangkar", "Parikshit Valsangkar", "India", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=2, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=12,
+        bowling_adj=-2, absence_batting_adj=-2, absence_bowling_adj=2, absence_prob_adj=-0.01,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights all-rounder. Mumbai domestic.",
+    ),
+    "vedant_murkar": Player(
+        "vedant_murkar", "Vedant Murkar", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights middle order. Mumbai domestic.",
+    ),
+    "prasann_shukla": Player(
+        "prasann_shukla", "Prasann Shukla", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights bowler. Mumbai domestic.",
+    ),
+    "aishwary_surve": Player(
+        "aishwary_surve", "Aishwary Surve", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=2, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights domestic. T20 Mumbai 2026.",
+    ),
+    "asif_shaikh": Player(
+        "asif_shaikh", "Asif Shaikh", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights bowler. Mumbai domestic.",
+    ),
+    "bharat_patil": Player(
+        "bharat_patil", "Bharat Patil", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights domestic batter. T20 Mumbai 2026.",
+    ),
+    "hitesh_kadam": Player(
+        "hitesh_kadam", "Hitesh Kadam", "India", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-2, absence_batting_adj=-2, absence_bowling_adj=2, absence_prob_adj=-0.01,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights all-rounder. Mumbai domestic.",
+    ),
+    "jigar_rana": Player(
+        "jigar_rana", "Jigar Rana", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights bowler. Mumbai domestic.",
+    ),
+    "makarand_patil": Player(
+        "makarand_patil", "Makarand Patil", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights bowler. Mumbai domestic.",
+    ),
+    "utkarsh_raut": Player(
+        "utkarsh_raut", "Utkarsh Raut", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights domestic. T20 Mumbai 2026.",
+    ),
+    "shikhar_thakur": Player(
+        "shikhar_thakur", "Shikhar Thakur", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights bowler. Mumbai domestic.",
+    ),
+    "minadd_manjrekar": Player(
+        "minadd_manjrekar", "Minadd Manjrekar", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Triumph Knights"], flags=[],
+        notes="Triumph Knights domestic batter. T20 Mumbai 2026.",
+    ),
+
+    # ── SOBO MUMBAI FALCONS (Icon: Shreyas Iyer; Angkrish Raghuvanshi — in DB) ─
+    "shreyas_iyer": Player(
+        "shreyas_iyer", "Shreyas Iyer", "India", "TOP_ORDER", "T2",
+        t20_sr=160, batting_adj=13, batting_sr_trigger=138, batting_cut_no_sr=165, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.10,
+        teams=["PBKS", "India", "SoBo Falcons"], flags=["BIMODAL"],
+        notes="Icon: SoBo Mumbai Falcons. IPL 2026 (PBKS): 498 runs in 13 matches, avg 38.31, SR 168.81, 1 century (101* vs LSG), 5 fifties. IPL 2025: 604 runs, avg 50.33. Peaks of 101/71/69 mixed with single-digit ducks — BIMODAL. Class batter in form.",
+    ),
+    "harsh_aghav": Player(
+        "harsh_aghav", "Harsh Aghav", "India", "OPENER", "T2",
+        t20_sr=132, batting_adj=5, batting_sr_trigger=128, batting_cut_no_sr=145, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons opener. Mumbai domestic batter.",
+    ),
+    "akash_parkar": Player(
+        "akash_parkar", "Akash Parkar", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.04,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons — most expensive T20 Mumbai 2026 auction buy (₹12 lakh). Right-arm death-bowling seamer. T20 Mumbai League 2025: 4/24 vs Aakash Tigers. Death specialist. NOTE: earlier profiled as batter in error — corrected Jun 2026.",
+    ),
+    "ishan_mulchandani": Player(
+        "ishan_mulchandani", "Ishan Mulchandani", "India", "WK_BATTER", "T2",
+        t20_sr=125, batting_adj=3, batting_sr_trigger=120, batting_cut_no_sr=138, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons wicket-keeper batter. Mumbai domestic.",
+    ),
+    "siddharth_raut": Player(
+        "siddharth_raut", "Siddharth Raut", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons pace bowler. Mumbai domestic. Economy ~8-9.",
+    ),
+    "aditya_tare": Player(
+        "aditya_tare", "Aditya Tare", "India", "WK_BATTER", "T2",
+        t20_sr=122, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=135, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons veteran WK-batter. Mumbai regular — T20 Mumbai League stalwart. SR ~120-125 domestic.",
+    ),
+    "nikhil_giri": Player(
+        "nikhil_giri", "Nikhil Giri", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=120, batting_adj=2, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons middle order. Mumbai domestic.",
+    ),
+    "yash_dicholkar": Player(
+        "yash_dicholkar", "Yash Dicholkar", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons bowler. Mumbai domestic.",
+    ),
+    "prathamesh_dake": Player(
+        "prathamesh_dake", "Prathamesh Dake", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons bowler. Mumbai domestic.",
+    ),
+    "mayuresh_tandel": Player(
+        "mayuresh_tandel", "Mayuresh Tandel", "India", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-3, absence_batting_adj=-2, absence_bowling_adj=2, absence_prob_adj=-0.01,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons all-rounder. Mumbai domestic left-arm spin.",
+    ),
+    "yash_ramchandani": Player(
+        "yash_ramchandani", "Yash Ramchandani", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons bowler. Mumbai domestic.",
+    ),
+    "vedant_gore": Player(
+        "vedant_gore", "Vedant Gore", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons domestic batter. T20 Mumbai 2026.",
+    ),
+    "muhammad_taha": Player(
+        "muhammad_taha", "Muhammad Taha", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons bowler. Mumbai domestic.",
+    ),
+    "awais_khan": Player(
+        "awais_khan", "Khan Awais Naushad", "India", "TOP_ORDER", "T2",
+        t20_sr=130, batting_adj=4, batting_sr_trigger=125, batting_cut_no_sr=140, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons batter. T20 Mumbai 2026. Full name Khan Awais Naushad. Mumbai domestic opener.",
+    ),
+    "gautam_waghela": Player(
+        "gautam_waghela", "Gautam Waghela", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons batter. T20 Mumbai 2026. Mumbai domestic.",
+    ),
+    "arhan_maker": Player(
+        "arhan_maker", "Arhan Maker", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=125, batting_adj=3, batting_sr_trigger=120, batting_cut_no_sr=138, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons batter. T20 Mumbai 2026. Mumbai domestic.",
+    ),
+    "kavya_gori": Player(
+        "kavya_gori", "Kavya Gori", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["SoBo Falcons"], flags=[],
+        notes="SoBo Falcons bowler. T20 Mumbai 2026. Mumbai domestic.",
+    ),
+
+    # ── NORTH MUMBAI PANTHERS (Icon: Rahane — in DB) ──────────────────────────
+    "tanush_kotian": Player(
+        "tanush_kotian", "Tanush Kotian", "India", "ALL_ROUNDER", "T2",
+        t20_sr=125, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=138, over_trigger=12,
+        bowling_adj=-6, absence_batting_adj=-3, absence_bowling_adj=5, absence_prob_adj=-0.04,
+        teams=["NM Panthers", "India"], flags=["DUAL_THREAT"],
+        notes="NM Panthers. Career T20: 33 wickets from 33 games, economy 6.07. SMAT 2025-26: 9 wickets, best 3/21, economy ~7. Duleep Trophy: 53 + 4 wickets same match for India A. India Test squad (Ashwin replacement, BGT 2024-25). 101 FC wickets. Unsold IPL 2026 but top domestic form.",
+    ),
+    "abhigyan_kundu": Player(
+        "abhigyan_kundu", "Abhigyan Kundu", "India", "WK_BATTER", "T2",
+        t20_sr=128, batting_adj=4, batting_sr_trigger=124, batting_cut_no_sr=140, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers WK-batter. Mumbai domestic. Consistent middle-order keeper.",
+    ),
+    "vaibhav_mali": Player(
+        "vaibhav_mali", "Vaibhav Mali", "India", "OPENER", "T2",
+        t20_sr=130, batting_adj=4, batting_sr_trigger=126, batting_cut_no_sr=142, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers opener. Mumbai domestic batter.",
+    ),
+    "ayush_vartak": Player(
+        "ayush_vartak", "Ayush Vartak", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers domestic batter.",
+    ),
+    "hardik_tamore": Player(
+        "hardik_tamore", "Hardik Tamore", "India", "WK_BATTER", "T2",
+        t20_sr=120, batting_adj=3, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers WK-batter option. Mumbai domestic.",
+    ),
+    "mohit_avasthi": Player(
+        "mohit_avasthi", "Mohit Avasthi", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers left-arm pace. Mumbai domestic. Death specialist.",
+    ),
+    "harsh_tanna": Player(
+        "harsh_tanna", "Harsh Tanna", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers spinner. Mumbai domestic.",
+    ),
+    "aayush_zimare": Player(
+        "aayush_zimare", "Aayush Zimare", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers domestic. T20 Mumbai 2026.",
+    ),
+    "pratik_mishra": Player(
+        "pratik_mishra", "Pratik Mishra", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers bowler (FULL NAME: Pratik Mishra, NM Panthers). Distinguish from Pratik Shukla (Maratha Royals bowler). Mumbai domestic.",
+    ),
+    "aaryaraj_nikam": Player(
+        "aaryaraj_nikam", "Aaryaraj Nikam", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers domestic. T20 Mumbai 2026.",
+    ),
+    "anish_chaudhery": Player(
+        "anish_chaudhery", "Anish Chaudhery", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers bowler. Mumbai domestic.",
+    ),
+    "kevin_dalmeida": Player(
+        "kevin_dalmeida", "Kevin D'Almeida", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers domestic batter. T20 Mumbai 2026.",
+    ),
+    "pravesh_pal": Player(
+        "pravesh_pal", "Pravesh Pal", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers bowler. Mumbai domestic.",
+    ),
+    "rahul_sawant": Player(
+        "rahul_sawant", "Rahul Sawant", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers bowler. Mumbai domestic.",
+    ),
+    "rohit_pol": Player(
+        "rohit_pol", "Rohit Pol", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers domestic. T20 Mumbai 2026.",
+    ),
+    "yashovardhan_singh": Player(
+        "yashovardhan_singh", "Yashovardhan Singh", "India", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=13,
+        bowling_adj=-3, absence_batting_adj=-2, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers all-rounder. T20 Mumbai 2026. Mumbai domestic.",
+    ),
+    "siddharth_akre": Player(
+        "siddharth_akre", "Siddharth Akre", "India", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=13,
+        bowling_adj=-3, absence_batting_adj=-2, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers all-rounder. T20 Mumbai 2026. Also in Aakash Tigers 2025 squad. Mumbai domestic.",
+    ),
+    "aaditya_singh_nm": Player(
+        "aaditya_singh_nm", "Aaditya Singh", "India", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=-3, absence_batting_adj=-1, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["NM Panthers"], flags=[],
+        notes="NM Panthers all-rounder. T20 Mumbai 2026. Key suffix _nm to avoid collision with "
+              "aditya_singh entries in other sections.",
+    ),
+
+    # ── ARCS ANDHERI (Icon: Shivam Dube) ────────────────────────────────────
+    "shivam_dube": Player(
+        "shivam_dube", "Shivam Dube", "India", "FINISHER", "T2",
+        t20_sr=158, batting_adj=12, batting_sr_trigger=148, batting_cut_no_sr=165, over_trigger=10,
+        bowling_adj=-3, absence_batting_adj=-12, absence_bowling_adj=3, absence_prob_adj=-0.08,
+        teams=["CSK", "India", "Arcs Andheri"], flags=["DUAL_THREAT"],
+        notes="Icon: Arcs Andheri. CSK big-hitter. IPL SR ~158, T20I SR 155+. Left-arm medium. Death-over slogger.",
+    ),
+    "musheer_khan": Player(
+        "musheer_khan", "Musheer Khan", "India", "TOP_ORDER", "T2",
+        t20_sr=138, batting_adj=7, batting_sr_trigger=132, batting_cut_no_sr=150, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri. Young Mumbai top-order batter. Ranji 2024/25 breakout (50+ average). High ceiling. Left-hand.",
+    ),
+    "arjun_tendulkar": Player(
+        "arjun_tendulkar", "Arjun Tendulkar", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri left-arm pace. Mumbai domestic. Economy ~8-9. Sachin's son.",
+    ),
+    "pragnesh_kanpillewar": Player(
+        "pragnesh_kanpillewar", "Pragnesh Kanpillewar", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri pace bowler. Mumbai domestic. Wicket-taking option.",
+    ),
+    "deepak_shetty": Player(
+        "deepak_shetty", "Deepak Shetty", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=122, batting_adj=3, batting_sr_trigger=118, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri domestic batter. Mumbai T20 League regular.",
+    ),
+    "prasad_pawar": Player(
+        "prasad_pawar", "Prasad Pawar", "India", "WK_BATTER", "T2",
+        t20_sr=122, batting_adj=3, batting_sr_trigger=118, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri keeper-batter. Season 4 auction ₹11.5L. T20 Mumbai League 2025: 57 vs Aakash Tigers. Corrected from bowler — WK_BATTER.",
+    ),
+    "divyaansh_saksena": Player(
+        "divyaansh_saksena", "Divyaansh Saksena", "India", "OPENER", "T2",
+        t20_sr=128, batting_adj=4, batting_sr_trigger=124, batting_cut_no_sr=140, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri opener. Domestic batter.",
+    ),
+    "gaurav_jathar": Player(
+        "gaurav_jathar", "Gaurav Jathar", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri domestic middle order.",
+    ),
+    "hrishikesh_gore": Player(
+        "hrishikesh_gore", "Hrishikesh Gore", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri bowler. Mumbai domestic.",
+    ),
+    "himanshu_singh": Player(
+        "himanshu_singh", "Himanshu Singh", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri domestic. T20 Mumbai 2026.",
+    ),
+    "karthik_shaji_kumar": Player(
+        "karthik_shaji_kumar", "Karthik Shaji Kumar", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri bowler. Mumbai domestic.",
+    ),
+    "ayush_jethwa": Player(
+        "ayush_jethwa", "Ayush Jethwa", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri domestic batter.",
+    ),
+    "kiaan_parekh": Player(
+        "kiaan_parekh", "Kiaan Parekh", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri domestic. T20 Mumbai 2026.",
+    ),
+    "ashutosh_ghagre": Player(
+        "ashutosh_ghagre", "Ashutosh Ghagre", "India", "ALL_ROUNDER", "T2",
+        t20_sr=120, batting_adj=2, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=-2, absence_batting_adj=-2, absence_bowling_adj=2, absence_prob_adj=-0.01,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri all-rounder. Mumbai domestic.",
+    ),
+    "ajay_mishra": Player(
+        "ajay_mishra", "Ajay Mishra", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri bowler. Mumbai domestic.",
+    ),
+    "prasoon_singh": Player(
+        "prasoon_singh", "Prasoon Singh", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri bowler. Mumbai domestic.",
+    ),
+    "moin_ahmed": Player(
+        "moin_ahmed", "Moin Ahmed", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri bowler. Mumbai domestic.",
+    ),
+    "rishi_shah": Player(
+        "rishi_shah", "Rishi Shah", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri domestic. T20 Mumbai 2026.",
+    ),
+    "siddid_tiwari": Player(
+        "siddid_tiwari", "Siddid Tiwari", "India", "TOP_ORDER", "T2",
+        t20_sr=122, batting_adj=3, batting_sr_trigger=118, batting_cut_no_sr=135, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri batter. T20 Mumbai 2026 (also 2025, ₹3 lakh). Mumbai domestic top-order.",
+    ),
+    "amol_tanpure": Player(
+        "amol_tanpure", "Amol Tanpure", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Arcs Andheri"], flags=[],
+        notes="Arcs Andheri bowler. T20 Mumbai 2026. Previously SoBo Falcons 2025 (listed as Amol Tarpure). "
+              "Navi Mumbai Premier League T20: 5 wickets in 7 matches, economy ~8.",
+    ),
+
+    # ── BANDRA BLASTERS (Icon: Yashasvi Jaiswal — in DB) ─────────────────────
+    "suved_parkar": Player(
+        "suved_parkar", "Suved Parkar", "India", "TOP_ORDER", "T2",
+        t20_sr=132, batting_adj=5, batting_sr_trigger=128, batting_cut_no_sr=145, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters top-order. Mumbai domestic batter. Consistent Ranji performer.",
+    ),
+    "dhrumil_matkar": Player(
+        "dhrumil_matkar", "Dhrumil Matkar", "India", "ALL_ROUNDER", "T2",
+        t20_sr=110, batting_adj=2, batting_sr_trigger=108, batting_cut_no_sr=125, over_trigger=16,
+        bowling_adj=-5, absence_batting_adj=-1, absence_bowling_adj=4, absence_prob_adj=0.03,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters off-spin all-rounder. T20 Mumbai League 2025: 4/26 vs Maratha Royals — key wicket-taker. Lower-order bat. NOTE: earlier profiled as batter in error — corrected Jun 2026.",
+    ),
+    "royston_dias": Player(
+        "royston_dias", "Royston Dias", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters pace bowler. Mumbai domestic. T20 Mumbai League regular.",
+    ),
+    "jay_jain": Player(
+        "jay_jain", "Jay Jain", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters bowler. Mumbai domestic.",
+    ),
+    "karsh_kothari": Player(
+        "karsh_kothari", "Karsh Kothari", "India", "ALL_ROUNDER", "T2",
+        t20_sr=120, batting_adj=2, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=-2, absence_batting_adj=-2, absence_bowling_adj=2, absence_prob_adj=-0.01,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters all-rounder. Mumbai domestic.",
+    ),
+    "sagarr_chhabriaa": Player(
+        "sagarr_chhabriaa", "Sagarr Chhabriaa", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters domestic batter.",
+    ),
+    "dhanit_raut": Player(
+        "dhanit_raut", "Dhanit Raut", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters bowler. Mumbai domestic.",
+    ),
+    "prateekkumar_yadav": Player(
+        "prateekkumar_yadav", "Prateekkumar Yadav", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters domestic. T20 Mumbai 2026.",
+    ),
+    "om_keshkamat": Player(
+        "om_keshkamat", "Om Keshkamat", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters bowler. Mumbai domestic.",
+    ),
+    "parag_khanapurkar": Player(
+        "parag_khanapurkar", "Parag Khanapurkar", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters domestic batter.",
+    ),
+    "tatsat_singh": Player(
+        "tatsat_singh", "Tatsat Singh", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters domestic. T20 Mumbai 2026.",
+    ),
+    "aadit_bahutule": Player(
+        "aadit_bahutule", "Aadit Bahutule", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters spinner. Mumbai domestic. Son of former Mumbai spinner Rahul Bahutule.",
+    ),
+    "atif_attarwala": Player(
+        "atif_attarwala", "Atif Attarwala", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=128, batting_adj=4, batting_sr_trigger=124, batting_cut_no_sr=140, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters aggressive middle-order bat. Player of the Final in T20 Mumbai League Season 2 (2019) for batting. MCA circuit veteran since 2019. Corrected from BOWLER — he bats, does not bowl.",
+    ),
+    "aashray_sajnani": Player(
+        "aashray_sajnani", "Aashray Sajnani", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters domestic. T20 Mumbai 2026.",
+    ),
+    "virendra_yadav": Player(
+        "virendra_yadav", "Virendra Yadav", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters bowler. Mumbai domestic.",
+    ),
+    "sohum_sabnis": Player(
+        "sohum_sabnis", "Sohum Sabnis", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters domestic. T20 Mumbai 2026.",
+    ),
+    "sairaj_nair": Player(
+        "sairaj_nair", "Sairaj Nair", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters bowler. Mumbai domestic.",
+    ),
+    "hersh_tank": Player(
+        "hersh_tank", "Hersh Tank", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters domestic batter.",
+    ),
+    "aditya_anand": Player(
+        "aditya_anand", "Aditya Anand", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Bandra Blasters"], flags=[],
+        notes="Bandra Blasters domestic. T20 Mumbai 2026.",
+    ),
+
+    # ── EAGLE THANE STRIKERS (Icon: Shardul Thakur — in DB) ───────────────────
+    "atharva_ankolekar": Player(
+        "atharva_ankolekar", "Atharva Ankolekar", "India", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=14,
+        bowling_adj=-5, absence_batting_adj=-2, absence_bowling_adj=4, absence_prob_adj=0.03,
+        teams=["MI", "Eagle Thane", "India"], flags=["DUAL_THREAT"],
+        notes="Eagle Thane left-arm orthodox. IPL 2026 (MI): signed ₹30L — MI specifically acquired for slow left-arm bowling. SMAT 2025-26: title-winning Mumbai squad. U19 Asia Cup 2019 final: 5/28. Economy 7-7.5.",
+    ),
+    "sairaaj_patil": Player(
+        "sairaaj_patil", "Sairaaj Patil", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=148, batting_adj=10, batting_sr_trigger=138, batting_cut_no_sr=158, over_trigger=7,
+        bowling_adj=-2, absence_batting_adj=-9, absence_bowling_adj=2, absence_prob_adj=-0.07,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane. T20 Mumbai League 2025 MAN OF THE TOURNAMENT. Explosive middle-order bat + part-time seam. Key match-winner — significantly upgraded from placeholder.",
+    ),
+    "onkar_tarmale": Player(
+        "onkar_tarmale", "Onkar Tarmale", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=120, batting_adj=2, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane domestic batter.",
+    ),
+    "sumeir_zaveri": Player(
+        "sumeir_zaveri", "Sumeir Zaveri", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane domestic batter.",
+    ),
+    "amartya_raje": Player(
+        "amartya_raje", "Amartya Raje", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane bowler. Mumbai domestic.",
+    ),
+    "rohan_ghag": Player(
+        "rohan_ghag", "Rohan Ghag", "India", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-2, absence_batting_adj=-2, absence_bowling_adj=2, absence_prob_adj=-0.01,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane all-rounder. Mumbai domestic.",
+    ),
+    "shashwat_jagtap": Player(
+        "shashwat_jagtap", "Shashwat Jagtap", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=120, batting_adj=2, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane domestic batter.",
+    ),
+    "vinay_kunwar": Player(
+        "vinay_kunwar", "Vinay Kunwar", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane bowler. Mumbai domestic.",
+    ),
+    "manan_bhatt": Player(
+        "manan_bhatt", "Manan Bhatt", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane bowler. Mumbai domestic.",
+    ),
+    "siddhant_singh": Player(
+        "siddhant_singh", "Siddhant Singh", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane domestic. T20 Mumbai 2026.",
+    ),
+    "aditya_giri": Player(
+        "aditya_giri", "Aditya Giri", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane domestic batter.",
+    ),
+    "anuj_giri": Player(
+        "anuj_giri", "Anuj Giri", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane bowler. Mumbai domestic.",
+    ),
+    "ayaan_jain": Player(
+        "ayaan_jain", "Ayaan Jain", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane domestic. T20 Mumbai 2026.",
+    ),
+    "dhanay_parekh": Player(
+        "dhanay_parekh", "Dhanay Parekh", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane bowler. Mumbai domestic.",
+    ),
+    "eknath_kerkar": Player(
+        "eknath_kerkar", "Eknath Kerkar", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane domestic. T20 Mumbai 2026.",
+    ),
+    "kartik_mishra": Player(
+        "kartik_mishra", "Kartik Mishra", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane bowler. Mumbai domestic.",
+    ),
+    "shashikant_kadam": Player(
+        "shashikant_kadam", "Shashikant Kadam", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane bowler. Mumbai domestic.",
+    ),
+    "shaun_rodrigues": Player(
+        "shaun_rodrigues", "Shaun Rodrigues", "India", "ALL_ROUNDER", "T2",
+        t20_sr=120, batting_adj=2, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=-2, absence_batting_adj=-2, absence_bowling_adj=2, absence_prob_adj=-0.01,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane all-rounder. Mumbai domestic.",
+    ),
+    "shivansh_singh": Player(
+        "shivansh_singh", "Shivansh Singh", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Eagle Thane"], flags=[],
+        notes="Eagle Thane domestic. T20 Mumbai 2026.",
+    ),
+
+    # ── AAKASH TIGERS MWS (Icon: Sarfaraz Khan) ──────────────────────────────
+    "sarfaraz_khan": Player(
+        "sarfaraz_khan", "Sarfaraz Khan", "India", "TOP_ORDER", "T2",
+        t20_sr=162, batting_adj=14, batting_sr_trigger=150, batting_cut_no_sr=168, over_trigger=4,
+        bowling_adj=0, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.10,
+        teams=["MI", "India", "Aakash Tigers"], flags=[],
+        notes="Icon: Aakash Tigers MWS. SMAT 2025-26: 329 runs incl maiden T20 century (100* off 47 vs Assam). 88-run stand with Jaiswal off 37 balls vs Haryana. VHT Jan 2026: fastest List A 50 by Indian (15 balls). Ranji 227 off 219 vs Hyd. Extremely hot domestic form. IPL role limited (CSK impact sub) but that's franchise, not form.",
+    ),
+    "shams_mulani": Player(
+        "shams_mulani", "Shams Mulani", "India", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=16,
+        bowling_adj=-7, absence_batting_adj=-2, absence_bowling_adj=6, absence_prob_adj=0.05,
+        teams=["Aakash Tigers", "India"], flags=["DUAL_THREAT"],
+        notes="Aakash Tigers. Mumbai's best domestic T20 spinner. Left-arm orthodox. Duleep 2024-25: 88* + 4 wickets POTM for India A. Career peak: 45 Ranji wickets + 321 runs in 2021-22 (Lala Amarnath Award). Economy 7-7.5 in domestic T20. Highly reliable at Wankhede.",
+    ),
+    "jay_bista": Player(
+        "jay_bista", "Jay Bista", "India", "OPENER", "T2",
+        t20_sr=140, batting_adj=7, batting_sr_trigger=133, batting_cut_no_sr=150, over_trigger=4,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["MI", "Aakash Tigers"], flags=[],
+        notes="Aakash Tigers opener. MI IPL 2026 squad. T20 Mumbai League 2025: 69 runs. Mumbai domestic regular with consistent 130+ SR. T20 Mumbai League veteran.",
+    ),
+    "vinayak_bhoir": Player(
+        "vinayak_bhoir", "Vinayak Bhoir", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers pace bowler. Mumbai domestic.",
+    ),
+    "akash_anand": Player(
+        "akash_anand", "Akash Anand", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=122, batting_adj=3, batting_sr_trigger=118, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers domestic batter.",
+    ),
+    "sourabh_singh": Player(
+        "sourabh_singh", "Sourabh Singh", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers bowler. Mumbai domestic.",
+    ),
+    "naman_pushpak": Player(
+        "naman_pushpak", "Naman Pushpak", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers domestic batter.",
+    ),
+    "ajit_yadav": Player(
+        "ajit_yadav", "Ajit Yadav", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers domestic. T20 Mumbai 2026.",
+    ),
+    "akshat_jain": Player(
+        "akshat_jain", "Akshat Jain", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers domestic batter.",
+    ),
+    "shashank_attarde": Player(
+        "shashank_attarde", "Shashank Attarde", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.03,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers bowler. T20 Mumbai League 2025: 3/19 — key bowling performance. Mumbai domestic wicket-taker. Upgraded from placeholder.",
+    ),
+    "prince_badiani": Player(
+        "prince_badiani", "Prince Badiani", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers domestic. T20 Mumbai 2026.",
+    ),
+    "saksham_parashar": Player(
+        "saksham_parashar", "Saksham Parashar", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers bowler. Mumbai domestic.",
+    ),
+    "ankur_singh": Player(
+        "ankur_singh", "Ankur Singh", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers bowler. Mumbai domestic.",
+    ),
+    "sagar_patil": Player(
+        "sagar_patil", "Sagar Patil", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers domestic. T20 Mumbai 2026.",
+    ),
+    "kruthik_hanagavadi": Player(
+        "kruthik_hanagavadi", "Kruthik Hanagavadi", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers bowler. Mumbai domestic.",
+    ),
+    "varun_lavande": Player(
+        "varun_lavande", "Varun Lavande", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers domestic batter.",
+    ),
+    "jay_dhatrak": Player(
+        "jay_dhatrak", "Jay Dhatrak", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers bowler. Mumbai domestic.",
+    ),
+    "harsh_rane": Player(
+        "harsh_rane", "Harsh Rane", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers bowler. Mumbai domestic.",
+    ),
+    "arnav_dhole": Player(
+        "arnav_dhole", "Arnav Dhole", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers domestic. T20 Mumbai 2026.",
+    ),
+    "jamshed_alam": Player(
+        "jamshed_alam", "MD Jamshed Alam", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers bowler. T20 Mumbai 2026 auction buy ₹2 lakh. Mumbai domestic pace.",
+    ),
+    "monil_soni": Player(
+        "monil_soni", "Monil Soni", "India", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=13,
+        bowling_adj=-3, absence_batting_adj=-2, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Aakash Tigers"], flags=[],
+        notes="Aakash Tigers all-rounder. T20 Mumbai 2026 — moved from Arcs Andheri (2025). "
+              "Mumbai domestic. T20 Mumbai 2025: ₹2.20 lakh auction buy.",
+    ),
+
+    # ── MSC MARATHA ROYALS (Icon: Tushar Deshpande — in DB) ──────────────────
+    "siddhesh_lad": Player(
+        "siddhesh_lad", "Siddhesh Lad", "India", "ALL_ROUNDER", "T2",
+        t20_sr=122, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=135, over_trigger=8,
+        bowling_adj=-5, absence_batting_adj=-5, absence_bowling_adj=4, absence_prob_adj=-0.04,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals all-rounder. Career T20: 60 matches, 939 runs avg 22.90 SR 118.86, 4 fifties HS 82. ALSO 23 T20 wickets at economy 6.94 — dual threat corrected from batter-only. Previous Maratha Royals icon/captain.",
+    ),
+    "rohan_raje": Player(
+        "rohan_raje", "Rohan Raje", "India", "OPENER", "T2",
+        t20_sr=128, batting_adj=4, batting_sr_trigger=124, batting_cut_no_sr=140, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals opener. T20 Mumbai League 2025 regular for Maratha Royals. MCA veteran.",
+    ),
+    "chinmay_sutar": Player(
+        "chinmay_sutar", "Chinmay Sutar", "India", "ALL_ROUNDER", "T2",
+        t20_sr=125, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=138, over_trigger=10,
+        bowling_adj=-3, absence_batting_adj=-4, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals all-rounder. Season 4 auction ₹9.5L. T20 Mumbai League 2025: half-century for Maratha Royals. Corrected from pure bowler — bat + ball contribution.",
+    ),
+    "irfan_umair": Player(
+        "irfan_umair", "Irfan Umair", "India", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-3, absence_batting_adj=-2, absence_bowling_adj=2, absence_prob_adj=-0.01,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals all-rounder. Mumbai domestic.",
+    ),
+    "aditya_dhumal": Player(
+        "aditya_dhumal", "Aditya Dhumal", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=120, batting_adj=2, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals domestic batter.",
+    ),
+    "maxwell_swaminathan": Player(
+        "maxwell_swaminathan", "Maxwell Swaminathan", "India", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-3, absence_batting_adj=-2, absence_bowling_adj=2, absence_prob_adj=-0.01,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals all-rounder. Mumbai domestic.",
+    ),
+    "ayaz_ahmed": Player(
+        "ayaz_ahmed", "Ayaz Ahmed", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals bowler. Mumbai domestic.",
+    ),
+    "sahil_jadhav": Player(
+        "sahil_jadhav", "Sahil Jadhav", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=125, batting_adj=4, batting_sr_trigger=120, batting_cut_no_sr=138, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals domestic batter. T20 Mumbai League 2025: fifty for Maratha Royals — upgraded from placeholder.",
+    ),
+    "aryan_patni": Player(
+        "aryan_patni", "Aryan Patni", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals bowler. Mumbai domestic.",
+    ),
+    "pratik_shukla": Player(
+        "pratik_shukla", "Pratik Shukla", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals bowler. Mumbai domestic.",
+    ),
+    "arjun_dani": Player(
+        "arjun_dani", "Arjun Dani", "India", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-2, absence_batting_adj=-2, absence_bowling_adj=2, absence_prob_adj=-0.01,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals all-rounder. Mumbai domestic.",
+    ),
+    "atharva_bhosale": Player(
+        "atharva_bhosale", "Atharva Bhosale", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=1, batting_sr_trigger=112, batting_cut_no_sr=128, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals domestic. T20 Mumbai 2026.",
+    ),
+    "sachin_yadav": Player(
+        "sachin_yadav", "Sachin Yadav", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals bowler. Mumbai domestic.",
+    ),
+    "swaraj_parulkar": Player(
+        "swaraj_parulkar", "Swaraj Parulkar", "India", "TOP_ORDER", "T2",
+        t20_sr=120, batting_adj=2, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals batter. T20 Mumbai 2026. Mumbai domestic top-order.",
+    ),
+    "shreyans_rai": Player(
+        "shreyans_rai", "Shreyanssh Rai", "India", "TOP_ORDER", "T2",
+        t20_sr=122, batting_adj=2, batting_sr_trigger=118, batting_cut_no_sr=135, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals batter. T20 Mumbai 2026. Also in SoBo Falcons 2025 squad. "
+              "Mumbai domestic. Name variant: Shreyans Shrai.",
+    ),
+    "om_bangar": Player(
+        "om_bangar", "Om Bangar", "India", "TOP_ORDER", "T2",
+        t20_sr=118, batting_adj=1, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=9,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals batter. T20 Mumbai 2026. Mumbai domestic.",
+    ),
+    "shreyas_gurav": Player(
+        "shreyas_gurav", "Shreyas Gurav", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals bowler. T20 Mumbai 2026. Mumbai domestic pace.",
+    ),
+    "jitendra_paliwal": Player(
+        "jitendra_paliwal", "Jitendra Paliwal", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-3, absence_batting_adj=0, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals bowler. T20 Mumbai 2026. Mumbai domestic.",
+    ),
+    "yash_gadia": Player(
+        "yash_gadia", "Yash Gadia", "India", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=13,
+        bowling_adj=-3, absence_batting_adj=-2, absence_bowling_adj=2, absence_prob_adj=0.02,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals all-rounder. T20 Mumbai 2026. Mumbai domestic. "
+              "Name variant in roster: Yasha Gadia.",
+    ),
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Master player lookup
 # ─────────────────────────────────────────────────────────────────────────────
 PLAYER_DATABASE: dict[str, Player] = {
@@ -3985,9 +5092,11 @@ PLAYER_DATABASE: dict[str, Player] = {
     **TIER2_BATTERS,
     **TIER1_BOWLERS,
     **T20_BLAST_PLAYERS,
-    **IPL_2026_PLAYERS,
+    **IPL_2026_PLAYERS,    # base IPL 2026 section
+    **IPL_2026_ADDITIONS,  # patch dict with more accurate 2026 stats — MUST come after to win
     **_COUNTY_FRINGE,
     **_IPL_2026_PLAYOFF,
+    **T20_MUMBAI_2026_PLAYERS,
 }
 
 

@@ -11,7 +11,11 @@ ERA_ADJUSTMENT: Dict[str, int] = {
     # Rerun after every 200+ match backtest.
     "IPL":          7,   # was 13 | bias −6.3 (overestimating) → 13−6=7
     "PSL":          5,   # was 2  | bias +3.4 (underestimating) → 2+3=5
-    "T20_BLAST":    4,   # was 5→4 | May 2026 venue recalib raised 9 venues; bias now −0.0
+    "T20_BLAST":    6,   # was 4 | Jun 2026 recalib: 35-match 2026 bias −2.2 runs → +6. Recency-weighted
+                         #         (decay 0.5) across 2021-26 shows −5.2 bias → suggests +9, but
+                         #         2025 was outlier season (180.8 avg, highest ever); 2026 tracking 174.6.
+                         #         Conservative +6 captures 2026 signal without over-fitting to 2025.
+                         #         Revisit when n_2026 ≥ 60 matches.
     "THE_HUNDRED":  2,   # was −5 | bias +7.4 (underestimating) → −5+7=2
     "CPL":         13,   # was 11 | bias +2.5 after warner_park −7 over-corrected → 11+2=13
     "ILT20":        8,   # was 11 | bias −3.4 after zayed +10 over-shot → 11−3=8
@@ -665,6 +669,10 @@ HIGH_VAR_TEAMS: Dict[str, int] = {
     "rawalpindiz":                 6,
     # BBL — Renegades historically low but occasionally explode
     "melbourne renegades":         6,
+    # T20 Blast — Gloucestershire: Green + Short + Malan = explosive ceiling when overseas fire,
+    # but domestic core is thin. High variance confirmed by 2024 title run + Gloucestershire miss.
+    # Wide band prevents model from being pinned to a narrow range on a BSS=AVERAGE input.
+    "gloucestershire":             6,
 }
 
 # ── Squad-level bowling strength — applied pre-match when bowling XI is unknown ──
@@ -696,15 +704,15 @@ TEAM_BOWLING_STRENGTH: Dict[str, int] = {
     # T20 Blast 2026  (50% pre-match discount applied; bowl_quality_adj caps at ±8)
     # NOTE: ONE entry per team — franchise aliases covered by team_matches().
     "sussex":            -10,  # Jofra Archer in squad — elite pace (covers Sussex Sharks)
-    "northamptonshire":   -4,  # Chahal NOT in 2026 squad; domestic attack (covers Steelbacks)
+    "northamptonshire":   -8,  # Chahal IN 2026 squad (confirmed); + David Willey + Ashton Agar → strong attack (covers Steelbacks)
     "essex":              -7,  # Mohammad Amir + Shardul Thakur
     "surrey":             -9,  # Zampa + Chahar + Santner elite spin trio; Topley + Atkinson pace
     "lancashire":         -7,  # Saqib Mahmood + Livingstone spin + Anderson Phillip (covers Lightning)
     "durham":            -6,  # Mark Wood (express) + Brydon Carse + Stokes
-    "yorkshire":         -6,  # Adil Rashid (elite legspin) + England depth (covers Yorkshire Vikings)
-    "warwickshire":      -5,  # Moeen Ali off-spin + Woakes seam (covers Birmingham Bears)
+    "yorkshire":         -9,  # Adil Rashid (elite legspin) + Moeen Ali (off-spin) + Hasan Ali (express pace) + Faheem Ashraf → one of strongest attacks in tournament (covers Yorkshire Vikings)
+    "warwickshire":      -5,  # Moeen Ali off-spin + Woakes seam + Hassan Ali pace (NB: Moeen also in Yorkshire squad — availability split) (covers Birmingham Bears)
     "hampshire":         -5,  # Washington Sundar off-spin + Wheal pace (covers Hampshire Hawks)
-    "glamorgan":         -4,  # Imad Wasim left-arm + Asitha Fernando pace
+    "glamorgan":         -6,  # Fazalhaq Farooqi (Afghanistan, elite left-arm) + Nathan McAndrew (Australia pace) confirmed 2026 overseas
     "gloucestershire":   -6,  # Marchant de Lange IS in squad — express SA pace upgrade
     "leicestershire":    -3,  # Rehan Ahmed + van Beek (covers Leicestershire Foxes)
     "nottinghamshire":   -3,  # Moises Henriques + domestic depth (covers Notts Outlaws)
@@ -736,15 +744,15 @@ TEAM_BOWLING_WIN_ADJ: Dict[str, float] = {
     "multan sultans":              -0.02,
     # T20 Blast 2026 — ONE entry per team; franchise aliases handled by team_matches()
     "sussex":            -0.06,  # Jofra Archer in squad (covers Sussex Sharks)
-    "northamptonshire":  -0.02,  # Chahal NOT in 2026 squad; domestic attack (covers Steelbacks)
+    "northamptonshire":  -0.05,  # Chahal IN 2026 squad + Willey + Agar → upgraded from -0.02 (covers Steelbacks)
     "essex":             -0.04,  # Amir + Thakur
     "surrey":            -0.06,  # Zampa + Chahar + Santner elite spin trio
     "lancashire":        -0.04,  # Mahmood + Livingstone spin + Phillip (covers Lightning)
     "durham":            -0.04,  # Mark Wood express pace
-    "yorkshire":         -0.04,  # Adil Rashid elite legspin (covers Yorkshire Vikings)
+    "yorkshire":         -0.06,  # Rashid + Moeen Ali + Hasan Ali + Faheem Ashraf — upgraded from -0.04 (covers Yorkshire Vikings)
     "warwickshire":      -0.03,  # Moeen Ali + Woakes (covers Birmingham Bears)
     "hampshire":         -0.03,  # Washington Sundar + depth (covers Hampshire Hawks)
-    "glamorgan":         -0.02,
+    "glamorgan":         -0.04,  # Farooqi (elite left-arm) + McAndrew — upgraded from -0.02
     "gloucestershire":   -0.03,  # Marchant de Lange (covers Gloucestershire Gladiators)
     "leicestershire":    -0.02,  # (covers Leicestershire Foxes)
     # Weak T20B attacks — TEAM_BOWLING_STRENGTH = -2 to -3; absent = defaulted to 0.0 (wrong)

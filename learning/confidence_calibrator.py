@@ -167,39 +167,60 @@ def _compute_correction_factor(outcomes: list) -> float:
         return 1.0
 
     factor = actual_edge / pred_edge
-    return round(max(0.60, min(1.20, factor)), 3)
+    # Cap at 1.50 — the taper in apply_calibration already protects high-confidence
+    # predictions from runaway inflation (>0.82 raw prob → no expansion applied).
+    return round(max(0.60, min(1.50, factor)), 3)
 
 
-def _save_correction_to_db(factor: float, brier: float, n: int):
-    """Persist the calibration factor to variable_weights table."""
+def _save_correction_to_db(factor: float, brier: float, n: int,
+                            league_factors: dict | None = None):
+    """Persist the calibration factor (global + per-league) to variable_weights table."""
     from learning.trade_logger import init_db, _get_conn
     init_db()
     conn = _get_conn()
-    conn.execute("""
-        INSERT INTO variable_weights (variable_name, weight, last_updated, total_trades, wins, win_rate)
-        VALUES ('__calibration_factor__', ?, ?, ?, ?, ?)
-        ON CONFLICT(variable_name) DO UPDATE SET
-            weight       = ?,
-            last_updated = ?,
-            total_trades = ?,
-            win_rate     = ?
-    """, (
-        factor, datetime.utcnow().isoformat(), n, 0, brier,
-        factor, datetime.utcnow().isoformat(), n, brier,
-    ))
+
+    def _upsert(name, val, n_rows, score):
+        conn.execute("""
+            INSERT INTO variable_weights (variable_name, weight, last_updated, total_trades, wins, win_rate)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(variable_name) DO UPDATE SET
+                weight       = ?,
+                last_updated = ?,
+                total_trades = ?,
+                win_rate     = ?
+        """, (
+            name, val, datetime.utcnow().isoformat(), n_rows, 0, score,
+            val, datetime.utcnow().isoformat(), n_rows, score,
+        ))
+
+    _upsert("__calibration_factor__", factor, n, brier)
+    for league, lf in (league_factors or {}).items():
+        _upsert(f"__calibration_factor__{league}__", lf, n, brier)
+
     conn.commit()
     conn.close()
 
 
-def get_calibration_factor() -> float:
+def get_calibration_factor(league: str | None = None) -> float:
     """
-    Retrieve the current calibration factor from DB.
+    Retrieve the calibration factor from DB.
+    If league is provided, returns the league-specific factor (falls back to global).
     Returns 1.0 (no correction) if not yet computed.
     """
     from learning.trade_logger import init_db, _get_conn
     try:
         init_db()
         conn = _get_conn()
+        # Try league-specific first
+        if league:
+            row = conn.execute(
+                "SELECT weight FROM variable_weights WHERE variable_name = ?",
+                (f"__calibration_factor__{league}__",)
+            ).fetchone()
+            if row:
+                conn.close()
+                return float(row[0])
+        # Fall back to global
         row = conn.execute(
             "SELECT weight FROM variable_weights WHERE variable_name = '__calibration_factor__'"
         ).fetchone()
@@ -209,7 +230,7 @@ def get_calibration_factor() -> float:
         return 1.0
 
 
-def apply_calibration(raw_prob: float) -> float:
+def apply_calibration(raw_prob: float, league: str | None = None) -> float:
     """
     Apply the learned calibration correction to a raw probability.
     Shrinks/expands the edge above 50% by the correction factor.
@@ -224,11 +245,11 @@ def apply_calibration(raw_prob: float) -> float:
     (actual win rate in 90-100% bucket: 50% — pure coin flip).
 
     Taper schedule:
-      raw < 0.72  → full factor applies
-      0.72–0.82   → factor linearly tapered from 100% → 0%
-      raw > 0.82  → factor = 1.0 (no correction — return as-is)
+      raw < 0.65  → full factor applies
+      0.65–0.75   → factor linearly tapered from 100% → 0%
+      raw > 0.75  → factor = 1.0 (no correction — return as-is)
     """
-    factor = get_calibration_factor()
+    factor = get_calibration_factor(league=league)
     if factor == 1.0:
         return raw_prob
 
@@ -238,14 +259,18 @@ def apply_calibration(raw_prob: float) -> float:
         return raw_prob
 
     p = max(raw_prob, 1 - raw_prob)   # always the high side (e.g. 0.25 → 0.75)
-    if p < 0.72:
+    # Taper window derived from outcomes.json calibration curve:
+    # 50–70% buckets are underconfident (need full expansion).
+    # 70–80% bucket is well-calibrated (-0.9% gap) — start tapering at 0.65.
+    # 80%+ bucket is overconfident (tiny sample, no expansion).
+    if p < 0.65:
         effective_factor = factor
-    elif p <= 0.82:
-        # Linear taper: 1.0 at p=0.72, 0.0 at p=0.82
-        taper = (0.82 - p) / (0.82 - 0.72)
+    elif p <= 0.75:
+        # Linear taper: full at 0.65, zero at 0.75
+        taper = (0.75 - p) / (0.75 - 0.65)
         effective_factor = 1.0 + (factor - 1.0) * taper
     else:
-        effective_factor = 1.0   # no expansion above 82%
+        effective_factor = 1.0   # no expansion above 75%
 
     corrected = 0.5 + edge * effective_factor
     return round(max(0.01, min(0.99, corrected)), 4)
@@ -274,8 +299,15 @@ def run_calibration_report(save_correction: bool = True) -> dict:
     mean_conf  = sum(t[0] * (t[2] if len(t) > 2 else 1.0) for t in all_outcomes) / total_w
     overconfidence = mean_conf - overall_wr
 
+    # Per-league correction factors (require ≥30 outcomes for reliability)
+    league_factors = {}
+    for league, pairs in by_league.items():
+        if len(pairs) >= 30:
+            lf = _compute_correction_factor(pairs)
+            league_factors[league] = lf
+
     if save_correction:
-        _save_correction_to_db(factor, brier, len(all_outcomes))
+        _save_correction_to_db(factor, brier, len(all_outcomes), league_factors=league_factors)
 
     # Per-league stats
     league_stats = {}

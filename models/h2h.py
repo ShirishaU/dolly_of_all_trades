@@ -32,7 +32,12 @@ def _load():
             continue
         bat  = m["batting_team"].lower()
         bowl = m["bowling_team"].lower()
-        lg   = m["league"]
+        # BUG-FIX (Jun 2026): normalise league string to uppercase+underscores so
+        # "T20 Blast", "Vitality Blast", "T20_BLAST", "t20_blast" etc. all collapse
+        # to the same key "T20_BLAST".  Without this, H2H lookups for county pairs
+        # silently return empty because the stored key never matches the queried key.
+        lg_raw = m.get("league", "") or ""
+        lg = lg_raw.upper().replace(" ", "_").replace("-", "_")
         bat_won = second < first
         # Canonical order: alphabetically first team is team_a (lowercased for consistency)
         if bat <= bowl:
@@ -73,6 +78,8 @@ def get_h2h_adj(batting_team: str, bowling_team: str, league: str,
       IPL / PSL / CPL / franchise leagues: default 0.20, cap 0.08.
     Returns (0.0, "") if insufficient history.
     """
+    # Normalise league string to match _load() storage format (UPPER_SNAKE_CASE)
+    league = (league or "").upper().replace(" ", "_").replace("-", "_")
     # League-specific base weight — county cricket squads stable yr-to-yr
     _county_leagues = {"T20_BLAST", "THE_HUNDRED"}
     if league in _county_leagues:

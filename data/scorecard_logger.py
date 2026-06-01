@@ -1,0 +1,630 @@
+"""
+Scorecard logger — writes per-match player performance to player_match_log.json.
+
+Two entry points:
+  1. backfill_from_cricsheet(league, zip_path, from_date=None)
+       → parses delivery-by-delivery JSON from cricsheet ZIP,
+         extracts batting + bowling lines, appends to log.
+
+  2. log_match_from_cricbuzz(match_id, league)
+       → fetches completed scorecard from Cricbuzz API,
+         extracts batting/bowling lines, appends to log.
+
+  3. log_match_dict(match_dict, league)
+       → directly log a pre-fetched Cricbuzz scorecard dict.
+
+Deduplication: each match is keyed as "{LEAGUE}_{match_id}" — re-logging is a no-op.
+
+Called automatically by the dashboard after a match is marked complete, or
+manually via:
+    python -m data.scorecard_logger backfill IPL
+"""
+
+from __future__ import annotations
+
+import json
+import zipfile
+from datetime import datetime
+from pathlib import Path
+from typing import Optional
+
+_LOG_PATH = Path(__file__).parent.parent / "database" / "player_match_log.json"
+_CS_DIR   = Path(__file__).parent.parent / "database" / "cricsheet_cache"
+
+# ── cricsheet zip filenames per league ──────────────────────────────────────
+_CS_ZIPS: dict[str, str] = {
+    "IPL":         "ipl_json.zip",
+    "PSL":         "psl_json.zip",
+    "SA20":        "sat_male_json.zip",
+    "ILT20":       "ilt_json.zip",
+    "BBL":         "bbl_json.zip",
+    "CPL":         "cpl_json.zip",
+    "MLC":         "mlc_json.zip",
+    "THE_HUNDRED": "hnd_male_json.zip",
+    "T20_BLAST":   "ntb_male_json.zip",
+}
+
+# ── internal league names used by cricsheet ─────────────────────────────────
+_CS_LEAGUE_NAMES: dict[str, list[str]] = {
+    "IPL":         ["Indian Premier League"],
+    "PSL":         ["Pakistan Super League"],
+    "SA20":        ["SA20"],
+    "ILT20":       ["DP World ILT20", "ILT20"],
+    "BBL":         ["Big Bash League"],
+    "CPL":         ["Caribbean Premier League"],
+    "MLC":         ["Major League Cricket"],
+    "THE_HUNDRED": ["The Hundred"],
+    "T20_BLAST":   ["NatWest T20 Blast", "Vitality Blast", "T20 Blast"],
+}
+
+
+def _load_log() -> dict:
+    try:
+        return json.loads(_LOG_PATH.read_text())
+    except Exception:
+        return {"version": 1, "last_updated": "", "matches": {}}
+
+
+def _save_log(log: dict) -> None:
+    log["last_updated"] = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    _LOG_PATH.write_text(json.dumps(log, indent=2, ensure_ascii=False))
+    # Invalidate the in-memory cache in player_form.py
+    try:
+        from data.player_form import invalidate_cache
+        invalidate_cache()
+    except Exception:
+        pass
+
+
+# ── cricsheet parser ─────────────────────────────────────────────────────────
+def _parse_cricsheet_match(raw: dict, league: str) -> Optional[dict]:
+    """Parse one cricsheet JSON match dict → player_match_log entry, or None."""
+    info    = raw.get("info", {})
+    teams   = info.get("teams", [])
+    dates   = info.get("dates", [])
+    if not teams or not dates:
+        return None
+
+    match_date = dates[0]
+    event      = info.get("event", {})
+    match_num  = event.get("match_number", "")
+    cs_id      = info.get("cricsheet_id", str(match_num))
+    if not cs_id:
+        # Derive from date + teams
+        cs_id = f"{match_date}_{teams[0][:3]}_{teams[1][:3]}"
+    match_key  = f"{league}_{cs_id}"
+
+    batting_records: list[dict] = []
+    bowling_records: list[dict] = []
+
+    innings_list = raw.get("innings", [])
+    for inning in innings_list:
+        bat_team  = inning.get("team", "")
+        bowl_team = next((t for t in teams if t != bat_team), "")
+        overs     = inning.get("overs", [])
+
+        # ── aggregate batting per player ─────────────────────────────────
+        batters: dict[str, dict] = {}
+        bowlers: dict[str, dict] = {}
+
+        for over_obj in overs:
+            over_num = over_obj.get("over", 0)
+            for delivery in over_obj.get("deliveries", []):
+                batter  = delivery.get("batter", "")
+                bowler  = delivery.get("bowler", "")
+                runs    = delivery.get("runs", {})
+                extras  = delivery.get("extras", {})
+                wickets = delivery.get("wickets", [])
+
+                # ── batting stats ────────────────────────────────────────
+                if batter:
+                    if batter not in batters:
+                        batters[batter] = {"runs": 0, "balls": 0, "fours": 0,
+                                           "sixes": 0, "out": False}
+                    b_stat = batters[batter]
+                    bat_runs = runs.get("batter", 0)
+                    b_stat["runs"]  += bat_runs
+                    # Wides are not balls faced
+                    if "wides" not in extras:
+                        b_stat["balls"] += 1
+                    if bat_runs == 4:
+                        b_stat["fours"] += 1
+                    if bat_runs == 6:
+                        b_stat["sixes"] += 1
+                    for w in wickets:
+                        if w.get("player_out") == batter:
+                            b_stat["out"] = True
+
+                # ── bowling stats ────────────────────────────────────────
+                if bowler:
+                    if bowler not in bowlers:
+                        bowlers[bowler] = {"balls": 0, "runs": 0, "wickets": 0}
+                    bwl = bowlers[bowler]
+                    # Wides + no-balls count against bowler
+                    if "wides" not in extras and "noballs" not in extras:
+                        bwl["balls"] += 1
+                    else:
+                        bwl["balls"] += 1  # include for economy calculation
+                    bwl["runs"] += runs.get("total", 0)
+                    for w in wickets:
+                        kind = w.get("kind", "")
+                        # Don't credit bowler for run-outs
+                        if kind not in ("run out", "obstructing the field",
+                                        "timed out", "retired hurt"):
+                            bwl["wickets"] += 1
+
+        # ── convert dicts to records ──────────────────────────────────────
+        for name, stat in batters.items():
+            balls = stat["balls"]
+            sr = round(stat["runs"] / balls * 100, 1) if balls > 0 else 0.0
+            batting_records.append({
+                "player":  name,
+                "team":    bat_team,
+                "runs":    stat["runs"],
+                "balls":   balls,
+                "fours":   stat["fours"],
+                "sixes":   stat["sixes"],
+                "sr":      sr,
+                "out":     stat["out"],
+            })
+
+        for name, stat in bowlers.items():
+            balls = stat["balls"]
+            overs = round(balls // 6 + (balls % 6) / 10, 1)
+            economy = round(stat["runs"] / (balls / 6), 2) if balls >= 6 else None
+            bowling_records.append({
+                "player":        name,
+                "team":          bowl_team,
+                "overs":         overs,
+                "runs_conceded": stat["runs"],
+                "wickets":       stat["wickets"],
+                "economy":       economy,
+            })
+
+    return {
+        "match_id":  str(cs_id),
+        "date":      match_date,
+        "league":    league,
+        "teams":     teams,
+        "batting":   batting_records,
+        "bowling":   bowling_records,
+    }
+
+
+# ── public: backfill from cricsheet ──────────────────────────────────────────
+def backfill_from_cricsheet(
+    league: str,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    verbose: bool = True,
+) -> int:
+    """
+    Parse all matches for *league* from its cricsheet ZIP and append to the log.
+
+    from_date / to_date: "YYYY-MM-DD" strings — only process matches in range.
+    Returns number of newly-added matches.
+    """
+    zip_name = _CS_ZIPS.get(league)
+    if not zip_name:
+        raise ValueError(f"Unknown league: {league}. Valid: {list(_CS_ZIPS)}")
+
+    zip_path = _CS_DIR / zip_name
+    if not zip_path.exists():
+        raise FileNotFoundError(f"Cricsheet ZIP not found: {zip_path}")
+
+    log = _load_log()
+    existing = set(log["matches"].keys())
+
+    added = 0
+    skipped = 0
+
+    with zipfile.ZipFile(zip_path) as zf:
+        json_names = sorted(n for n in zf.namelist() if n.endswith(".json"))
+        for fname in json_names:
+            try:
+                with zf.open(fname) as f:
+                    raw = json.load(f)
+            except Exception:
+                continue
+
+            # Date filter
+            info  = raw.get("info", {})
+            dates = info.get("dates", [])
+            if not dates:
+                continue
+            match_date = dates[0]
+            if from_date and match_date < from_date:
+                continue
+            if to_date and match_date > to_date:
+                continue
+
+            entry = _parse_cricsheet_match(raw, league)
+            if entry is None:
+                continue
+
+            key = f"{league}_{entry['match_id']}"
+            if key in existing:
+                skipped += 1
+                continue
+
+            log["matches"][key] = entry
+            existing.add(key)
+            added += 1
+
+    if added > 0:
+        _save_log(log)
+        if verbose:
+            print(f"[scorecard_logger] {league}: +{added} matches added "
+                  f"({skipped} already present). "
+                  f"Total log: {len(log['matches'])} matches.")
+    else:
+        if verbose:
+            print(f"[scorecard_logger] {league}: nothing new ({skipped} already present).")
+    return added
+
+
+# ── public: log from Cricbuzz scorecard ──────────────────────────────────────
+def _parse_cricbuzz_scorecard(data: dict, match_id: str, league: str) -> Optional[dict]:
+    """
+    Parse a Cricbuzz scorecard API response into a log entry.
+    Expects data["scoreCard"] list of innings objects.
+    """
+    sc = data.get("scoreCard", [])
+    if not sc:
+        return None
+
+    header = data.get("matchHeader", {})
+    date_str = header.get("matchDescription", "")[:10]  # "2026-05-28T..."
+    if not date_str or not date_str[:4].isdigit():
+        date_str = datetime.utcnow().strftime("%Y-%m-%d")
+
+    teams: list[str] = []
+    batting_records:  list[dict] = []
+    bowling_records:  list[dict] = []
+
+    for innings in sc:
+        bat_team  = innings.get("batTeamDetails", {}).get("batTeamName", "")
+        bowl_team = innings.get("bowlTeamDetails", {}).get("bowlTeamName", "")
+        if bat_team and bat_team not in teams:
+            teams.append(bat_team)
+        if bowl_team and bowl_team not in teams:
+            teams.append(bowl_team)
+
+        # ── batting ──────────────────────────────────────────────────────
+        for _pid, bat in innings.get("batTeamDetails", {}).get("batsmenData", {}).items():
+            name    = bat.get("batName", "")
+            runs    = bat.get("runs", 0) or 0
+            balls   = bat.get("balls", 0) or 0
+            fours   = bat.get("fours", 0) or 0
+            sixes   = bat.get("sixes", 0) or 0
+            out_desc = bat.get("outDesc", "")
+            out     = bool(out_desc and out_desc.lower() not in ("not out", "dnb", ""))
+            sr_raw  = bat.get("strikeRate", 0) or 0
+            sr      = round(float(sr_raw), 1) if sr_raw else (
+                      round(runs / balls * 100, 1) if balls > 0 else 0.0)
+            if name:
+                batting_records.append({
+                    "player": name,
+                    "team":   bat_team,
+                    "runs":   runs,
+                    "balls":  balls,
+                    "fours":  fours,
+                    "sixes":  sixes,
+                    "sr":     sr,
+                    "out":    out,
+                })
+
+        # ── bowling ──────────────────────────────────────────────────────
+        for _bid, bwl in innings.get("bowlTeamDetails", {}).get("bowlersData", {}).items():
+            name = bwl.get("bowlName", "")
+            overs_str = str(bwl.get("overs", "0") or "0")
+            try:
+                overs = float(overs_str)
+            except ValueError:
+                overs = 0.0
+            runs_c  = bwl.get("runs", 0) or 0
+            wickets = bwl.get("wickets", 0) or 0
+            econ_raw = bwl.get("economy", None)
+            economy = round(float(econ_raw), 2) if econ_raw else (
+                      round(runs_c / overs, 2) if overs > 0 else None)
+            if name:
+                bowling_records.append({
+                    "player":        name,
+                    "team":          bowl_team,
+                    "overs":         overs,
+                    "runs_conceded": runs_c,
+                    "wickets":       wickets,
+                    "economy":       economy,
+                })
+
+    return {
+        "match_id":  str(match_id),
+        "date":      date_str,
+        "league":    league,
+        "teams":     teams,
+        "batting":   batting_records,
+        "bowling":   bowling_records,
+    }
+
+
+def log_match_from_cricbuzz(match_id: str, league: str, verbose: bool = True) -> bool:
+    """
+    Fetch a completed Cricbuzz scorecard and append to the log.
+    Returns True if newly added, False if already present or failed.
+    """
+    key = f"{league}_{match_id}"
+    log = _load_log()
+    if key in log["matches"]:
+        return False  # already logged
+
+    try:
+        from data.cricbuzz_scorecard import get_scorecard
+        data = get_scorecard(str(match_id))
+    except Exception as e:
+        if verbose:
+            print(f"[scorecard_logger] Failed to fetch {match_id}: {e}")
+        return False
+
+    entry = _parse_cricbuzz_scorecard(data, match_id, league)
+    if not entry or not entry["batting"]:
+        if verbose:
+            print(f"[scorecard_logger] No scorecard data for {match_id}")
+        return False
+
+    log["matches"][key] = entry
+    _save_log(log)
+    if verbose:
+        print(f"[scorecard_logger] Logged {key}: "
+              f"{len(entry['batting'])} batting, {len(entry['bowling'])} bowling lines.")
+    return True
+
+
+def log_match_dict(match_data: dict, match_id: str, league: str) -> bool:
+    """Log a Cricbuzz scorecard dict that you've already fetched."""
+    key = f"{league}_{match_id}"
+    log = _load_log()
+    if key in log["matches"]:
+        return False
+
+    entry = _parse_cricbuzz_scorecard(match_data, match_id, league)
+    if not entry or not entry["batting"]:
+        return False
+
+    log["matches"][key] = entry
+    _save_log(log)
+    return True
+
+
+# ── League inference from match title ────────────────────────────────────────
+_IPL_TEAMS = {
+    "Mumbai Indians", "Chennai Super Kings", "Royal Challengers",
+    "Kolkata Knight Riders", "Delhi Capitals", "Punjab Kings",
+    "Rajasthan Royals", "Sunrisers Hyderabad", "Lucknow Super Giants",
+    "Gujarat Titans",
+}
+_PSL_TEAMS = {
+    "Lahore Qalandars", "Karachi Kings", "Peshawar Zalmi",
+    "Quetta Gladiators", "Multan Sultans", "Islamabad United",
+    "Hyderabad Kingsmen", "Rawalpindi", "Rawalpindiz",
+}
+_T20B_TEAMS = {
+    "Derbyshire", "Leicestershire", "Yorkshire", "Lancashire", "Surrey",
+    "Sussex", "Hampshire", "Warwickshire", "Somerset", "Kent", "Essex",
+    "Durham", "Nottinghamshire", "Middlesex", "Gloucestershire",
+    "Worcestershire", "Northamptonshire", "Glamorgan",
+}
+_SA20_TEAMS = {
+    "Sunrisers Eastern Cape", "MI Cape Town", "Joburg Super Kings",
+    "Pretoria Capitals", "Durban Super Giants", "Paarl Royals",
+}
+_BBL_TEAMS = {
+    "Sydney Sixers", "Sydney Thunder", "Melbourne Stars",
+    "Melbourne Renegades", "Brisbane Heat", "Adelaide Strikers",
+    "Perth Scorchers", "Hobart Hurricanes",
+}
+_ILT20_TEAMS = {
+    "Dubai Capitals", "Abu Dhabi Knight Riders", "Desert Vipers",
+    "Gulf Giants", "MI Emirates", "Sharjah Warriorz",
+}
+_HUNDRED_TEAMS = {
+    "Oval Invincibles", "London Spirit", "Manchester Originals",
+    "Northern Superchargers", "Birmingham Phoenix", "Welsh Fire",
+    "Trent Rockets", "Southern Brave",
+}
+_CPL_TEAMS = {
+    "Trinbago Knight Riders", "Guyana Amazon Warriors", "Jamaica Tallawahs",
+    "Barbados Royals", "Saint Lucia Kings", "Antigua and Barbuda Falcons",
+}
+_MLC_TEAMS = {
+    "MI New York", "San Francisco Unicorns", "Seattle Orcas",
+    "Texas Super Kings", "Washington Freedom", "LA Knight Riders",
+}
+
+
+def _infer_league_from_title(title: str) -> Optional[str]:
+    """Infer league from a match title string. Returns league key or None."""
+    t = title or ""
+    # Keyword shortcuts first (fast path)
+    if "PSL" in t:                                              return "PSL"
+    if "IPL" in t:                                              return "IPL"
+    if "T20 Blast" in t or "Vitality Blast" in t:              return "T20_BLAST"
+    if "SA20" in t:                                             return "SA20"
+    if "BBL" in t or "Big Bash" in t:                          return "BBL"
+    if "ILT20" in t or "DP World ILT20" in t:                  return "ILT20"
+    if "The Hundred" in t or "Hundred" in t:                   return "THE_HUNDRED"
+    if "MLC" in t or "Major League Cricket" in t:              return "MLC"
+    if "CPL" in t or "Caribbean Premier" in t:                 return "CPL"
+    # Team-name matching as fallback
+    for team in _PSL_TEAMS:
+        if team in t: return "PSL"
+    for team in _IPL_TEAMS:
+        if team in t: return "IPL"
+    for team in _T20B_TEAMS:
+        if team in t: return "T20_BLAST"
+    for team in _SA20_TEAMS:
+        if team in t: return "SA20"
+    for team in _BBL_TEAMS:
+        if team in t: return "BBL"
+    for team in _ILT20_TEAMS:
+        if team in t: return "ILT20"
+    for team in _HUNDRED_TEAMS:
+        if team in t: return "THE_HUNDRED"
+    for team in _MLC_TEAMS:
+        if team in t: return "MLC"
+    for team in _CPL_TEAMS:
+        if team in t: return "CPL"
+    return None
+
+
+def backfill_from_outcomes(
+    outcomes_path: Optional[Path] = None,
+    verbose: bool = True,
+    delay_secs: float = 0.5,
+) -> dict[str, int]:
+    """
+    Backfill player_match_log.json from completed matches in outcomes.json.
+
+    For each outcome that:
+      - has a match_id + resolvable league (from explicit field or title inference)
+      - is NOT already present in player_match_log
+
+    ... attempts to fetch the Cricbuzz scorecard and log it.
+
+    Args:
+        outcomes_path: path to outcomes.json (default: database/outcomes.json)
+        verbose:       print progress
+        delay_secs:    seconds between Cricbuzz requests (rate-limit courtesy)
+
+    Returns:
+        dict  {"added": N, "skipped": N, "failed": N, "no_league": N}
+    """
+    import time
+
+    if outcomes_path is None:
+        outcomes_path = Path(__file__).parent.parent / "database" / "outcomes.json"
+
+    if not outcomes_path.exists():
+        if verbose:
+            print(f"[backfill_outcomes] outcomes file not found: {outcomes_path}")
+        return {"added": 0, "skipped": 0, "failed": 0, "no_league": 0}
+
+    outcomes = json.loads(outcomes_path.read_text())
+    log = _load_log()
+    log_keys = set(log["matches"].keys())
+
+    stats = {"added": 0, "skipped": 0, "failed": 0, "no_league": 0}
+
+    # Build a deduplicated work list: (match_id, league)
+    # Only Cricbuzz "mcenter" match IDs (≤6 digits) return scorecards.
+    # 7-digit IDs (e.g. 1529283) are internal schedule IDs from a different
+    # API and always return empty — skip them silently.
+    seen: set[str] = set()
+    work: list[tuple[str, str]] = []
+    skipped_bad_id = 0
+    for o in outcomes:
+        mid = str(o.get("match_id", "")).strip()
+        if not mid:
+            continue
+        # Skip 7-digit (or longer) numeric IDs — not valid scorecard IDs
+        if mid.isdigit() and len(mid) >= 7:
+            skipped_bad_id += 1
+            continue
+        league = (o.get("league") or "").strip() or _infer_league_from_title(o.get("title", ""))
+        if not league:
+            stats["no_league"] += 1
+            continue
+        key = f"{league}_{mid}"
+        if key in seen:
+            continue
+        seen.add(key)
+        if key in log_keys:
+            stats["skipped"] += 1
+            continue
+        work.append((mid, league))
+
+    if verbose and skipped_bad_id:
+        print(f"[backfill_outcomes] Skipped {skipped_bad_id} non-scorecard IDs (7-digit internal IDs)")
+
+    if verbose:
+        print(f"[backfill_outcomes] {len(work)} matches to fetch  "
+              f"({stats['skipped']} already logged, {stats['no_league']} no-league skipped)")
+
+    for idx, (mid, league) in enumerate(work, 1):
+        try:
+            ok = log_match_from_cricbuzz(mid, league, verbose=False)
+            if ok:
+                stats["added"] += 1
+                if verbose:
+                    print(f"  [{idx}/{len(work)}] ✓ {league}_{mid}")
+            else:
+                stats["failed"] += 1
+                if verbose:
+                    print(f"  [{idx}/{len(work)}] ✗ {league}_{mid}  (no data)")
+        except Exception as e:
+            stats["failed"] += 1
+            if verbose:
+                print(f"  [{idx}/{len(work)}] ✗ {league}_{mid}  ({e})")
+        if delay_secs > 0:
+            time.sleep(delay_secs)
+
+    if verbose:
+        print(f"\n[backfill_outcomes] Done — added:{stats['added']}  "
+              f"failed:{stats['failed']}  no_league:{stats['no_league']}")
+    return stats
+
+
+# ── CLI entry point ───────────────────────────────────────────────────────────
+if __name__ == "__main__":
+    import sys
+
+    args = sys.argv[1:]
+    if not args:
+        print("Usage:")
+        print("  python -m data.scorecard_logger backfill <LEAGUE> [from_date] [to_date]")
+        print("  python -m data.scorecard_logger backfill ALL [from_date]")
+        print("  python -m data.scorecard_logger backfill-outcomes [delay_secs]")
+        print("  python -m data.scorecard_logger log <match_id> <LEAGUE>")
+        print("  python -m data.scorecard_logger summary")
+        sys.exit(0)
+
+    cmd = args[0].lower()
+
+    if cmd == "backfill":
+        league_arg = args[1].upper() if len(args) > 1 else "ALL"
+        from_d = args[2] if len(args) > 2 else None
+        to_d   = args[3] if len(args) > 3 else None
+        leagues = list(_CS_ZIPS.keys()) if league_arg == "ALL" else [league_arg]
+        total = 0
+        for lg in leagues:
+            try:
+                total += backfill_from_cricsheet(lg, from_date=from_d, to_date=to_d)
+            except FileNotFoundError as e:
+                print(f"  Skipping {lg}: {e}")
+        print(f"\nTotal added: {total} matches")
+
+    elif cmd == "backfill-outcomes":
+        delay = float(args[1]) if len(args) > 1 else 0.5
+        backfill_from_outcomes(delay_secs=delay)
+
+    elif cmd == "log":
+        if len(args) < 3:
+            print("Usage: python -m data.scorecard_logger log <match_id> <LEAGUE>")
+            sys.exit(1)
+        mid = args[1]
+        lg  = args[2].upper()
+        ok  = log_match_from_cricbuzz(mid, lg)
+        print("Added." if ok else "Already present or failed.")
+
+    elif cmd == "summary":
+        from data.player_form import get_log_summary
+        summary = get_log_summary()
+        print(f"Total matches: {summary['total_matches']}")
+        print(f"Last updated:  {summary['last_updated']}")
+        print(f"Batting rows:  {summary['batting_records']}")
+        print(f"Bowling rows:  {summary['bowling_records']}")
+        print("By league:")
+        for lg, n in sorted(summary["by_league"].items()):
+            print(f"  {lg}: {n}")
+    else:
+        print(f"Unknown command: {cmd}")
+        sys.exit(1)

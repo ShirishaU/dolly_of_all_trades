@@ -463,10 +463,21 @@ def parse_toss_from_update(update_text: str, team1: str = "", team2: str = "") -
     import re
     if not update_text:
         return {}
+    # Match common Cricbuzz toss phrasings:
+    #   "Gujarat Titans won the toss and elected to bat"
+    #   "Surrey won the toss and opted to bat"
+    #   "Surrey opted to bat"  (short status from comm API)
+    #   "Surrey opt to bat"    (home API short status)
     m = re.search(
-        r'(.+?)\s+won\s+the\s+toss\s+and\s+elected\s+to\s+(bat|bowl|field)',
+        r'(.+?)\s+won\s+the\s+toss\s+and\s+(?:elected|opt(?:ed)?|chose)\s+to\s+(bat|bowl|field)',
         update_text, re.IGNORECASE
     )
+    if not m:
+        # Short-form: "Surrey opted/opt to bat" without "won the toss" prefix
+        m = re.search(
+            r'(.+?)\s+(?:opt(?:ed)?|elected|chose)\s+to\s+(bat|bowl|field)',
+            update_text, re.IGNORECASE
+        )
     if not m:
         return {}
     winner = m.group(1).strip()

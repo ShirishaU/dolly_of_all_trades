@@ -109,33 +109,44 @@ def get_team_recent_form(team_name: str, n: int = 5, league: str = None) -> dict
     _query_is_women = "women" in team_lower
     _query_is_men   = not _query_is_women
 
-    results: list[bool] = []
-    for m in matches:  # already sorted most-recent first
-        if league and m.get("league") != league:
-            continue
-        bat  = m.get("batting_team", "") or ""
-        bowl = m.get("bowling_team", "") or ""
-        fi   = m.get("first_innings") or 0
-        si   = m.get("second_innings") or 0
-        if not (fi or si):
-            continue
+    def _scan(match_list, max_results):
+        res = []
+        for m in match_list:
+            if league and m.get("league") != league:
+                continue
+            bat  = m.get("batting_team", "") or ""
+            bowl = m.get("bowling_team", "") or ""
+            fi   = m.get("first_innings") or 0
+            si   = m.get("second_innings") or 0
+            if not (fi or si):
+                continue
+            _match_is_women = "women" in bat.lower() or "women" in bowl.lower()
+            if _query_is_men and _match_is_women:
+                continue
+            if _query_is_women and not _match_is_women:
+                continue
+            if _matches_team(bat):
+                res.append(fi > si)
+            elif _matches_team(bowl):
+                res.append(si > fi)
+            else:
+                continue
+            if len(res) >= max_results:
+                break
+        return res
 
-        # Gender guard: skip women's matches for men's queries and vice versa.
-        # A match is women's if either team name contains "women".
-        _match_is_women = "women" in bat.lower() or "women" in bowl.lower()
-        if _query_is_men and _match_is_women:
-            continue
-        if _query_is_women and not _match_is_women:
-            continue
-
-        if _matches_team(bat):
-            results.append(fi > si)  # batting_team won if they scored more
-        elif _matches_team(bowl):
-            results.append(si > fi)  # bowling_team won if chase succeeded
-        else:
-            continue
-        if len(results) >= n:
-            break
+    # Use today's calendar year as the current-season boundary so that T20 Blast
+    # (and any other league that starts in the same calendar year as IPL) correctly
+    # anchors to the running season even when the DB's most-recent entry is an IPL
+    # game.  Previously used the date of the last DB entry, which caused county teams
+    # to fall back to 2025 form whenever no 2026 T20B matches were in the DB yet.
+    import datetime as _dt_mod
+    _current_year = str(_dt_mod.date.today().year)
+    _current_season = [m for m in matches if (m.get("date") or "").startswith(_current_year)]
+    results = _scan(_current_season, n)
+    if not results:
+        # Truly no data this season — fall back to last season as a prior only
+        results = _scan(matches, n)
 
     if len(results) < 2:
         return _EMPTY

@@ -16,8 +16,8 @@ This matters because bat-first win rates shift significantly year-to-year:
   T20 Blast 2026 = 40%     (vs 52% historical avg)
 Without recency weighting the model would be off by 10-15% on current season.
 
-Blend weight: 30% ML / 70% rule-based (pre-match, no live data).
-             50% ML / 50% rule-based (live, after powerplay).
+Blend weight: 40% ML / 60% rule-based (pre-match, no live data).
+             60% ML / 40% rule-based (live, after powerplay).
 
 Usage:
     python3 -m learning.ml_winner          # train and report
@@ -54,6 +54,8 @@ FEATURE_NAMES = [
     "pp_runs",
     "pp_wickets",
     "pp_run_rate",            # pp_runs / 6
+    "first_innings_wickets",  # wickets lost by batting team — scrappy 180/9 vs clean 180/4
+    "death_run_rate",         # death overs (16–20) run rate — captures batting depth/finishers
     "is_night_game",
     "venue_avg",              # venue first_innings average
     "venue_chase_win_pct",    # how often chaser wins at this venue
@@ -99,9 +101,17 @@ def _build_winner_features(record: dict) -> list:
     v_avg, v_cwp, v_dew = _get_venue_stats(venue_key)
     vs_avg = first - v_avg
     pp_rr  = pp_r / 6.0 if pp_r > 0 else 0.0
+    fi_wkts = float(record.get("wickets") or record.get("first_innings_wickets") or 5)
+    death_r = float(record.get("death_runs") or 0)
+    death_w = float(record.get("death_wickets") or 0)
+    death_overs = 5.0 - (death_w * 0.1)  # rough over equivalent
+    # Use mean (10.55) when death data absent — keeps feature on the neutral training distribution.
+    # Pre-match inference always passes death_run_rate=0 marker; training uses 10.55 mean for missing.
+    _MEAN_DEATH_RR = 10.55
+    death_rr = death_r / max(death_overs, 1.0) if death_r > 0 else _MEAN_DEATH_RR
 
     return [
-        first, vs_avg, pp_r, pp_w, pp_rr, night,
+        first, vs_avg, pp_r, pp_w, pp_rr, fi_wkts, death_rr, night,
         v_avg, v_cwp, v_dew, match_year,
         1 if league == "IPL"         else 0,
         1 if league == "PSL"         else 0,
@@ -243,6 +253,8 @@ def ml_winner_predict(
     pp_runs: int = 0,
     pp_wickets: int = 0,
     is_night_game: bool = False,
+    first_innings_wickets: int = 0,
+    death_run_rate: float = 0.0,
 ) -> Optional[float]:
     """
     Predict P(batting-first team wins).
@@ -263,13 +275,19 @@ def ml_winner_predict(
         with open(WINNER_MODEL_PATH, "rb") as f:
             bundle = pickle.load(f)
         model = bundle["model"]
+        _MEAN_DEATH_RR = 10.55
         features = _build_winner_features({
-            "league":       league,
-            "venue_key":    venue_key,
-            "first_innings": projected_score,
-            "pp_runs":      pp_runs,
-            "pp_wickets":   pp_wickets,
-            "is_night_game": is_night_game,
+            "league":                 league,
+            "venue_key":              venue_key,
+            "first_innings":          projected_score,
+            "pp_runs":                pp_runs,
+            "pp_wickets":             pp_wickets,
+            "is_night_game":          is_night_game,
+            "wickets":                first_innings_wickets or 5,
+            # Pass death_runs so _build_winner_features can compute death_rr;
+            # 0 → mean imputation handles the pre-match / no-data case.
+            "death_runs":             round(death_run_rate * 5) if death_run_rate else 0,
+            "death_wickets":          0,
         })
         X = np.array([features])
         prob = float(model.predict_proba(X)[0][1])   # P(class=1) = P(bat team wins)
@@ -281,13 +299,13 @@ def ml_winner_predict(
 def blend_with_rules(rule_prob: float, ml_prob: Optional[float], is_live: bool = False) -> float:
     """
     Blend rule-based probability with ML probability.
-    Pre-match: 30% ML, 70% rules.
-    Live (post-PP): 50% ML, 50% rules.
+    Pre-match: 40% ML, 60% rules.
+    Live (post-PP): 60% ML, 40% rules.
     Falls back to rule_prob if ML not available.
     """
     if ml_prob is None:
         return rule_prob
-    ml_weight = 0.50 if is_live else 0.30
+    ml_weight = 0.60 if is_live else 0.40
     blended = (1 - ml_weight) * rule_prob + ml_weight * ml_prob
     return round(max(0.05, min(0.95, blended)), 4)
 

@@ -975,22 +975,35 @@ async function fetchXIFromScorecard() {
     if (d.ok) {
       const inpA = document.getElementById('xi-inp-a');
       const inpB = document.getElementById('xi-inp-b');
-      // Fill textareas with fetched names so user can review before submitting
+      // Fill textareas for review; api_xi_auto already wrote to xi_store.
       if (inpA) inpA.value = d.players_a.join(', ');
       if (inpB) inpB.value = d.players_b.join(', ');
+      const savedLabel = d.updated ? '✅ Updated' : '✅ Saved';
       if (resEl) resEl.innerHTML =
-        `<span style="color:var(--green)">✓ Fetched — ${d.team_a}: ${d.players_a.length} players · ${d.team_b}: ${d.players_b.length} players<br>` +
-        `Review above then click <b>Set XI &amp; Re-run Model</b></span>`;
+        `<span style="color:var(--green)">${savedLabel} — ${d.team_a}: ${d.players_a.length} · ${d.team_b}: ${d.players_b.length} players stored.<br>` +
+        `Now click <b>Set XI &amp; Re-run Model</b> to apply to the model.</span>`;
       if (btn) { btn.disabled = false; btn.textContent = '📡 Fetch XI from Cricbuzz Scorecard'; }
     } else {
+      // same_data = scorecard_auto XI exists with same or more players — no save needed
+      const isSavedAlready = d.reason === 'manual_xi_exists' || d.reason === 'same_data';
+      if (isSavedAlready && (d.players_a || d.players_b)) {
+        // Back-fill textareas from what's already stored (useful on refresh)
+        const inpA = document.getElementById('xi-inp-a');
+        const inpB = document.getElementById('xi-inp-b');
+        if (inpA && d.players_a && !inpA.value) inpA.value = d.players_a.join(', ');
+        if (inpB && d.players_b && !inpB.value) inpB.value = d.players_b.join(', ');
+      }
       const msgs = {
-        'no_scorecard_yet':          'Scorecard not available yet — innings hasn\'t started',
-        'only_one_innings_started':  'Only one innings in scorecard — try again in a few overs',
-        'manual_xi_exists':          'Manual XI already set — Reset first if you want to re-fetch',
+        'no_scorecard_yet':         'Scorecard not available yet — innings hasn\'t started',
+        'only_one_innings_started': 'Only one innings in scorecard — try again in a few overs',
+        'manual_xi_exists':         '✓ XI already saved — names are shown above. Click <b>Set XI &amp; Re-run Model</b> to apply.',
+        'same_data':                `✓ XI already saved (${(d.stored_total||0)} players) — no change needed. Click <b>Set XI &amp; Re-run Model</b> to apply.`,
       };
       const msg = msgs[d.reason] || (d.reason && d.reason.includes('innings_too_early')
-        ? `Too early (${d.reason}) — wait until ~3 overs in` : d.reason || 'Could not fetch XI');
-      if (resEl) resEl.innerHTML = `<span style="color:#fbbf24">⚠ ${msg}</span>`;
+        ? `Too early — wait until ~3 overs in then try again` : d.reason || 'Could not fetch XI');
+      if (resEl) resEl.innerHTML = isSavedAlready
+        ? `<span style="color:var(--green)">${msg}</span>`
+        : `<span style="color:#fbbf24">⚠ ${msg}</span>`;
       if (btn) { btn.disabled = false; btn.textContent = '📡 Fetch XI from Cricbuzz Scorecard'; }
     }
   } catch(e) {
@@ -2985,32 +2998,101 @@ function renderSummary(m) {
 
   const isSlight = strength === 'SLIGHT';
 
-  // ── XI gate: toss known, no lock yet, XI not confirmed ─────────────────────
-  // If we know who's batting but haven't been told the playing XI, prompt the
-  // user to enter it before showing any call.  Model cannot price the match
-  // reliably without knowing who's playing.
+  // ── XI gate: no call shown until XI is confirmed AND conviction recomputed ──
+  // Gate fires when:
+  //   • XI not in xi_store (!m.xi_set) — blocks call pre-toss AND post-toss
+  //   • OR toss known but conviction not yet recomputed with XI (_xiTotal < 4)
+  // Removed the `tossKnown &&` prefix: pre-toss calls are also blocked until XI
+  // is entered (shown in screenshot where RCB 55% was visible with no XI/toss).
   const _xiFoundA = conv.xi_players_found_a || 0;
   const _xiFoundB = conv.xi_players_found_b || 0;
   const _xiTotal  = _xiFoundA + _xiFoundB;
-  const _xiGate   = tossKnown && !lockedTeam && _xiTotal < 4;
+  // Skip the XI gate when a manual toss-override has been applied — the conviction
+  // is already post-toss locked and the xi_players_found count isn't updated by
+  // toss-override (it runs the projection without re-querying xi stats).
+  const _tosOverrideActive = !!(conv.toss_override);
+  const _xiGate   = !_tosOverrideActive && (!m.xi_set || (tossKnown && _xiTotal < 4));
   if (_xiGate) {
     card.style.background  = 'rgba(251,191,36,.05)';
     card.style.borderColor = 'rgba(251,191,36,.3)';
     const _xMid = m.id || m.matchId || '';
     const _xTa  = conv.team_a || '';
     const _xTb  = conv.team_b || '';
+    // Three phases:
+    //   Phase 2b: xi_set + toss known + conviction stale → click Re-run
+    //   Phase 2a: xi_set + pre-toss → set toss then Re-run
+    //   Phase 1b: no XI + toss known → Fetch or manual entry
+    //   Phase 1a: no XI + pre-toss  → manual entry only (scorecard has no data yet)
+    const _xiPhaseHeading = m.xi_set
+      ? 'NOW CLICK SET XI &amp; RE-RUN MODEL'
+      : tossKnown ? 'FETCH PLAYING XI TO SEE CALL' : 'ENTER PLAYING XI TO SEE CALL';
+    const _xiPhaseMsg = m.xi_set
+      ? `XI saved — <b style="color:var(--accent)">click Set XI &amp; Re-run Model</b> in the panel below to update the model.`
+      : tossKnown
+        ? `No confirmed XI yet — the model will <b style="color:var(--text)">not show any call</b> until fresh playing XI data is used.<br>
+           Fetch from the Cricbuzz scorecard <em>or</em> enter manually below, then click <b style="color:var(--accent)">Set XI &amp; Re-run Model</b>.`
+        : `Toss not yet known. Enter the playing XI now so the model is ready the moment toss is confirmed.<br>
+           <em>Scorecard fetch is available once innings starts — for now, paste the XI manually below.</em>`;
     el.innerHTML = `
-      <div style="font-size:22px;font-weight:900;color:#fbbf24;margin-bottom:8px">🏏 ENTER PLAYING XI</div>
+      <div style="font-size:22px;font-weight:900;color:#fbbf24;margin-bottom:8px">🏏 ${_xiPhaseHeading}</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5">
-        Toss is known but no XI confirmed (${_xiTotal} players matched).<br>
-        <b style="color:var(--text)">The model will not call this match without the playing 11.</b>
+        ${_xiPhaseMsg}
       </div>
-      <button onclick="tossOverrideModal('${_xMid}','${_xTa}','${_xTb}')"
-        style="font-size:13px;font-weight:700;padding:10px 24px;border-radius:10px;
-               border:1px solid rgba(251,191,36,.5);background:rgba(251,191,36,.12);
-               color:#fbbf24;cursor:pointer;width:100%">
-        🪙 Set Toss + Enter Both XIs → Get Prediction
-      </button>`;
+      ${m.xi_set
+        ? /* Phase 2: XI saved, model not recomputed yet — scroll to Set XI button */
+          `<button onclick="document.getElementById('xi-card')?.scrollIntoView({behavior:'smooth',block:'center'})"
+            style="font-size:13px;font-weight:700;padding:10px 20px;border-radius:10px;
+                   border:1px solid rgba(79,142,247,.5);background:rgba(79,142,247,.12);
+                   color:var(--accent);cursor:pointer;width:100%">
+            ↓ Go to Playing XI Panel → Click Set XI &amp; Re-run Model
+          </button>`
+        : tossKnown
+          ? /* Phase 1b: post-toss, no XI — offer Fetch from scorecard + manual */
+            `<button onclick="(async()=>{
+                const btn=this; btn.disabled=true; btn.textContent='⏳ Fetching…';
+                const resEl=document.getElementById('xi-result');
+                if(resEl) resEl.innerHTML='<span style=\\'color:var(--muted)\\'>Calling scorecard API…</span>';
+                window._xiAutoAttempted=false;
+                try {
+                  const r=await fetch('/api/xi-auto/${_xMid}',{method:'POST'});
+                  const d=await r.json();
+                  if(d.ok){
+                    const inpA=document.getElementById('xi-inp-a');
+                    const inpB=document.getElementById('xi-inp-b');
+                    if(inpA) inpA.value=d.players_a.join(', ');
+                    if(inpB) inpB.value=d.players_b.join(', ');
+                    const lbl=d.updated?'✅ Updated':'✅ Saved';
+                    if(resEl) resEl.innerHTML='<span style=\\'color:var(--green)\\'>'+lbl+' — '+d.team_a+': '+d.players_a.length+' · '+d.team_b+': '+d.players_b.length+' players stored. Click <b>Set XI &amp; Re-run Model</b> below.</span>';
+                    document.getElementById('xi-card')?.scrollIntoView({behavior:'smooth',block:'center'});
+                  } else {
+                    const msgs={'no_scorecard_yet':'Scorecard not ready yet — innings may not have started','only_one_innings_started':'Only one innings in scorecard — try again shortly','manual_xi_exists':'✓ XI already saved — scroll down and click Set XI &amp; Re-run Model','same_data':'✓ XI already saved (same data) — scroll down and click Set XI &amp; Re-run Model'};
+                    const msg=msgs[d.reason]||(d.reason&&d.reason.includes('innings_too_early')?'Too early — wait until ~3 overs in then re-fetch':'Could not fetch: '+(d.reason||'unknown'));
+                    const isSoftOk=d.reason==='manual_xi_exists'||d.reason==='same_data';
+                    if(resEl) resEl.innerHTML=isSoftOk?'<span style=\\'color:var(--green)\\'>'+msg+'</span>':'<span style=\\'color:#fbbf24\\'>⚠ '+msg+'</span>';
+                    document.getElementById('xi-card')?.scrollIntoView({behavior:'smooth',block:'center'});
+                  }
+                } catch(e){ if(resEl) resEl.innerHTML='<span style=\\'color:var(--red)\\'>Error: '+e.message+'</span>'; }
+                btn.disabled=false; btn.textContent='📡 Fetch XI from Cricbuzz Scorecard';
+              })()"
+              style="font-size:13px;font-weight:700;padding:10px 20px;border-radius:10px;
+                     border:1px solid rgba(251,191,36,.5);background:rgba(251,191,36,.12);
+                   color:#fbbf24;cursor:pointer;width:100%;margin-bottom:8px">
+            📡 Fetch XI from Cricbuzz Scorecard
+          </button>
+          <button onclick="tossOverrideModal('${_xMid}','${_xTa}','${_xTb}')"
+            style="font-size:11px;font-weight:600;padding:7px 16px;border-radius:8px;
+                   border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);
+                   color:var(--muted);cursor:pointer;width:100%">
+            ✏️ Enter XI manually (Set Toss + Both XIs)
+          </button>`
+          : /* Phase 1a: pre-toss, no XI — scorecard has no batting data yet, manual entry only */
+            `<button onclick="tossOverrideModal('${_xMid}','${_xTa}','${_xTb}')"
+              style="font-size:13px;font-weight:700;padding:10px 20px;border-radius:10px;
+                     border:1px solid rgba(251,191,36,.5);background:rgba(251,191,36,.12);
+                     color:#fbbf24;cursor:pointer;width:100%">
+              ✏️ Enter Playing XI Now (Set Toss + Both XIs)
+            </button>`
+      }`;
     card.style.display = 'block';
     return;
   }
@@ -3333,15 +3415,15 @@ function tossOverrideModal(matchId, teamA, teamB) {
               })
             });
             modal.remove();
-            if (typeof fetchData === 'function') fetchData();
+            loadMatch();
           });
           document.getElementById('keep-model-btn').addEventListener('click', () => {
             modal.remove();
-            if (typeof fetchData === 'function') fetchData();
+            loadMatch();
           });
         } else {
           modal.remove();
-          if (typeof fetchData === 'function') fetchData();
+          loadMatch();
         }
       } else {
         errEl.textContent = d.error || 'Failed to recompute';
