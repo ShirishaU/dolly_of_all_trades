@@ -2669,64 +2669,116 @@ function renderConviction(m) {
         </div>`;
     }
 
-    // ── Scenario quality banner ────────────────────────────────────────────
-    // GREEN: locked team is in their preferred toss scenario → back normally
-    // GREEN (override): was a skip, but live prob ≥ 70% — match validated the call
-    // AMBER: wrong scenario but prob still ok → back smaller / caution
-    // RED:   wrong scenario AND thin edge → SKIP recommendation
+    // ── Three-tier system: CALL / LEAN / NO VIEW ──────────────────────────
+    // CALL  ≥63% + right scenario → back with conviction
+    // LEAN  55–63% or wrong scenario → model has a view, edge thin
+    // NO VIEW <55% → genuinely too close to call
+    // Special: SKIP OVERRIDE → was thin but live prob validated it
+    const _pct = lockedProb; // already a number 0-100
+
+    // Derive thin-edge reason from top adjustments
+    function _leanReason(adjs) {
+      if (!adjs || !adjs.length) return '';
+      const hints = [];
+      const adjStr = adjs.join(' ').toLowerCase();
+      if (adjStr.includes('no-xi cap') || adjStr.includes('xi unknown')) hints.push('XI not confirmed');
+      if (adjStr.includes('variable') || adjStr.includes('shrinkage')) hints.push('variable pitch adds uncertainty');
+      if (adjStr.includes('h2h') && adjStr.includes('50%')) hints.push('even H2H record');
+      if (adjStr.includes('weather') || adjStr.includes('cloud')) hints.push('weather uncertainty');
+      if (adjStr.includes('toss') && !adjStr.includes('toss advantage')) hints.push('toss impact unclear');
+      if (!hints.length) hints.push('narrow edge across signals');
+      return hints.slice(0,2).join(' · ');
+    }
+
+    const _reason = _leanReason(proj.adjustments || []);
+
     let scenBanner = '';
+    let callTier   = 'CALL';   // CALL | LEAN | NO_VIEW
+    let tierColor  = '#10d9a0';
+    let tierIcon   = '🔒';
+    let tierLabel  = 'Live call — back this team';
+
     if (skipOverridden) {
       const _livePct = Math.round(_liveProb * 100);
+      callTier = 'CALL'; tierColor = '#10d9a0'; tierIcon = '✅'; tierLabel = 'Live call — skip overridden';
       scenBanner = `
         <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(16,217,160,.07);border:1px solid rgba(16,217,160,.25);border-radius:8px;margin-bottom:8px">
           <span style="font-size:16px">✅</span>
           <div>
             <div style="font-size:11px;font-weight:700;color:#10d9a0;letter-spacing:.3px">SKIP OVERRIDDEN — MATCH GOING OUR WAY</div>
-            <div style="font-size:10px;color:var(--muted);margin-top:2px">Was flagged as wrong scenario (locked ${lockedProb}%), but live probability is now <b style="color:#10d9a0">${_livePct}%</b> — call is vindicated. Back or hold.</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:2px">Was flagged as thin edge (locked ${_pct}%), but live probability is now <b style="color:#10d9a0">${_livePct}%</b> — call is vindicated.</div>
           </div>
         </div>`;
-    } else if (skipSignal) {
-      const skipReason = scenarioOk
-        ? `Confidence (${lockedProb}%) is below the 63% minimum. Model identified the right team but edge too thin to bet.`
-        : `Toss went the wrong way. Model confidence in this scenario (${lockedProb}%) is too thin to bet.`;
+    } else if (!scenarioOk && scenDiff >= 0.12 && _pct < 63) {
+      // Wrong scenario + thin → SKIP (red)
+      callTier = 'SKIP'; tierColor = '#f43f5e'; tierIcon = '🚫'; tierLabel = 'Model call — skip recommended';
       scenBanner = `
         <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.35);border-radius:8px;margin-bottom:8px">
           <span style="font-size:16px">🚫</span>
           <div>
-            <div style="font-size:11px;font-weight:800;color:#f43f5e;letter-spacing:.3px">SKIP — ${scenarioOk ? 'EDGE TOO THIN' : 'WRONG SCENARIO'}</div>
-            <div style="font-size:10px;color:var(--muted);margin-top:2px">${skipReason}</div>
+            <div style="font-size:11px;font-weight:800;color:#f43f5e;letter-spacing:.3px">SKIP — WRONG SCENARIO</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:2px">Toss went the wrong way. Model confidence in this scenario (${_pct}%) is too thin to bet.</div>
           </div>
         </div>`;
-    } else if (!scenarioOk && scenDiff >= 0.12) {
+    } else if (_pct >= 63 && scenarioOk) {
+      // Strong call — green
+      callTier = 'CALL'; tierColor = '#10d9a0'; tierIcon = '🔒'; tierLabel = 'Live call — back this team';
+      if (scenDiff >= 0.12) {
+        scenBanner = `
+          <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(16,217,160,.06);border:1px solid rgba(16,217,160,.2);border-radius:8px;margin-bottom:8px">
+            <span style="font-size:16px">✅</span>
+            <div>
+              <div style="font-size:11px;font-weight:700;color:#10d9a0;letter-spacing:.3px">PREFERRED SCENARIO</div>
+              <div style="font-size:10px;color:var(--muted);margin-top:2px">Toss went the right way. Back with full conviction.</div>
+            </div>
+          </div>`;
+      }
+    } else if (_pct >= 63 && !scenarioOk) {
+      // Right prob but wrong scenario — amber
+      callTier = 'LEAN'; tierColor = '#fbbf24'; tierIcon = '⚠️'; tierLabel = 'Lean call — reduce stake';
       scenBanner = `
         <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);border-radius:8px;margin-bottom:8px">
           <span style="font-size:16px">⚠️</span>
           <div>
             <div style="font-size:11px;font-weight:800;color:#fbbf24;letter-spacing:.3px">WRONG SCENARIO — BET SMALLER</div>
-            <div style="font-size:10px;color:var(--muted);margin-top:2px">Toss went against model preference. ${lockedProb}% in this scenario vs stronger alternative. Reduce stake.</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:2px">Toss went against model preference. ${_pct}% in this scenario. Reduce stake.</div>
           </div>
         </div>`;
-    } else if (scenarioOk && scenDiff >= 0.12) {
+    } else if (_pct >= 55) {
+      // 55–63% — LEAN (amber): model has a view, edge thin
+      callTier = 'LEAN'; tierColor = '#fbbf24'; tierIcon = '👁️'; tierLabel = 'Lean — thin edge, use judgement';
+      const leanDetail = _reason ? `${_reason}. ` : '';
       scenBanner = `
-        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(16,217,160,.06);border:1px solid rgba(16,217,160,.2);border-radius:8px;margin-bottom:8px">
-          <span style="font-size:16px">✅</span>
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);border-radius:8px;margin-bottom:8px">
+          <span style="font-size:16px">👁️</span>
           <div>
-            <div style="font-size:11px;font-weight:700;color:#10d9a0;letter-spacing:.3px">PREFERRED SCENARIO</div>
-            <div style="font-size:10px;color:var(--muted);margin-top:2px">Toss went the right way for our model call. Back with full conviction.</div>
+            <div style="font-size:11px;font-weight:800;color:#fbbf24;letter-spacing:.3px">LEAN — ${lockedTeam.toUpperCase()} FAVOURED</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:2px">${leanDetail}${_pct}% — below 63% threshold. Monitor for XI or toss confirmation.</div>
+          </div>
+        </div>`;
+    } else {
+      // <55% — NO VIEW (grey)
+      callTier = 'NO_VIEW'; tierColor = '#5d7a96'; tierIcon = '—'; tierLabel = 'No clear edge';
+      scenBanner = `
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(93,122,150,.08);border:1px solid rgba(93,122,150,.25);border-radius:8px;margin-bottom:8px">
+          <span style="font-size:16px">🤷</span>
+          <div>
+            <div style="font-size:11px;font-weight:700;color:#5d7a96;letter-spacing:.3px">NO CLEAR EDGE</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:2px">Model at ${_pct}% — genuinely too close to call. Pass this match.</div>
           </div>
         </div>`;
     }
 
-    const lockedColor = skipSignal ? '#f43f5e' : (!scenarioOk && scenDiff >= 0.12) ? '#fbbf24' : '#10d9a0';
+    const lockedColor = tierColor;
     body.innerHTML = `
       ${fixBanner}
       ${scenBanner}
-      <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:rgba(16,217,160,.08);border-radius:10px;border:1px solid rgba(16,217,160,.3)">
-        <div style="font-size:28px">${skipSignal ? '⏭️' : '🔒'}</div>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:rgba(16,217,160,.06);border-radius:10px;border:1px solid ${tierColor}40">
+        <div style="font-size:26px">${tierIcon}</div>
         <div>
-          <div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">${skipSignal ? 'Model call — consider skipping' : 'Live call — back this team'}</div>
+          <div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">${tierLabel}</div>
           <div style="font-size:22px;font-weight:900;color:${lockedColor}">${lockedTeam}</div>
-          <div style="font-size:11px;color:var(--muted)">Locked at <b style="color:${lockedColor}">${lockedProb}%</b> · fair odds ${lockedOdds}</div>
+          <div style="font-size:11px;color:var(--muted)">Locked at <b style="color:${lockedColor}">${_pct}%</b> · fair odds ${lockedOdds}</div>
         </div>
       </div>
       ${hedgeHtml}`;
