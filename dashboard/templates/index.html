@@ -3109,11 +3109,27 @@ document.addEventListener('click', function(e) {
   goToMatch(m);
 });
 
+// Known league codes — matches with these are shown under the "League" filter tab
+const _LEAGUE_CODES = new Set([
+  'IPL','PSL','BBL','CPL','ILT20','SA20','MLC','T20_BLAST','THE_HUNDRED',
+  'T20_MUMBAI','T20WC','SUPER_SMASH','T20I',
+]);
+
+function _matchCategory(m) {
+  const ld = (m.league_detected || m.league || '').toUpperCase();
+  if (_LEAGUE_CODES.has(ld)) return 'league';
+  const isWomen = m.is_women || (m.seriesName || m.series || '').toLowerCase().includes('women')
+                 || (m.title || '').toLowerCase().includes('women');
+  if (isWomen) return 'women';
+  const mt = (m.matchType || m.type || '').toLowerCase();
+  if (mt === 't20i' || mt === 'international') return 'international';
+  return 'domestic';
+}
+
 function renderAllMatches(matches) {
   _lastAllMatches = matches || [];
   const filtered = amFilter === 'all' ? _lastAllMatches
-    : _lastAllMatches.filter(m => (m.matchType || m.type || '').toLowerCase() === amFilter
-        || (m.seriesName || m.series || '').toLowerCase().includes(amFilter));
+    : _lastAllMatches.filter(m => _matchCategory(m) === amFilter);
 
   document.getElementById('all-match-count').textContent = filtered.length;
 
