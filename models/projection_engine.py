@@ -1517,7 +1517,8 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         "era_adj": ERA_ADJUSTMENT.get(match.league, 0),
         "proj_half_width": PROJ_HALF_WIDTH.get(match.league, 25),
         "league_matches": {"IPL": 215, "PSL": 106, "BBL": 124, "CPL": 96, "ILT20": 102,
-                           "SA20": 94, "T20_BLAST": 386, "THE_HUNDRED": 98, "MLC": 75
+                           "SA20": 94, "T20_BLAST": 386, "THE_HUNDRED": 98, "MLC": 75,
+                           "T20_MUMBAI": 12,
                            }.get(match.league, 0),
         # Phase averages
         "phase_pp": phase_avgs.get("pp", 0),

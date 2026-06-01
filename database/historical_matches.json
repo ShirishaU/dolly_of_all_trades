@@ -1,7 +1,7 @@
 {
   "generated": "2026-05-22T16:04:26.139707",
   "years": 5,
-  "total": 2163,
+  "total": 2164,
   "leagues": {
     "IPL": 397,
     "PSL": 197,
@@ -12,7 +12,8 @@
     "T20_BLAST": 665,
     "THE_HUNDRED": 164,
     "MLC": 75,
-    "UNKNOWN": 1
+    "UNKNOWN": 1,
+    "T20_MUMBAI": 1
   },
   "matches": [
     {
@@ -43197,6 +43198,26 @@
       "second_innings": 179,
       "is_night_game": true,
       "event_name": "Vitality T20 Blast 2026"
+    },
+    {
+      "match_id": "156718",
+      "date": "2026-06-01",
+      "league": "T20_MUMBAI",
+      "venue_key": "wankhede",
+      "venue_name": "Wankhede Stadium Mumbai",
+      "batting_team": "Aakash Tigers MWS",
+      "bowling_team": "MSC Maratha Royals",
+      "first_innings": 165,
+      "wickets": 0,
+      "second_innings": 165,
+      "is_night_game": true,
+      "event_name": "T20 Mumbai 2026",
+      "pp_runs": 0,
+      "pp_wickets": 0,
+      "middle_runs": 0,
+      "middle_wickets": 0,
+      "death_runs": 0,
+      "death_wickets": 0
     }
   ]
 }

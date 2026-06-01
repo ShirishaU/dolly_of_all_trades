@@ -24214,9 +24214,9 @@
     "locked_prob": 0.59,
     "winner": "MSC Maratha Royals",
     "correct": true,
-    "result": "MSC Maratha Royals won by 5 wkts",
+    "result": "Match tied (Maratha Royals won the Super Over)",
     "rain_affected": false,
-    "league": "T20_BLAST",
+    "league": "T20_MUMBAI",
     "venue_key": "wankhede",
     "logged_at": "2026-06-01T19:37:12.921246"
   }

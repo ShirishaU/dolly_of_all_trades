@@ -22,6 +22,7 @@ ERA_ADJUSTMENT: Dict[str, int] = {
     "SA20":         9,   # was 3  | bias −5.6 (underestimating) → 3+6=9
     "BBL":          6,   # was 9  | bias −3.5 (overestimating) → 9−4=5→6 (round up, sample 245)
     "MLC":          3,   # was 5  | bias −2.4 (overestimating) → 5−2=3
+    "T20_MUMBAI":   7,   # MCA domestic T20 — Wankhede + Brabourne. Same grounds as IPL → use IPL ERA
     "UNKNOWN":      0,
 }
 
@@ -329,6 +330,7 @@ HOME_ADVANTAGE: Dict[str, float] = {
     "BBL":         0.07,   # 57.1% home win rate — strongest league effect
     "MLC":         0.01,
     "THE_HUNDRED": 0.03,
+    "T20_MUMBAI":  0.03,   # local MCA teams, small home effect
 }
 
 # ── Team-venue specific win rates — derived from IPL 212-match backtest ──────
@@ -615,7 +617,8 @@ CURRENT_SEASON_PHASE_AVGS: Dict[str, Dict[str, int]] = {
     # T20 Blast 2026 — seeded from 9 May 22 matches (avg 1st innings ~187, avg 2nd ~182)
     # Essex 191, Derby 203, Notts 167, Leics 188 batting first → early-season flat pitches
     # Replaces 3-year fallback (pp=52, mid=75, death=48). Revisit after 20+ matches.
-    "T20_BLAST": {"pp": 54, "middle": 78, "death": 54},
+    "T20_BLAST":  {"pp": 54, "middle": 78, "death": 54},
+    "T20_MUMBAI": {"pp": 55, "middle": 80, "death": 54},  # Wankhede — same IPL ground, similar scoring
 }
 
 # ── Phase averages: powerplay (ov 1-6), middle (ov 7-15), death (ov 16-20) ───
@@ -634,6 +637,7 @@ LEAGUE_PHASE_AVERAGES: Dict[str, Dict[str, int]] = {
     "SA20":       {"pp": 47, "middle": 69, "death": 50},  # n=94:  SA varied surfaces
     "BBL":        {"pp": 46, "middle": 72, "death": 46},  # n=124: Aus large grounds
     "MLC":        {"pp": 50, "middle": 74, "death": 48},  # n=75:  USA pitches
+    "T20_MUMBAI": {"pp": 55, "middle": 78, "death": 52},  # MCA domestic — Wankhede/Brabourne, IPL-like scoring
     "UNKNOWN":    {"pp": 48, "middle": 72, "death": 48},  # conservative default
 }
 
@@ -652,6 +656,7 @@ PROJ_HALF_WIDTH: Dict[str, int] = {
     "SA20":       30,  # was 26 | 62.7% → 65%; hw=30 → 65.3% (n=118)
     "BBL":        29,  # was 24 | 58.6% → 65%; hw=29 → 65.3% (n=239)
     "MLC":        31,  # was 28 | 64.4% → 65%; hw=31 → 65.8% (n=73)
+    "T20_MUMBAI": 33,  # small sample — wider band until calibrated; Wankhede high variance
     "UNKNOWN":    25,
 }
 
