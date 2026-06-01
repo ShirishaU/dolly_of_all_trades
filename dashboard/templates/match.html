@@ -248,6 +248,10 @@
   .adj-icon { font-size: 15px; flex-shrink: 0; }
   .adj-text { flex: 1; color: var(--text); line-height: 1.5; }
   .adj-val  { font-size: 11px; font-weight: 700; color: var(--accent); white-space: nowrap; font-family: var(--num-font); }
+  .adj-label { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; white-space: nowrap; }
+  .adj-label.pos { background: rgba(16,217,160,.15); color: #10d9a0; }
+  .adj-label.neg { background: rgba(255,82,82,.15);  color: #ff5252; }
+  .adj-label.neu { background: rgba(255,255,255,.08); color: var(--muted); }
 
   /* ── Betting signals ─────────────────────────────────────────────────── */
   .signal-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
@@ -661,33 +665,7 @@
       <div id="adj-list"></div>
     </div>
 
-    <!-- MODEL INTELLIGENCE -->
-    <div class="card">
-      <div class="card-title">🧠 Model Intelligence</div>
-      <div style="font-size:10px;color:var(--muted);margin-bottom:8px">Historical data for this venue and league — what typically happens here. Used to set the baseline before applying match-specific adjustments.</div>
-      <div id="mi-venue-section" style="display:none">
-        <div class="mi-title">Venue Profile</div>
-        <div id="mi-tags"></div>
-        <div class="stat-grid" id="mi-stat-grid"></div>
-        <div class="venue-note" id="mi-notes"></div>
-      </div>
-      <div id="mi-phase-section" style="display:none" class="mi-section">
-        <div class="mi-title">Phase Averages — <span id="mi-league" style="color:var(--accent)"></span> (3-year data)</div>
-        <div class="phase-row" id="mi-phases"></div>
-      </div>
-      <div id="mi-ha-section" style="display:none" class="mi-section">
-        <div class="mi-title">Home Advantage Analysis</div>
-        <table class="ha-table">
-          <thead><tr><th>Scenario</th><th>Old Model</th><th>Backtest Data</th><th>Impact</th></tr></thead>
-          <tbody id="mi-ha-body"></tbody>
-        </table>
-        <div class="toss-note" id="mi-toss-note"></div>
-        <div style="font-size:9px;color:var(--muted);text-align:right;margin-top:6px" id="mi-sample"></div>
-      </div>
-      <div id="mi-empty" style="color:var(--muted);font-size:11px;padding:8px 0">
-        Model data not available yet. Open once a match is confirmed.
-      </div>
-    </div>
+    <!-- MODEL INTELLIGENCE removed — internal data not useful in UI -->
 
   </div>
 
@@ -1437,27 +1415,31 @@ function _renderWinReasons(proj, m) {
     if (a.startsWith('[LIVE WEATHER]')) continue;
     const lo = a.toLowerCase();
 
+    // Skip internal/diagnostic lines
+    const SKIP_WP = ['pp pace', 'live pace', 'ml winner blend', 'calibrat', '[live weather]', 'blended', 'shrinkage'];
+    if (SKIP_WP.some(s => lo.includes(s))) continue;
+
     // ── % path: probability-shift adjustments ─────────────────────────────
     const allPcts = [...a.matchAll(/([+-]?\d+)%/g)];
     if (allPcts.length) {
       const lastRaw  = allPcts[allPcts.length - 1];
       const lastVal  = parseInt(lastRaw[1], 10);
       const hasDelta = allPcts.some(p => p[0].startsWith('+') || p[0].startsWith('-'));
-      // Skip unsigned large % that are raw historical rates (no signed delta anywhere)
       if (!hasDelta && Math.abs(lastVal) > 20) {
-        // Fall through to run-check below before skipping entirely
+        // fall through to run-check
       } else {
-        const pct    = parseInt(allPcts[allPcts.length - 1][1], 10);
+        const pct = parseInt(allPcts[allPcts.length - 1][1], 10);
         let icon = '•';
         for (const [k, v] of Object.entries(iconMap)) { if (lo.includes(k)) { icon = v; break; } }
-        const text   = a.replace(/:\s*[+-]?\d+%.*$/i, '').replace(/\(.*?%.*?\)/g, '').trim();
-        const valCls = pct > 0 ? 'pos' : pct < 0 ? 'neg' : 'neu';
-        reasons.push({ icon, text, valTxt: (pct > 0 ? '+' : '') + pct + '%', valCls });
+        const text = _cleanAdjText(a);
+        if (!text) continue;
+        const { word, cls } = _pctLabel(pct);
+        reasons.push({ icon, text, valTxt: word, valCls: cls });
         continue;
       }
     }
 
-    // ── Runs path: batter/bowler run adjustments ("+12 runs", "-8 runs") ──
+    // ── Runs path: batter/bowler run adjustments ───────────────────────────
     const runsMatch = a.match(/([+-]\d+)\s*runs?\b/i);
     if (runsMatch) {
       const runs = parseInt(runsMatch[1], 10);
@@ -1466,10 +1448,10 @@ function _renderWinReasons(proj, m) {
       if (lo.includes('bowl') || lo.includes('economy'))                  icon = '🎳';
       if (lo.includes('absent'))                                           icon = '🚑';
       for (const [k, v] of Object.entries(iconMap)) { if (lo.includes(k)) { icon = v; break; } }
-      // Clean text: strip the runs delta suffix so we show it separately
-      const text   = a.replace(/[:(→)]\s*[+-]\d+\s*runs?.*$/i, '').trim();
-      const valCls = runs > 0 ? 'pos' : runs < 0 ? 'neg' : 'neu';
-      reasons.push({ icon, text, valTxt: (runs > 0 ? '+' : '') + runs + ' runs', valCls });
+      const text = _cleanAdjText(a);
+      if (!text) continue;
+      const { word, cls } = _runsLabel(runs);
+      reasons.push({ icon, text, valTxt: word, valCls: cls });
     }
   }
 
@@ -1613,6 +1595,34 @@ function renderBBB(m) {
   document.getElementById('bbb-content').innerHTML = html;
 }
 
+// ── Impact label helpers ──────────────────────────────────────────────────
+function _runsLabel(n) {
+  const abs = Math.abs(n);
+  let word;
+  if (abs >= 12)     word = n > 0 ? 'Major boost'    : 'Major drag';
+  else if (abs >= 6) word = n > 0 ? 'Boost'          : 'Drag';
+  else if (abs >= 2) word = n > 0 ? 'Slight boost'   : 'Slight drag';
+  else               word = 'Neutral';
+  return { word, cls: n > 0 ? 'pos' : n < 0 ? 'neg' : 'neu' };
+}
+function _pctLabel(n) {
+  const abs = Math.abs(n);
+  let word;
+  if (abs >= 8)      word = n > 0 ? 'Strong edge'       : 'Strong disadvantage';
+  else if (abs >= 4) word = n > 0 ? 'Edge'               : 'Disadvantage';
+  else if (abs >= 1) word = n > 0 ? 'Slight edge'        : 'Slight disadvantage';
+  else               word = 'Neutral';
+  return { word, cls: n > 0 ? 'pos' : n < 0 ? 'neg' : 'neu' };
+}
+function _cleanAdjText(raw) {
+  return raw
+    .replace(/[+-]?\d+\s*runs?[^a-z]*/gi, '')
+    .replace(/[+-]?\d+%[^a-z]*/gi, '')
+    .replace(/:\s*$/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 // ── Projection breakdown ──────────────────────────────────────────────────
 function renderBreakdown(m) {
   const proj = m.projection || {};
@@ -1621,17 +1631,47 @@ function renderBreakdown(m) {
   if (!adjs.length) { card.style.display = 'none'; return; }
   card.style.display = 'block';
 
-  const iconMap = {'venue':'🏟', 'era':'📝', 'home':'🏠', 'bss':'💪', 'dew':'💧', 'absent':'🚑', 'dead rubber':'😴', 'bowler':'🎳', 'wicket':'🏏', 'pace':'⚡', 'chase':'🎯'};
-  const html = adjs.map(a => {
+  const iconMap = {
+    'venue':'🏟', 'era':'📅', 'home':'🏠', 'bss':'💪', 'dew':'💧',
+    'absent':'🚑', 'dead rubber':'😴', 'bowl':'🎳', 'wicket':'🏏',
+    'pace':'⚡', 'chase':'🎯', 'weather':'🌥', 'pitch':'🌱',
+    'momentum':'📈', 'form':'📊', 'ml':'🤖', 'calibrat':'⚖️',
+    'h2h':'⚔️', 'toss':'🪙', 'player':'🏏', 'batting depth':'📋',
+  };
+
+  // Skip internal/diagnostic lines
+  const SKIP = ['[live weather]', 'pp pace', 'live pace', 'ml winner blend', 'calibrat'];
+
+  const html = adjs.filter(a => !SKIP.some(s => a.toLowerCase().includes(s))).map(a => {
     const lower = a.toLowerCase();
     let icon = '•';
     for (const [k, v] of Object.entries(iconMap)) { if (lower.includes(k)) { icon = v; break; } }
-    const match = a.match(/([+-]\d+)/);
-    const val   = match ? `<span class="adj-val">${match[1]} runs</span>` : '';
-    const text  = a.replace(/[+-]\d+\s*runs?/i, '').trim();
-    return `<div class="adj-item"><div class="adj-icon">${icon}</div><div class="adj-text">${text}</div>${val}</div>`;
-  }).join('');
-  document.getElementById('adj-list').innerHTML = html;
+
+    // Determine impact label from runs or %
+    const runsMatch = a.match(/([+-]\d+)\s*runs?\b/i);
+    const pctMatch  = a.match(/([+-]\d+)%/);
+    let label = null;
+
+    if (runsMatch) {
+      const { word, cls } = _runsLabel(parseInt(runsMatch[1], 10));
+      label = `<span class="adj-label ${cls}">${word}</span>`;
+    } else if (pctMatch) {
+      const pcts = [...a.matchAll(/([+-]\d+)%/g)];
+      const last = parseInt(pcts[pcts.length - 1][1], 10);
+      const { word, cls } = _pctLabel(last);
+      label = `<span class="adj-label ${cls}">${word}</span>`;
+    }
+
+    const text = _cleanAdjText(a);
+    if (!text) return '';
+    return `<div class="adj-item">
+      <div class="adj-icon">${icon}</div>
+      <div class="adj-text">${_esc(text)}</div>
+      ${label || ''}
+    </div>`;
+  }).filter(Boolean).join('');
+
+  document.getElementById('adj-list').innerHTML = html || '<div style="color:var(--muted);font-size:12px">No significant adjustments</div>';
 }
 
 // ── Model Intelligence ────────────────────────────────────────────────────
@@ -1668,11 +1708,6 @@ function renderModelIntelligence(m) {
       <div class="stat-label">Chasing Win %</div>
       <div class="stat-val ${chaseCol}">${ctx.venue_chase_pct}%</div>
       <div class="stat-sub">${ctx.venue_chase_pct > 55 ? 'Chase-friendly' : ctx.venue_chase_pct < 45 ? 'Defend-friendly' : 'Balanced'}</div>
-    </div>
-    <div class="stat-box">
-      <div class="stat-label">Era Adjustment</div>
-      <div class="stat-val ${ctx.era_adj > 0 ? 'green' : ctx.era_adj < 0 ? 'red' : 'yellow'}">${ctx.era_adj >= 0 ? '+' : ''}${ctx.era_adj} runs</div>
-      <div class="stat-sub">Modern scoring offset</div>
     </div>
     <div class="stat-box">
       <div class="stat-label">Model Uncertainty</div>

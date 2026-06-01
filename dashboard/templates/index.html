@@ -68,28 +68,60 @@
 
   /* ── STATS BAR ── */
   .stats-bar {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1px;
-    background: var(--border);
-    border-bottom: 1px solid var(--border);
-  }
-  .stat-cell {
+    display: flex;
     background: var(--surface);
-    padding: 14px 20px;
-    text-align: center;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
   }
-  .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; font-weight: 600; }
-  .stat-value { font-size: 22px; font-weight: 800; font-family: var(--num-font); }
+  .stats-bar::-webkit-scrollbar { display: none; }
+  .stat-cell {
+    flex: 1; min-width: 110px;
+    padding: 12px 18px;
+    text-align: center;
+    border-right: 1px solid var(--border);
+    position: relative;
+  }
+  .stat-cell:last-child { border-right: none; }
+  .stat-cell::after {
+    content: ''; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 0; height: 2px; background: var(--accent);
+    transition: width .3s;
+  }
+  .stat-cell:hover::after { width: 60%; }
+  .stat-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 4px; font-weight: 600; }
+  .stat-value { font-size: 20px; font-weight: 800; font-family: var(--num-font); line-height: 1.1; }
+  .stat-sub   { font-size: 9px; color: var(--muted); margin-top: 2px; font-family: var(--num-font); }
   .stat-value.green { color: var(--green); }
   .stat-value.red   { color: var(--red); }
   .stat-value.blue  { color: var(--accent); }
   .stat-value.yellow{ color: var(--yellow); }
 
+  /* ── SKELETON LOADERS ── */
+  @keyframes shimmer {
+    0%   { background-position: -400px 0; }
+    100% { background-position: 400px 0; }
+  }
+  .skeleton {
+    background: linear-gradient(90deg, var(--card-bg) 25%, var(--card2) 50%, var(--card-bg) 75%);
+    background-size: 800px 100%;
+    animation: shimmer 1.4s infinite linear;
+    border-radius: 6px;
+  }
+  .skeleton-card {
+    background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .sk-line { height: 12px; }
+  .sk-title { width: 65%; }
+  .sk-sub   { width: 40%; height: 10px; }
+  .sk-score { width: 50%; height: 32px; }
+  .sk-bar   { width: 100%; height: 8px; border-radius: 4px; }
+
   /* ── LAYOUT ── */
-  .main { display: grid; grid-template-columns: 1fr 360px; gap: 0; height: calc(100vh - 100px); }
-  .left-panel  { overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
-  .right-panel { border-left: 1px solid var(--border); overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; background: var(--surface); }
+  .main { display: grid; grid-template-columns: 1fr 340px; gap: 0; height: calc(100vh - 106px); }
+  .left-panel  { overflow-y: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .right-panel { border-left: 1px solid var(--border); overflow-y: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; background: #0a1019; }
 
   /* ── SECTION HEADERS ── */
   .section-header {
@@ -101,41 +133,88 @@
 
   /* ── MATCH CARDS ── */
   .match-card {
-    background: linear-gradient(135deg, var(--card-bg), var(--card2));
+    background: var(--card-bg);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 18px;
-    transition: border-color .2s, box-shadow .2s;
+    border-radius: 14px;
+    padding: 16px 18px;
+    cursor: pointer;
+    transition: border-color .2s, box-shadow .2s, transform .15s;
     position: relative;
     overflow: hidden;
-    box-shadow: 0 2px 12px rgba(0,0,0,.4);
+    box-shadow: 0 1px 8px rgba(0,0,0,.35);
   }
   .match-card::before {
     content: '';
     position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
-    background: linear-gradient(180deg, var(--accent), rgba(79,142,247,.3));
+    background: var(--accent);
+    opacity: .6;
     border-radius: 3px 0 0 3px;
+    transition: opacity .2s;
   }
-  .match-card.has-signal::before { background: linear-gradient(180deg, var(--green), rgba(16,217,160,.3)); }
-  .match-card:hover { border-color: var(--border2); box-shadow: 0 4px 24px rgba(0,0,0,.6); }
+  .match-card.has-signal { border-color: rgba(16,217,160,.35); box-shadow: 0 0 20px rgba(16,217,160,.06); }
+  .match-card.has-signal::before { background: var(--green); opacity: 1; }
+  .match-card:hover { border-color: var(--border2); box-shadow: 0 6px 28px rgba(0,0,0,.55); transform: translateY(-1px); }
+  .match-card:hover::before { opacity: 1; }
 
-  .match-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
-  .match-title  { font-size: 13px; font-weight: 700; color: var(--text); line-height: 1.4; }
-  .league-tag   { font-size: 9px; font-weight: 700; padding: 3px 9px; border-radius: 5px; text-transform: uppercase; white-space: nowrap; letter-spacing: .5px; }
-  .tag-ipl      { background: rgba(79,142,247,.12); color: #7aadff; border: 1px solid rgba(79,142,247,.25); }
-  .tag-psl      { background: rgba(16,217,160,.1);  color: var(--green); border: 1px solid rgba(16,217,160,.25); }
-  .tag-blast    { background: rgba(244,63,94,.1);   color: #f87191; border: 1px solid rgba(244,63,94,.25); }
-  .tag-cpl      { background: rgba(167,139,250,.1); color: var(--purple); border: 1px solid rgba(167,139,250,.25); }
-  .tag-ilt20    { background: rgba(251,146,60,.1);  color: var(--orange); border: 1px solid rgba(251,146,60,.25); }
-  .tag-sa20     { background: rgba(16,217,160,.08); color: #34d399; border: 1px solid rgba(52,211,153,.2); }
-  .tag-bbl      { background: rgba(56,189,248,.1);  color: #38bdf8; border: 1px solid rgba(56,189,248,.25); }
-  .tag-default  { background: rgba(93,122,150,.1);  color: var(--muted); border: 1px solid var(--border); }
-  .tag-women    { background: rgba(236,72,153,.1);  color: #f472b6; border: 1px solid rgba(236,72,153,.25); }
+  /* Card top row: league tag + venue + time */
+  .card-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .venue-chip { font-size: 10px; color: var(--muted); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .time-chip  { font-size: 10px; color: var(--muted); font-family: var(--num-font); white-space: nowrap; }
 
+  /* Teams vs layout */
+  .teams-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .team-block { display: flex; flex-direction: column; }
+  .team-block.home { text-align: left; }
+  .team-block.away { text-align: right; }
+  .team-name { font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.2; }
+  .team-score-live { font-size: 22px; font-weight: 800; font-family: var(--num-font); color: var(--text); }
+  .team-score-sub  { font-size: 10px; color: var(--muted); font-family: var(--num-font); }
+  .vs-badge { background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: 6px;
+              font-size: 10px; font-weight: 700; color: var(--muted); padding: 4px 8px; white-space: nowrap; }
+
+  /* Win probability bar */
+  .win-prob-row { margin-bottom: 10px; }
+  .win-prob-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-bottom: 4px; font-family: var(--num-font); }
+  .win-prob-label-val { font-weight: 700; }
+  .win-prob-label-val.fav { color: var(--green); }
+  .win-prob-bar { height: 5px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .win-prob-fill { height: 100%; border-radius: 99px; transition: width .6s ease; }
+  .fill-green  { background: linear-gradient(90deg, var(--green), #34d399); }
+  .fill-accent { background: linear-gradient(90deg, var(--accent), #818cf8); }
+  .fill-yellow { background: linear-gradient(90deg, var(--yellow), #f59e0b); }
+
+  /* Signal pill */
+  .signal-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 20px; font-size: 10px; font-weight: 700;
+    border: 1px solid; white-space: nowrap;
+  }
+  .signal-pill.bat-first { background: rgba(79,142,247,.1); color: var(--accent); border-color: rgba(79,142,247,.3); }
+  .signal-pill.chase     { background: rgba(16,217,160,.1); color: var(--green);  border-color: rgba(16,217,160,.3); }
+  .signal-pill.no-call   { background: rgba(93,122,150,.1); color: var(--muted);  border-color: var(--border); }
+  .card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+  .league-tag  { font-size: 9px; font-weight: 700; padding: 3px 9px; border-radius: 5px; text-transform: uppercase; white-space: nowrap; letter-spacing: .5px; }
+  .tag-ipl     { background: rgba(79,142,247,.12); color: #7aadff; border: 1px solid rgba(79,142,247,.25); }
+  .tag-psl     { background: rgba(16,217,160,.1);  color: var(--green); border: 1px solid rgba(16,217,160,.25); }
+  .tag-blast   { background: rgba(244,63,94,.1);   color: #f87191; border: 1px solid rgba(244,63,94,.25); }
+  .tag-cpl     { background: rgba(167,139,250,.1); color: var(--purple); border: 1px solid rgba(167,139,250,.25); }
+  .tag-ilt20   { background: rgba(251,146,60,.1);  color: var(--orange); border: 1px solid rgba(251,146,60,.25); }
+  .tag-sa20    { background: rgba(16,217,160,.08); color: #34d399; border: 1px solid rgba(52,211,153,.2); }
+  .tag-bbl     { background: rgba(56,189,248,.1);  color: #38bdf8; border: 1px solid rgba(56,189,248,.25); }
+  .tag-default { background: rgba(93,122,150,.1);  color: var(--muted); border: 1px solid var(--border); }
+  .tag-women   { background: rgba(236,72,153,.1);  color: #f472b6; border: 1px solid rgba(236,72,153,.25); }
+
+  /* Keep existing score elements for live updates */
   .score-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
-  .live-score { font-size: 24px; font-weight: 800; color: var(--text); font-family: var(--num-font); }
-  .run-rate   { font-size: 12px; color: var(--muted); font-family: var(--num-font); }
-  .update-text { font-size: 11px; color: var(--yellow); margin-bottom: 10px; min-height: 14px; font-weight: 500; }
+  .live-score { font-size: 22px; font-weight: 800; color: var(--text); font-family: var(--num-font); }
+  .run-rate   { font-size: 11px; color: var(--muted); font-family: var(--num-font); }
+  .update-text { font-size: 10px; color: var(--yellow); margin-bottom: 8px; min-height: 14px; font-weight: 500; }
+
+  /* Section header cleaner */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .section-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.4px; color: var(--muted); }
+  .count-badge { background: rgba(79,142,247,.12); color: var(--accent); border: 1px solid rgba(79,142,247,.25); border-radius: 10px; padding: 2px 8px; font-size: 10px; font-weight: 700; font-family: var(--num-font); }
 
   .players-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
   .player-box { background: rgba(0,0,0,.25); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
@@ -738,7 +817,7 @@
   @media (max-width: 1100px) {
     .main { grid-template-columns: 1fr; height: auto; }
     .right-panel { border-left: none; border-top: 1px solid var(--border); }
-    .stats-bar { grid-template-columns: repeat(4, 1fr); }
+    .stats-bar { min-width: max-content; }
   }
 
   /* ── ENTRY ALERT BANNER ── */
@@ -900,7 +979,7 @@
     .logo { font-size: 15px; }
 
     /* Stats bar: 3 cols */
-    .stats-bar { grid-template-columns: repeat(3, 1fr); }
+    .stats-bar { min-width: unset; }
     .stat-value { font-size: 16px; }
     .stat-label { font-size: 9px; }
 
@@ -998,7 +1077,7 @@
   }
 
   @media (max-width: 400px) {
-    .stats-bar { grid-template-columns: repeat(2, 1fr); }
+    /* stats-bar scrolls horizontally on small screens */
     .stat-cell:nth-child(n+3) { display: none; }
     .header-right { display: none; }
     .players-row { grid-template-columns: 1fr; }
@@ -1070,16 +1149,29 @@
 <!-- STATS BAR -->
 <div class="stats-bar">
   <div class="stat-cell">
-    <div class="stat-label">Model Accuracy</div>
+    <div class="stat-label">Win Rate</div>
     <div class="stat-value green" id="stat-wr">—</div>
+    <div class="stat-sub" id="stat-wr-sub">all calls</div>
   </div>
   <div class="stat-cell">
-    <div class="stat-label">Today Signals</div>
+    <div class="stat-label">Today's Calls</div>
     <div class="stat-value blue" id="stat-today-sig">0</div>
+    <div class="stat-sub" id="stat-today-result">no signals yet</div>
   </div>
   <div class="stat-cell">
     <div class="stat-label">Today Wins</div>
     <div class="stat-value green" id="stat-today-wins">0</div>
+    <div class="stat-sub">confirmed</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-label">Live Now</div>
+    <div class="stat-value yellow" id="stat-live-count">0</div>
+    <div class="stat-sub">matches</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-label">High Conf</div>
+    <div class="stat-value blue" id="stat-high-conf">—</div>
+    <div class="stat-sub">≥65% accuracy</div>
   </div>
 </div>
 
@@ -1096,13 +1188,37 @@
         <span class="count-badge" id="match-count">0</span>
       </div>
       <div id="matches-container">
-        <div class="empty-state">
-          <div class="empty-icon">🏏</div>
-          <div class="empty-title">No live T20 matches right now</div>
-          <div class="empty-sub">
-            The model is watching all leagues.<br/>
-            IPL evening matches typically start ~19:30 IST.<br/>
-            Matches will appear here automatically.
+        <!-- Skeleton loaders shown until first data arrives -->
+        <div class="skeleton-card" id="sk1">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="skeleton sk-line" style="width:30%"></div>
+            <div class="skeleton sk-line" style="width:15%"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center">
+            <div class="skeleton sk-line" style="width:70%"></div>
+            <div class="skeleton" style="width:30px;height:24px;border-radius:4px"></div>
+            <div class="skeleton sk-line" style="width:70%;margin-left:auto"></div>
+          </div>
+          <div class="skeleton sk-bar"></div>
+          <div style="display:flex;justify-content:space-between">
+            <div class="skeleton sk-line" style="width:25%"></div>
+            <div class="skeleton sk-line" style="width:20%"></div>
+          </div>
+        </div>
+        <div class="skeleton-card" id="sk2" style="margin-top:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="skeleton sk-line" style="width:35%"></div>
+            <div class="skeleton sk-line" style="width:15%"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center">
+            <div class="skeleton sk-line" style="width:60%"></div>
+            <div class="skeleton" style="width:30px;height:24px;border-radius:4px"></div>
+            <div class="skeleton sk-line" style="width:65%;margin-left:auto"></div>
+          </div>
+          <div class="skeleton sk-bar"></div>
+          <div style="display:flex;justify-content:space-between">
+            <div class="skeleton sk-line" style="width:28%"></div>
+            <div class="skeleton sk-line" style="width:22%"></div>
           </div>
         </div>
       </div>
@@ -1180,82 +1296,7 @@
   <!-- RIGHT: Trades + Model Status -->
   <div class="right-panel">
 
-    <!-- Model Status -->
-    <div>
-      <div class="section-header">
-        <span class="section-title">Model Status</span>
-      </div>
-      <div class="model-status-card" id="model-status-card">
-        <div class="model-row">
-          <span class="model-key">Projection Engine</span>
-          <span class="model-value val-active">ACTIVE ✓</span>
-        </div>
-        <div class="model-row">
-          <span class="model-key">Venues loaded</span>
-          <span class="model-value val-active" id="ms-venues">64</span>
-        </div>
-        <div class="model-row">
-          <span class="model-key">Players loaded</span>
-          <span class="model-value val-active" id="ms-players">65</span>
-        </div>
-        <div class="model-row">
-          <span class="model-key">Recalibrator</span>
-          <span class="model-value" id="ms-recal">Waiting</span>
-        </div>
-        <div class="model-row">
-          <span class="model-key">ML Layer</span>
-          <span class="model-value" id="ms-ml">Not trained</span>
-        </div>
-        <div class="model-row" id="ms-features-row" style="display:none">
-          <span class="model-key">Top ML signal</span>
-          <span class="model-value val-active" id="ms-top-feature" style="font-size:11px">—</span>
-        </div>
-        <div class="model-row">
-          <span class="model-key">Patterns found</span>
-          <span class="model-value" id="ms-patterns">0</span>
-        </div>
-        <div class="model-row">
-          <span class="model-key">Last poll</span>
-          <span class="model-value" id="ms-poll" style="color:var(--muted)">—</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Projection Adjustments Key -->
-    <div>
-      <div class="section-header">
-        <span class="section-title">Adjustment Key</span>
-      </div>
-      <div class="model-status-card">
-        <div class="model-row" style="opacity:0.5;font-size:11px;padding:2px 0"><span class="model-key">── Venue / Conditions ──</span></div>
-        <div class="model-row"><span class="model-key">Night dew HIGH</span><span class="model-value val-active">+8% chase</span></div>
-        <div class="model-row"><span class="model-key">Day game (no dew)</span><span class="model-value val-error">dew removed</span></div>
-        <div class="model-row"><span class="model-key">Dharamsala day game</span><span class="model-value val-error">bat-first edge</span></div>
-        <div class="model-row"><span class="model-key">Chepauk (spin, bat first)</span><span class="model-value val-error">45% chase</span></div>
-        <div class="model-row"><span class="model-key">Ekana (bowler-friendly)</span><span class="model-value val-error">153 avg</span></div>
-        <div class="model-row"><span class="model-key">Chinnaswamy (alt 920m)</span><span class="model-value val-active">215 avg</span></div>
-        <div class="model-row"><span class="model-key">Arun Jaitley (high-scoring)</span><span class="model-value val-active">205 avg</span></div>
-        <div class="model-row" style="opacity:0.5;font-size:11px;padding:2px 0"><span class="model-key">── Pitch Type ──</span></div>
-        <div class="model-row"><span class="model-key">Spin pitch: strong spin bowling</span><span class="model-value val-error">up to −4% bat</span></div>
-        <div class="model-row"><span class="model-key">Bounce pitch: pace bowling</span><span class="model-value val-error">up to −4% bat</span></div>
-        <div class="model-row"><span class="model-key">Variable pitch (pre-match)</span><span class="model-value val-error">+5% shrink→50%</span></div>
-        <div class="model-row" style="opacity:0.5;font-size:11px;padding:2px 0"><span class="model-key">── IPL 2026 Calibration ──</span></div>
-        <div class="model-row"><span class="model-key">MI (overrated)</span><span class="model-value val-error">−5%</span></div>
-        <div class="model-row"><span class="model-key">SRH (overrated)</span><span class="model-value val-error">−4%</span></div>
-        <div class="model-row"><span class="model-key">LSG (underrated)</span><span class="model-value val-active">+4%</span></div>
-        <div class="model-row"><span class="model-key">KKR (underrated)</span><span class="model-value val-active">+4%</span></div>
-        <div class="model-row"><span class="model-key">PBKS (underrated)</span><span class="model-value val-active">+3%</span></div>
-        <div class="model-row"><span class="model-key">RCB (underrated)</span><span class="model-value val-active">+2%</span></div>
-        <div class="model-row" style="opacity:0.5;font-size:11px;padding:2px 0"><span class="model-key">── Player / Match ──</span></div>
-        <div class="model-row"><span class="model-key">Overcast Blast/Hundred</span><span class="model-value val-error">−25 runs</span></div>
-        <div class="model-row"><span class="model-key">Debutant opener vs elite pace</span><span class="model-value val-error">−15 runs</span></div>
-        <div class="model-row"><span class="model-key">Karachi worn pitch (15+ matches)</span><span class="model-value val-error">−20 runs</span></div>
-        <div class="model-row"><span class="model-key">Wanderers altitude (1700m)</span><span class="model-value val-active">+10 runs</span></div>
-        <div class="model-row"><span class="model-key">Cape Doctor wind (30+ km/h)</span><span class="model-value val-error">−8 runs</span></div>
-        <div class="model-row"><span class="model-key">Dead rubber: bowling qualified</span><span class="model-value val-active">+10% bat team</span></div>
-        <div class="model-row"><span class="model-key">Star batter set (SR 180+)</span><span class="model-value val-error">CUT all NO</span></div>
-      </div>
-    </div>
+    <!-- Model Status and Adjustment Key removed — not needed in UI -->
 
   </div>
 </div>
@@ -2644,7 +2685,12 @@ let _liveMatchStore = {};
 
 function renderMatches(matches) {
   const el = document.getElementById('matches-container');
+  // Remove skeleton loaders on first real data
+  ['sk1','sk2'].forEach(id => { const sk = document.getElementById(id); if (sk) sk.remove(); });
   document.getElementById('match-count').textContent = matches.length;
+  // Update live count stat
+  const lcEl = document.getElementById('stat-live-count');
+  if (lcEl) lcEl.textContent = matches.length;
   if (!matches.length) {
     el.innerHTML = `<div class="empty-state">
       <div class="empty-icon">🏏</div>
@@ -3165,25 +3211,54 @@ function renderTrades(trades) {
 // ── Update stats bar ──────────────────────────────────────────────────────
 function updateStats(s) {
   const wr = s.win_rate || 0;
-  const pnl = s.total_pnl || 0;
-  const todayPnl = s.today_pnl || 0;
+  const todaySig = s.today_signals || 0;
+  const todayWins = s.today_wins || 0;
 
-  document.getElementById('stat-trades').textContent = fmt(s.total_trades);
+  // Win rate
   const wrEl = document.getElementById('stat-wr');
-  wrEl.textContent = wr.toFixed(1) + '%';
-  wrEl.className = 'stat-value ' + (wr >= 65 ? 'green' : wr >= 50 ? 'yellow' : 'red');
+  if (wrEl) {
+    wrEl.textContent = wr ? wr.toFixed(1) + '%' : '—';
+    wrEl.className = 'stat-value ' + (wr >= 65 ? 'green' : wr >= 55 ? 'yellow' : wr > 0 ? 'red' : 'blue');
+    const wrSub = document.getElementById('stat-wr-sub');
+    if (wrSub) wrSub.textContent = (s.total_trades || 0) + ' calls total';
+  }
 
+  // Today signals
+  const sigEl = document.getElementById('stat-today-sig');
+  if (sigEl) {
+    sigEl.textContent = todaySig;
+    const todayRes = document.getElementById('stat-today-result');
+    if (todayRes) todayRes.textContent = todaySig ? todayWins + '/' + todaySig + ' correct' : 'no signals yet';
+  }
+
+  // Today wins
+  const winsEl = document.getElementById('stat-today-wins');
+  if (winsEl) winsEl.textContent = todayWins;
+
+  // Live count (count live_matches from state)
+  const liveEl = document.getElementById('stat-live-count');
+  if (liveEl) liveEl.textContent = s.live_count || 0;
+
+  // High confidence accuracy (≥65%)
+  const hcEl = document.getElementById('stat-high-conf');
+  if (hcEl) {
+    if (s.high_conf_rate) {
+      hcEl.textContent = s.high_conf_rate.toFixed(1) + '%';
+      hcEl.className = 'stat-value ' + (s.high_conf_rate >= 68 ? 'green' : 'yellow');
+    } else {
+      hcEl.textContent = '—';
+    }
+  }
+
+  // Legacy stat elements (may or may not exist after redesign)
+  const trades = document.getElementById('stat-trades');
+  if (trades) trades.textContent = fmt(s.total_trades);
   const pnlEl = document.getElementById('stat-pnl');
-  pnlEl.textContent = fmtPnl(pnl);
-  pnlEl.className = 'stat-value ' + (pnl >= 0 ? 'green' : 'red');
-
-  document.getElementById('stat-sharpe').textContent = (s.sharpe || 0).toFixed(2);
-  document.getElementById('stat-today-sig').textContent = fmt(s.today_signals);
-  document.getElementById('stat-today-wins').textContent = fmt(s.today_wins);
-
+  if (pnlEl) { pnlEl.textContent = fmtPnl(s.total_pnl || 0); pnlEl.className = 'stat-value ' + ((s.total_pnl||0) >= 0 ? 'green' : 'red'); }
+  const sharpe = document.getElementById('stat-sharpe');
+  if (sharpe) sharpe.textContent = (s.sharpe || 0).toFixed(2);
   const tpnlEl = document.getElementById('stat-today-pnl');
-  tpnlEl.textContent = fmtPnl(todayPnl);
-  tpnlEl.className = 'stat-value ' + (todayPnl >= 0 ? 'green' : 'red');
+  if (tpnlEl) { tpnlEl.textContent = fmtPnl(s.today_pnl || 0); tpnlEl.className = 'stat-value ' + ((s.today_pnl||0) >= 0 ? 'green' : 'red'); }
 }
 
 // ── Update model status ───────────────────────────────────────────────────
