@@ -396,8 +396,13 @@ def api_history():
         series  = m.get("event_name", league)
 
         # Derive result text
+        # Note: m["wickets"] = 1st innings wickets lost by batting team.
+        # "Won by X wickets" requires 2nd innings wickets lost (separate field).
+        si_wkts = m.get("second_innings_wickets") or m.get("si_wickets") or 0
         if si > fi:
-            result_text = f"{bowling} won by {10 - wkts} wickets"
+            wkts_remaining = 10 - int(si_wkts) if si_wkts else None
+            result_text = (f"{bowling} won by {wkts_remaining} wickets"
+                           if wkts_remaining is not None else f"{bowling} won chasing")
         elif fi > si:
             result_text = f"{batting} won by {fi - si} runs"
         elif fi == si:
@@ -405,7 +410,9 @@ def api_history():
         else:
             result_text = "No result"
 
-        live_score = f"{batting}: {fi} (20 ov)  |  {bowling}: {si}/{wkts} (20 ov)"
+        # si_wkts already computed above (second innings wickets lost by chasing team)
+        _si_wkts_display = int(si_wkts) if si_wkts else wkts
+        live_score = f"{batting}: {fi}/{wkts} (20 ov)  |  {bowling}: {si}/{_si_wkts_display} (20 ov)"
         title      = f"{batting} vs {bowling}"
 
         # Phase breakdown
@@ -930,15 +937,23 @@ def api_betfair_test_match():
         ]
 
         # Step 3 — full odds fetch
+        # Bust the market catalogue cache first so stale selectionId mappings don't persist
+        from data.betfair_client import _market_cache, _odds_cache
+        _market_cache.pop(event_id, None)
         odds = get_match_odds(title)
         if odds:
             result["match_odds_market"] = odds.get("market_name", "found")
+            result["market_id"] = odds.get("market_id", "")
             result["odds"] = {
                 "team_a": odds.get("team_a", {}).get("name"),
                 "team_a_back": odds.get("team_a", {}).get("back"),
+                "team_a_lay": odds.get("team_a", {}).get("lay"),
                 "team_b": odds.get("team_b", {}).get("name"),
                 "team_b_back": odds.get("team_b", {}).get("back"),
+                "team_b_lay": odds.get("team_b", {}).get("lay"),
             }
+            # Also bust the odds cache for this market so next live fetch is fresh
+            _odds_cache.pop(odds.get("market_id", ""), None)
         else:
             result["error"] = "Event found but no Match Odds market (2-runner market) available yet"
 
@@ -1196,6 +1211,7 @@ def api_toss_override(match_id):
             f"Model: {bat_team} {round(bat_win*100,1)}% / {bowl_team} {round(bowl_win*100,1)}%",
             "⚠️ Pre-toss conviction overridden with confirmed toss + XI data",
         ],
+        "toss_known":      True,           # conviction computed with confirmed toss data — stops auto-refresh loop
         "toss_pending":    False,          # BUG 7: clear inherited toss_pending so auto-refresh doesn't re-fire
         "toss_override":   True,
         "batting_first":   bat_team,
@@ -3235,6 +3251,13 @@ def _compute_conviction(m: dict) -> Optional[dict]:
                         f"if {und_team} bat"
                     )
 
+        # Stamp toss_known into conviction so the auto-toss-refresh guard can
+        # distinguish a pre-toss conviction from a post-toss one. Without this,
+        # the guard fires on every poll after the toss (infinite wipe loop).
+        _conv_toss_known = bool(
+            m.get("tossWinner") or m.get("battingFirst") or
+            bool(__import__("re").search(r"\d+/\d+", m.get("liveScore", "") or ""))
+        )
         conv = {
             "team":                  fav_team,
             "prob":                  round(fav_prob, 3),
@@ -3243,6 +3266,7 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             "und_prob":              round(und_prob, 3),
             "calibrated_und":        cal_und,
             "strength":              strength,
+            "toss_known":            _conv_toss_known,  # True = computed with actual toss data
             "toss_pending":          _toss_pending,   # True = do NOT show pre-toss call
             "toss_matters":          _toss_matters,   # True = same winner both scenarios but different tiers
             # Conservative calibrated prob for toss_matters badge: use the lower
@@ -3662,6 +3686,26 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                 live_score    = ls
                 toss_winner   = score.get("tossWinner", "")
                 toss_choice   = score.get("tossChoice", "")
+                # Fallback 1: parse toss from update text
+                if not toss_winner and upd:
+                    try:
+                        from data.cricket_client import parse_toss_from_update as _ptu
+                        _toss = _ptu(upd, t1, t2)
+                        if _toss.get("toss_winner"):
+                            toss_winner = _toss["toss_winner"]
+                            toss_choice = _toss.get("toss_choice", "")
+                    except Exception:
+                        pass
+                # Fallback 2: commentary API
+                if not toss_winner:
+                    try:
+                        from data.cricbuzz_scraper import get_toss_from_commentary as _gtc
+                        _ctoss = _gtc(str(mid))
+                        if _ctoss.get("toss_winner"):
+                            toss_winner = _ctoss["toss_winner"]
+                            toss_choice = _ctoss.get("toss_choice", "")
+                    except Exception:
+                        pass
             if any(w in upd.lower() for w in ("won by", "tied", "no result", "abandoned")):
                 match_ended = True
             # Derive battingFirst from toss
@@ -4796,10 +4840,22 @@ def _attach_projection(m: dict) -> dict:
         # This gives the auto-lock the same data quality as a manual Set-Toss call.
         # Guard: skip if a post-toss lock already exists (don't undo work already done).
         _cached_conv_pre = _model_convictions.get(match_id, {})
+        # _auto_toss_refresh fires when the toss just became known and no post-toss
+        # lock exists yet. Previously this only fired when toss_pending=True (winner
+        # flips on toss). Bug: when toss_pending=False (same team wins both scenarios),
+        # the conviction was never refreshed post-toss — the lock used the pre-toss
+        # averaged probability instead of the actual scenario probability, meaning the
+        # toss result was silently ignored for "clear" pre-toss calls.
+        # Fix: refresh for ALL matches where toss is newly known and no post-toss
+        # lock exists — whether or not the winner would have flipped.
+        _conv_is_pretoss = (
+            _cached_conv_pre
+            and not _cached_conv_pre.get("toss_known")   # conviction computed before toss
+        )
         _auto_toss_refresh = (
             toss_known
-            and _cached_conv_pre.get("toss_pending")
-            and not (lock and lock.get("toss_known"))   # no post-toss lock yet
+            and _conv_is_pretoss                          # conviction exists but pre-toss
+            and not (lock and lock.get("toss_known"))     # no post-toss lock yet
         )
         _auto_refresh_done = False   # BUG C/11: track success so we skip the later fallback call
         if _auto_toss_refresh:
@@ -5108,16 +5164,18 @@ def _attach_projection(m: dict) -> dict:
                 overs_left = max(0.0, 20.0 - float(sc_over))
 
                 if locked_is_bat and runs_needed > 0:
-                    # Locked team is bowling (defending) — chaser has good RRR
-                    # Recovery = bowlers need wickets + squeeze boundaries
-                    if wkts_left >= 6:
-                        recovery_label = "Recovery likely — batters still to fall"
-                        recovery_action = "Hold / consider BACK more on defender"
-                    elif wkts_left >= 3:
-                        recovery_label = "Recovery possible — needs quick wickets"
+                    # Locked team batted first and is now DEFENDING a total.
+                    # "behind" here means chaser is ahead — locked team needs wickets.
+                    # sc_wkts = chaser's wickets lost (correct for defender assessment).
+                    chaser_wkts_lost = sc_wkts
+                    if chaser_wkts_lost <= 3:
+                        recovery_label = "Recovery possible — chaser still has wickets"
                         recovery_action = "Hold position — wait for next wicket"
+                    elif chaser_wkts_lost <= 6:
+                        recovery_label = "Recovery likely — chaser's middle order exposed"
+                        recovery_action = "Hold / consider BACK more on defender"
                     else:
-                        recovery_label = "Difficult — chaser has tail protection"
+                        recovery_label = "Difficult — chaser's tail can still score"
                         recovery_action = "Reduce stake / partial hedge"
                 elif not locked_is_bat:
                     # Locked team is chasing but behind on RRR
