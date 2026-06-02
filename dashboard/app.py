@@ -3426,6 +3426,7 @@ def _is_tradeable_match(m: dict) -> bool:
 
 # Cricbuzz slug abbreviations → full T20 Blast team names
 _BLAST_ABBR: dict[str, str] = {
+    # T20 Blast
     "mdx":    "Middlesex",
     "kent":   "Kent Spitfires",
     "leic":   "Leicestershire Foxes",
@@ -3444,6 +3445,15 @@ _BLAST_ABBR: dict[str, str] = {
     "sus":    "Sussex Sharks",
     "gloucs": "Gloucestershire",
     "warks":  "Warwickshire Bears",
+    # T20 Mumbai
+    "nmp":    "North Mumbai Panthers",
+    "tkmne":  "Triumphs Knights MNE",
+    "smf":    "SoBo Mumbai Falcons",
+    "aa":     "ARCS Andheri",
+    "bb":     "Bandra Blasters",
+    "ets":    "Eagle Thane Strikers",
+    "atmws":  "Aakash Tigers MWS",
+    "mscmr":  "MSC Maratha Royals",
 }
 
 
@@ -3461,13 +3471,15 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
     from concurrent.futures import ThreadPoolExecutor, as_completed
     from data.cricbuzz_scraper import get_match_start_time, get_miniscore
 
-    # ── Pass 1: collect blast candidates from slug cache ──────────────────
+    # ── Pass 1: collect blast + T20 Mumbai candidates from slug cache ────────
     candidates = []   # (mid, slug, t1, t2, a1, a2)
     for mid, slug in list(slug_cache.items()):
         if mid in existing_ids:
             continue
         sl = slug.lower()
-        if not ("blast" in sl or "vitality" in sl):
+        is_blast   = "blast" in sl or "vitality" in sl
+        is_t20mum  = "t20-mumbai" in sl or "mumbai-t20" in sl or "mca-t20" in sl
+        if not (is_blast or is_t20mum):
             continue
         if "women" in sl:
             continue
@@ -3562,6 +3574,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                     tw_lo = toss_winner.lower()
                     batting_first = t2 if any(w in t1.lower() for w in tw_lo.split() if len(w) > 3) else t1
 
+        _is_t20mum = "t20-mumbai" in slug.lower() or "mumbai-t20" in slug.lower()
         m = {
             "matchId":         mid,
             "id":              mid,
@@ -3570,8 +3583,8 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             "name":            f"{t1} vs {t2}",
             "team1":           {"teamName": t1, "teamSName": a1.upper()},
             "team2":           {"teamName": t2, "teamSName": a2.upper()},
-            "seriesName":      "Vitality Blast 2026",
-            "league_detected": "T20_BLAST",
+            "seriesName":      "T20 Mumbai 2026" if _is_t20mum else "Vitality Blast 2026",
+            "league_detected": "T20_MUMBAI" if _is_t20mum else "T20_BLAST",
             "matchType":       "T20",
             "matchFormat":     "T20",
             "matchStarted":    match_started,
@@ -3585,6 +3598,9 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             "tossChoice":      toss_choice,
             "battingFirst":    batting_first,
             "batting_team":    score.get("batting_team", "") if score else "",
+            "venue":           "Wankhede Stadium Mumbai" if _is_t20mum else "",
+            "venueGround":     "Wankhede Stadium" if _is_t20mum else "",
+            "venueCity":       "Mumbai" if _is_t20mum else "",
         }
 
         # Full live scorecard — batter/bowler/phase stats from miniscore
