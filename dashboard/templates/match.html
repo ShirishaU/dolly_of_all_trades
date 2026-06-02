@@ -492,7 +492,28 @@
       </div>
     </div>
 
-    <!-- WIN PROBABILITY (compact bar only) -->
+    <!-- BETTING SIGNALS -->
+    <div class="card" id="bet-card" style="display:none">
+      <div class="card-title">Innings Total Signals &nbsp;<span id="bet-league" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)"></span></div>
+      <div class="signal-grid" id="bet-signals"></div>
+      <div style="font-size:10px;color:var(--muted);margin-top:10px;text-align:center" id="bet-note"></div>
+    </div>
+
+    <!-- ENTRY ALERTS for this match -->
+    <div id="match-alert-banner" style="display:none;background:#0d1f0d;border:1px solid var(--green);border-radius:10px;overflow:hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px 4px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--green)">
+        ⚡ ENTRY ALERTS
+        <span id="match-alert-count" style="background:var(--green);color:#000;padding:1px 7px;border-radius:10px;font-size:10px"></span>
+      </div>
+      <div id="match-alert-list"></div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT COLUMN: Live data + match context -->
+  <div class="col-right">
+
+    <!-- WIN PROBABILITY -->
     <div class="card" id="win-card">
       <div class="card-title">Win Probability</div>
       <div style="font-size:10px;color:var(--muted);margin-bottom:8px">Each team's chance of winning right now. Green bar = your locked team. Updates live as the match progresses.</div>
@@ -541,27 +562,6 @@
         <div id="bf-diag-result" style="font-size:11px;color:var(--muted)"></div>
       </div>
     </div>
-
-    <!-- BETTING SIGNALS -->
-    <div class="card" id="bet-card" style="display:none">
-      <div class="card-title">Innings Total Signals &nbsp;<span id="bet-league" style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)"></span></div>
-      <div class="signal-grid" id="bet-signals"></div>
-      <div style="font-size:10px;color:var(--muted);margin-top:10px;text-align:center" id="bet-note"></div>
-    </div>
-
-    <!-- ENTRY ALERTS for this match -->
-    <div id="match-alert-banner" style="display:none;background:#0d1f0d;border:1px solid var(--green);border-radius:10px;overflow:hidden">
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px 4px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--green)">
-        ⚡ ENTRY ALERTS
-        <span id="match-alert-count" style="background:var(--green);color:#000;padding:1px 7px;border-radius:10px;font-size:10px"></span>
-      </div>
-      <div id="match-alert-list"></div>
-    </div>
-
-  </div>
-
-  <!-- RIGHT COLUMN: Live data + match context -->
-  <div class="col-right">
 
     <!-- MATCH CONTEXT: pre-toss scenarios OR post-toss win prob reasons — always visible -->
     <div class="card" id="ctx-card">
