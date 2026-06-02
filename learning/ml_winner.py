@@ -34,7 +34,7 @@ _ROOT       = Path(__file__).parent.parent
 _HIST_PATH  = _ROOT / "database" / "historical_matches.json"
 WINNER_MODEL_PATH = _ROOT / "database" / "ml_winner.pkl"
 
-_LEAGUES   = ["IPL", "PSL", "T20_BLAST", "THE_HUNDRED", "CPL", "ILT20", "SA20", "BBL", "MLC"]
+_LEAGUES   = ["IPL", "PSL", "T20_BLAST", "THE_HUNDRED", "CPL", "ILT20", "SA20", "BBL", "MLC", "T20_MUMBAI"]
 _DEW_SCORE = {"HIGH": 1, "MEDIUM": 0, "LOW": -1, "NONE": -1}
 RECENCY_DECAY = 0.5   # same as ml_projection
 
@@ -63,7 +63,7 @@ FEATURE_NAMES = [
     "match_year",             # captures year-over-year bat/chase trend shifts
     # League one-hot
     "lg_IPL", "lg_PSL", "lg_T20_BLAST", "lg_THE_HUNDRED",
-    "lg_CPL", "lg_ILT20", "lg_SA20", "lg_BBL", "lg_MLC",
+    "lg_CPL", "lg_ILT20", "lg_SA20", "lg_BBL", "lg_MLC", "lg_T20_MUMBAI",
 ]
 
 
@@ -122,6 +122,7 @@ def _build_winner_features(record: dict) -> list:
         1 if league == "SA20"        else 0,
         1 if league == "BBL"         else 0,
         1 if league == "MLC"         else 0,
+        1 if league == "T20_MUMBAI"  else 0,
     ]
 
 
