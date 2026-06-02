@@ -5107,7 +5107,8 @@ def _attach_projection(m: dict) -> dict:
             _log_lock = {"team": _conv_fallback["team"], "prob": _conv_fallback["prob"]}
         if m.get("matchEnded") and _log_lock:
             _winner = m.get("winner", "")
-            _result_txt = m.get("result", "") or m.get("update", "")
+            _result_txt = (m.get("result", "") or m.get("update", "")
+                           or m.get("update_text", "") or m.get("status", ""))
             if not _winner:
                 import re as _re
                 _wm = _re.match(r'^(.+?)\s+won\b', _result_txt or "", _re.IGNORECASE)
@@ -5115,8 +5116,9 @@ def _attach_projection(m: dict) -> dict:
                     _winner = _wm.group(1).strip()
             if _winner:
                 _rain = any(
-                    kw in (m.get("update", "") or m.get("status", "") or
-                           m.get("overview", "") or _result_txt or "").lower()
+                    kw in (m.get("update", "") or m.get("update_text", "") or
+                           m.get("status", "") or m.get("overview", "") or
+                           _result_txt or "").lower()
                     for kw in ("rain", "d/l", "dls", "duckworth", "revised target",
                                "stops play", "due to rain", "weather")
                 )
