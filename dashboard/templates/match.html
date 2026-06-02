@@ -672,12 +672,14 @@ const EDGE_THRESHOLDS = {
 };
 
 // ── URL param ────────────────────────────────────────────────────────────
-const _matchTitle = new URLSearchParams(location.search).get('title') || '';
+const _urlParams = new URLSearchParams(location.search);
+const _matchTitle = _urlParams.get('title') || '';
+const _urlMatchId = _urlParams.get('match_id') || '';
 document.title = _matchTitle ? _matchTitle + ' — Dolly' : 'Match Analysis — Dolly';
 
 
 // ── Fetch + render ────────────────────────────────────────────────────────
-let _lastMid = null;
+let _lastMid = _urlMatchId || null;
 let _lastGoodTime = null;
 let _errCount = 0;
 
@@ -813,6 +815,52 @@ async function _fetchWithTimeout(url, ms = 8000) {
 
 async function loadMatch() {
   try {
+    // If match_id is provided via URL, fetch that specific match
+    if (_urlMatchId) {
+      console.log('[loadMatch] Fetching match by ID:', _urlMatchId);
+      const r = await _fetchWithTimeout('/api/match/' + encodeURIComponent(_urlMatchId));
+      if (!r.ok) {
+        console.error('[loadMatch] API returned status:', r.status);
+        showError('Match not found by ID');
+        return;
+      }
+      const resp = await r.json();
+      console.log('[loadMatch] API response:', resp);
+      if (!resp.ok) {
+        console.error('[loadMatch] API error:', resp.error);
+        showError(resp.error || 'Match not found');
+        return;
+      }
+      const m = resp.match || {};
+      console.log('[loadMatch] Match object keys:', Object.keys(m));
+      console.log('[loadMatch] Toss data - winner:', m.tossWinner, 'choice:', m.tossChoice);
+      _lastMid = m.id || m.matchId || _urlMatchId || '';
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('main').style.display    = 'grid';
+      renderAll(m);
+      _lastGoodTime = new Date();
+      _errCount = 0;
+      document.getElementById('rb-text').textContent = 'Live · ' + _lastGoodTime.toLocaleTimeString();
+      const proj  = m.projection || {};
+      const cv    = m.conviction  || {};
+      const xiSet = !!(m.xi_set || m.xi_source === 'manual_override' || m.xi_source === 'manual'
+                       || m.xi_source === 'scorecard_auto');
+      const pickTeam = proj.locked_team || cv.team || '';
+      const pickProb = proj.locked_prob || cv.prob  || null;
+      _updateReadiness({
+        match_identified: true,
+        xi_set:           xiSet,
+        toss_known:       !!(proj.toss_known || m.tossWinner),
+        locked:           !!(proj.locked_team),
+        conviction:       !!(cv.team || cv.prob),
+        pick_team:        pickTeam,
+        pick_prob:        pickProb,
+      });
+      console.log('[loadMatch] Match loaded successfully');
+      return;
+    }
+
+    // Otherwise, fetch by title (original behavior)
     const r = await _fetchWithTimeout('/api/match-data?title=' + encodeURIComponent(_matchTitle));
     if (!r.ok) { showError('Match not found'); return; }
     const m = await r.json();
@@ -3102,16 +3150,30 @@ function renderSummary(m) {
     //   Phase 2a: xi_set + pre-toss → set toss then Re-run
     //   Phase 1b: no XI + toss known → Fetch or manual entry
     //   Phase 1a: no XI + pre-toss  → manual entry only (scorecard has no data yet)
-    const _xiPhaseHeading = m.xi_set
-      ? 'NOW CLICK SET XI &amp; RE-RUN MODEL'
-      : tossKnown ? 'FETCH PLAYING XI TO SEE CALL' : 'ENTER PLAYING XI TO SEE CALL';
-    const _xiPhaseMsg = m.xi_set
-      ? `XI saved — <b style="color:var(--accent)">click Set XI &amp; Re-run Model</b> in the panel below to update the model.`
-      : tossKnown
-        ? `No confirmed XI yet — the model will <b style="color:var(--text)">not show any call</b> until fresh playing XI data is used.<br>
-           Fetch from the Cricbuzz scorecard <em>or</em> enter manually below, then click <b style="color:var(--accent)">Set XI &amp; Re-run Model</b>.`
-        : `Toss not yet known. Enter the playing XI now so the model is ready the moment toss is confirmed.<br>
-           <em>Scorecard fetch is available once innings starts — for now, paste the XI manually below.</em>`;
+
+    // Build pick summary for banner
+    const _pickTeam = m.conviction?.team || '';
+    const _pickProb = m.conviction?.prob || 0;
+    const _otherProb = (1 - _pickProb);
+    const _pickSummary = _pickTeam ? `<span style="color:var(--green);font-weight:700">${_pickTeam} ${(_pickProb*100).toFixed(1)}%</span>` : '';
+
+    // If conviction exists, show the model's backing persistently
+    const _hasConviction = m.conviction && m.conviction.team;
+
+    const _xiPhaseHeading = _hasConviction
+      ? `🏆 MODEL BACKING: ${_pickSummary}`
+      : m.xi_set
+        ? 'NOW CLICK SET XI &amp; RE-RUN MODEL'
+        : tossKnown ? 'FETCH PLAYING XI TO SEE CALL' : 'ENTER PLAYING XI TO SEE CALL';
+    const _xiPhaseMsg = _hasConviction
+      ? `Ready to log outcome. See conviction details and fair odds below.`
+      : m.xi_set
+        ? `XI saved — <b style="color:var(--accent)">click Set XI &amp; Re-run Model</b> in the panel below to update the model.`
+        : tossKnown
+          ? `No confirmed XI yet — the model will <b style="color:var(--text)">not show any call</b> until fresh playing XI data is used.<br>
+             Fetch from the Cricbuzz scorecard <em>or</em> enter manually below, then click <b style="color:var(--accent)">Set XI &amp; Re-run Model</b>.`
+          : `Toss not yet known. Enter the playing XI now so the model is ready the moment toss is confirmed.<br>
+             <em>Scorecard fetch is available once innings starts — for now, paste the XI manually below.</em>`;
     el.innerHTML = `
       <div style="font-size:22px;font-weight:900;color:#fbbf24;margin-bottom:8px">🏏 ${_xiPhaseHeading}</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5">

@@ -471,6 +471,100 @@ def match_page():
     return no_cache(make_response(render_template("match.html")))
 
 
+@app.route("/api/match/<match_id>")
+@login_required
+def api_fetch_match(match_id):
+    """Fetch a specific match by ID from Cricbuzz, even if not in home API.
+
+    Tries cache first, then constructs from Cricbuzz APIs with all toss fallbacks.
+    Returns a complete match dict suitable for renderAll().
+    """
+    try:
+        match_id_str = str(match_id).strip()
+
+        # First, check if match is in cache
+        for m in _fetch_all_matches_cache:
+            if str(m.get("id") or m.get("matchId") or "") == match_id_str:
+                return jsonify({"ok": True, "match": m})
+
+        # If not in cache, fetch from Cricbuzz and construct full match dict
+        from data.cricbuzz_scraper import get_live_score, get_miniscore, get_toss_from_commentary
+        from data.cricket_client import parse_toss_from_update
+
+        miniscore = get_miniscore(match_id_str)
+        livescore = get_live_score(match_id_str, "")
+        update_text = miniscore.get("update") or livescore.get("update", "")
+
+        # Determine match status
+        match_ended = any(
+            word in update_text.lower()
+            for word in ("won by", "tied", "no result", "abandoned")
+        )
+        match_started = bool(miniscore.get("liveScore")) or bool(livescore.get("liveScore"))
+
+        # Fetch toss using all available methods
+        toss_winner = miniscore.get("tossWinner") or livescore.get("tossWinner", "")
+        toss_choice = miniscore.get("tossChoice") or livescore.get("tossChoice", "")
+
+        # Fallback 1: Try parsing from update text
+        if not toss_winner and update_text:
+            try:
+                _toss = parse_toss_from_update(update_text, "", "")
+                if _toss.get("toss_winner"):
+                    toss_winner = _toss["toss_winner"]
+                    toss_choice = _toss.get("toss_choice", "")
+            except Exception:
+                pass
+
+        # Fallback 2: Try commentary API (has toss announcement)
+        if not toss_winner:
+            try:
+                _ctoss = get_toss_from_commentary(match_id_str)
+                if _ctoss.get("toss_winner"):
+                    toss_winner = _ctoss["toss_winner"]
+                    toss_choice = _ctoss.get("toss_choice", "")
+            except Exception:
+                pass
+
+        # Build complete match dict
+        # Include conviction if available (needed for banner logic to detect fresh recalculation)
+        conviction_data = _model_convictions.get(match_id_str, {})
+
+        m = {
+            "matchId": match_id_str,
+            "id": match_id_str,
+            "title": livescore.get("title", ""),
+            "name": livescore.get("title", ""),
+            "tossWinner": toss_winner,
+            "tossChoice": toss_choice,
+            "liveScore": miniscore.get("liveScore") or livescore.get("liveScore", ""),
+            "update_text": update_text,
+            "matchStarted": match_started,
+            "matchEnded": match_ended,
+            "ms": "live" if match_started and not match_ended else ("result" if match_ended else "preview"),
+            # Include conviction with timestamp for banner auto-clear logic
+            "conviction": conviction_data,
+            "projection": {},
+            "scorecard": {},
+            "team1": {"teamName": "", "teamSName": ""},
+            "team2": {"teamName": "", "teamSName": ""},
+            "seriesName": "T20 Mumbai 2026",
+            "league_detected": "T20_MUMBAI",
+            "venue": "Wankhede Stadium Mumbai",
+            "venueCity": "Mumbai",
+            "venueGround": "Wankhede Stadium",
+            "venue_detected": "mca_wankhede",
+            "matchType": "T20",
+            "matchFormat": "T20",
+        }
+
+        return jsonify({"ok": True, "match": m})
+    except Exception as e:
+        import traceback
+        import logging
+        logging.getLogger(__name__).error(f"api_fetch_match({match_id}) failed: {e}\n{traceback.format_exc()}")
+        return jsonify({"ok": False, "error": str(e)}), 500
+
 
 @app.route("/api/backfill-result", methods=["POST"])
 @login_required
@@ -1266,6 +1360,11 @@ def api_set_xi(match_id: str):
     # it synchronously here caused the browser to hang on "Saving…" indefinitely.
     def _bg_recompute(mid_str: str):
         try:
+            # CRITICAL: Clear cached conviction BEFORE recomputing so _compute_conviction
+            # actually recalculates instead of returning the stale cached version
+            if mid_str in _model_convictions:
+                del _model_convictions[mid_str]
+
             for _m in _fetch_all_matches_cache:
                 _mid = str(_m.get("id") or _m.get("match_id") or "")
                 if _mid == mid_str:
