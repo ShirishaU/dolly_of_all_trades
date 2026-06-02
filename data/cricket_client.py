@@ -33,6 +33,7 @@ LEAGUE_KEYWORDS = {
     "BBL":         ["big bash league", "bbl"],
     "MLC":         ["major league cricket", "mlc"],
     "TNPL":        ["tnpl", "tamil nadu premier league"],
+    "T20_MUMBAI":  ["t20 mumbai", "mumbai t20", "mca t20"],
 }
 
 # Venue name fragments → venue_key in our database

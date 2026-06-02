@@ -4240,6 +4240,9 @@ def _attach_projection(m: dict) -> dict:
         # "ipl" in it).
         if league == "UNKNOWN":
             league = _infer_league_from_teams(title)
+        # Final fallback: trust the scraper's league_detected if we still can't determine it
+        if league == "UNKNOWN" and m.get("league_detected", "UNKNOWN") != "UNKNOWN":
+            league = m["league_detected"]
 
         # Detect venue — home API provides venueGround/venueCity directly; also check cricapiVenue
         cricapi_venue = (m.get("cricapiVenue", "") or m.get("venue", "")
