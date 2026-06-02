@@ -3157,8 +3157,8 @@ function renderSummary(m) {
     const _otherProb = (1 - _pickProb);
     const _pickSummary = _pickTeam ? `<span style="color:var(--green);font-weight:700">${_pickTeam} ${(_pickProb*100).toFixed(1)}%</span>` : '';
 
-    // If conviction exists, show the model's backing persistently
-    const _hasConviction = m.conviction && m.conviction.team;
+    // If conviction exists AND both toss & XI are confirmed, show the model's backing persistently
+    const _hasConviction = m.conviction && m.conviction.team && m.toss_winner && m.xi_set;
 
     const _xiPhaseHeading = _hasConviction
       ? `🏆 MODEL BACKING: ${_pickSummary}`
