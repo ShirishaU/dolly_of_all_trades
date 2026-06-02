@@ -3788,6 +3788,15 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             if score.get("result") or score.get("winner"):
                 m["result"]  = score.get("result", "")
                 m["winner"]  = score.get("winner", "")
+            # get_miniscore never returns winner — parse it from update text
+            if not m.get("winner") and match_ended:
+                import re as _re3
+                _upd2 = score.get("update", "") if score else ""
+                _wm2 = _re3.match(r'^(.+?)\s+won\b', _upd2, _re3.IGNORECASE)
+                if _wm2:
+                    m["winner"] = _wm2.group(1).strip()
+                    if not m.get("result"):
+                        m["result"] = _upd2
                 m["cricapiStatus"] = score.get("result", "")
 
         # ── Server-side auto XI: save scorecard XI to xi_store when match goes live ──
