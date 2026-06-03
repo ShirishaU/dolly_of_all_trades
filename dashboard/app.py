@@ -3947,10 +3947,27 @@ def _fetch_all_matches() -> list:
                                 _in_toss_window = -300 <= _secs <= 1800  # 30 min before to 5 min after
                             except Exception:
                                 pass
-                    # Also poll when toss/XI not yet known and match hasn't ended —
-                    # covers T20 Mumbai where dateTimeGMT is missing so _in_toss_window
-                    # never fires, and toss is announced before matchStarted flips.
-                    _needs_toss = not m.get("tossWinner") and not m.get("matchEnded")
+                    # Also poll when toss not yet known AND match is imminent (within
+                    # 4 hours of start) — covers T20 Mumbai where dateTimeGMT is missing
+                    # so _in_toss_window never fires. Restrict to near-start matches only
+                    # so we don't hammer miniscore for matches days away.
+                    _needs_toss = False
+                    if not m.get("tossWinner") and not m.get("matchEnded"):
+                        _dt_str3 = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
+                        if _dt_str3:
+                            try:
+                                import datetime as _dt3
+                                _s3 = _dt3.datetime.fromisoformat(_dt_str3.replace("Z", "+00:00"))
+                                if _s3.tzinfo is None:
+                                    _s3 = _s3.replace(tzinfo=_dt3.timezone.utc)
+                                _secs3 = (_s3 - _dt3.datetime.now(_dt3.timezone.utc)).total_seconds()
+                                _needs_toss = -600 <= _secs3 <= 14400  # -10 min to +4 hours
+                            except Exception:
+                                pass
+                        else:
+                            # No start time — only poll if match is already in the API
+                            # (has a slug, meaning it's close enough to be listed)
+                            _needs_toss = bool(m.get("slug") or m.get("matchStarted"))
                     if (m.get("matchStarted") and not m.get("matchEnded")) or _in_toss_window or _needs_toss:
                         score = get_miniscore(match_id)
                         if score:
