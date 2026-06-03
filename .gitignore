@@ -26,6 +26,9 @@ secrets.py
 # ── Lotus7Book credentials / cookies (never commit — personal login data) ─
 data/.lotus7book_creds
 data/.lotus7book_cookies
+data/.lotus7book_auth
+data/.lotus7book_cookie_meta
+cookies.txt
 
 # ── Logs ──────────────────────────────────────────────────────────────────
 logs/*.log
@@ -68,3 +71,20 @@ Thumbs.db
 .ipynb_checkpoints/
 *.ipynb
 data/cricsheet/ipl_json/
+data/cricsheet/ntb_json/
+data/cricsheet/psl_json/
+data/cricsheet/wtb_json/
+
+# ── Deploy / build artefacts ────────────────────────────────────────────────
+*.zip
+deploy*/
+
+# ── SQLite WAL / shared-memory (generated at runtime) ───────────────────────
+*.db-shm
+*.db-wal
+
+# ── Backup files ─────────────────────────────────────────────────────────────
+*.bak
+
+# ── Claude Code memory ────────────────────────────────────────────────────────
+memory/

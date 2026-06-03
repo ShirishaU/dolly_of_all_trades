@@ -1,0 +1,1841 @@
+{
+  "A Lyth": {
+    "bat_innings": 7,
+    "runs": 161,
+    "balls": 132,
+    "avg": 23.0,
+    "sr": 122.0,
+    "fours": 19,
+    "sixes": 4
+  },
+  "AHT Donald": {
+    "bat_innings": 9,
+    "runs": 436,
+    "balls": 192,
+    "avg": 48.4,
+    "sr": 227.1,
+    "fours": 47,
+    "sixes": 30
+  },
+  "AJ Hose": {
+    "bat_innings": 10,
+    "runs": 350,
+    "balls": 245,
+    "avg": 35.0,
+    "sr": 142.9,
+    "fours": 35,
+    "sixes": 11
+  },
+  "AJ Turner": {
+    "bat_innings": 10,
+    "runs": 225,
+    "balls": 173,
+    "avg": 22.5,
+    "sr": 130.1,
+    "fours": 19,
+    "sixes": 5
+  },
+  "AL Davies": {
+    "bat_innings": 11,
+    "runs": 441,
+    "balls": 274,
+    "avg": 40.1,
+    "sr": 160.9,
+    "fours": 52,
+    "sixes": 18
+  },
+  "AM Ghazanfar": {
+    "bowl_spells": 14,
+    "wickets": 16,
+    "economy": 6.95,
+    "overs": 56.3
+  },
+  "AM Tribe": {
+    "bat_innings": 10,
+    "runs": 300,
+    "balls": 193,
+    "avg": 30.0,
+    "sr": 155.4,
+    "fours": 19,
+    "sixes": 18
+  },
+  "AS Dale": {
+    "bowl_spells": 9,
+    "wickets": 12,
+    "economy": 9.43,
+    "overs": 31.0
+  },
+  "AT Thomson": {
+    "bowl_spells": 6,
+    "wickets": 2,
+    "economy": 9.76,
+    "overs": 16.2
+  },
+  "AW Finch": {
+    "bowl_spells": 7,
+    "wickets": 8,
+    "economy": 9.85,
+    "overs": 25.3
+  },
+  "AW Gorvin": {
+    "bowl_spells": 8,
+    "wickets": 8,
+    "economy": 8.75,
+    "overs": 27.6
+  },
+  "AZ Lees": {
+    "bat_innings": 11,
+    "runs": 422,
+    "balls": 294,
+    "avg": 38.4,
+    "sr": 143.5,
+    "fours": 44,
+    "sixes": 12
+  },
+  "BA Raine": {
+    "bowl_spells": 9,
+    "wickets": 17,
+    "economy": 7.83,
+    "overs": 34.8
+  },
+  "BAC Howell": {
+    "bat_innings": 7,
+    "runs": 120,
+    "balls": 87,
+    "avg": 17.1,
+    "sr": 137.9,
+    "fours": 8,
+    "sixes": 4,
+    "bowl_spells": 16,
+    "wickets": 16,
+    "economy": 8.88,
+    "overs": 48.3
+  },
+  "BBA Geddes": {
+    "bat_innings": 7,
+    "runs": 229,
+    "balls": 138,
+    "avg": 32.7,
+    "sr": 165.9,
+    "fours": 14,
+    "sixes": 17
+  },
+  "BC Fortuin": {
+    "bowl_spells": 5,
+    "wickets": 2,
+    "economy": 7.78,
+    "overs": 15.0
+  },
+  "BG Charlesworth": {
+    "bat_innings": 8,
+    "runs": 244,
+    "balls": 172,
+    "avg": 30.5,
+    "sr": 141.9,
+    "fours": 19,
+    "sixes": 11
+  },
+  "BGF Green": {
+    "bat_innings": 8,
+    "runs": 181,
+    "balls": 117,
+    "avg": 22.6,
+    "sr": 154.7,
+    "fours": 13,
+    "sixes": 8,
+    "bowl_spells": 15,
+    "wickets": 20,
+    "economy": 8.7,
+    "overs": 53.7
+  },
+  "BI Kellaway": {
+    "bat_innings": 8,
+    "runs": 213,
+    "balls": 143,
+    "avg": 26.6,
+    "sr": 149.0,
+    "fours": 33,
+    "sixes": 1,
+    "bowl_spells": 7,
+    "wickets": 9,
+    "economy": 7.6,
+    "overs": 16.0
+  },
+  "BJ Currie": {
+    "bowl_spells": 5,
+    "wickets": 5,
+    "economy": 10.09,
+    "overs": 15.1
+  },
+  "BJ Dwarshuis": {
+    "bat_innings": 8,
+    "runs": 213,
+    "balls": 129,
+    "avg": 26.6,
+    "sr": 165.1,
+    "fours": 15,
+    "sixes": 13,
+    "bowl_spells": 13,
+    "wickets": 18,
+    "economy": 8.34,
+    "overs": 51.3
+  },
+  "BL D'Oliveira": {
+    "bat_innings": 5,
+    "runs": 231,
+    "balls": 163,
+    "avg": 46.2,
+    "sr": 141.7,
+    "fours": 20,
+    "sixes": 8
+  },
+  "BW Aitchison": {
+    "bowl_spells": 10,
+    "wickets": 13,
+    "economy": 10.26,
+    "overs": 33.9
+  },
+  "BW Sanderson": {
+    "bowl_spells": 16,
+    "wickets": 26,
+    "economy": 8.35,
+    "overs": 57.5
+  },
+  "C Overton": {
+    "bowl_spells": 15,
+    "wickets": 10,
+    "economy": 8.15,
+    "overs": 51.0
+  },
+  "CA Ingram": {
+    "bat_innings": 10,
+    "runs": 327,
+    "balls": 206,
+    "avg": 32.7,
+    "sr": 158.7,
+    "fours": 27,
+    "sixes": 19
+  },
+  "CB Cooke": {
+    "bat_innings": 7,
+    "runs": 83,
+    "balls": 84,
+    "avg": 11.9,
+    "sr": 98.8,
+    "fours": 3,
+    "sixes": 2
+  },
+  "CF Parkinson": {
+    "bowl_spells": 14,
+    "wickets": 17,
+    "economy": 7.95,
+    "overs": 47.5
+  },
+  "CG Harrison": {
+    "bowl_spells": 13,
+    "wickets": 12,
+    "economy": 8.34,
+    "overs": 49.3
+  },
+  "CJ Green": {
+    "bat_innings": 7,
+    "runs": 168,
+    "balls": 114,
+    "avg": 24.0,
+    "sr": 147.4,
+    "fours": 11,
+    "sixes": 9,
+    "bowl_spells": 14,
+    "wickets": 21,
+    "economy": 7.24,
+    "overs": 54.1
+  },
+  "CJ Jordan": {
+    "bowl_spells": 12,
+    "wickets": 18,
+    "economy": 7.51,
+    "overs": 42.6
+  },
+  "CN Ackermann": {
+    "bat_innings": 10,
+    "runs": 292,
+    "balls": 206,
+    "avg": 29.2,
+    "sr": 141.7,
+    "fours": 24,
+    "sixes": 10
+  },
+  "CN Miles": {
+    "bowl_spells": 6,
+    "wickets": 5,
+    "economy": 9.88,
+    "overs": 14.9
+  },
+  "CP Jewell": {
+    "bat_innings": 9,
+    "runs": 346,
+    "balls": 243,
+    "avg": 38.4,
+    "sr": 142.4,
+    "fours": 33,
+    "sixes": 15
+  },
+  "CP Wood": {
+    "bowl_spells": 16,
+    "wickets": 19,
+    "economy": 8.15,
+    "overs": 55.4
+  },
+  "CT Bancroft": {
+    "bat_innings": 9,
+    "runs": 242,
+    "balls": 198,
+    "avg": 26.9,
+    "sr": 122.2,
+    "fours": 23,
+    "sixes": 6
+  },
+  "CWJ Allison": {
+    "bat_innings": 8,
+    "runs": 157,
+    "balls": 113,
+    "avg": 19.6,
+    "sr": 138.9,
+    "fours": 10,
+    "sixes": 10
+  },
+  "D Brevis": {
+    "bat_innings": 5,
+    "runs": 157,
+    "balls": 85,
+    "avg": 31.4,
+    "sr": 184.7,
+    "fours": 6,
+    "sixes": 16
+  },
+  "D Elgar": {
+    "bat_innings": 8,
+    "runs": 235,
+    "balls": 169,
+    "avg": 29.4,
+    "sr": 139.1,
+    "fours": 30,
+    "sixes": 5
+  },
+  "D Moriarty": {
+    "bowl_spells": 8,
+    "wickets": 6,
+    "economy": 8.64,
+    "overs": 27.3
+  },
+  "DA Douthwaite": {
+    "bat_innings": 8,
+    "runs": 215,
+    "balls": 134,
+    "avg": 26.9,
+    "sr": 160.4,
+    "fours": 10,
+    "sixes": 18,
+    "bowl_spells": 14,
+    "wickets": 20,
+    "economy": 8.81,
+    "overs": 53.9
+  },
+  "DA Payne": {
+    "bowl_spells": 14,
+    "wickets": 17,
+    "economy": 6.93,
+    "overs": 54.5
+  },
+  "DJ Bell-Drummond": {
+    "bat_innings": 11,
+    "runs": 376,
+    "balls": 260,
+    "avg": 34.2,
+    "sr": 144.6,
+    "fours": 43,
+    "sixes": 12
+  },
+  "DJ Lamb": {
+    "bat_innings": 5,
+    "runs": 111,
+    "balls": 95,
+    "avg": 22.2,
+    "sr": 116.8,
+    "fours": 7,
+    "sixes": 3,
+    "bowl_spells": 6,
+    "wickets": 7,
+    "economy": 7.63,
+    "overs": 20.0
+  },
+  "DJ Malan": {
+    "bat_innings": 9,
+    "runs": 352,
+    "balls": 219,
+    "avg": 39.1,
+    "sr": 160.7,
+    "fours": 27,
+    "sixes": 20
+  },
+  "DJ Willey": {
+    "bat_innings": 13,
+    "runs": 446,
+    "balls": 318,
+    "avg": 34.3,
+    "sr": 140.3,
+    "fours": 26,
+    "sixes": 29,
+    "bowl_spells": 16,
+    "wickets": 20,
+    "economy": 8.23,
+    "overs": 61.8
+  },
+  "DJ Worrall": {
+    "bowl_spells": 5,
+    "wickets": 0,
+    "economy": 6.87,
+    "overs": 14.1
+  },
+  "DJM Short": {
+    "bat_innings": 12,
+    "runs": 545,
+    "balls": 395,
+    "avg": 45.4,
+    "sr": 138.0,
+    "fours": 56,
+    "sixes": 23
+  },
+  "DM Bess": {
+    "bowl_spells": 11,
+    "wickets": 11,
+    "economy": 9.06,
+    "overs": 35.5
+  },
+  "DP Hughes": {
+    "bat_innings": 12,
+    "runs": 333,
+    "balls": 224,
+    "avg": 27.8,
+    "sr": 148.7,
+    "fours": 45,
+    "sixes": 8
+  },
+  "DP Sibley": {
+    "bat_innings": 7,
+    "runs": 223,
+    "balls": 176,
+    "avg": 31.9,
+    "sr": 126.7,
+    "fours": 15,
+    "sixes": 8
+  },
+  "DR Briggs": {
+    "bowl_spells": 15,
+    "wickets": 20,
+    "economy": 7.97,
+    "overs": 53.4
+  },
+  "DR Mousley": {
+    "bat_innings": 11,
+    "runs": 341,
+    "balls": 222,
+    "avg": 31.0,
+    "sr": 153.6,
+    "fours": 40,
+    "sixes": 10,
+    "bowl_spells": 10,
+    "wickets": 12,
+    "economy": 9.56,
+    "overs": 34.1
+  },
+  "DR Sams": {
+    "bat_innings": 5,
+    "runs": 118,
+    "balls": 59,
+    "avg": 23.6,
+    "sr": 200.0,
+    "fours": 5,
+    "sixes": 12,
+    "bowl_spells": 14,
+    "wickets": 16,
+    "economy": 9.79,
+    "overs": 52.9
+  },
+  "DY Pennington": {
+    "bowl_spells": 12,
+    "wickets": 15,
+    "economy": 9.18,
+    "overs": 43.1
+  },
+  "EA Brookes": {
+    "bat_innings": 12,
+    "runs": 369,
+    "balls": 218,
+    "avg": 30.8,
+    "sr": 169.3,
+    "fours": 36,
+    "sixes": 19,
+    "bowl_spells": 8,
+    "wickets": 7,
+    "economy": 9.2,
+    "overs": 24.4
+  },
+  "EG Barnard": {
+    "bat_innings": 8,
+    "runs": 309,
+    "balls": 186,
+    "avg": 38.6,
+    "sr": 166.1,
+    "fours": 30,
+    "sixes": 13,
+    "bowl_spells": 6,
+    "wickets": 2,
+    "economy": 9.84,
+    "overs": 19.2
+  },
+  "EO Leonard": {
+    "bowl_spells": 10,
+    "wickets": 20,
+    "economy": 7.56,
+    "overs": 36.6
+  },
+  "F Singh": {
+    "bowl_spells": 14,
+    "wickets": 11,
+    "economy": 8.02,
+    "overs": 41.3
+  },
+  "FJ Hudson-Prentice": {
+    "bowl_spells": 5,
+    "wickets": 6,
+    "economy": 9.05,
+    "overs": 18.0
+  },
+  "FJ Klaassen": {
+    "bat_innings": 5,
+    "runs": 54,
+    "balls": 57,
+    "avg": 10.8,
+    "sr": 94.7,
+    "fours": 4,
+    "sixes": 0,
+    "bowl_spells": 13,
+    "wickets": 15,
+    "economy": 7.85,
+    "overs": 49.2
+  },
+  "FW McCann": {
+    "bat_innings": 5,
+    "runs": 95,
+    "balls": 67,
+    "avg": 19.0,
+    "sr": 141.8,
+    "fours": 9,
+    "sixes": 5
+  },
+  "Farhan Ahmed": {
+    "bowl_spells": 6,
+    "wickets": 8,
+    "economy": 8.4,
+    "overs": 21.1
+  },
+  "G Clark": {
+    "bat_innings": 13,
+    "runs": 406,
+    "balls": 262,
+    "avg": 31.2,
+    "sr": 155.0,
+    "fours": 43,
+    "sixes": 19
+  },
+  "G Stewart": {
+    "bowl_spells": 8,
+    "wickets": 7,
+    "economy": 8.98,
+    "overs": 27.8
+  },
+  "GH Roderick": {
+    "bat_innings": 9,
+    "runs": 302,
+    "balls": 234,
+    "avg": 33.6,
+    "sr": 129.1,
+    "fours": 31,
+    "sixes": 5
+  },
+  "GHS Garton": {
+    "bat_innings": 5,
+    "runs": 100,
+    "balls": 73,
+    "avg": 20.0,
+    "sr": 137.0,
+    "fours": 8,
+    "sixes": 5,
+    "bowl_spells": 10,
+    "wickets": 10,
+    "economy": 8.65,
+    "overs": 31.1
+  },
+  "GL van Buuren": {
+    "bowl_spells": 5,
+    "wickets": 4,
+    "economy": 7.56,
+    "overs": 16.2
+  },
+  "GLS Scrimshaw": {
+    "bowl_spells": 15,
+    "wickets": 26,
+    "economy": 9.67,
+    "overs": 55.3
+  },
+  "HD Ward": {
+    "bat_innings": 6,
+    "runs": 137,
+    "balls": 96,
+    "avg": 22.8,
+    "sr": 142.7,
+    "fours": 17,
+    "sixes": 6
+  },
+  "HT Crocombe": {
+    "bowl_spells": 9,
+    "wickets": 15,
+    "economy": 8.75,
+    "overs": 30.0
+  },
+  "HWR Cartwright": {
+    "bat_innings": 5,
+    "runs": 209,
+    "balls": 103,
+    "avg": 41.8,
+    "sr": 202.9,
+    "fours": 15,
+    "sixes": 14
+  },
+  "HZ Finch": {
+    "bat_innings": 6,
+    "runs": 239,
+    "balls": 156,
+    "avg": 39.8,
+    "sr": 153.2,
+    "fours": 23,
+    "sixes": 9
+  },
+  "Hasan Ali": {
+    "bowl_spells": 12,
+    "wickets": 25,
+    "economy": 8.52,
+    "overs": 43.8
+  },
+  "Imad Wasim": {
+    "bat_innings": 5,
+    "runs": 59,
+    "balls": 57,
+    "avg": 11.8,
+    "sr": 103.5,
+    "fours": 5,
+    "sixes": 0,
+    "bowl_spells": 9,
+    "wickets": 9,
+    "economy": 7.04,
+    "overs": 36.6
+  },
+  "Isaac Mohammed": {
+    "bat_innings": 6,
+    "runs": 149,
+    "balls": 92,
+    "avg": 24.8,
+    "sr": 162.0,
+    "fours": 14,
+    "sixes": 12
+  },
+  "J Broad": {
+    "bat_innings": 9,
+    "runs": 305,
+    "balls": 204,
+    "avg": 33.9,
+    "sr": 149.5,
+    "fours": 33,
+    "sixes": 9
+  },
+  "J Hull": {
+    "bowl_spells": 5,
+    "wickets": 6,
+    "economy": 8.41,
+    "overs": 18.9
+  },
+  "J Shaw": {
+    "bowl_spells": 9,
+    "wickets": 16,
+    "economy": 9.59,
+    "overs": 32.3
+  },
+  "JA Chohan": {
+    "bowl_spells": 14,
+    "wickets": 13,
+    "economy": 9.55,
+    "overs": 48.6
+  },
+  "JA Duffy": {
+    "bowl_spells": 8,
+    "wickets": 10,
+    "economy": 7.84,
+    "overs": 28.7
+  },
+  "JA Haynes": {
+    "bat_innings": 7,
+    "runs": 291,
+    "balls": 194,
+    "avg": 41.6,
+    "sr": 150.0,
+    "fours": 28,
+    "sixes": 9
+  },
+  "JA Leaning": {
+    "bat_innings": 8,
+    "runs": 180,
+    "balls": 147,
+    "avg": 22.5,
+    "sr": 122.4,
+    "fours": 9,
+    "sixes": 8,
+    "bowl_spells": 5,
+    "wickets": 3,
+    "economy": 9.42,
+    "overs": 13.1
+  },
+  "JA Simpson": {
+    "bat_innings": 11,
+    "runs": 293,
+    "balls": 212,
+    "avg": 26.6,
+    "sr": 138.2,
+    "fours": 21,
+    "sixes": 12
+  },
+  "JA Thompson": {
+    "bat_innings": 6,
+    "runs": 121,
+    "balls": 72,
+    "avg": 20.2,
+    "sr": 168.1,
+    "fours": 8,
+    "sixes": 9,
+    "bowl_spells": 8,
+    "wickets": 8,
+    "economy": 9.02,
+    "overs": 27.1
+  },
+  "JA Turner": {
+    "bowl_spells": 5,
+    "wickets": 5,
+    "economy": 10.5,
+    "overs": 15.3
+  },
+  "JB Lintott": {
+    "bowl_spells": 8,
+    "wickets": 10,
+    "economy": 8.71,
+    "overs": 27.7
+  },
+  "JC Buttler": {
+    "bat_innings": 6,
+    "runs": 239,
+    "balls": 163,
+    "avg": 39.8,
+    "sr": 146.6,
+    "fours": 21,
+    "sixes": 10
+  },
+  "JDM Evison": {
+    "bowl_spells": 8,
+    "wickets": 11,
+    "economy": 6.83,
+    "overs": 30.5
+  },
+  "JDS Neesham": {
+    "bat_innings": 7,
+    "runs": 207,
+    "balls": 129,
+    "avg": 29.6,
+    "sr": 160.5,
+    "fours": 22,
+    "sixes": 9,
+    "bowl_spells": 13,
+    "wickets": 21,
+    "economy": 9.11,
+    "overs": 45.3
+  },
+  "JH Wharton": {
+    "bat_innings": 9,
+    "runs": 317,
+    "balls": 209,
+    "avg": 35.2,
+    "sr": 151.7,
+    "fours": 33,
+    "sixes": 12
+  },
+  "JJ Roy": {
+    "bat_innings": 9,
+    "runs": 362,
+    "balls": 252,
+    "avg": 40.2,
+    "sr": 143.7,
+    "fours": 27,
+    "sixes": 17
+  },
+  "JJ Weatherley": {
+    "bat_innings": 9,
+    "runs": 310,
+    "balls": 222,
+    "avg": 34.4,
+    "sr": 139.6,
+    "fours": 18,
+    "sixes": 15
+  },
+  "JK Fuller": {
+    "bat_innings": 5,
+    "runs": 113,
+    "balls": 85,
+    "avg": 22.6,
+    "sr": 132.9,
+    "fours": 8,
+    "sixes": 5,
+    "bowl_spells": 12,
+    "wickets": 10,
+    "economy": 8.47,
+    "overs": 28.5
+  },
+  "JL Denly": {
+    "bat_innings": 9,
+    "runs": 307,
+    "balls": 207,
+    "avg": 34.1,
+    "sr": 148.3,
+    "fours": 28,
+    "sixes": 15,
+    "bowl_spells": 5,
+    "wickets": 2,
+    "economy": 10.25,
+    "overs": 13.0
+  },
+  "JL du Plooy": {
+    "bat_innings": 6,
+    "runs": 199,
+    "balls": 141,
+    "avg": 33.2,
+    "sr": 141.1,
+    "fours": 20,
+    "sixes": 5
+  },
+  "JM Anderson": {
+    "bowl_spells": 11,
+    "wickets": 20,
+    "economy": 7.98,
+    "overs": 41.8
+  },
+  "JM Blatherwick": {
+    "bat_innings": 5,
+    "runs": 91,
+    "balls": 60,
+    "avg": 18.2,
+    "sr": 151.7,
+    "fours": 5,
+    "sixes": 7,
+    "bowl_spells": 12,
+    "wickets": 11,
+    "economy": 9.57,
+    "overs": 35.6
+  },
+  "JM Clarke": {
+    "bat_innings": 12,
+    "runs": 414,
+    "balls": 255,
+    "avg": 34.5,
+    "sr": 162.4,
+    "fours": 46,
+    "sixes": 20
+  },
+  "JM Coles": {
+    "bat_innings": 10,
+    "runs": 375,
+    "balls": 232,
+    "avg": 37.5,
+    "sr": 161.6,
+    "fours": 25,
+    "sixes": 21,
+    "bowl_spells": 13,
+    "wickets": 10,
+    "economy": 9.13,
+    "overs": 42.8
+  },
+  "JM Cox": {
+    "bat_innings": 9,
+    "runs": 341,
+    "balls": 204,
+    "avg": 37.9,
+    "sr": 167.2,
+    "fours": 29,
+    "sixes": 22
+  },
+  "JM Vince": {
+    "bat_innings": 13,
+    "runs": 514,
+    "balls": 334,
+    "avg": 39.5,
+    "sr": 153.9,
+    "fours": 68,
+    "sixes": 10
+  },
+  "JMR Taylor": {
+    "bat_innings": 10,
+    "runs": 294,
+    "balls": 215,
+    "avg": 29.4,
+    "sr": 136.7,
+    "fours": 28,
+    "sixes": 10
+  },
+  "JP McIlroy": {
+    "bowl_spells": 5,
+    "wickets": 3,
+    "economy": 9.93,
+    "overs": 19.8
+  },
+  "JT Ball": {
+    "bowl_spells": 5,
+    "wickets": 5,
+    "economy": 7.84,
+    "overs": 19.4
+  },
+  "KK Jennings": {
+    "bat_innings": 11,
+    "runs": 446,
+    "balls": 280,
+    "avg": 40.5,
+    "sr": 159.3,
+    "fours": 47,
+    "sixes": 19
+  },
+  "KS Carlson": {
+    "bat_innings": 13,
+    "runs": 330,
+    "balls": 230,
+    "avg": 25.4,
+    "sr": 143.5,
+    "fours": 25,
+    "sixes": 16
+  },
+  "KS Williamson": {
+    "bat_innings": 13,
+    "runs": 396,
+    "balls": 285,
+    "avg": 30.5,
+    "sr": 138.9,
+    "fours": 40,
+    "sixes": 17
+  },
+  "Kasey Aldridge": {
+    "bowl_spells": 5,
+    "wickets": 7,
+    "economy": 10.49,
+    "overs": 14.2
+  },
+  "Kashif Ali": {
+    "bat_innings": 8,
+    "runs": 289,
+    "balls": 180,
+    "avg": 36.1,
+    "sr": 160.6,
+    "fours": 25,
+    "sixes": 16
+  },
+  "Khurram Shahzad": {
+    "bowl_spells": 5,
+    "wickets": 7,
+    "economy": 7.72,
+    "overs": 19.5
+  },
+  "L Gregory": {
+    "bat_innings": 8,
+    "runs": 244,
+    "balls": 142,
+    "avg": 30.5,
+    "sr": 171.8,
+    "fours": 17,
+    "sixes": 17,
+    "bowl_spells": 15,
+    "wickets": 15,
+    "economy": 8.93,
+    "overs": 50.1
+  },
+  "L Pope": {
+    "bowl_spells": 14,
+    "wickets": 12,
+    "economy": 9.16,
+    "overs": 45.4
+  },
+  "L Trevaskis": {
+    "bowl_spells": 10,
+    "wickets": 7,
+    "economy": 7.72,
+    "overs": 32.4
+  },
+  "L Wood": {
+    "bowl_spells": 11,
+    "wickets": 22,
+    "economy": 8.46,
+    "overs": 43.0
+  },
+  "LA Dawson": {
+    "bowl_spells": 11,
+    "wickets": 13,
+    "economy": 6.81,
+    "overs": 44.7
+  },
+  "LA Patterson-White": {
+    "bowl_spells": 12,
+    "wickets": 15,
+    "economy": 8.4,
+    "overs": 39.3
+  },
+  "LA Procter": {
+    "bowl_spells": 10,
+    "wickets": 12,
+    "economy": 9.36,
+    "overs": 32.6
+  },
+  "LBK Hollman": {
+    "bowl_spells": 13,
+    "wickets": 16,
+    "economy": 9.21,
+    "overs": 49.5
+  },
+  "LD McManus": {
+    "bat_innings": 7,
+    "runs": 154,
+    "balls": 104,
+    "avg": 22.0,
+    "sr": 148.1,
+    "fours": 11,
+    "sixes": 7
+  },
+  "LM Benkenstein": {
+    "bat_innings": 8,
+    "runs": 178,
+    "balls": 134,
+    "avg": 22.2,
+    "sr": 132.8,
+    "fours": 15,
+    "sixes": 8,
+    "bowl_spells": 10,
+    "wickets": 11,
+    "economy": 9.1,
+    "overs": 25.7
+  },
+  "LP Goldsworthy": {
+    "bowl_spells": 13,
+    "wickets": 13,
+    "economy": 8.35,
+    "overs": 40.1
+  },
+  "LPJ Kimber": {
+    "bat_innings": 8,
+    "runs": 240,
+    "balls": 124,
+    "avg": 30.0,
+    "sr": 193.5,
+    "fours": 23,
+    "sixes": 15,
+    "bowl_spells": 6,
+    "wickets": 7,
+    "economy": 8.55,
+    "overs": 18.2
+  },
+  "LS Livingstone": {
+    "bat_innings": 7,
+    "runs": 260,
+    "balls": 147,
+    "avg": 37.1,
+    "sr": 176.9,
+    "fours": 13,
+    "sixes": 22
+  },
+  "LV van Beek": {
+    "bat_innings": 6,
+    "runs": 140,
+    "balls": 119,
+    "avg": 23.3,
+    "sr": 117.6,
+    "fours": 6,
+    "sixes": 7,
+    "bowl_spells": 13,
+    "wickets": 22,
+    "economy": 8.66,
+    "overs": 51.1
+  },
+  "LW James": {
+    "bat_innings": 7,
+    "runs": 218,
+    "balls": 166,
+    "avg": 31.1,
+    "sr": 131.3,
+    "fours": 26,
+    "sixes": 4
+  },
+  "LWP Wells": {
+    "bat_innings": 8,
+    "runs": 265,
+    "balls": 167,
+    "avg": 33.1,
+    "sr": 158.7,
+    "fours": 21,
+    "sixes": 18,
+    "bowl_spells": 10,
+    "wickets": 4,
+    "economy": 8.91,
+    "overs": 30.3
+  },
+  "M Montgomery": {
+    "bat_innings": 5,
+    "runs": 153,
+    "balls": 87,
+    "avg": 30.6,
+    "sr": 175.9,
+    "fours": 23,
+    "sixes": 4,
+    "bowl_spells": 8,
+    "wickets": 13,
+    "economy": 8.26,
+    "overs": 28.7
+  },
+  "MA Jones": {
+    "bat_innings": 7,
+    "runs": 207,
+    "balls": 169,
+    "avg": 29.6,
+    "sr": 122.5,
+    "fours": 11,
+    "sixes": 8
+  },
+  "MD Taylor": {
+    "bowl_spells": 10,
+    "wickets": 11,
+    "economy": 9.9,
+    "overs": 34.9
+  },
+  "MDE Holden": {
+    "bat_innings": 6,
+    "runs": 223,
+    "balls": 143,
+    "avg": 37.2,
+    "sr": 155.9,
+    "fours": 25,
+    "sixes": 6
+  },
+  "ME Milnes": {
+    "bowl_spells": 9,
+    "wickets": 13,
+    "economy": 9.56,
+    "overs": 30.3
+  },
+  "MET Salisbury": {
+    "bowl_spells": 7,
+    "wickets": 4,
+    "economy": 10.08,
+    "overs": 22.2
+  },
+  "MF Hurst": {
+    "bat_innings": 6,
+    "runs": 183,
+    "balls": 137,
+    "avg": 30.5,
+    "sr": 133.6,
+    "fours": 13,
+    "sixes": 9
+  },
+  "MJ Henry": {
+    "bowl_spells": 10,
+    "wickets": 16,
+    "economy": 7.54,
+    "overs": 38.5
+  },
+  "MJ Potts": {
+    "bowl_spells": 9,
+    "wickets": 16,
+    "economy": 8.83,
+    "overs": 31.7
+  },
+  "MJ Santner": {
+    "bowl_spells": 6,
+    "wickets": 14,
+    "economy": 7.44,
+    "overs": 22.7
+  },
+  "MJ Waite": {
+    "bowl_spells": 5,
+    "wickets": 5,
+    "economy": 7.57,
+    "overs": 16.6
+  },
+  "MJJ Critchley": {
+    "bat_innings": 6,
+    "runs": 127,
+    "balls": 94,
+    "avg": 21.2,
+    "sr": 135.1,
+    "fours": 9,
+    "sixes": 7,
+    "bowl_spells": 12,
+    "wickets": 8,
+    "economy": 9.67,
+    "overs": 31.1
+  },
+  "MK Andersson": {
+    "bowl_spells": 9,
+    "wickets": 5,
+    "economy": 9.15,
+    "overs": 21.8
+  },
+  "ML Revis": {
+    "bat_innings": 5,
+    "runs": 161,
+    "balls": 119,
+    "avg": 32.2,
+    "sr": 135.3,
+    "fours": 13,
+    "sixes": 6
+  },
+  "MM Ali": {
+    "bat_innings": 6,
+    "runs": 121,
+    "balls": 81,
+    "avg": 20.2,
+    "sr": 149.4,
+    "fours": 6,
+    "sixes": 8,
+    "bowl_spells": 7,
+    "wickets": 7,
+    "economy": 8.75,
+    "overs": 19.1
+  },
+  "MP Breetzke": {
+    "bat_innings": 8,
+    "runs": 391,
+    "balls": 250,
+    "avg": 48.9,
+    "sr": 156.4,
+    "fours": 34,
+    "sixes": 24
+  },
+  "MS Crane": {
+    "bowl_spells": 11,
+    "wickets": 17,
+    "economy": 8.57,
+    "overs": 41.2
+  },
+  "MS Pepper": {
+    "bat_innings": 11,
+    "runs": 353,
+    "balls": 213,
+    "avg": 32.1,
+    "sr": 165.7,
+    "fours": 39,
+    "sixes": 17
+  },
+  "MW Parkinson": {
+    "bowl_spells": 11,
+    "wickets": 13,
+    "economy": 9.51,
+    "overs": 36.2
+  },
+  "Miles Hammond": {
+    "bat_innings": 14,
+    "runs": 312,
+    "balls": 239,
+    "avg": 22.3,
+    "sr": 130.5,
+    "fours": 36,
+    "sixes": 14
+  },
+  "Mohammad Amir": {
+    "bowl_spells": 13,
+    "wickets": 20,
+    "economy": 8.27,
+    "overs": 48.6
+  },
+  "N McAndrew": {
+    "bowl_spells": 14,
+    "wickets": 23,
+    "economy": 8.14,
+    "overs": 47.9
+  },
+  "NA Sowter": {
+    "bowl_spells": 14,
+    "wickets": 15,
+    "economy": 7.71,
+    "overs": 50.5
+  },
+  "NB Cornwell": {
+    "bowl_spells": 12,
+    "wickets": 15,
+    "economy": 8.67,
+    "overs": 42.3
+  },
+  "NG Smith": {
+    "bowl_spells": 8,
+    "wickets": 8,
+    "economy": 8.48,
+    "overs": 27.2
+  },
+  "NN Gilchrist": {
+    "bowl_spells": 11,
+    "wickets": 15,
+    "economy": 10.79,
+    "overs": 35.2
+  },
+  "OB Cox": {
+    "bat_innings": 8,
+    "runs": 242,
+    "balls": 182,
+    "avg": 30.2,
+    "sr": 133.0,
+    "fours": 20,
+    "sixes": 6
+  },
+  "OE Robinson": {
+    "bowl_spells": 11,
+    "wickets": 8,
+    "economy": 9.32,
+    "overs": 35.3
+  },
+  "OG Robinson": {
+    "bat_innings": 9,
+    "runs": 292,
+    "balls": 205,
+    "avg": 32.4,
+    "sr": 142.4,
+    "fours": 33,
+    "sixes": 5
+  },
+  "OJ Price": {
+    "bat_innings": 8,
+    "runs": 210,
+    "balls": 159,
+    "avg": 26.2,
+    "sr": 132.1,
+    "fours": 9,
+    "sixes": 9,
+    "bowl_spells": 5,
+    "wickets": 5,
+    "economy": 7.47,
+    "overs": 12.5
+  },
+  "PD Salt": {
+    "bat_innings": 6,
+    "runs": 243,
+    "balls": 162,
+    "avg": 40.5,
+    "sr": 150.0,
+    "fours": 24,
+    "sixes": 11
+  },
+  "PI Walter": {
+    "bat_innings": 11,
+    "runs": 308,
+    "balls": 207,
+    "avg": 28.0,
+    "sr": 148.8,
+    "fours": 30,
+    "sixes": 14,
+    "bowl_spells": 10,
+    "wickets": 9,
+    "economy": 11.44,
+    "overs": 29.4
+  },
+  "PR Brown": {
+    "bowl_spells": 12,
+    "wickets": 12,
+    "economy": 11.13,
+    "overs": 42.3
+  },
+  "R Vasconcelos": {
+    "bat_innings": 11,
+    "runs": 321,
+    "balls": 224,
+    "avg": 29.2,
+    "sr": 143.3,
+    "fours": 45,
+    "sixes": 10
+  },
+  "RA Whiteley": {
+    "bat_innings": 12,
+    "runs": 270,
+    "balls": 197,
+    "avg": 22.5,
+    "sr": 137.1,
+    "fours": 15,
+    "sixes": 14
+  },
+  "RF Higgins": {
+    "bat_innings": 7,
+    "runs": 184,
+    "balls": 119,
+    "avg": 26.3,
+    "sr": 154.6,
+    "fours": 17,
+    "sixes": 7,
+    "bowl_spells": 10,
+    "wickets": 12,
+    "economy": 8.58,
+    "overs": 35.1
+  },
+  "RJ Gleeson": {
+    "bowl_spells": 6,
+    "wickets": 10,
+    "economy": 7.15,
+    "overs": 22.5
+  },
+  "RJW Topley": {
+    "bowl_spells": 6,
+    "wickets": 10,
+    "economy": 7.43,
+    "overs": 20.3
+  },
+  "RK Patel": {
+    "bat_innings": 7,
+    "runs": 176,
+    "balls": 127,
+    "avg": 25.1,
+    "sr": 138.6,
+    "fours": 18,
+    "sixes": 6
+  },
+  "RP Meredith": {
+    "bowl_spells": 14,
+    "wickets": 28,
+    "economy": 8.88,
+    "overs": 54.2
+  },
+  "RS Bopara": {
+    "bat_innings": 11,
+    "runs": 445,
+    "balls": 302,
+    "avg": 40.5,
+    "sr": 147.4,
+    "fours": 36,
+    "sixes": 18
+  },
+  "Rehan Ahmed": {
+    "bat_innings": 9,
+    "runs": 300,
+    "balls": 219,
+    "avg": 33.3,
+    "sr": 137.0,
+    "fours": 35,
+    "sixes": 12,
+    "bowl_spells": 6,
+    "wickets": 8,
+    "economy": 9.06,
+    "overs": 24.1
+  },
+  "S Baker": {
+    "bowl_spells": 8,
+    "wickets": 10,
+    "economy": 8.73,
+    "overs": 31.4
+  },
+  "S Snater": {
+    "bowl_spells": 11,
+    "wickets": 9,
+    "economy": 9.57,
+    "overs": 30.9
+  },
+  "SA Zaib": {
+    "bat_innings": 11,
+    "runs": 272,
+    "balls": 168,
+    "avg": 24.7,
+    "sr": 161.9,
+    "fours": 24,
+    "sixes": 12
+  },
+  "SB Wood": {
+    "bowl_spells": 6,
+    "wickets": 5,
+    "economy": 10.19,
+    "overs": 19.4
+  },
+  "SG Budinger": {
+    "bat_innings": 9,
+    "runs": 333,
+    "balls": 201,
+    "avg": 37.0,
+    "sr": 165.7,
+    "fours": 40,
+    "sixes": 14
+  },
+  "SJ Cook": {
+    "bowl_spells": 7,
+    "wickets": 3,
+    "economy": 9.79,
+    "overs": 22.2
+  },
+  "SM Curran": {
+    "bat_innings": 11,
+    "runs": 342,
+    "balls": 239,
+    "avg": 31.1,
+    "sr": 143.1,
+    "fours": 26,
+    "sixes": 14,
+    "bowl_spells": 13,
+    "wickets": 21,
+    "economy": 8.18,
+    "overs": 46.5
+  },
+  "SR Dickson": {
+    "bat_innings": 13,
+    "runs": 408,
+    "balls": 253,
+    "avg": 31.4,
+    "sr": 161.3,
+    "fours": 22,
+    "sixes": 25
+  },
+  "SR Hain": {
+    "bat_innings": 11,
+    "runs": 445,
+    "balls": 294,
+    "avg": 40.5,
+    "sr": 151.4,
+    "fours": 37,
+    "sixes": 15
+  },
+  "SR Harmer": {
+    "bowl_spells": 11,
+    "wickets": 11,
+    "economy": 8.86,
+    "overs": 35.6
+  },
+  "SR Patel": {
+    "bat_innings": 8,
+    "runs": 207,
+    "balls": 156,
+    "avg": 25.9,
+    "sr": 132.7,
+    "fours": 22,
+    "sixes": 7,
+    "bowl_spells": 12,
+    "wickets": 12,
+    "economy": 8.8,
+    "overs": 46.8
+  },
+  "SS Eskinazi": {
+    "bat_innings": 10,
+    "runs": 417,
+    "balls": 289,
+    "avg": 41.7,
+    "sr": 144.3,
+    "fours": 46,
+    "sixes": 12
+  },
+  "SW Billings": {
+    "bat_innings": 6,
+    "runs": 132,
+    "balls": 97,
+    "avg": 22.0,
+    "sr": 136.1,
+    "fours": 15,
+    "sixes": 3
+  },
+  "SW Currie": {
+    "bowl_spells": 17,
+    "wickets": 27,
+    "economy": 8.44,
+    "overs": 61.2
+  },
+  "Shan Masood": {
+    "bat_innings": 8,
+    "runs": 242,
+    "balls": 177,
+    "avg": 30.2,
+    "sr": 136.7,
+    "fours": 23,
+    "sixes": 8
+  },
+  "T Banton": {
+    "bat_innings": 7,
+    "runs": 161,
+    "balls": 114,
+    "avg": 23.0,
+    "sr": 141.2,
+    "fours": 18,
+    "sixes": 8
+  },
+  "T Kohler-Cadmore": {
+    "bat_innings": 13,
+    "runs": 523,
+    "balls": 310,
+    "avg": 40.2,
+    "sr": 168.7,
+    "fours": 53,
+    "sixes": 27
+  },
+  "T van der Gugten": {
+    "bowl_spells": 10,
+    "wickets": 6,
+    "economy": 8.47,
+    "overs": 35.3
+  },
+  "TA Lammonby": {
+    "bat_innings": 5,
+    "runs": 103,
+    "balls": 74,
+    "avg": 20.6,
+    "sr": 139.2,
+    "fours": 10,
+    "sixes": 4
+  },
+  "TAI Taylor": {
+    "bowl_spells": 11,
+    "wickets": 15,
+    "economy": 7.51,
+    "overs": 42.6
+  },
+  "TAR Scriven": {
+    "bowl_spells": 12,
+    "wickets": 9,
+    "economy": 7.9,
+    "overs": 36.8
+  },
+  "TB Abell": {
+    "bat_innings": 13,
+    "runs": 315,
+    "balls": 238,
+    "avg": 24.2,
+    "sr": 132.4,
+    "fours": 29,
+    "sixes": 5
+  },
+  "TE Albert": {
+    "bat_innings": 16,
+    "runs": 632,
+    "balls": 418,
+    "avg": 39.5,
+    "sr": 151.2,
+    "fours": 70,
+    "sixes": 19
+  },
+  "TG Helm": {
+    "bowl_spells": 13,
+    "wickets": 20,
+    "economy": 8.78,
+    "overs": 50.6
+  },
+  "TGR Clark": {
+    "bat_innings": 8,
+    "runs": 254,
+    "balls": 175,
+    "avg": 31.8,
+    "sr": 145.1,
+    "fours": 21,
+    "sixes": 11
+  },
+  "TH Aspinwall": {
+    "bowl_spells": 8,
+    "wickets": 11,
+    "economy": 7.97,
+    "overs": 28.7
+  },
+  "TI Hinley": {
+    "bowl_spells": 5,
+    "wickets": 3,
+    "economy": 8.2,
+    "overs": 11.3
+  },
+  "TJ Moores": {
+    "bat_innings": 12,
+    "runs": 444,
+    "balls": 280,
+    "avg": 37.0,
+    "sr": 158.6,
+    "fours": 39,
+    "sixes": 23
+  },
+  "TK Curran": {
+    "bat_innings": 8,
+    "runs": 208,
+    "balls": 121,
+    "avg": 26.0,
+    "sr": 171.9,
+    "fours": 22,
+    "sixes": 7,
+    "bowl_spells": 8,
+    "wickets": 6,
+    "economy": 9.89,
+    "overs": 23.5
+  },
+  "TMJ Smith": {
+    "bowl_spells": 6,
+    "wickets": 5,
+    "economy": 7.79,
+    "overs": 22.7
+  },
+  "TP Alsop": {
+    "bat_innings": 9,
+    "runs": 255,
+    "balls": 174,
+    "avg": 28.3,
+    "sr": 146.6,
+    "fours": 14,
+    "sixes": 13
+  },
+  "TS Mills": {
+    "bowl_spells": 13,
+    "wickets": 18,
+    "economy": 8.5,
+    "overs": 49.2
+  },
+  "TS Muyeye": {
+    "bat_innings": 11,
+    "runs": 507,
+    "balls": 349,
+    "avg": 46.1,
+    "sr": 145.3,
+    "fours": 46,
+    "sixes": 16
+  },
+  "TS Rogers": {
+    "bowl_spells": 10,
+    "wickets": 12,
+    "economy": 8.85,
+    "overs": 36.9
+  },
+  "TW Hartley": {
+    "bowl_spells": 7,
+    "wickets": 8,
+    "economy": 9.38,
+    "overs": 24.5
+  },
+  "TWM Latham": {
+    "bat_innings": 9,
+    "runs": 387,
+    "balls": 254,
+    "avg": 43.0,
+    "sr": 152.4,
+    "fours": 34,
+    "sixes": 17
+  },
+  "W Luxton": {
+    "bat_innings": 8,
+    "runs": 312,
+    "balls": 188,
+    "avg": 39.0,
+    "sr": 166.0,
+    "fours": 23,
+    "sixes": 17
+  },
+  "W O'Rourke": {
+    "bowl_spells": 10,
+    "wickets": 15,
+    "economy": 9.03,
+    "overs": 39.9
+  },
+  "W Sutherland": {
+    "bat_innings": 8,
+    "runs": 194,
+    "balls": 129,
+    "avg": 24.2,
+    "sr": 150.4,
+    "fours": 11,
+    "sixes": 12,
+    "bowl_spells": 8,
+    "wickets": 10,
+    "economy": 9.89,
+    "overs": 30.4
+  },
+  "WA Agar": {
+    "bowl_spells": 6,
+    "wickets": 6,
+    "economy": 10.75,
+    "overs": 20.9
+  },
+  "WCF Smeed": {
+    "bat_innings": 14,
+    "runs": 599,
+    "balls": 416,
+    "avg": 42.8,
+    "sr": 144.0,
+    "fours": 68,
+    "sixes": 19
+  },
+  "WG Jacks": {
+    "bat_innings": 9,
+    "runs": 498,
+    "balls": 301,
+    "avg": 55.3,
+    "sr": 165.4,
+    "fours": 50,
+    "sixes": 23,
+    "bowl_spells": 6,
+    "wickets": 6,
+    "economy": 7.69,
+    "overs": 17.1
+  },
+  "WL Madsen": {
+    "bat_innings": 11,
+    "runs": 418,
+    "balls": 304,
+    "avg": 38.0,
+    "sr": 137.5,
+    "fours": 42,
+    "sixes": 14
+  },
+  "WMH Rhodes": {
+    "bat_innings": 10,
+    "runs": 286,
+    "balls": 222,
+    "avg": 28.6,
+    "sr": 128.8,
+    "fours": 25,
+    "sixes": 6
+  },
+  "WT Smale": {
+    "bat_innings": 11,
+    "runs": 319,
+    "balls": 229,
+    "avg": 29.0,
+    "sr": 139.3,
+    "fours": 35,
+    "sixes": 13
+  },
+  "Z Crawley": {
+    "bat_innings": 5,
+    "runs": 242,
+    "balls": 143,
+    "avg": 48.4,
+    "sr": 169.2,
+    "fours": 19,
+    "sixes": 12
+  },
+  "ZGF Foulkes": {
+    "bowl_spells": 10,
+    "wickets": 8,
+    "economy": 7.75,
+    "overs": 35.0
+  },
+  "ZJ Chappell": {
+    "bowl_spells": 9,
+    "wickets": 12,
+    "economy": 10.39,
+    "overs": 35.1
+  },
+  "Zafar Gohar": {
+    "bowl_spells": 13,
+    "wickets": 14,
+    "economy": 8.65,
+    "overs": 48.8
+  }
+}
