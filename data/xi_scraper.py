@@ -393,11 +393,10 @@ def get_playing_xi(
     _xi_cache[cache_key] = result
 
     # ── Auto-save to xi_store when we have a clean scraped result ─────────
-    # Include squad_page now that _looks_like_player() guards against JS noise.
-    # Requires ≥8 valid names per team and passes a basic name sanity check.
-    # scorecard_page: live confirmed XI — always save
-    # squad_page: pre-match announced XI — save if ≥8 clean names per team
-    _auto_save_sources = {"scorecard_page", "squad_page"}
+    # scorecard_page only — it has the confirmed playing XI (exactly 11 per team).
+    # squad_page lists the FULL squad (15-22 players) not the XI, so auto-saving
+    # it would store wrong players. Only save scorecard once match is live.
+    _auto_save_sources = {"scorecard_page"}
 
     def _looks_like_player(name: str) -> bool:
         """Reject JS identifiers, script tags, and other HTML/code artefacts."""
