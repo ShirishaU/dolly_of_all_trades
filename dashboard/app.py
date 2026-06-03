@@ -1338,10 +1338,13 @@ def api_set_xi(match_id: str):
             team_a_impact=team_a_impact, team_b_impact=team_b_impact,
             source="manual")
 
-    # Invalidate xi_scraper cache so next poll picks up the new XI
+    # Invalidate xi_scraper cache so next poll picks up the new XI.
+    # Cache keys are now "match_id::batting_team_prefix" — purge all entries for this match.
     try:
         from data.xi_scraper import _xi_cache
-        _xi_cache.pop(match_id, None)
+        prefix = f"{match_id}::"
+        for k in [k for k in _xi_cache if k == match_id or k.startswith(prefix)]:
+            _xi_cache.pop(k, None)
     except Exception:
         pass
 
@@ -1877,7 +1880,7 @@ def api_xi_auto(match_id: str):
             return jsonify({"ok": False, "reason": "only_one_innings_started"})
 
         # Need at least 4 players per team visible in scorecard.
-        # Auto-poll waits for ≥8; manual button fetch accepts ≥4 (early overs usable).
+        # Manual button accepts ≥4 (user can see it's early and decide).
         min_players = 4
         if len(team_list[0]["players"]) < min_players or len(team_list[1]["players"]) < min_players:
             return jsonify({
@@ -1896,9 +1899,9 @@ def api_xi_auto(match_id: str):
                 len(_existing.get("team_b_xi") or [])
             )
             if new_total <= _existing_total:
-                # Same or less data — return existing as if it were a fresh fetch
+                # Same or less data — show existing so user can see it in the textarea
                 return jsonify({
-                    "ok": False,
+                    "ok": True,
                     "reason": "same_data",
                     "team_a": _existing.get("team_a_name", a["name"]),
                     "players_a": _existing.get("team_a_xi", a["players"]),
@@ -3012,16 +3015,20 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             avg_a = (a_if_a_bats + a_if_b_bats) / 2.0
             avg_b = 1.0 - avg_a
 
-        # ── Playing XI adjustment (Cricbuzz scorecard) ──────────────────────
+        # ── Playing XI adjustment (stats-based) ─────────────────────────────
         # Cross-reference actual XI against player_stats_2026.json.
         # Adds up to ±8% based on batting SR and bowling economy vs league avg.
+        # Uses _gxi player lists (manual XI / scraper) rather than the live scorecard
+        # so partial early-over scorecard data (2 batters, 4 bowlers) can't distort this.
         xi_adj_a = xi_adj_b = 0.0
         xi_notes = []
         xi_found_a = xi_found_b = 0   # players matched in each XI — stored in conviction
         try:
             from data.cricbuzz_scorecard import get_team_xi_strength
-            xi_a = get_team_xi_strength(match_id, team_a)
-            xi_b = get_team_xi_strength(match_id, team_b)
+            # _pre_bat_a = team_a players (batting_xi when called with team_a as batting_team)
+            # _pre_bat_b = team_b players (bowling_xi in the same call)
+            xi_a = get_team_xi_strength(match_id, team_a, players=_pre_bat_a or None)
+            xi_b = get_team_xi_strength(match_id, team_b, players=_pre_bat_b or None)
             xi_adj_a   = xi_a.get("xi_adj", 0.0)
             xi_adj_b   = xi_b.get("xi_adj", 0.0)
             xi_found_a = xi_a.get("players_found", 0)
@@ -3669,14 +3676,16 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
     # ── Pass 5: build match dicts ─────────────────────────────────────────
     results = []
     for mid, slug, t1, t2, a1, a2 in candidates:
-        start_iso     = start_times.get(mid, "")
-        score         = miniscores.get(mid)
-        match_started = False
-        match_ended   = False
-        live_score    = ""
-        toss_winner   = ""
-        toss_choice   = ""
-        batting_first = ""
+        start_iso       = start_times.get(mid, "")
+        score           = miniscores.get(mid)
+        match_started   = False
+        match_ended     = False
+        live_score      = ""
+        toss_winner     = ""
+        toss_choice     = ""
+        batting_first   = ""
+        _in_toss_window = False   # initialise here — only overwritten inside `if score:`
+        _needs_toss     = False   # same; avoids NameError for upcoming matches with no score
 
         if score:
             ls  = score.get("liveScore", "")
@@ -3827,14 +3836,18 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
         # ── Server-side auto XI: save scorecard XI to xi_store when match goes live ──
         # Uses the Cricbuzz scorecard JSON API (same as /api/xi-auto) which returns
         # batsmen + bowlers for BOTH teams — more complete than HTML scraping.
-        # Only runs when NO XI exists yet — never overwrites an existing entry
-        # (manual or auto) to avoid clobbering user-entered data.
+        # Never overwrites a manual XI. Updates scorecard_auto entries when the
+        # new fetch has more players (match has progressed, fresher data).
+        # Threshold: ≥8 per team to avoid saving partial early-over data (e.g.
+        # at 4.2 overs only 4 bowlers have appeared → partial save frozen store).
         if match_started and not match_ended:
             try:
                 from data.xi_store import get_xi as _gxi_sup, set_xi as _sxi_sup
                 _xi_sup = _gxi_sup(mid)
+                _sup_source = (_xi_sup or {}).get("source", "")
                 _sup_total  = len((_xi_sup or {}).get("team_a_xi", [])) + len((_xi_sup or {}).get("team_b_xi", []))
-                if not _xi_sup:
+                # Never overwrite a manually-entered XI
+                if not _xi_sup or _sup_source != "manual":
                     from data.cricbuzz_scorecard import get_scorecard as _gsc_sup
                     _sc_sup = _gsc_sup(mid)
                     _inn_sup = _sc_sup.get("scoreCard", [])
@@ -3855,15 +3868,17 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                                         _teams_sup[_tid]["players"].add(_pn)
                         _tlist = [{"name": v["name"], "players": sorted(v["players"])}
                                   for v in _teams_sup.values()]
+                        _new_total_sup = sum(len(t["players"]) for t in _tlist)
+                        # Require ≥8 per team — at ≥4 overs only ~4 bowlers visible,
+                        # saving too early freezes the store with incomplete data.
                         if (len(_tlist) >= 2
-                                and len(_tlist[0]["players"]) >= 4
-                                and len(_tlist[1]["players"]) >= 4):
-                            _new_total_sup = len(_tlist[0]["players"]) + len(_tlist[1]["players"])
-                            if _new_total_sup > _sup_total:
-                                _sxi_sup(mid,
-                                         _tlist[0]["name"], sorted(_tlist[0]["players"]),
-                                         _tlist[1]["name"], sorted(_tlist[1]["players"]),
-                                         source="scorecard_auto")
+                                and len(_tlist[0]["players"]) >= 8
+                                and len(_tlist[1]["players"]) >= 8
+                                and _new_total_sup > _sup_total):
+                            _sxi_sup(mid,
+                                     _tlist[0]["name"], sorted(_tlist[0]["players"]),
+                                     _tlist[1]["name"], sorted(_tlist[1]["players"]),
+                                     source="scorecard_auto")
             except Exception:
                 pass
 
@@ -3893,12 +3908,14 @@ def _fetch_all_matches() -> list:
         refresh_slug_cache()   # populates slug cache for XI scraping
 
         raw = get_home_matches()
-        if raw:
+        # Always run — raw may be empty when no major series is live (e.g. IPL off-season),
+        # but T20 Blast / T20 Mumbai still need to be supplemented from the slug cache.
+        if True:
             # ── Pre-fetch comm states in parallel (win prob odds) ─────────
             # get_comm_state has its own cache (15s live / 60s idle) so hits
             # are instant — parallelism only matters on cold-cache cycles.
             from concurrent.futures import ThreadPoolExecutor as _TPE, as_completed as _asc
-            _raw_ids = [str(m.get("matchId", "")) for m in raw if m.get("matchId")]
+            _raw_ids = [str(m.get("matchId", "")) for m in (raw or []) if m.get("matchId")]
             _comm_prefetch: dict = {}
             if _raw_ids:
                 with _TPE(max_workers=min(len(_raw_ids), 8)) as _ex:
@@ -3914,7 +3931,7 @@ def _fetch_all_matches() -> list:
             # (comm state, miniscore, toss — all depend on match-specific state;
             #  _attach_projection is NOT called here, collected for parallel Phase 2)
             pre_proj = []
-            for m in raw:
+            for m in (raw or []):
                 try:
                     match_id = m["matchId"]
 

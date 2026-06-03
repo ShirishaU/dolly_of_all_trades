@@ -209,9 +209,16 @@ def _fuzzy_match(name: str) -> Optional[dict]:
     return None
 
 
-def get_team_xi_strength(match_id: str, team_name: str) -> dict:
+def get_team_xi_strength(match_id: str, team_name: str,
+                         players: list | None = None) -> dict:
     """
     Compute batting + bowling strength score for a team's actual playing XI.
+
+    `players` — optional pre-resolved name list (from xi_store / manual XI).
+    When supplied it takes priority over the Cricbuzz scorecard fetch so that
+    a manually-entered XI (or a fully-matched scraper result) is used instead
+    of the partial scorecard that only lists batters/bowlers seen so far.
+
     Returns {
         "avg_bat_sr": float,      # average strike rate of top-6
         "avg_bowl_econ": float,   # average economy of bowlers
@@ -220,15 +227,16 @@ def get_team_xi_strength(match_id: str, team_name: str) -> dict:
         "notes": [str],
     }
     """
-    xi = get_playing_xi(match_id)
     team_lo = team_name.lower()
-    players = []
 
-    if xi:
-        if any(w in xi["team_a_name"].lower() for w in team_lo.split() if len(w) > 3):
-            players = xi["team_a"]
-        elif any(w in xi["team_b_name"].lower() for w in team_lo.split() if len(w) > 3):
-            players = xi["team_b"]
+    # Use caller-supplied list when available (manual XI / scraper XI already resolved)
+    if not players:
+        xi = get_playing_xi(match_id)
+        if xi:
+            if any(w in xi["team_a_name"].lower() for w in team_lo.split() if len(w) > 3):
+                players = xi["team_a"]
+            elif any(w in xi["team_b_name"].lower() for w in team_lo.split() if len(w) > 3):
+                players = xi["team_b"]
 
     # Pre-match fallback: use registered squad when scorecard not yet available
     if not players:

@@ -309,7 +309,11 @@ def get_playing_xi(
     except Exception:
         pass
 
-    cache_key = match_id
+    # Include batting_team in cache key: _attach_projection (post-toss) and
+    # _compute_conviction (pre-toss, team_a as batting) call with different batting_team
+    # values. Without this, one caller's cached result returns wrong batting_xi/bowling_xi
+    # to the other — XI assignments are silently swapped.
+    cache_key = f"{match_id}::{batting_team.lower()[:6]}"
     ttl = _TTL_LIVE if is_live else _TTL_PREMATCH
     cached = _xi_cache.get(cache_key)
     if cached and (time.time() - cached["ts"]) < ttl:

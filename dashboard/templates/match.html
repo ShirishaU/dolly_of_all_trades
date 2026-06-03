@@ -678,6 +678,18 @@ const _urlMatchId = _urlParams.get('match_id') || '';
 document.title = _matchTitle ? _matchTitle + ' — Dolly' : 'Match Analysis — Dolly';
 
 
+// ── XI dirty-state tracking ───────────────────────────────────────────────
+// Prevents renderXIPanel from overwriting textarea edits the user hasn't saved yet.
+// Set to true on any keystroke; cleared after a successful Set XI & Re-run save.
+let _xiDirtyA = false;
+let _xiDirtyB = false;
+document.addEventListener('DOMContentLoaded', () => {
+  const ia = document.getElementById('xi-inp-a');
+  const ib = document.getElementById('xi-inp-b');
+  if (ia) ia.addEventListener('input', () => { _xiDirtyA = true; });
+  if (ib) ib.addEventListener('input', () => { _xiDirtyB = true; });
+});
+
 // ── Fetch + render ────────────────────────────────────────────────────────
 let _lastMid = _urlMatchId || null;
 let _lastGoodTime = null;
@@ -967,6 +979,9 @@ async function submitXIMatch() {
     if (resEl) resEl.innerHTML = html;
     document.getElementById('xi-src-tag').innerHTML = '<span style="color:var(--green);font-weight:700">✓ XI set manually</span>';
     _updateReadiness({ xi_set: true });
+    // Clear dirty flags so the next renderXIPanel can restore the freshly-saved XI
+    _xiDirtyA = false;
+    _xiDirtyB = false;
     // Refresh twice: background recompute is async (usually done in 3-6s)
     setTimeout(loadMatch, 5000);
     setTimeout(loadMatch, 10000);
@@ -1039,11 +1054,13 @@ async function resetXI() {
       if (resEl) resEl.innerHTML = `<span style="color:var(--red)">Error: ${data.error || 'Failed'}</span>`;
       return;
     }
-    // Clear the text areas
+    // Clear the textareas and dirty flags so auto-fill can work again
     const inpA = document.getElementById('xi-inp-a');
     const inpB = document.getElementById('xi-inp-b');
     if (inpA) inpA.value = '';
     if (inpB) inpB.value = '';
+    _xiDirtyA = false;
+    _xiDirtyB = false;
     // Reset src tag and hide reset button
     document.getElementById('xi-src-tag').innerHTML = '▾';
     document.getElementById('xi-reset-btn').style.display = 'none';
@@ -3612,16 +3629,17 @@ function renderXIPanel(m) {
   const xiResultEl = document.getElementById('xi-result');
 
   if (xiSt && inpA && inpB) {
-    // Manual override — always restore
+    // Restore stored XI — but never overwrite edits the user hasn't saved yet.
+    // _xiDirtyA/B are set on every keystroke and cleared after a successful save.
     const labelA = ((document.getElementById('xi-label-a') || {}).textContent || '').replace(' XI','').toLowerCase();
     const aIsTeamA = labelA && xiSt.team_a_name && xiSt.team_a_name.toLowerCase().includes(labelA.split(' ')[0]);
     const storedBat  = aIsTeamA ? xiSt.team_a_xi : xiSt.team_b_xi;
     const storedBowl = aIsTeamA ? xiSt.team_b_xi : xiSt.team_a_xi;
     const impactBat  = aIsTeamA ? xiSt.team_a_impact : xiSt.team_b_impact;
     const impactBowl = aIsTeamA ? xiSt.team_b_impact : xiSt.team_a_impact;
-    if (storedBat && storedBat.length && document.activeElement !== inpA)
+    if (storedBat && storedBat.length && !_xiDirtyA && document.activeElement !== inpA)
       inpA.value = impactBat ? storedBat.join(', ') + ', ' + impactBat : storedBat.join(', ');
-    if (storedBowl && storedBowl.length && document.activeElement !== inpB)
+    if (storedBowl && storedBowl.length && !_xiDirtyB && document.activeElement !== inpB)
       inpB.value = impactBowl ? storedBowl.join(', ') + ', ' + impactBowl : storedBowl.join(', ');
 
   } else if (xiSrc === 'scorecard' || xiSrc === 'scorecard_page') {
