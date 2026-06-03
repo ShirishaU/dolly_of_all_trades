@@ -1036,6 +1036,46 @@ def api_rerun_conviction(match_id: str):
     return jsonify({"ok": True, "match_id": mid, "status": "recomputing"})
 
 
+@app.route("/api/admin/diag/<match_id>")
+@login_required
+def api_diag(match_id):
+    """Diagnostic: return raw conviction inputs for a match to debug prod vs local divergence."""
+    from data.xi_store import get_xi as _gxi_diag
+    from data.xi_scraper import get_playing_xi as _gxi_xi
+    xi_stored = _gxi_diag(str(match_id))
+    slug = ""
+    title = ""
+    for m in _fetch_all_matches_cache:
+        if str(m.get("id") or m.get("matchId","")) == str(match_id):
+            slug  = m.get("slug","")
+            title = m.get("title","")
+            break
+    parts = title.split(" vs ")
+    team_a = parts[0].strip() if parts else ""
+    team_b = parts[1].strip() if len(parts) > 1 else ""
+    xi_live = {}
+    try:
+        xi_live = _gxi_xi(str(match_id), slug, team_a, team_b, is_live=False)
+        xi_live = {
+            "source": xi_live.get("source"),
+            "batting_xi": [p.name for p in xi_live.get("batting_xi",[])],
+            "bowling_xi": [p.name for p in xi_live.get("bowling_xi",[])],
+            "batting_bss": xi_live.get("batting_bss"),
+        }
+    except Exception as e:
+        xi_live = {"error": str(e)}
+    conv_cached = _model_convictions.get(str(match_id))
+    lock_cached = _locked_predictions.get(str(match_id))
+    return jsonify({
+        "match_id":   match_id,
+        "title":      title,
+        "xi_stored":  xi_stored,
+        "xi_live":    xi_live,
+        "conviction": conv_cached,
+        "lock":       lock_cached,
+    })
+
+
 @app.route("/api/admin/clear-conviction/<match_id>", methods=["POST"])
 @login_required
 def api_clear_conviction(match_id):
