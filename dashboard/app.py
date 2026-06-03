@@ -3799,6 +3799,31 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                         m["result"] = _upd2
                 m["cricapiStatus"] = score.get("result", "")
 
+        # ── Pre-match XI prefetch from squad page ────────────────────────────
+        # Cricbuzz announces playing XI on the squad page before the toss.
+        # Fetch and auto-save as soon as toss is known (or within toss window)
+        # so the model has confirmed names before the first ball.
+        _no_xi_yet = not (_gxi_sup := None) and True   # placeholder init
+        try:
+            from data.xi_store import get_xi as _gxi_pre
+            _xi_pre = _gxi_pre(mid)
+            _no_xi_yet = not _xi_pre or (len((_xi_pre or {}).get("team_a_xi", [])) + len((_xi_pre or {}).get("team_b_xi", []))) < 8
+        except Exception:
+            _no_xi_yet = True
+        if _no_xi_yet and not match_ended and (m.get("tossWinner") or _in_toss_window or _needs_toss):
+            try:
+                from data.xi_scraper import get_playing_xi as _gxi_pre2
+                _title_pre = m.get("title", "")
+                _pts_pre   = _title_pre.split(" vs ")
+                _t1_pre    = _pts_pre[0].strip() if _pts_pre else ""
+                _t2_pre    = _pts_pre[1].strip() if len(_pts_pre) > 1 else ""
+                _bat_pre   = m.get("battingFirst") or m.get("batting_team") or _t1_pre
+                _bowl_pre  = _t2_pre if _bat_pre == _t1_pre else _t1_pre
+                _xi_result = _gxi_pre2(mid, m.get("slug", ""), _bat_pre, _bowl_pre, is_live=False)
+                # auto-save happens inside get_playing_xi when source=squad_page/scorecard_page
+            except Exception:
+                pass
+
         # ── Server-side auto XI: save scorecard XI to xi_store when match goes live ──
         # Uses the Cricbuzz scorecard JSON API (same as /api/xi-auto) which returns
         # batsmen + bowlers for BOTH teams — more complete than HTML scraping.
@@ -3922,7 +3947,11 @@ def _fetch_all_matches() -> list:
                                 _in_toss_window = -300 <= _secs <= 1800  # 30 min before to 5 min after
                             except Exception:
                                 pass
-                    if (m.get("matchStarted") and not m.get("matchEnded")) or _in_toss_window:
+                    # Also poll when toss/XI not yet known and match hasn't ended —
+                    # covers T20 Mumbai where dateTimeGMT is missing so _in_toss_window
+                    # never fires, and toss is announced before matchStarted flips.
+                    _needs_toss = not m.get("tossWinner") and not m.get("matchEnded")
+                    if (m.get("matchStarted") and not m.get("matchEnded")) or _in_toss_window or _needs_toss:
                         score = get_miniscore(match_id)
                         if score:
                             ls   = score.get("liveScore", "")
