@@ -1044,7 +1044,8 @@ def get_toss_from_commentary(match_id: str) -> dict:
 def get_match_slugs(html_list_page: str) -> dict:
     """Parse match list page and return {match_id: slug} mapping."""
     slugs = {}
-    pattern = r'href="/live-cricket-scores/(\d+)/([^"]+)"'
+    # Match both live (/live-cricket-scores/) and upcoming (/cricket-scores/)
+    pattern = r'href="/(?:live-cricket-scores|cricket-scores)/(\d+)/([^"]+)"'
     for mid, slug in re.findall(pattern, html_list_page):
         if mid not in slugs:
             slugs[mid] = slug
@@ -1058,12 +1059,15 @@ _slug_cache_ts: float = 0
 
 def refresh_slug_cache():
     global _slug_cache_ts
-    try:
-        html = _fetch_html(f"{BASE}/cricket-match/live-scores")
-        _slug_cache.update(get_match_slugs(html))
-        _slug_cache_ts = time.time()
-    except Exception:
-        pass
+    # Fetch both live-scores (active matches) and upcoming-cricket-matches
+    # so T20 Mumbai / Blast matches appear before they go live
+    for path in ("/cricket-match/live-scores", "/cricket-match/upcoming-cricket-matches"):
+        try:
+            html = _fetch_html(f"{BASE}{path}")
+            _slug_cache.update(get_match_slugs(html))
+        except Exception:
+            pass
+    _slug_cache_ts = time.time()
 
 
 def get_slug(match_id: str) -> str:
