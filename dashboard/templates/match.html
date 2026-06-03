@@ -1517,13 +1517,16 @@ function renderProjection(m) {
   document.getElementById('proj-high').textContent = proj.high;
   const conf = Math.round((proj.confidence || 0) * 100);
   const confEl = document.getElementById('proj-conf');
-  confEl.textContent = conf + '%';
-  confEl.style.color = conf >= 70 ? 'var(--green)' : conf >= 55 ? 'var(--accent)' : 'var(--yellow)';
+  if (confEl) {
+    confEl.textContent = conf + '%';
+    confEl.style.color = conf >= 70 ? 'var(--green)' : conf >= 55 ? 'var(--accent)' : 'var(--yellow)';
+  }
   const ctx = proj.context || {};
-  document.getElementById('proj-err').textContent    = '±' + (ctx.proj_half_width || 20);
-  document.getElementById('proj-league').textContent = m.league_detected || '';
+  const _setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  _setText('proj-err',    '±' + (ctx.proj_half_width || 20));
+  _setText('proj-league', m.league_detected || '');
   const vName = (proj.venue_name || '').replace(/_/g,' ');
-  document.getElementById('proj-venue').textContent  = vName && vName !== 'unknown' ? '· ' + vName : '';
+  _setText('proj-venue',  vName && vName !== 'unknown' ? '· ' + vName : '');
 
   // Update projection card title based on match state
   const projTitle = document.querySelector('#proj-card .card-title');
@@ -1716,6 +1719,7 @@ function renderModelIntelligence(m) {
   const proj = m.projection || {};
   const ctx  = proj.context;
   const emptyEl = document.getElementById('mi-empty');
+  if (!emptyEl) return;   // mi-* section not present in this template
 
   if (!ctx || Object.keys(ctx).length === 0) { emptyEl.style.display = 'block'; return; }
   emptyEl.style.display = 'none';
