@@ -508,13 +508,34 @@ def to_match_data(info: LiveMatchInfo):
     batter_sr = max(info.batter1_sr, info.batter2_sr)
     bowler_eco = info.bowler1_economy if info.bowler1_economy > 0 else info.bowler2_economy
 
+    # Bug fix: previously only passed 2 batters + 2 bowlers as XI.
+    # scan_player_flags only fires for players in batting_xi/bowling_xi —
+    # all other players' absence, form, and bowling signals were silently missed.
+    # Now try to fetch full XI from xi_store first, fall back to live names only.
+    _full_bat_xi  = [info.batter1_name, info.batter2_name]
+    _full_bowl_xi = [info.bowler1_name, info.bowler2_name]
+    try:
+        from data.xi_store import get_xi as _get_xi_cc
+        _stored = _get_xi_cc(str(info.match_id))
+        if _stored:
+            _bat_lo = info.batting_team.lower()
+            _a_lo   = (_stored.get("team_a_name") or "").lower()
+            if any(w in _a_lo for w in _bat_lo.split() if len(w) >= 3):
+                _full_bat_xi  = _stored.get("team_a_xi", _full_bat_xi)
+                _full_bowl_xi = _stored.get("team_b_xi", _full_bowl_xi)
+            else:
+                _full_bat_xi  = _stored.get("team_b_xi", _full_bat_xi)
+                _full_bowl_xi = _stored.get("team_a_xi", _full_bowl_xi)
+    except Exception:
+        pass
+
     return MatchData(
         league=info.league,
         venue_key=info.venue_key,
         batting_team=info.batting_team,
         bowling_team=info.bowling_team,
-        batting_xi=[info.batter1_name, info.batter2_name],
-        bowling_xi=[info.bowler1_name, info.bowler2_name],
+        batting_xi=_full_bat_xi,
+        bowling_xi=_full_bowl_xi,
         absent_players=[],
         is_night_game=True,   # can be refined with match time
         batting_team_bss="AVERAGE",

@@ -170,8 +170,33 @@ def _parse_squad_page(html: str) -> tuple[list[str], list[str]]:
         seen.add(n)
         unique.append(n)
 
-    # Split roughly in half between two teams (Cricbuzz lists team A then team B)
-    mid = len(unique) // 2
+    # Split between two teams. Cricbuzz lists team A then team B, but the
+    # exact midpoint is unreliable when JS scraping adds noise tokens.
+    # Heuristic: find the natural gap by looking for a run of >=3 consecutive
+    # names that match PLAYER_DATABASE — the split falls between the two clusters.
+    # Fall back to equal split if clustering fails.
+    def _find_split(names: list) -> int:
+        """Find the index where team A ends and team B begins."""
+        n = len(names)
+        if n < 4:
+            return n // 2
+        # Score each candidate split point: prefer splits where both halves
+        # have a reasonable number of matched players
+        best_split = n // 2
+        best_score = -1
+        for i in range(max(3, n // 3), min(n - 3, (2 * n) // 3) + 1):
+            a_hits = sum(1 for nm in names[:i] if _match_player(nm))
+            b_hits = sum(1 for nm in names[i:] if _match_player(nm))
+            # Prefer split where both halves have the most combined hits
+            # and are roughly balanced (within 4 players of each other)
+            balance = 1.0 - abs(i - n // 2) / (n // 2 + 1)
+            score = (a_hits + b_hits) * balance
+            if score > best_score:
+                best_score = score
+                best_split = i
+        return best_split
+
+    mid = _find_split(unique)
     return unique[:mid], unique[mid:]
 
 
@@ -254,7 +279,13 @@ def get_playing_xi(
         if manual:
             bat_lower = batting_team.lower()
             a_name = manual.get("team_a_name", "")
-            if any(w in a_name.lower() for w in bat_lower.split() if len(w) >= 3):
+            # Bug fix: require ALL significant words to match, not just any one.
+            # "any" match caused "mi cape town" to match "cape cobras" via "cape".
+            _bat_sig_words = [w for w in bat_lower.split() if len(w) >= 3]
+            _a_lo = a_name.lower()
+            _match_a = (all(w in _a_lo for w in _bat_sig_words) if _bat_sig_words
+                        else bat_lower in _a_lo)
+            if _match_a:
                 raw_bat, raw_bowl = manual["team_a_xi"], manual["team_b_xi"]
                 impact_bat_name  = manual.get("team_a_impact")
                 impact_bowl_name = manual.get("team_b_impact")
@@ -297,8 +328,13 @@ def get_playing_xi(
         html = _fetch(squad_url)
         a_names, b_names = _parse_squad_page(html)
         if a_names or b_names:
-            # Assign to batting/bowling team by checking team name keywords
-            if any(w in bat_lower for w in slug.split("-")[:3] if len(w) > 3):
+            # Assign to batting/bowling team by checking team name keywords.
+            # Bug fix: slug words like "ham","sus","mi" are all <=3 chars so the
+            # old `len(w) > 3` guard always failed, silently swapping teams.
+            # Now check full team name words against the slug (any length >= 2).
+            slug_lo = slug.lower()
+            bat_words = [w for w in bat_lower.split() if len(w) >= 2]
+            if any(w in slug_lo for w in bat_words[:2]):
                 raw_bat, raw_bowl = a_names, b_names
             else:
                 raw_bat, raw_bowl = b_names, a_names
@@ -357,9 +393,11 @@ def get_playing_xi(
     _xi_cache[cache_key] = result
 
     # ── Auto-save to xi_store when we have a clean scraped result ─────────
-    # Only scorecard_page source — squad_page can contain JS code as "names".
+    # Include squad_page now that _looks_like_player() guards against JS noise.
     # Requires ≥8 valid names per team and passes a basic name sanity check.
-    _auto_save_sources = {"scorecard_page"}
+    # scorecard_page: live confirmed XI — always save
+    # squad_page: pre-match announced XI — save if ≥8 clean names per team
+    _auto_save_sources = {"scorecard_page", "squad_page"}
 
     def _looks_like_player(name: str) -> bool:
         """Reject JS identifiers, script tags, and other HTML/code artefacts."""

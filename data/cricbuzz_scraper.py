@@ -153,7 +153,10 @@ def get_over_by_over(match_id: str, innings_id: int) -> dict:
         if latest.get("event") == "over-break":
             current_over = float(latest_ov_num)
         else:
-            current_over = float(latest_ov_num - 1) + latest_balls / 10.0
+            # Bug fix: when latest_ov_num=0 (first over hasn't completed),
+            # `latest_ov_num - 1` = -1 → current_over goes negative.
+            # Clamp to 0 as the floor — first over in progress = 0.N.
+            current_over = max(0.0, float(latest_ov_num - 1)) + latest_balls / 10.0
 
         # Batter info from most recent over entry
         batters = []
@@ -288,11 +291,20 @@ def get_live_score(match_id: str, slug: str = "", innings_id: int = 0) -> dict:
     if innings_id:
         obo = _try_obo(innings_id)
     else:
-        # Try innings 2 first (most likely to be live/recent), fall back to 1
+        # Try innings 2 first (most likely to be live/recent), fall back to 1.
+        # Bug fix: previously picked innings 2 if it had ANY balls, which could
+        # use stale cached innings 2 data during innings 1. Now pick innings with
+        # MORE balls — correctly selects the active innings in both phases.
         obo2 = _try_obo(2)
         obo1 = _try_obo(1)
-        # Pick whichever has more data
-        obo = obo2 if obo2.get("balls") else obo1
+        balls1 = len(obo1.get("balls", []))
+        balls2 = len(obo2.get("balls", []))
+        if balls2 > 0 and balls2 >= balls1:
+            obo = obo2
+        elif balls1 > 0:
+            obo = obo1
+        else:
+            obo = obo2  # both empty, default to innings 2
 
     if obo.get("balls"):
         last_ball_key = obo["balls"][-1]["over"] if obo["balls"] else ""
@@ -573,7 +585,18 @@ def get_miniscore(match_id: str) -> dict:
             _overs_f = 0.0
         total_balls = int(_overs_f) * 6 + round((_overs_f % 1) * 10)
         if total_balls > 36:   # past powerplay
-            result["mid_runs"]    = max(0, score - result["pp_runs"])
+            # Bug fix: previously subtracted only PP runs, causing mid_runs to
+            # grow through death overs (overs 16+) as death runs accumulated.
+            # Correct formula: mid_runs = total - PP - death. During overs 7-15
+            # death_runs = 0 so formula still works. After over 15, death runs
+            # are estimated from total - PP - mid (capped at over 15 boundary).
+            _mid_balls = min(total_balls, 90) - 36   # balls in overs 7-15 only
+            _mid_overs = _mid_balls / 6.0
+            # Estimate death contribution as RR * death_overs_elapsed
+            _death_balls = max(0, total_balls - 90)
+            _death_rr = (score - result["pp_runs"]) / max(1, total_balls - 36) * 6
+            _death_est = round(_death_rr * _death_balls / 6)
+            result["mid_runs"]    = max(0, score - result["pp_runs"] - _death_est)
             result["mid_wickets"] = max(0, wickets - result["pp_wickets"])
 
     except Exception:

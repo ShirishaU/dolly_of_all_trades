@@ -90,10 +90,17 @@ def _fuzzy_find(team: str, league_squads: dict[str, list[str]]) -> Optional[list
         if key in stored_key or stored_key in key:
             return players
         # Word overlap — whole-word match only (e.g. "Bears" → "warwickshire bears")
-        # Use stored_words split to avoid substring false positives (e.g. "fire" ≠ "spitfires")
-        words = [w for w in key.split() if len(w) > 3]
+        # Bug fix: old guard `len(w) > 3` excluded all 3-char abbreviations
+        # (HAM, SUS, SRH etc.) which never matched the squad DB.
+        # Now use >= 2 for overlap matching, but also check if the query is a
+        # known abbreviation/prefix of the stored key (e.g. "ham" in "hampshire").
+        words = [w for w in key.split() if len(w) >= 2]
         stored_words = stored_key.split()
-        if words and any(w in stored_words for w in words):
+        # Check if any query word is a prefix of any stored word (covers abbrevs)
+        if words and any(
+            sw.startswith(w) or w == sw
+            for w in words for sw in stored_words
+        ):
             return players
     return None
 
