@@ -3961,7 +3961,7 @@ def _fetch_all_matches() -> list:
                                 if _s3.tzinfo is None:
                                     _s3 = _s3.replace(tzinfo=_dt3.timezone.utc)
                                 _secs3 = (_s3 - _dt3.datetime.now(_dt3.timezone.utc)).total_seconds()
-                                _needs_toss = -600 <= _secs3 <= 14400  # -10 min to +4 hours
+                                _needs_toss = -1800 <= _secs3 <= 0  # from 30 min before start time onwards
                             except Exception:
                                 pass
                         else:
