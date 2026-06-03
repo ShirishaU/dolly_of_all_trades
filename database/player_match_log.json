@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "last_updated": "2026-06-03T08:24:00Z",
+  "last_updated": "2026-06-03T14:30:34Z",
   "matches": {
     "IPL_1": {
       "match_id": "1",
@@ -143504,6 +143504,345 @@
           "runs_conceded": 26,
           "wickets": 2,
           "economy": 7.4
+        }
+      ]
+    },
+    "T20_MUMBAI_156739": {
+      "match_id": "156739",
+      "date": "2026-06-03",
+      "league": "T20_MUMBAI",
+      "teams": [
+        "Bandra Blasters",
+        "North Mumbai Panthers"
+      ],
+      "batting": [
+        {
+          "player": "Suved Parkar",
+          "team": "Bandra Blasters",
+          "runs": 110,
+          "balls": 54,
+          "fours": 10,
+          "sixes": 7,
+          "sr": 203.7,
+          "out": true
+        },
+        {
+          "player": "Prateek Kumar Yadav",
+          "team": "Bandra Blasters",
+          "runs": 33,
+          "balls": 15,
+          "fours": 3,
+          "sixes": 2,
+          "sr": 220.0,
+          "out": true
+        },
+        {
+          "player": "Parag Khanapurkar",
+          "team": "Bandra Blasters",
+          "runs": 22,
+          "balls": 15,
+          "fours": 1,
+          "sixes": 1,
+          "sr": 146.7,
+          "out": true
+        },
+        {
+          "player": "Jay Sanjay Jain",
+          "team": "Bandra Blasters",
+          "runs": 28,
+          "balls": 18,
+          "fours": 1,
+          "sixes": 2,
+          "sr": 155.6,
+          "out": false
+        },
+        {
+          "player": "Om Keshkamat",
+          "team": "Bandra Blasters",
+          "runs": 1,
+          "balls": 3,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 33.3,
+          "out": true
+        },
+        {
+          "player": "Dhrumil Matkar",
+          "team": "Bandra Blasters",
+          "runs": 28,
+          "balls": 14,
+          "fours": 1,
+          "sixes": 3,
+          "sr": 200.0,
+          "out": true
+        },
+        {
+          "player": "Sagarr Chhabriaa",
+          "team": "Bandra Blasters",
+          "runs": 1,
+          "balls": 1,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 100.0,
+          "out": false
+        },
+        {
+          "player": "Atif Attarwala",
+          "team": "Bandra Blasters",
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": false
+        },
+        {
+          "player": "Aadit Bahutule",
+          "team": "Bandra Blasters",
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": false
+        },
+        {
+          "player": "Aashray Sajnani",
+          "team": "Bandra Blasters",
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": false
+        },
+        {
+          "player": "Dhanit Raut",
+          "team": "Bandra Blasters",
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": false
+        },
+        {
+          "player": "Hardik Tamore",
+          "team": "North Mumbai Panthers",
+          "runs": 83,
+          "balls": 39,
+          "fours": 10,
+          "sixes": 4,
+          "sr": 212.8,
+          "out": true
+        },
+        {
+          "player": "Ajinkya Rahane",
+          "team": "North Mumbai Panthers",
+          "runs": 15,
+          "balls": 11,
+          "fours": 3,
+          "sixes": 0,
+          "sr": 136.4,
+          "out": true
+        },
+        {
+          "player": "Kevin Gregory",
+          "team": "North Mumbai Panthers",
+          "runs": 10,
+          "balls": 8,
+          "fours": 2,
+          "sixes": 0,
+          "sr": 125.0,
+          "out": true
+        },
+        {
+          "player": "Abhigyan Kundu",
+          "team": "North Mumbai Panthers",
+          "runs": 39,
+          "balls": 24,
+          "fours": 3,
+          "sixes": 1,
+          "sr": 162.5,
+          "out": true
+        },
+        {
+          "player": "Ayush Vartak",
+          "team": "North Mumbai Panthers",
+          "runs": 3,
+          "balls": 5,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 60.0,
+          "out": true
+        },
+        {
+          "player": "Tanush Kotian",
+          "team": "North Mumbai Panthers",
+          "runs": 32,
+          "balls": 14,
+          "fours": 2,
+          "sixes": 2,
+          "sr": 228.6,
+          "out": false
+        },
+        {
+          "player": "Ayush Zimare",
+          "team": "North Mumbai Panthers",
+          "runs": 0,
+          "balls": 2,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": true
+        },
+        {
+          "player": "Vaibhav Mali",
+          "team": "North Mumbai Panthers",
+          "runs": 32,
+          "balls": 14,
+          "fours": 2,
+          "sixes": 2,
+          "sr": 228.6,
+          "out": true
+        },
+        {
+          "player": "Rahul Sawant",
+          "team": "North Mumbai Panthers",
+          "runs": 10,
+          "balls": 3,
+          "fours": 1,
+          "sixes": 1,
+          "sr": 333.3,
+          "out": true
+        },
+        {
+          "player": "Mohit Avasthi",
+          "team": "North Mumbai Panthers",
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": false
+        },
+        {
+          "player": "Harsh Tanna",
+          "team": "North Mumbai Panthers",
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": false
+        },
+        {
+          "player": "Pratik Mishra",
+          "team": "North Mumbai Panthers",
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": false
+        }
+      ],
+      "bowling": [
+        {
+          "player": "Mohit Avasthi",
+          "team": "North Mumbai Panthers",
+          "overs": 4.0,
+          "runs_conceded": 45,
+          "wickets": 1,
+          "economy": 11.2
+        },
+        {
+          "player": "Vaibhav Mali",
+          "team": "North Mumbai Panthers",
+          "overs": 4.0,
+          "runs_conceded": 35,
+          "wickets": 0,
+          "economy": 8.8
+        },
+        {
+          "player": "Harsh Tanna",
+          "team": "North Mumbai Panthers",
+          "overs": 4.0,
+          "runs_conceded": 49,
+          "wickets": 1,
+          "economy": 12.2
+        },
+        {
+          "player": "Rahul Sawant",
+          "team": "North Mumbai Panthers",
+          "overs": 2.0,
+          "runs_conceded": 24,
+          "wickets": 0,
+          "economy": 12.0
+        },
+        {
+          "player": "Pratik Mishra",
+          "team": "North Mumbai Panthers",
+          "overs": 4.0,
+          "runs_conceded": 38,
+          "wickets": 3,
+          "economy": 9.5
+        },
+        {
+          "player": "Tanush Kotian",
+          "team": "North Mumbai Panthers",
+          "overs": 2.0,
+          "runs_conceded": 36,
+          "wickets": 0,
+          "economy": 18.0
+        },
+        {
+          "player": "Royston Dias",
+          "team": "Bandra Blasters",
+          "overs": 4.0,
+          "runs_conceded": 58,
+          "wickets": 1,
+          "economy": 14.5
+        },
+        {
+          "player": "Dhanit Raut",
+          "team": "Bandra Blasters",
+          "overs": 4.0,
+          "runs_conceded": 60,
+          "wickets": 0,
+          "economy": 15.0
+        },
+        {
+          "player": "Dhrumil Matkar",
+          "team": "Bandra Blasters",
+          "overs": 4.0,
+          "runs_conceded": 32,
+          "wickets": 3,
+          "economy": 8.0
+        },
+        {
+          "player": "Aashray Sajnani",
+          "team": "Bandra Blasters",
+          "overs": 2.0,
+          "runs_conceded": 23,
+          "wickets": 0,
+          "economy": 11.5
+        },
+        {
+          "player": "Atif Attarwala",
+          "team": "Bandra Blasters",
+          "overs": 4.0,
+          "runs_conceded": 45,
+          "wickets": 0,
+          "economy": 11.2
+        },
+        {
+          "player": "Sagarr Chhabriaa",
+          "team": "Bandra Blasters",
+          "overs": 2.0,
+          "runs_conceded": 9,
+          "wickets": 3,
+          "economy": 4.5
         }
       ]
     }

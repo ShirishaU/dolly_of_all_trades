@@ -204,6 +204,129 @@ git push
 
 ---
 
+## Data Storage Reference
+
+Where every piece of data lives — file, format, and what updates it.
+
+### Persistent Files (survive restarts & deploys)
+
+| What | File | Format | Updated by |
+|------|------|--------|-----------|
+| All completed match results | `database/historical_matches.json` | JSON array | `database/db.py` on every match completion |
+| All prediction outcomes | `database/outcomes.json` | JSON array | `learning/outcomes_bridge.py` post-match |
+| Manual playing XI overrides | `database/manual_xi.json` | JSON dict keyed by match_id | Dashboard `/api/set-xi` → `data/xi_store.py` |
+| Player form stats (IPL) | `database/player_stats_2026.json` | JSON dict | Manually updated each season |
+| Player form stats (T20 Blast) | `database/player_stats_t20b.json` | JSON dict | Manually updated each season |
+| Player match log (rolling form) | `database/player_match_log.json` | JSON dict | `data/scorecard_logger.py` after each match |
+| Latest backtest run results | `database/backtest.json` | JSON | `learning/backtester.py --save` |
+| 2026 IPL squad lists | `data/ipl_2026_squads.json` | JSON | Manually at squad announcement |
+| 2026 T20 Blast squad lists | `data/t20_blast_2026_squads.json` | JSON | Manually at squad announcement |
+| Cricsheet IPL ball-by-ball | `data/cricsheet/ipl_json/` | JSON (one per match) | Manually downloaded from cricsheet.org |
+
+---
+
+### SQLite Tables (runtime cache — rebuilt from JSON on startup)
+
+**File: `database/cricket.db`** — historical data read-cache
+
+| Table | What's stored | Primary key |
+|-------|--------------|-------------|
+| `historical_matches` | venue, teams, date, 1st/2nd innings score, phase breakdown (PP/mid/death runs+wickets) | `match_id` |
+| `outcomes` | locked prediction, calibrated prob, entry odds, market odds, winner, correct (0/1), rain flag | `match_id` (UNIQUE) |
+
+---
+
+**File: `database/trades.db`** — live trading log & learning state
+
+| Table | What's stored | Updated by |
+|-------|--------------|-----------|
+| `trades` | Every signal fired: league, venue, teams, signal type, direction, market line, odds, stake, edge%, confidence, trigger variables (JSON), projection low/mid/high, live state at signal time, actual final score, outcome (WIN/LOSS/VOID), P&L, projection gap | `learning/trade_logger.py` |
+| `variable_weights` | Trigger variable name → weight (starts 1.0), accuracy %, trade count | `learning/recalibrator.py` every 10+ trades |
+| `venue_calibration` | venue_key, original_avg, adjusted_avg, last_calibrated, sample_size, avg_projection_gap | `learning/drift_tracker.py` every completed match |
+| `discovered_patterns` | Trigger variable combinations (JSON), win_rate, sample_size, active flag | `learning/pattern_discovery.py` at 1000+ trades |
+| `hedge_bets` | Per-hedge: match_id, over, line, direction, stake, odds, projection_mid, confidence, settlement outcome | `live_hedger.py` |
+
+---
+
+### In-Code Static Data (hardcoded, updated manually each season)
+
+| What | File | Variable name |
+|------|------|---------------|
+| ERA bias correction per league | `config.py` | `ERA_ADJUSTMENT` |
+| Team name aliases (all variants) | `config.py` | `TEAM_CANONICAL_NAMES` |
+| Min edge % to fire a signal | `config.py` | `EDGE_THRESHOLDS` |
+| Dew chase boost per dew level | `config.py` | `DEW_CHASE_BOOST` |
+| BSS runs adjustment | `config.py` | `BSS_ADJUSTMENT` |
+| Home advantage per league | `config.py` | `HOME_ADVANTAGE` |
+| Team-specific home edge | `config.py` | `TEAM_HOME_EDGE` |
+| Team-venue win rates | `config.py` | `TEAM_VENUE_WIN_RATE` |
+| T20 Blast venue chase profiles | `config.py` | `VENUE_CHASE_PROFILE` |
+| 2026 current season phase avgs | `config.py` | `CURRENT_SEASON_PHASE_AVGS` |
+| Multi-year phase avgs (fallback) | `config.py` | `LEAGUE_PHASE_AVERAGES` |
+| Projection band half-widths | `config.py` | `PROJ_HALF_WIDTH` |
+| High-variance team bonus | `config.py` | `HIGH_VAR_TEAMS` |
+| Squad bowling strength | `config.py` | `TEAM_BOWLING_STRENGTH` |
+| T20 Blast chase quality per team | `config.py` | `TEAM_CHASE_WIN_ADJ` |
+| Kelly fraction & stake limits | `config.py` | `KELLY_FRACTION`, `MAX_STAKE_PCT_BANKROLL` |
+| All venue physical properties | `data/venues.py` | `VENUE_DATABASE` |
+| Venue avg, dew, chase%, pitch type | `data/venues.py` | Per-`Venue` dataclass |
+| Current season batting avg + win rates | `data/team_stats.py` | `CURRENT_SEASON_STATS` |
+| Historical batting avg + win rates | `data/team_stats.py` | `TEAM_STATS` |
+| League batting baselines | `data/team_stats.py` | `LEAGUE_BATTING_AVG` |
+| IPL 2026 outcome calibration bias | `data/team_stats.py` | `_IPL_PROB_BIAS` |
+| All player tiers, adjustments, flags | `data/players.py` | `PLAYER_DATABASE` |
+
+---
+
+### In-Memory Only (lost on restart)
+
+| What | Where | TTL |
+|------|-------|-----|
+| Live match state (scores, overs) | `dashboard/state.py` | Until next poll (30s) |
+| Dashboard signals for each match | `dashboard/state.py` | Session only |
+| Active hedge books | `dashboard/state.py` | Session only |
+| Weather readings | `data/weather_client.py` internal cache | 10 minutes |
+| XI scraper results | `data/xi_scraper.py` internal cache | 5 min (pre-match), 1 min (live) |
+| Computed season stats from DB | `data/team_stats.py` `_season_cache` | 10 minutes |
+| Trained ML model | `learning/ml_projection.py` | Session only (re-trains at startup if 500+ trades) |
+
+---
+
+### Data Flow Summary
+
+```
+Cricbuzz Node server (port 8000)
+      │ live scores (in-memory)
+      ▼
+live_trader.py
+      │
+      ├─ weather_client.py ──────────────────── in-memory cache (10 min)
+      ├─ xi_scraper.py ──────────────────────── manual_xi.json (persistent)
+      │     └─ squad_loader.py ─────────────── ipl/t20b_2026_squads.json
+      │
+      ├─ projection_engine.py
+      │     ├─ config.py ────────────────────── hardcoded constants
+      │     ├─ venues.py ────────────────────── hardcoded + drift_tracker adjusts at runtime
+      │     ├─ team_stats.py ─────────────────── CURRENT_SEASON_STATS (hardcoded) + cricket.db (dynamic)
+      │     └─ players.py ────────────────────── hardcoded PLAYER_DATABASE
+      │
+      ├─ signal_generator.py ─────────────────── in-memory Signal objects
+      ├─ risk_engine.py ──────────────────────── in-memory StakeRecommendation
+      │
+      ├─ trade_logger.py ─────────────────────── trades.db → trades table (persistent)
+      ├─ live_hedger.py ──────────────────────── trades.db → hedge_bets table (persistent)
+      │
+      └─ dashboard/state.py ──────────────────── in-memory only
+
+Post-match:
+      outcomes_bridge.py ────────────────────── outcomes.json + cricket.db outcomes table
+      drift_tracker.py ──────────────────────── trades.db venue_calibration table
+      recalibrator.py ───────────────────────── trades.db variable_weights table
+      scorecard_logger.py ───────────────────── player_match_log.json
+```
+
+---
+
 ## License
 
 Private — Ballers Analytics internal tooling.

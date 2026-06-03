@@ -60,12 +60,15 @@ IPL_VENUES = {
         # Actuals: [155, 180, 195, 207, 215, 220, 228, 240, 243] — clear upward trend 2025-26.
         # avg=200 reflects modern scoring reality (short square, flat pitch, elite batting).
         avg_first_innings=200, avg_low=182, avg_high=220,
-        pitch_type="Flat", dew_factor="HIGH", swing_risk="LOW",
-        chase_win_pct=0.62,
+        pitch_type="Flat", dew_factor="HIGH", swing_risk="MEDIUM",
+        chase_win_pct=0.54,
         notes="Flat pitch, good bounce and true carry. Short square boundaries (65-67m). "
               "Avg 200-220 in 2025-26 (up from 184 — scoring has accelerated significantly). "
-              "HEAVY DEW — one of worst dew-affected venues. Chasing teams won 67/123 IPL matches here. "
-              "Teams strongly prefer bowling first. Spinners struggle in 2nd innings (slippery ball). "
+              "chase_win_pct=0.54: 61/113 (Sportskeeda) to 64/118 (multiple sources) — consistently ~54%. "
+              "Note in file previously read 67/123=54.5% but chase_win_pct was incorrectly set to 0.62. "
+              "swing_risk=MEDIUM: early new-ball swing from sea breeze documented; not a heavy swing ground. "
+              "DEW significant in evening matches (coastal humidity); less prevalent Apr-May peak summer. "
+              "Spinners struggle in 2nd innings (slippery ball). Teams prefer bowling first. "
               "Recalibrated May 2026: avg 184→200 (backtest bias −30.3, n=9).",
     ),
     "eden_gardens": Venue(
@@ -740,11 +743,37 @@ STATE_VENUES = {
         pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
         notes="KSCA. Bangalore flat pitch. Edge = enormous.",
     ),
+    # mca_wankhede retained as STATE key for legacy lookups / non-T20_MUMBAI MCA matches.
+    # T20_MUMBAI league matches use T20_MUMBAI_VENUES["wankhede_t20m"] below.
     "mca_wankhede": Venue(
         "mca_wankhede", "Wankhede Stadium (MCA)", "Mumbai", "India", "STATE",
         avg_first_innings=176, avg_low=168, avg_high=185,
         pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
-        notes="MCA. Zero institutional money.",
+        notes="MCA legacy key. Zero institutional money.",
+    ),
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# T20 Mumbai — MCA domestic T20 league
+# All matches played at Wankhede. Registered under T20_MUMBAI league so that
+# league-conditional logic (phase avgs, edge thresholds, stake multiplier) fires
+# correctly instead of falling through to IPL rules.
+# Avg/dew/chase mirror IPL Wankhede — same ground, same conditions.
+# ─────────────────────────────────────────────────────────────────────────────
+T20_MUMBAI_VENUES = {
+    "wankhede_t20m": Venue(
+        "wankhede_t20m", "Wankhede Stadium (T20 Mumbai)", "Mumbai", "India", "T20_MUMBAI",
+        # Same physical ground as IPL Wankhede. Avg calibrated to IPL baseline (200)
+        # pending MCA-specific backtest. Wide band (±33) already set in config.py.
+        avg_first_innings=200, avg_low=167, avg_high=233,
+        pitch_type="Flat", dew_factor="HIGH", swing_risk="MEDIUM",
+        chase_win_pct=0.54,
+        notes="MCA T20 Mumbai. Same ground as IPL Wankhede — flat pitch, short square "
+              "boundaries (~65-67m), coastal sea-breeze swing early (new ball), dew in 2nd innings. "
+              "chase_win_pct=0.54: 61/113 IPL matches won batting second (Sportskeeda/multiple sources). "
+              "swing_risk=MEDIUM: early new-ball swing documented, not a heavy swing ground. "
+              "Avg 200 mirrors IPL calibration (n=12 MCA matches — widen band until n≥30). "
+              "Zero institutional market. Edge threshold 0.25.",
     ),
 }
 
@@ -762,6 +791,7 @@ VENUE_DATABASE: dict[str, Venue] = {
     **MLC_VENUES,
     **LPL_VENUES,
     **STATE_VENUES,
+    **T20_MUMBAI_VENUES,
     # ── Legacy / alternate key aliases ──────────────────────────────────────
     # These ensure lookup works regardless of which key the caller generates.
     "shaheed_veer_narayan_singh_international_stadium": IPL_VENUES["raipur"],
@@ -786,12 +816,24 @@ VENUE_DATABASE: dict[str, Venue] = {
     "r_premadasa":             LPL_VENUES["premadasa"],
     "mahinda_rajapaksa":       LPL_VENUES["hambantota"],
     "rangiri_dambulla":        LPL_VENUES["dambulla"],
+    # T20 Mumbai aliases — map common keys to the T20_MUMBAI-registered venue object
+    "wankhede_mca":            T20_MUMBAI_VENUES["wankhede_t20m"],
+    "mumbai_t20_wankhede":     T20_MUMBAI_VENUES["wankhede_t20m"],
 }
 
 
-def get_venue(venue_key: str) -> Venue | None:
-    """Case-insensitive lookup with partial-match fallback."""
+def get_venue(venue_key: str, league: str = "") -> Venue | None:
+    """Case-insensitive lookup with partial-match fallback.
+
+    Pass `league` when known so that shared physical grounds (e.g. Wankhede)
+    return the correct league-registered Venue object instead of the IPL default.
+    """
     key = venue_key.lower().replace(" ", "_").replace("-", "_")
+
+    # ── T20_MUMBAI: all matches at Wankhede → return T20_MUMBAI-registered object ──
+    if league == "T20_MUMBAI":
+        return T20_MUMBAI_VENUES["wankhede_t20m"]
+
     if key in VENUE_DATABASE:
         return VENUE_DATABASE[key]
     for k, v in VENUE_DATABASE.items():

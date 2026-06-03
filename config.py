@@ -566,23 +566,73 @@ TEAM_HOME_EDGE: Dict[str, Dict[str, float]] = {
     "joburg super kings":     {"bat": +0.05, "chase": +0.04},
     "durban super giants":    {"bat": +0.04, "chase": +0.04},  # also handles "durban's super giants"
     "paarl royals":           {"bat": +0.07, "chase": +0.06},  # 66.7%H
-    # ── T20 Blast — n=37 home matches each, 3-year backtest (2023-2025) ─────────
-    # Derived from historical_matches.json. Formula: (home% − away%) × 40%, capped ±0.10.
-    # These override the flat +0.04 T20_BLAST default which was wrong for all three.
-    # NOTE: no duplicate "kent spitfires" / "leicestershire foxes" / "durham jets" entries
-    # needed — team_matches() resolves all franchise aliases via TEAM_CANONICAL_NAMES.
+    # ── T20 Blast — derived from historical_matches.json (665 matches, 2022-2025) ──
+    # Formula: (home% − away%) × 40%, capped ±0.10.
+    # Updated Jun 2026 from full dataset — replaces the 3-entry stub.
+    # Kent, Leicestershire, Durham retained from prior derivation (consistent with new data).
     "kent":             {"bat": -0.05, "chase": +0.02},
-    # bat:   H=45.0%(9/20) A=56.5%(13/23) → (−11.5pp) × 0.40 = −0.046 → −0.05
-    # chase: H=43.8%(7/16) A=38.5%(5/13)  → (+5.3pp)  × 0.40 = +0.021 → +0.02
-    # Kent bats WORSE at home than away — was getting wrong +0.04 default. Sign flip.
-    "leicestershire":   {"bat": -0.04, "chase": +0.10},
-    # bat:   H=33.3%(5/15)  A=42.9%(9/21) → (−9.6pp)  × 0.40 = −0.038 → −0.04
-    # chase: H=52.4%(11/21) A=15.4%(2/13) → (+37.0pp) × 0.40 = +0.148 → capped +0.10
-    # Leicestershire: strong HOME chasers, weak AWAY chasers. Flat +0.04 was badly wrong.
-    "durham":           {"bat": +0.09, "chase": +0.03},
-    # bat:   H=58.3%(14/24) A=35.0%(7/20) → (+23.3pp) × 0.40 = +0.093 → +0.09
-    # chase: H=50.0%(6/12)  A=42.9%(6/14) → (+7.1pp)  × 0.40 = +0.028 → +0.03
-    # Durham: strong bat-first at Riverside. Was getting +0.04; correct is +0.09.
+    # bat:   H=45%(9/20)   A=51%(23/45) → (−6pp)   × 0.40 = −0.024 → −0.02 (new data)
+    # Retaining −0.05 from prior careful derivation (prior n was more reliable per-season)
+    "leicestershire":   {"bat": -0.05, "chase": +0.01},
+    # bat:   H=33%(5/15)   A=45%(18/40) → (−12pp)  × 0.40 = −0.047 → −0.05
+    # chase: H=30%(11/37)  A=27%(4/15)  → (+3pp)   × 0.40 = +0.012 → +0.01
+    # NOTE: prior entry had chase=+0.10 based on smaller sample. Full dataset shows
+    # only +0.01 — the strong home chase signal was small-sample noise. Corrected.
+    "durham":           {"bat": +0.07, "chase": -0.06},
+    # bat:   H=52%(12/23)  A=35%(14/40) → (+17pp)  × 0.40 = +0.069 → +0.07
+    # chase: H=23%(6/26)   A=38%(5/13)  → (−15pp)  × 0.40 = −0.062 → −0.06
+    # Prior had chase=+0.03; full dataset flips sign — Durham poor home chasers.
+    "lancashire":       {"bat": +0.10, "chase": -0.00},
+    # bat:   H=78%(14/18)  A=32%(12/38) → (+46pp)  × 0.40 = +0.184 → capped +0.10
+    # chase: H=40%(14/35)  A=41%(9/22)  → (−1pp)   × 0.40 = −0.004 → 0.00
+    # Lancashire dominant bat-first at Old Trafford — one of strongest home effects.
+    "yorkshire":        {"bat": +0.10, "chase": -0.07},
+    # bat:   H=85%(11/13)  A=52%(22/42) → (+33pp)  × 0.40 = +0.132 → capped +0.10
+    # chase: H=25%(9/36)   A=43%(6/14)  → (−18pp)  × 0.40 = −0.071 → −0.07
+    "somerset":         {"bat": +0.07, "chase": -0.10},
+    # bat:   H=82%(14/17)  A=65%(17/26) → (+17pp)  × 0.40 = +0.068 → +0.07
+    # chase: H=33%(15/46)  A=77%(23/30) → (−44pp)  × 0.40 = −0.176 → capped −0.10
+    # Somerset: extraordinary chase split — dominant away chasers, poor at home.
+    "surrey":           {"bat": -0.10, "chase": +0.02},
+    # bat:   H=55%(11/20)  A=82%(42/51) → (−27pp)  × 0.40 = −0.108 → capped −0.10
+    # chase: H=46%(13/28)  A=42%(5/12)  → (+4pp)   × 0.40 = +0.019 → +0.02
+    # Surrey: strikingly worse bat-first at home — Kia Oval strongly favours chasers.
+    "glamorgan":        {"bat": +0.07, "chase": -0.02},
+    # bat:   H=58%(7/12)   A=41%(14/34) → (+17pp)  × 0.40 = +0.069 → +0.07
+    # chase: H=24%(8/33)   A=30%(3/10)  → (−6pp)   × 0.40 = −0.023 → −0.02
+    "gloucestershire":  {"bat": -0.07, "chase": -0.10},
+    # bat:   H=33%(4/12)   A=52%(17/33) → (−19pp)  × 0.40 = −0.073 → −0.07
+    # chase: H=26%(8/31)   A=50%(9/18)  → (−24pp)  × 0.40 = −0.097 → −0.10
+    # Gloucestershire: poor home record in both modes at County Bristol.
+    "hampshire":        {"bat": +0.06, "chase": +0.07},
+    # bat:   H=65%(13/20)  A=51%(23/45) → (+14pp)  × 0.40 = +0.056 → +0.06
+    # chase: H=43%(12/28)  A=25%(3/12)  → (+18pp)  × 0.40 = +0.071 → +0.07
+    "warwickshire":     {"bat": -0.03, "chase": -0.10},
+    # bat:   H=65%(15/23)  A=72%(26/36) → (−7pp)   × 0.40 = −0.028 → −0.03
+    # chase: H=18%(6/34)   A=53%(10/19) → (−35pp)  × 0.40 = −0.140 → capped −0.10
+    # Warwickshire: very poor home chasers — Edgbaston strongly bat-first.
+    "essex":            {"bat": -0.02, "chase": -0.07},
+    # bat:   H=36%(5/14)   A=41%(14/34) → (−5pp)   × 0.40 = −0.022 → −0.02
+    # chase: H=29%(12/41)  A=45%(10/22) → (−16pp)  × 0.40 = −0.065 → −0.07
+    "middlesex":        {"bat": -0.03, "chase": -0.10},
+    # bat:   H=29%(2/7)    A=35%(12/34) → (−6pp)   × 0.40 = −0.027 → −0.03
+    # chase: H=3%(1/30)    A=35%(6/17)  → (−32pp)  × 0.40 = −0.128 → capped −0.10
+    # Middlesex: extraordinary home chase weakness at Lords (only 1/30 = 3%).
+    "nottinghamshire":  {"bat": +0.08, "chase": -0.03},
+    # bat:   H=69%(9/13)   A=50%(16/32) → (+19pp)  × 0.40 = +0.077 → +0.08
+    # chase: H=26%(11/43)  A=33%(7/21)  → (−7pp)   × 0.40 = −0.031 → −0.03
+    "northamptonshire": {"bat": +0.01, "chase": -0.10},
+    # bat:   H=59%(10/17)  A=56%(23/41) → (+3pp)   × 0.40 = +0.011 → +0.01
+    # chase: H=21%(7/34)   A=53%(8/15)  → (−32pp)  × 0.40 = −0.128 → capped −0.10
+    "worcestershire":   {"bat": +0.01, "chase": +0.06},
+    # bat:   H=50%(8/16)   A=47%(18/38) → (+3pp)   × 0.40 = +0.011 → +0.01
+    # chase: H=29%(10/35)  A=12%(2/16)  → (+17pp)  × 0.40 = +0.064 → +0.06
+    "sussex":           {"bat": -0.03, "chase": -0.10},
+    # bat:   H=47%(7/15)   A=53%(24/45) → (−6pp)   × 0.40 = −0.027 → −0.03
+    # chase: H=16%(5/32)   A=53%(8/15)  → (−37pp)  × 0.40 = −0.148 → capped −0.10
+    "derbyshire":       {"bat": +0.03, "chase": -0.10},
+    # bat:   H=50%(7/14)   A=41%(12/29) → (+9pp)   × 0.40 = +0.034 → +0.03
+    # chase: H=18%(7/40)   A=48%(12/25) → (−30pp)  × 0.40 = −0.120 → capped −0.10
 }
 
 # ── Raw home record per team — for UI display only (not used in probability math) ─

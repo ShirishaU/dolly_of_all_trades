@@ -140,6 +140,35 @@ CURRENT_SEASON_STATS: dict[str, dict] = {
     #   Batted: vs Durham May 29 (151/9, won 58 runs), vs Gloucs May 31 (161, lost 56 runs)
     #   bat avg = (151+161)/2 = 156.0
     "yorkshire":                    dict(avg=156.0, bat_w=0.500, chs_w=1.000, n_bat=2, n_chs=2),
+    # ── T20 Mumbai 2026 — live season (started June 1 2026, 5 matches completed) ──
+    # Source: cricketworld.com/crictracker match reports, June 1–3 2026.
+    # n values are very small — all win rates defaulted to 0.5 when no data yet.
+    # Update after each match day. DO NOT use bat_w/chs_w for trading until n >= 4.
+    # Scores confirmed: Match1 BB 189 ETS 194, Match2 MSC 165 ATM 165(SO), Match3 NMP 209 TK 188,
+    #                   Match4 SS 126 AA 127, Match5 NMP 228 BB 228(SO)
+    #
+    # North Mumbai Panthers: bat 209,228 (avg 218.5), 0 bat-first wins (both supers);
+    #   chase: n/a so far
+    "north mumbai panthers":        dict(avg=218.5, bat_w=0.000, chs_w=0.500, n_bat=2, n_chs=0),
+    # MSC Maratha Royals (defending champions): bat 165 (won superover) — 1 game
+    "msc maratha royals":           dict(avg=165.0, bat_w=0.500, chs_w=0.500, n_bat=1, n_chs=0),
+    "maratha royals":               dict(avg=165.0, bat_w=0.500, chs_w=0.500, n_bat=1, n_chs=0),
+    # Eagle Thane Strikers: chased 189 comfortably (194/1) — dominant chase win
+    "eagle thane strikers":         dict(avg=175.0, bat_w=0.500, chs_w=1.000, n_bat=0, n_chs=1),
+    # Aakash Tigers MWS: chased 165 in superover — 1 chase, defaulted win
+    "aakash tigers mws":            dict(avg=175.0, bat_w=0.500, chs_w=0.500, n_bat=0, n_chs=1),
+    "aakash tigers":                dict(avg=175.0, bat_w=0.500, chs_w=0.500, n_bat=0, n_chs=1),
+    # Triumph Knights MNE: bat 188, lost — 1 bat game, 0 wins
+    "triumph knights mne":          dict(avg=188.0, bat_w=0.000, chs_w=0.500, n_bat=1, n_chs=0),
+    "triumph knights":              dict(avg=188.0, bat_w=0.000, chs_w=0.500, n_bat=1, n_chs=0),
+    # ARCS Andheri: chased 126 — 1 chase win
+    "arcs andheri":                 dict(avg=175.0, bat_w=0.500, chs_w=1.000, n_bat=0, n_chs=1),
+    # Bandra Blasters: bat 189 (lost), bat 228 (superover loss) — 2 bat, 0 wins
+    "bandra blasters":              dict(avg=208.5, bat_w=0.000, chs_w=0.500, n_bat=2, n_chs=0),
+    "namo bandra blasters":         dict(avg=208.5, bat_w=0.000, chs_w=0.500, n_bat=2, n_chs=0),
+    # SoBo Mumbai Falcons: bat 126 (lost) — 1 bat game, 0 wins
+    "sobo mumbai falcons":          dict(avg=126.0, bat_w=0.000, chs_w=0.500, n_bat=1, n_chs=0),
+    "sobo falcons":                 dict(avg=126.0, bat_w=0.000, chs_w=0.500, n_bat=1, n_chs=0),
 }
 
 # ---------------------------------------------------------------------------
@@ -229,6 +258,39 @@ TEAM_STATS: dict[str, dict] = {
     "birmingham bears":             dict(avg=176.1, bat_w=0.649, chs_w=0.506, n_bat=77, n_chs=87),
     "worcestershire":               dict(avg=168.2, bat_w=0.487, chs_w=0.450, n_bat=78, n_chs=80),
     "yorkshire":                    dict(avg=177.8, bat_w=0.563, chs_w=0.367, n_bat=87, n_chs=60),
+    # ── T20 Mumbai — 2025 season (n=23 matches across all teams) ────────────────
+    # Seeded from 2025 match scorecards (cricketworld.com, crictracker).
+    # 2026 season data also incorporated where available (n small, low weight).
+    # NOTE: sample sizes are small (n=4–8 per team across both seasons).
+    # bat_w/chs_w carry high uncertainty — treat as directional signal only.
+    # All venues: Wankhede + DY Patil (2025), Wankhede only (2026).
+    # Update after each season as DB accumulates T20_MUMBAI match data.
+    #
+    # MSC Maratha Royals — 2025 champions. Strong bat-first team.
+    # 2025: bat 174(W), 182(W), 165(W superover), and final 134(W). Avg ~164 when defending lower totals.
+    "msc maratha royals":           dict(avg=173.0, bat_w=0.700, chs_w=0.500, n_bat=5, n_chs=3),
+    "maratha royals":               dict(avg=173.0, bat_w=0.700, chs_w=0.500, n_bat=5, n_chs=3),
+    # North Mumbai Panthers — strong bat-first (Prithvi Shaw/Yashasvi Jaiswal).
+    # 2025: 136(W), 190(W), 207(W). 2026: 209, 228 (both superover wins).
+    "north mumbai panthers":        dict(avg=194.0, bat_w=0.600, chs_w=0.500, n_bat=5, n_chs=3),
+    # Eagle Thane Strikers — good chasers. 2025: lost final vs MSC.
+    # 2025: bat 170(L), 184(L). 2026: chased 189 comfortably (194/1).
+    "eagle thane strikers":         dict(avg=175.0, bat_w=0.200, chs_w=0.700, n_bat=3, n_chs=4),
+    # SoBo Mumbai Falcons — inconsistent. 2025: won 1 chase, lost multiple.
+    # 2025: bat 147(W), 115(L). 2026: bat 126(L).
+    "sobo mumbai falcons":          dict(avg=135.0, bat_w=0.333, chs_w=0.500, n_bat=3, n_chs=3),
+    "sobo falcons":                 dict(avg=135.0, bat_w=0.333, chs_w=0.500, n_bat=3, n_chs=3),
+    # Triumph Knights MNE — inconsistent. SKY's team. 2025: bat 145(L), 169(L). 2026: bat 188(L).
+    "triumph knights mne":          dict(avg=167.0, bat_w=0.000, chs_w=0.500, n_bat=3, n_chs=3),
+    "triumph knights":              dict(avg=167.0, bat_w=0.000, chs_w=0.500, n_bat=3, n_chs=3),
+    # ARCS Andheri — decent chasers. 2025: chased 136(W), lost to NMP 134(L). 2026: chased 126(W).
+    "arcs andheri":                 dict(avg=170.0, bat_w=0.400, chs_w=0.600, n_bat=3, n_chs=4),
+    # Bandra Blasters — Ajinkya Rahane. 2025: bat 176(L). 2026: bat 189(L), 228(SO L).
+    "bandra blasters":              dict(avg=197.0, bat_w=0.000, chs_w=0.500, n_bat=3, n_chs=2),
+    "namo bandra blasters":         dict(avg=197.0, bat_w=0.000, chs_w=0.500, n_bat=3, n_chs=2),
+    # Aakash Tigers MWS — Sarfaraz Khan. 2025: beat NMP in D/L, beat SOBO via chase. 2026: chased 165(SO).
+    "aakash tigers mws":            dict(avg=165.0, bat_w=0.500, chs_w=0.667, n_bat=2, n_chs=4),
+    "aakash tigers":                dict(avg=165.0, bat_w=0.500, chs_w=0.667, n_bat=2, n_chs=4),
 }
 
 # League average first-innings scores (same 1,284-match dataset)
@@ -242,6 +304,11 @@ LEAGUE_BATTING_AVG: dict[str, float] = {
     "BBL":         165.1,
     "ILT20":       160.9,
     "THE_HUNDRED": 144.1,
+    # T20 Mumbai: derived from 2025+2026 confirmed first-innings scores (n=12 bat-first innings).
+    # Scores: 189,165,174,182,170,136,176,145,115,207,165,188 → mean ~168.
+    # Conservative vs IPL (MCA squad quality below IPL, mix of Wankhede/DY Patil in 2025).
+    # 2026 is Wankhede-only (higher scoring expected). Revisit after full 2026 season.
+    "T20_MUMBAI":  168.0,
 }
 
 # Minimum games threshold for a stat to be trusted (historical multi-year)

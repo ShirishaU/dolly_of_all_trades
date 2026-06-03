@@ -526,8 +526,8 @@ TIER1_BOWLERS = {
         "ruturaj_gaikwad", "Ruturaj Gaikwad", "India", "OPENER", "T2",
         t20_sr=136, batting_adj=8, batting_sr_trigger=148, batting_cut_no_sr=150, over_trigger=8,
         bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.07,
-        teams=["CSK", "India"], flags=[],
-        notes="CSK opener-captain. Consistent 40-60 scorer. CSK weakened at top without him.",
+        teams=["CSK", "India", "Yorkshire"], flags=[],
+        notes="CSK opener-captain. Consistent 40-60 scorer. CSK weakened at top without him. T20 Blast 2026: Yorkshire overseas. Added Jun 2026.",
     ),
     "nitish_kumar_reddy": Player(
         "nitish_kumar_reddy", "Nitish Kumar Reddy", "India", "ALL_ROUNDER", "T2",
@@ -674,7 +674,7 @@ IPL_2026_ADDITIONS = {
         t20_sr=147, batting_adj=9, batting_sr_trigger=164, batting_cut_no_sr=155, over_trigger=6,
         bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
         teams=["KKR", "SoBo Falcons"], flags=["CONFIRM_BEFORE_MATCH"],
-        notes="KKR SoBo Falcons. IPL 2026: 422 runs in 13 matches, avg 42.20, SR 146.52, 5 fifties HS 82*. IPL 2025: 300 runs SR 139. CONFIRM_BEFORE_MATCH — concussion + finger injury late IPL 2026, potentially 3 months out. Verify fitness before Jun 1.",
+        notes="KKR SoBo Falcons. IPL 2026: 422 runs in 13 matches, avg 42.20, SR 146.52, 5 fifties HS 82*. IPL 2025: 300 runs SR 139. CONFIRM_BEFORE_MATCH — concussion + finger injury late IPL 2026, potentially 3 months out. Verify fitness before each SoBo Falcons match.",
     ),
     "manish_pandey": Player(
         "manish_pandey", "Manish Pandey", "India", "MIDDLE_ORDER", "T2",
@@ -973,8 +973,8 @@ T20_BLAST_PLAYERS = {
         "ashton_turner", "Ashton Turner", "Australia", "MIDDLE_ORDER", "T2",
         t20_sr=142, batting_adj=10, batting_sr_trigger=140, batting_cut_no_sr=155, over_trigger=12,
         bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
-        teams=["Leicestershire", "Australia"], flags=["BLAST_SPECIALIST"],
-        notes="Leicestershire Australia overseas finisher. T20 specialist batter. Death overs expert.",
+        teams=["Lancashire", "Australia"], flags=["BLAST_SPECIALIST"],
+        notes="Lancashire Lightning Australia overseas finisher. T20 specialist batter. Death overs expert. T20 Blast 2026: Lancashire (was Leicestershire in 2025 — corrected Jun 2026).",
     ),
     "saqib_mahmood": Player(
         "saqib_mahmood", "Saqib Mahmood", "England", "BOWLER", "BOWLER",
@@ -3478,7 +3478,7 @@ IPL_2026_PLAYERS = {
         t20_sr=147, batting_adj=9, batting_sr_trigger=138, batting_cut_no_sr=155, over_trigger=6,
         bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
         teams=["KKR", "India", "SoBo Falcons"], flags=["CONFIRM_BEFORE_MATCH"],
-        notes="KKR SoBo Falcons. IPL 2026: 422 runs in 13 matches, avg 42.20, SR 146.52, 5 fifties HS 82*. IPL 2025: 300 runs SR 139. CONFIRM_BEFORE_MATCH — concussion + finger injury late IPL 2026, potentially 3 months out. Verify fitness before Jun 1.",
+        notes="KKR SoBo Falcons. IPL 2026: 422 runs in 13 matches, avg 42.20, SR 146.52, 5 fifties HS 82*. IPL 2025: 300 runs SR 139. CONFIRM_BEFORE_MATCH — concussion + finger injury late IPL 2026, potentially 3 months out. Verify fitness before each SoBo Falcons match.",
     ),
     "manish_pandey": Player(
         "manish_pandey", "Manish Pandey", "India", "MIDDLE_ORDER", "T2",
@@ -4003,7 +4003,7 @@ T20_MUMBAI_2026_PLAYERS = {
         t20_sr=178, batting_adj=15, batting_sr_trigger=160, batting_cut_no_sr=170, over_trigger=3,
         bowling_adj=0, absence_batting_adj=-13, absence_bowling_adj=0, absence_prob_adj=-0.10,
         teams=["CSK", "Triumph Knights"], flags=["CONFIRM_BEFORE_MATCH"],
-        notes="Triumph Knights opener. IPL 2026 (CSK): 201 runs in 6 matches, avg 33.50, SR 177.87, 2 fifties before hamstring injury. Career IPL SR 183+. SMAT title-winner 2024-25. CONFIRM_BEFORE_MATCH — ruled out rest of IPL 2026 with hamstring tear. Verify fitness before Jun 1.",
+        notes="Triumph Knights opener. IPL 2026 (CSK): 201 runs in 6 matches, avg 33.50, SR 177.87, 2 fifties before hamstring injury. Career IPL SR 183+. SMAT title-winner 2024-25. CONFIRM_BEFORE_MATCH — ruled out rest of IPL 2026 with left hamstring tear (Apr 18). Rehab 6-12 weeks. In T20 Mumbai 2026 squad but fitness unconfirmed — verify before each Triumph Knights match.",
     ),
     "suryansh_shedge": Player(
         "suryansh_shedge", "Suryansh Shedge", "India", "FINISHER", "T2",
@@ -4127,9 +4127,9 @@ T20_MUMBAI_2026_PLAYERS = {
     "minadd_manjrekar": Player(
         "minadd_manjrekar", "Minadd Manjrekar", "India", "MIDDLE_ORDER", "T2",
         t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
-        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        bowling_adj=-4, absence_batting_adj=-1, absence_bowling_adj=3, absence_prob_adj=-0.01,
         teams=["Triumph Knights"], flags=[],
-        notes="Triumph Knights domestic batter. T20 Mumbai 2026.",
+        notes="Triumph Knights all-rounder. T20 Mumbai League 2025: best bowler for Knights, 8 wickets in tournament. Economy ~8. Upgraded from bowling_adj=0 — his bowling contribution was invisible to the engine.",
     ),
 
     # ── SOBO MUMBAI FALCONS (Icon: Shreyas Iyer; Angkrish Raghuvanshi — in DB) ─
