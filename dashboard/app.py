@@ -3647,7 +3647,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                 if start.tzinfo is None:
                     start = start.replace(tzinfo=_dt.timezone.utc)
                 secs = (start - now_utc).total_seconds()
-                if -86400 <= secs <= 7200:   # -24 h (yesterday) to +2 h (pre-match) of start
+                if -86400 <= secs <= 86400:   # -24 h to +24 h — show today's upcoming matches
                     needs_mini.add(mid)
             except Exception:
                 needs_mini.add(mid)   # parse error → check anyway
