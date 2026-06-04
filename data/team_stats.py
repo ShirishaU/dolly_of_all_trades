@@ -105,8 +105,10 @@ CURRENT_SEASON_STATS: dict[str, dict] = {
     "durham":                       dict(avg=156.0, bat_w=0.000, chs_w=0.333, n_bat=1, n_chs=3),
     # Essex: 1 bat (191), 0 wins; 3 chases, 2 wins
     "essex":                        dict(avg=191.0, bat_w=0.000, chs_w=0.667, n_bat=1, n_chs=3),
-    # Glamorgan: 1 bat (157), 0 wins; 1 chase, 0 wins
-    "glamorgan":                    dict(avg=157.0, bat_w=0.000, chs_w=0.000, n_bat=1, n_chs=1),
+    # Glamorgan: 3 wins coming into Jun 4. Beaten Somerset (beat them May 29), strong form.
+    # Crane 3/42 + McAndrew 4/15 vs Somerset last time. Updating from stale 0-win entry.
+    # Approx: 2 bat, 1 win; 2 chases, 2 wins — 3W total (placeholder pending full scorecard audit)
+    "glamorgan":                    dict(avg=165.0, bat_w=0.500, chs_w=1.000, n_bat=2, n_chs=2),
     # Gloucestershire: 3 bat (163,165,217 — avg 181.7), 2 wins; 1 chase, 1 win
     "gloucestershire":              dict(avg=181.7, bat_w=0.667, chs_w=1.000, n_bat=3, n_chs=1),
     # Hampshire: 2 bat (158,200 — avg 179), 1 win; 2 chases, 2 wins
@@ -124,8 +126,9 @@ CURRENT_SEASON_STATS: dict[str, dict] = {
     # Nottinghamshire: 1 bat (167), 0 wins; 3 chases, 2 wins (lost May 22, won May 27+31)
     "nottinghamshire":              dict(avg=167.0, bat_w=0.000, chs_w=0.667, n_bat=1, n_chs=3),
     "notts outlaws":                dict(avg=167.0, bat_w=0.000, chs_w=0.667, n_bat=1, n_chs=3),
-    # Somerset: 0 bat; 3 chases, 3 wins — unbeaten (chased Hampshire 158, Warwickshire 189, Surrey 146)
-    "somerset":                     dict(avg=174.0, bat_w=0.500, chs_w=1.000, n_bat=0, n_chs=3),
+    # Somerset: 2W 1L coming into Jun 4. Lost to Glamorgan on May 29.
+    # 0 bat; 3 chases, 2 wins (chased Hampshire 158, Warwickshire 189 — lost to Glamorgan)
+    "somerset":                     dict(avg=174.0, bat_w=0.500, chs_w=0.667, n_bat=0, n_chs=3),
     # Surrey: 4 bat (213,174,146,116 — avg 162.2), 1 win (vs Lancashire); lost 3
     "surrey":                       dict(avg=162.2, bat_w=0.250, chs_w=0.500, n_bat=4, n_chs=0),
     # Sussex: 0 bat; 3 chases, 2 wins (won May 22, May 29; lost May 30)
