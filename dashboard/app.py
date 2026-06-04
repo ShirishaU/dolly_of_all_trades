@@ -1425,8 +1425,15 @@ def api_set_xi(match_id: str):
     if not team_a_xi and not team_b_xi:
         return jsonify({"error": "No player names found in team_a_xi / team_b_xi"}), 400
 
+    # Accept absent_players as comma-separated string or list
+    absent_raw = body.get("absent_players") or []
+    if isinstance(absent_raw, str):
+        absent_raw = [n.strip() for n in absent_raw.split(",") if n.strip()]
+    absent_players = [_clean_name(n) for n in absent_raw]
+
     _set_xi(match_id, team_a_name, team_a_xi, team_b_name, team_b_xi,
             team_a_impact=team_a_impact, team_b_impact=team_b_impact,
+            absent_players=absent_players,
             source="manual")
 
     # Invalidate xi_scraper cache so next poll picks up the new XI.
@@ -1507,6 +1514,7 @@ def api_set_xi(match_id: str):
         "team_b_unmatched": b_unmatched,
         "team_a_impact":    team_a_impact,
         "team_b_impact":    team_b_impact,
+        "absent_players":   absent_players,
         "lock_cleared": lock_cleared,
         "conv_cleared": conv_cleared,
         "note": note,
@@ -3006,6 +3014,11 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             _pre_bss_b = _bss_from_players(_xi.get("bowling_xi", []), league=league)
             _pre_impact_a = _xi.get("batting_impact_sub", "")
             _pre_impact_b = _xi.get("bowling_impact_sub", "")
+            # Pick up absent players stored via Set XI — this is the only way
+            # absent signals reach the model when no toss-override is used
+            from data.xi_store import get_xi as _get_xi_store
+            _stored = _get_xi_store(match_id) or {}
+            _pre_absent = _stored.get("absent_players") or []
         except Exception:
             _pre_bss_b = "AVERAGE"
 
