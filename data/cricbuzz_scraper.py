@@ -915,6 +915,18 @@ def get_comm_state(match_id: str) -> dict:
         toss_decision = toss_raw.get("decision", "")          # "Batting" | "Bowling"
         toss_choice = ("bat" if toss_decision.lower().startswith("bat") else "bowl") if toss_decision else ""
 
+        # matchStartTimestamp — reliable UTC epoch ms (matchinfo API is 404 for T20 Mumbai)
+        start_ts_ms = (mh.get("matchStartTimestamp") or mh.get("startDate") or 0)
+        start_iso_comm = ""
+        if start_ts_ms:
+            try:
+                from datetime import datetime as _dtt, timezone as _tz
+                start_iso_comm = _dtt.fromtimestamp(
+                    int(start_ts_ms) / 1000, tz=_tz.utc
+                ).strftime("%Y-%m-%dT%H:%M:%S")
+            except Exception:
+                pass
+
         result = {
             "state":          state,
             "status":         status,
@@ -924,6 +936,7 @@ def get_comm_state(match_id: str) -> dict:
             "comm_texts":     comm_texts,
             "toss_winner":    toss_winner,
             "toss_choice":    toss_choice,
+            "start_iso":      start_iso_comm,   # UTC ISO — use to override HTML-scraped time
         }
 
     except Exception:

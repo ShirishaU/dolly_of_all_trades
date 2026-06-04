@@ -169,6 +169,26 @@ _T20_MUMBAI_KEYWORDS = {
 }
 
 
+def _is_night_game(m: dict) -> bool:
+    """
+    Derive day/night from match start time.
+    Night = starts at or after 12:00 UTC (roughly 5:30 PM IST / 1 PM BST onwards).
+    Falls back to True (night) when start time is unknown — most T20s are evening games.
+    Never hardcode True/False directly; always call this.
+    """
+    dt_str = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
+    if dt_str:
+        try:
+            from datetime import datetime as _dt, timezone as _tz
+            _start = _dt.fromisoformat(dt_str.replace("Z", "+00:00"))
+            if _start.tzinfo is None:
+                _start = _start.replace(tzinfo=_tz.utc)
+            return _start.hour >= 12
+        except Exception:
+            pass
+    return True   # safe default: night
+
+
 def _infer_league(match_id: str, title: str) -> str:
     """Return league string: IPL | T20_BLAST | T20_MUMBAI | OTHER.
 
@@ -2470,7 +2490,7 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
                     "first_innings":   first_innings_score,
                     "wickets":         first_innings_wickets or 0,
                     "second_innings":  second_innings_score,
-                    "is_night_game":   False,
+                    "is_night_game":   _is_night_game(m),
                     "event_name":      title or "",
                     "pp_runs": 0, "pp_wickets": 0,
                     "middle_runs": 0, "middle_wickets": 0,
@@ -2668,7 +2688,7 @@ def _record_completed_match(match_id: str, m: dict):
         "first_innings": first_score,
         "wickets":       sc.get("wickets", 0),
         "second_innings": second_score,
-        "is_night_game": True,
+        "is_night_game": _is_night_game(m),
         "event_name":    m.get("seriesName", league),
         "pp_runs":       m.get("pp_runs", 0),
         "pp_wickets":    m.get("pp_wickets", 0),
@@ -2716,7 +2736,7 @@ _CONVICTIONS_FILE = Path(__file__).parent.parent / "database" / "model_convictio
 # Bump this whenever a model fix changes conviction outputs so stale
 # convictions on prod/local auto-clear on next server start.
 # Format: YYYYMMDD_N (date + daily sequence)
-CONVICTION_VERSION = "20260604_2"
+CONVICTION_VERSION = "20260604_3"
 
 
 def _load_convictions():
@@ -2964,19 +2984,9 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         if venue_key == "unknown":
             venue_key = _detect_home_venue(team_a, team_b, team_a)
 
-        # Determine day vs night from actual start time (dateTimeGMT).
-        # Day game = starts before 12:00 GMT (i.e. 3:30 PM IST = 10:00 GMT).
-        # Night game = starts at/after 12:00 GMT (i.e. 7:30 PM IST = 14:00 GMT).
-        # Fall back to True (night) if no time available.
-        _dt_gmt = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
-        is_night = True
-        if _dt_gmt:
-            try:
-                from datetime import datetime as _dt
-                _hour_gmt = _dt.fromisoformat(_dt_gmt.replace("Z", "+00:00")).hour
-                is_night = _hour_gmt >= 12
-            except Exception:
-                pass
+        # Determine day vs night from actual start time — use shared helper,
+        # never hardcode True/False directly.
+        is_night = _is_night_game(m)
 
         # ── Pre-match squad fetch ──────────────────────────────────────────
         # Fetch announced playing XI (or squad) from Cricbuzz before computing
@@ -3714,17 +3724,28 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
     if not candidates:
         return []
 
-    # ── Pass 2: fetch all start times in parallel ─────────────────────────
+    # ── Pass 2: fetch start times + comm states in parallel ──────────────
+    # Comm state gives the correct UTC start time (matchStartTimestamp) which
+    # the matchinfo API / HTML scraper can get wrong for T20 Mumbai matches.
+    from data.cricbuzz_scraper import get_comm_state as _gcs_blast
     start_times: dict = {}
-    with ThreadPoolExecutor(max_workers=min(len(candidates), 10)) as ex:
-        futs = {ex.submit(get_match_start_time, mid, slug): mid
-                for mid, slug, _, _, _, _ in candidates}
-        for fut in as_completed(futs):
-            mid = futs[fut]
+    _comm_prefetch_blast: dict = {}
+    with ThreadPoolExecutor(max_workers=min(len(candidates) * 2, 16)) as ex:
+        st_futs   = {ex.submit(get_match_start_time, mid, slug): ("st", mid)
+                     for mid, slug, _, _, _, _ in candidates}
+        comm_futs = {ex.submit(_gcs_blast, str(mid)): ("comm", mid)
+                     for mid, _, _, _, _, _ in candidates}
+        for fut in as_completed({**st_futs, **comm_futs}):
+            tag, mid = (st_futs if fut in st_futs else comm_futs)[fut]
             try:
-                start_times[mid] = fut.result() or ""
+                result = fut.result()
+                if tag == "st":
+                    start_times[mid] = result or ""
+                else:
+                    _comm_prefetch_blast[str(mid)] = result or {}
             except Exception:
-                start_times[mid] = ""
+                if tag == "st":
+                    start_times[mid] = ""
 
     # ── Pass 3: decide which matches need a miniscore check ───────────────
     # Fetch for: (a) matches within 2 h of start (upcoming), (b) matches up to
@@ -3768,6 +3789,14 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
     for mid, slug, t1, t2, a1, a2 in candidates:
         start_iso       = start_times.get(mid, "")
         score           = miniscores.get(mid)
+
+        # Override start_iso with comm API timestamp if HTML scraper gave wrong time.
+        # matchinfo API returns 404 for T20 Mumbai — HTML scraper can return IST-based
+        # time which appears as wrong UTC hour, breaking is_night detection.
+        _comm_si = (_comm_prefetch_blast.get(str(mid)) or {}).get("start_iso", "")
+        if _comm_si:
+            start_iso = _comm_si
+
         match_started   = False
         match_ended     = False
         live_score      = ""
