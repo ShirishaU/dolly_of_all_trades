@@ -48,18 +48,30 @@ _TIER_SCORE = {
     "KEEPER":       2,
 }
 
-def _bss_from_players(players: list[Player]) -> str:
-    """Derive batting strength score from a list of resolved players."""
+def _bss_from_players(players: list[Player], league: str = "") -> str:
+    """Derive batting strength score from a list of resolved players.
+
+    For domestic T20 leagues (T20_MUMBAI, T20_BLAST, etc.) all players are
+    T2 tier — that is the expected baseline, not a weakness. Floor BSS at
+    AVERAGE for these leagues so we don't penalise every team equally.
+    """
     if not players:
         return "AVERAGE"
     score = sum(_TIER_SCORE.get(p.tier, 2) for p in players if p.tier != "BOWLER")
     n     = max(1, sum(1 for p in players if p.tier != "BOWLER"))
     avg   = score / n
-    if avg >= 4.2:  return "ELITE"
-    if avg >= 3.5:  return "STRONG"
-    if avg >= 2.5:  return "AVERAGE"
-    if avg >= 1.8:  return "WEAK"
-    return "DEPLETED"
+    raw = (
+        "ELITE"    if avg >= 4.2 else
+        "STRONG"   if avg >= 3.5 else
+        "AVERAGE"  if avg >= 2.5 else
+        "WEAK"     if avg >= 1.8 else
+        "DEPLETED"
+    )
+    # Domestic leagues: T2 = average, not weak. Floor at AVERAGE.
+    _DOMESTIC = {"T20_MUMBAI", "T20_BLAST", "THE_HUNDRED", "STATE"}
+    if raw in ("WEAK", "DEPLETED") and league in _DOMESTIC:
+        return "AVERAGE"
+    return raw
 
 
 # ---------------------------------------------------------------------------
@@ -255,6 +267,7 @@ def get_playing_xi(
     batting_team: str,
     bowling_team: str,
     is_live: bool = False,
+    league: str = "",
 ) -> dict:
     """
     Return dict with:
@@ -298,7 +311,7 @@ def get_playing_xi(
             return {
                 "batting_xi":        bat_players,
                 "bowling_xi":        bowl_players,
-                "batting_bss":       _bss_from_players(bat_players),
+                "batting_bss":       _bss_from_players(bat_players, league=league),
                 "raw_bat_names":     raw_bat,
                 "raw_bowl_names":    raw_bowl,
                 "batting_impact_sub":  impact_bat_name or "",
@@ -381,7 +394,7 @@ def get_playing_xi(
         if p:
             bowl_players.append(p)
 
-    batting_bss = _bss_from_players(bat_players)
+    batting_bss = _bss_from_players(bat_players, league=league)
 
     result = {
         "batting_xi":        bat_players,

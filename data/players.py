@@ -5030,6 +5030,13 @@ T20_MUMBAI_2026_PLAYERS = {
         teams=["Maratha Royals"], flags=[],
         notes="Maratha Royals domestic. T20 Mumbai 2026.",
     ),
+    "sachin_madhuker_yadav": Player(
+        "sachin_madhuker_yadav", "Sachin Madhuker Yadav", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=2, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["Maratha Royals"], flags=[],
+        notes="Maratha Royals domestic batter. NOT Suryakumar Yadav — different player.",
+    ),
     "sachin_yadav": Player(
         "sachin_yadav", "Sachin Yadav", "India", "BOWLER", "BOWLER",
         t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,

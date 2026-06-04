@@ -2908,10 +2908,10 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             venue_key = "unknown"
         if league == "PSL" and venue_key in _IPL_VENUE_KEYS:
             venue_key = "unknown"
-        # T20 Mumbai domestic matches at Wankhede use MCA scoring baseline (avg 176),
-        # not the IPL baseline (avg 200). Override before home-venue fallback.
-        if league == "T20_MUMBAI" and venue_key == "wankhede":
-            venue_key = "mca_wankhede"
+        # T20 Mumbai domestic matches at Wankhede use the T20_MUMBAI-specific venue
+        # (wankhede_t20m, avg 200) — not the IPL (avg 200 same) or MCA legacy key (avg 176).
+        if league == "T20_MUMBAI" and venue_key in ("wankhede", "mca_wankhede", "unknown"):
+            venue_key = "wankhede_t20m"
 
         if venue_key == "unknown":
             venue_key = _detect_home_venue(team_a, team_b, team_a)
@@ -2941,11 +2941,11 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         _pre_impact_a = _pre_impact_b = ""   # impact sub names per team
         try:
             from data.xi_scraper import get_playing_xi as _gxi, _bss_from_players
-            _xi = _gxi(match_id, slug, team_a, team_b, is_live=False)
+            _xi = _gxi(match_id, slug, team_a, team_b, is_live=False, league=league)
             _pre_bat_a = [p.name for p in _xi.get("batting_xi", [])]
             _pre_bat_b = [p.name for p in _xi.get("bowling_xi", [])]
             _pre_bss_a = _xi.get("batting_bss", "AVERAGE")
-            _pre_bss_b = _bss_from_players(_xi.get("bowling_xi", []))
+            _pre_bss_b = _bss_from_players(_xi.get("bowling_xi", []), league=league)
             _pre_impact_a = _xi.get("batting_impact_sub", "")
             _pre_impact_b = _xi.get("bowling_impact_sub", "")
         except Exception:
@@ -3068,8 +3068,8 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             from data.cricbuzz_scorecard import get_team_xi_strength
             # _pre_bat_a = team_a players (batting_xi when called with team_a as batting_team)
             # _pre_bat_b = team_b players (bowling_xi in the same call)
-            xi_a = get_team_xi_strength(match_id, team_a, players=_pre_bat_a or None)
-            xi_b = get_team_xi_strength(match_id, team_b, players=_pre_bat_b or None)
+            xi_a = get_team_xi_strength(match_id, team_a, players=_pre_bat_a or None, league=league)
+            xi_b = get_team_xi_strength(match_id, team_b, players=_pre_bat_b or None, league=league)
             xi_adj_a   = xi_a.get("xi_adj", 0.0)
             xi_adj_b   = xi_b.get("xi_adj", 0.0)
             xi_found_a = xi_a.get("players_found", 0)

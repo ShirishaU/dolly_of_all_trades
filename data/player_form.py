@@ -68,6 +68,14 @@ def _load_season_stats() -> None:
     global _SEASON_STATS, _T20B_STATS, _LEAGUE_STATS
     if _SEASON_STATS:
         return
+
+    # Rebuild all per-league stats files from match log before loading
+    try:
+        from data.build_player_stats import auto_build
+        auto_build()
+    except Exception:
+        pass
+
     try:
         _SEASON_STATS = json.loads(_SEASON_STATS_PATH.read_text())
     except Exception:
@@ -76,11 +84,31 @@ def _load_season_stats() -> None:
         _T20B_STATS = json.loads(_T20B_STATS_PATH.read_text())
     except Exception:
         _T20B_STATS = {}
+
+    # Load any other league stats files built by build_player_stats
+    _db = Path(__file__).parent.parent / "database"
+    _extra: dict[str, dict] = {}
+    _file_map = {
+        "T20_MUMBAI": _db / "player_stats_t20mumbai.json",
+        "PSL":        _db / "player_stats_psl.json",
+        "SA20":       _db / "player_stats_sa20.json",
+        "BBL":        _db / "player_stats_bbl.json",
+        "CPL":        _db / "player_stats_cpl.json",
+        "MLC":        _db / "player_stats_mlc.json",
+        "ILT20":      _db / "player_stats_ilt20.json",
+    }
+    for lg, path in _file_map.items():
+        if path.exists():
+            try:
+                _extra[lg] = json.loads(path.read_text())
+            except Exception:
+                pass
+
     # Register per-league lookups
     _LEAGUE_STATS = {
         "IPL":        _SEASON_STATS,
         "T20_BLAST":  _T20B_STATS,
-        # Add PSL, SA20, BBL files here as they're built
+        **_extra,
     }
 
 

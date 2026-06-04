@@ -25,17 +25,58 @@ _ssl_ctx.verify_mode    = ssl.CERT_NONE
 _cache: dict = {}
 _TTL  = 120   # 2 min — playing XI doesn't change mid-match
 
-# Player stats loaded once
+# Player stats loaded once — merged across all leagues
 _STATS_PATH  = Path(__file__).parent.parent / "database" / "player_stats_2026.json"
 _PLAYER_STATS: dict = {}
 _SQUADS: dict = {}   # normalised_team_name → [player_name, ...]
 
+# League-average SR and economy for XI quality comparison
+# Used in get_team_xi_strength to benchmark vs correct league baseline.
+_LEAGUE_BASELINES: dict[str, dict] = {
+    "IPL":        {"sr": 155.0, "econ": 9.0},
+    "T20_BLAST":  {"sr": 140.0, "econ": 8.5},
+    "T20_MUMBAI": {"sr": 140.0, "econ": 8.5},
+    "PSL":        {"sr": 140.0, "econ": 8.5},
+    "SA20":       {"sr": 150.0, "econ": 9.0},
+    "BBL":        {"sr": 145.0, "econ": 8.8},
+    "CPL":        {"sr": 140.0, "econ": 8.5},
+    "MLC":        {"sr": 148.0, "econ": 8.8},
+    "ILT20":      {"sr": 145.0, "econ": 8.8},
+}
+_DEFAULT_BASELINE = {"sr": 145.0, "econ": 8.8}
+
+# Per-league stats files (built from player_match_log by build_player_stats.py)
+_LEAGUE_STATS_FILES: dict[str, Path] = {
+    "T20_MUMBAI": Path(__file__).parent.parent / "database" / "player_stats_t20mumbai.json",
+    "T20_BLAST":  Path(__file__).parent.parent / "database" / "player_stats_t20b.json",
+    "PSL":        Path(__file__).parent.parent / "database" / "player_stats_psl.json",
+    "SA20":       Path(__file__).parent.parent / "database" / "player_stats_sa20.json",
+    "BBL":        Path(__file__).parent.parent / "database" / "player_stats_bbl.json",
+    "CPL":        Path(__file__).parent.parent / "database" / "player_stats_cpl.json",
+    "MLC":        Path(__file__).parent.parent / "database" / "player_stats_mlc.json",
+    "ILT20":      Path(__file__).parent.parent / "database" / "player_stats_ilt20.json",
+}
+
 def _load_player_stats():
     global _PLAYER_STATS
+    # Rebuild stats files from match log first
+    try:
+        from data.build_player_stats import auto_build
+        auto_build()
+    except Exception:
+        pass
+    # Load IPL base stats
     try:
         _PLAYER_STATS = json.loads(_STATS_PATH.read_text())
     except Exception:
         _PLAYER_STATS = {}
+    # Merge all other league stats so _fuzzy_match covers every league
+    for path in _LEAGUE_STATS_FILES.values():
+        if path.exists():
+            try:
+                _PLAYER_STATS.update(json.loads(path.read_text()))
+            except Exception:
+                pass
 
 def _load_squads():
     """Load squads for all leagues via the unified squad_loader."""
@@ -210,7 +251,8 @@ def _fuzzy_match(name: str) -> Optional[dict]:
 
 
 def get_team_xi_strength(match_id: str, team_name: str,
-                         players: list | None = None) -> dict:
+                         players: list | None = None,
+                         league: str = "IPL") -> dict:
     """
     Compute batting + bowling strength score for a team's actual playing XI.
 
@@ -259,18 +301,21 @@ def get_team_xi_strength(match_id: str, team_name: str,
             continue
         found += 1
         sr = stats.get("sr")
-        if sr and stats.get("balls", 0) >= 30:
+        # Require ≥60 balls faced (≥3 innings worth) to avoid 1-game noise
+        if sr and stats.get("balls", 0) >= 60:
             bat_srs.append(sr)
         econ = stats.get("economy")
-        if econ and stats.get("bowl_balls", 0) >= 18:
+        # Require ≥36 balls bowled (≥2 full spells) to avoid 1-game noise
+        if econ and stats.get("bowl_balls", 0) >= 36:
             bowl_econs.append(econ)
 
     if found < 3:
         return {"xi_adj": 0.0, "players_found": found, "notes": ["Insufficient player data"]}
 
-    # Baseline IPL 2026 averages
-    LEAGUE_AVG_SR   = 155.0
-    LEAGUE_AVG_ECON = 9.0
+    # Use league-specific baseline SR and economy
+    _baseline      = _LEAGUE_BASELINES.get(league, _DEFAULT_BASELINE)
+    LEAGUE_AVG_SR   = _baseline["sr"]
+    LEAGUE_AVG_ECON = _baseline["econ"]
 
     bat_adj  = 0.0
     bowl_adj = 0.0
