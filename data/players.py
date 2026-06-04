@@ -2031,6 +2031,14 @@ T20_BLAST_PLAYERS = {
     # ══════════════════════════════════════════════════════════════════════════
     # SOMERSET  (additional domestic XI)
     # ══════════════════════════════════════════════════════════════════════════
+    "jordan_hermann": Player(
+        "jordan_hermann", "Jordan Hermann", "South Africa", "TOP_ORDER", "T1_POWER",
+        t20_sr=155, batting_adj=10, batting_sr_trigger=148, batting_cut_no_sr=165, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["Somerset", "South Africa"], flags=["SA20_PLAYER"],
+        notes="SA T20 international. SA20 pedigree (Sunrisers Eastern Cape). T20 century. SR 155+. "
+              "High-quality addition to Somerset middle order — serious bat at 3.",
+    ),
     "thomas_rew": Player(
         "thomas_rew", "Tom Rew", "England", "TOP_ORDER", "T2",
         t20_sr=132, batting_adj=8, batting_sr_trigger=130, batting_cut_no_sr=148, over_trigger=8,
