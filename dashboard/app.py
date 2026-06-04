@@ -2241,6 +2241,7 @@ def stream():
 _fetch_all_matches_cache: list = []   # stale-data guard: never flash empty on transient errors
 _fetch_all_matches_ts:    float = 0.0 # epoch-seconds of last successful full fetch
 _FETCH_CACHE_TTL = 20                 # seconds — return cache instantly if fresher than this
+_toss_detected:   dict = {}           # match_id → True once toss is found; stops repeated comm API calls
 
 # Locked predictions — set ONCE at match start, never changed during the match.
 # Persisted to disk so a server restart doesn't wipe existing calls mid-game.
@@ -3757,14 +3758,38 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                         pass
             if any(w in upd.lower() for w in ("won by", "tied", "no result", "abandoned")):
                 match_ended = True
-            # Derive battingFirst from toss
-            if toss_winner and toss_choice:
-                if toss_choice.lower() == "bat":
-                    batting_first = toss_winner
-                else:
-                    # toss winner chose to bowl → other team bats first
-                    tw_lo = toss_winner.lower()
-                    batting_first = t2 if any(w in t1.lower() for w in tw_lo.split() if len(w) > 3) else t1
+
+        # Comm API toss check — within 30 min of start, once per match.
+        # Runs outside `if score:` because miniscore is null at toss time.
+        # Skipped once toss is detected (_toss_detected cache) to avoid repeated calls.
+        if not toss_winner and not match_ended and not _toss_detected.get(str(mid)):
+            _in_window = True
+            if start_iso:
+                try:
+                    _s = _dt.datetime.fromisoformat(start_iso.replace("Z", "+00:00"))
+                    if _s.tzinfo is None:
+                        _s = _s.replace(tzinfo=_dt.timezone.utc)
+                    _in_window = (_s - now_utc).total_seconds() <= 1800
+                except Exception:
+                    pass
+            if _in_window:
+                try:
+                    from data.cricbuzz_scraper import get_comm_state as _gcs
+                    _cs = _gcs(str(mid))
+                    if _cs.get("toss_winner"):
+                        toss_winner = _cs["toss_winner"]
+                        toss_choice = _cs.get("toss_choice", "")
+                        _toss_detected[str(mid)] = True
+                except Exception:
+                    pass
+
+        # Derive battingFirst from toss
+        if toss_winner and toss_choice:
+            if toss_choice.lower() == "bat":
+                batting_first = toss_winner
+            else:
+                tw_lo = toss_winner.lower()
+                batting_first = t2 if any(w in t1.lower() for w in tw_lo.split() if len(w) > 3) else t1
 
         _is_t20mum = "t20-mumbai" in slug.lower() or "mumbai-t20" in slug.lower()
         m = {
@@ -3984,6 +4009,24 @@ def _fetch_all_matches() -> list:
                         comm = _comm_prefetch.get(match_id) or get_comm_state(match_id)
                         if comm.get("win_prob_odds"):
                             m["cricbuzz_odds"] = comm["win_prob_odds"]
+                        # Apply toss from matchHeader.tossResults within 30 min of start.
+                        # Skip once toss is already known for this match.
+                        if comm.get("toss_winner") and not m.get("tossWinner") and not _toss_detected.get(str(match_id)):
+                            _dt_str = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
+                            _in_window = True
+                            if _dt_str and not m.get("matchStarted"):
+                                try:
+                                    import datetime as _dtt
+                                    _st = _dtt.datetime.fromisoformat(_dt_str.replace("Z", "+00:00"))
+                                    if _st.tzinfo is None:
+                                        _st = _st.replace(tzinfo=_dtt.timezone.utc)
+                                    _in_window = (_st - _dtt.datetime.now(_dtt.timezone.utc)).total_seconds() <= 1800
+                                except Exception:
+                                    pass
+                            if _in_window:
+                                m["tossWinner"] = comm["toss_winner"]
+                                m["tossChoice"] = comm.get("toss_choice", "")
+                                _toss_detected[str(match_id)] = True
                     except Exception:
                         pass
 

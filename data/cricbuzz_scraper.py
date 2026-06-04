@@ -909,6 +909,12 @@ def get_comm_state(match_id: str) -> dict:
         comm_texts = [v.get("commText", "") for v in mc_dict.values()
                       if isinstance(v, dict) and v.get("commText")]
 
+        # tossResults in matchHeader — populated as soon as state == "Toss"
+        toss_raw    = mh.get("tossResults", {}) or {}
+        toss_winner = toss_raw.get("tossWinnerName", "")
+        toss_decision = toss_raw.get("decision", "")          # "Batting" | "Bowling"
+        toss_choice = ("bat" if toss_decision.lower().startswith("bat") else "bowl") if toss_decision else ""
+
         result = {
             "state":          state,
             "status":         status,
@@ -916,6 +922,8 @@ def get_comm_state(match_id: str) -> dict:
             "is_complete":    state_lo == "complete",
             "win_prob_odds":  win_prob_odds,
             "comm_texts":     comm_texts,
+            "toss_winner":    toss_winner,
+            "toss_choice":    toss_choice,
         }
 
     except Exception:
