@@ -1091,6 +1091,37 @@ def api_clear_conviction(match_id):
     return jsonify({"cleared_conviction": cleared_conv, "cleared_lock": cleared_lock, "match_id": match_id})
 
 
+@app.route("/api/admin/clear-convictions", methods=["POST"])
+@login_required
+def api_clear_convictions_bulk():
+    """
+    Bulk-clear convictions by league or venue_key — use after model/venue fixes
+    so stale convictions recompute with updated code.
+    POST body (all optional):
+      { "league": "T20_MUMBAI" }          — clear all convictions for a league
+      { "venue_key": "mca_wankhede" }     — clear all with a specific venue key
+      { "all": true }                     — clear everything (nuclear option)
+    """
+    body   = request.get_json(silent=True) or {}
+    league    = body.get("league", "")
+    venue_key = body.get("venue_key", "")
+    clear_all = body.get("all", False)
+
+    cleared = []
+    for mid in list(_model_convictions.keys()):
+        c = _model_convictions[mid]
+        if (clear_all
+                or (league    and c.get("league") == league)
+                or (venue_key and c.get("venue_key") == venue_key)):
+            del _model_convictions[mid]
+            cleared.append(mid)
+
+    if cleared:
+        _save_convictions()
+
+    return jsonify({"cleared": cleared, "count": len(cleared)})
+
+
 @app.route("/api/admin/toss-override/<match_id>", methods=["POST"])
 @login_required
 def api_toss_override(match_id):
@@ -2682,12 +2713,29 @@ _load_recorded_matches()
 _model_convictions: dict = {}
 _CONVICTIONS_FILE = Path(__file__).parent.parent / "database" / "model_convictions.json"
 
+# Bump this whenever a model fix changes conviction outputs so stale
+# convictions on prod/local auto-clear on next server start.
+# Format: YYYYMMDD_N (date + daily sequence)
+CONVICTION_VERSION = "20260604_2"
+
 
 def _load_convictions():
     global _model_convictions
     try:
         if _CONVICTIONS_FILE.exists():
-            _model_convictions = json.loads(_CONVICTIONS_FILE.read_text())
+            loaded = json.loads(_CONVICTIONS_FILE.read_text())
+            # Drop any conviction that was computed with an older code version
+            valid = {
+                mid: c for mid, c in loaded.items()
+                if c.get("conviction_version") == CONVICTION_VERSION
+            }
+            stale = len(loaded) - len(valid)
+            if stale:
+                logging.getLogger(__name__).info(
+                    f"[convictions] cleared {stale} stale conviction(s) "
+                    f"(version mismatch — old code)"
+                )
+            _model_convictions = valid
     except Exception:
         pass
 
@@ -3339,6 +3387,7 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             "xi_players_found_a":    xi_found_a,   # used by lock-quality guards
             "xi_players_found_b":    xi_found_b,
             "computed_at":           datetime.now().isoformat(),
+            "conviction_version":    CONVICTION_VERSION,
         }
         _model_convictions[match_id] = conv
         _save_convictions()
