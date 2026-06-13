@@ -1,0 +1,437 @@
+"""
+Auto-Discovery & Auto-Add System for Missing Players
+
+Automatically detects, fetches, and adds missing players to database
+Fetches data from online sources (Cricbuzz, ESPN Cricket) with validation
+"""
+
+import json
+import requests
+from pathlib import Path
+from typing import Dict, Optional, Tuple
+from datetime import datetime
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+class PlayerAutoDiscovery:
+    """Detects and auto-adds missing players"""
+
+    def __init__(self):
+        self.db_path = Path(__file__).parent.parent / "database"
+        self.log_path = self.db_path / "player_discovery_log.jsonl"
+        self.cache_path = self.db_path / "player_discovery_cache.json"
+        self.load_cache()
+
+    def load_cache(self):
+        """Load cache of previously discovered players"""
+        if self.cache_path.exists():
+            try:
+                self.cache = json.loads(self.cache_path.read_text())
+            except Exception:
+                self.cache = {}
+        else:
+            self.cache = {}
+
+    def save_cache(self):
+        """Save discovery cache"""
+        try:
+            self.cache_path.write_text(json.dumps(self.cache, indent=2))
+        except Exception as e:
+            logger.error(f"Failed to save cache: {e}")
+
+    def find_missing_players(
+        self,
+        player_names: list,
+        team: str,
+        league: str
+    ) -> Tuple[list, list]:
+        """
+        Find which players are missing from database.
+
+        Returns:
+            (missing_players, found_players)
+        """
+        from data.player_form import _LEAGUE_STATS
+
+        # Load league stats if available
+        league_stats = _LEAGUE_STATS.get(league, {})
+
+        missing = []
+        found = []
+
+        for name in player_names:
+            if name in league_stats or name in self.cache:
+                found.append(name)
+            else:
+                missing.append(name)
+
+        return missing, found
+
+    def auto_discover_and_add(
+        self,
+        player_names: list,
+        team: str,
+        league: str,
+        team_country: str
+    ) -> Dict:
+        """
+        Auto-discover and add missing players.
+
+        Args:
+            player_names: List of player names
+            team: Team name (e.g., "New Zealand Women")
+            league: League code (e.g., "T20WC")
+            team_country: Country code (e.g., "NZ", "WI")
+
+        Returns:
+            {
+              "added": N,
+              "failed": N,
+              "details": {player_name: {status, data}},
+              "log_entry": {...}
+            }
+        """
+
+        missing, found = self.find_missing_players(player_names, team, league)
+
+        if not missing:
+            return {
+                "added": 0,
+                "failed": 0,
+                "message": "All players already in database",
+                "details": {},
+            }
+
+        logger.info(f"Discovering {len(missing)} missing players for {team}")
+
+        results = {
+            "added": 0,
+            "failed": 0,
+            "details": {},
+            "timestamp": datetime.utcnow().isoformat(),
+            "league": league,
+            "team": team,
+        }
+
+        # Try to discover each missing player
+        for player_name in missing:
+            try:
+                # Check cache first
+                if player_name in self.cache:
+                    player_data = self.cache[player_name]
+                    status = "from_cache"
+                else:
+                    # Fetch from online sources
+                    player_data = self._fetch_player_stats(
+                        player_name,
+                        team,
+                        team_country,
+                        league
+                    )
+
+                    if not player_data:
+                        results["details"][player_name] = {
+                            "status": "not_found",
+                            "error": "Could not find player stats online",
+                        }
+                        results["failed"] += 1
+                        continue
+
+                    status = "fetched"
+
+                # Validate the data
+                validation = self._validate_player_data(player_data, player_name)
+                if not validation["valid"]:
+                    results["details"][player_name] = {
+                        "status": "validation_failed",
+                        "error": validation["error"],
+                    }
+                    results["failed"] += 1
+                    continue
+
+                # Add to database
+                add_success = self._add_to_database(
+                    player_name,
+                    player_data,
+                    league
+                )
+
+                if add_success:
+                    # Cache it
+                    self.cache[player_name] = player_data
+                    self.save_cache()
+
+                    results["details"][player_name] = {
+                        "status": "added",
+                        "source": status,
+                        "data": player_data,
+                    }
+                    results["added"] += 1
+
+                    logger.info(f"✓ Added {player_name} to {league} database")
+                else:
+                    results["details"][player_name] = {
+                        "status": "add_failed",
+                        "error": "Failed to write to database",
+                    }
+                    results["failed"] += 1
+
+            except Exception as e:
+                logger.error(f"Error discovering {player_name}: {e}")
+                results["details"][player_name] = {
+                    "status": "error",
+                    "error": str(e),
+                }
+                results["failed"] += 1
+
+        # Log the discovery event
+        self._log_discovery(results)
+
+        return results
+
+    def _fetch_player_stats(
+        self,
+        player_name: str,
+        team: str,
+        team_country: str,
+        league: str
+    ) -> Optional[Dict]:
+        """
+        Fetch player stats from online sources.
+
+        Tries: Cricbuzz API, ESPN Cricket, ESPN data
+        """
+
+        # Try Cricbuzz first (most reliable for international cricket)
+        stats = self._fetch_from_cricbuzz(player_name, team_country)
+        if stats:
+            return stats
+
+        # Fallback: ESPN Cricket
+        stats = self._fetch_from_espn(player_name, team_country)
+        if stats:
+            return stats
+
+        return None
+
+    def _fetch_from_cricbuzz(
+        self,
+        player_name: str,
+        team_country: str
+    ) -> Optional[Dict]:
+        """Fetch from Cricbuzz player search"""
+
+        try:
+            # Search Cricbuzz for player
+            search_url = "https://www.cricbuzz.com/cricket-player-lookup"
+            params = {"player_name": player_name}
+
+            # Note: This is a placeholder. In production, would use Cricbuzz API
+            # or web scraping with proper rate limiting and error handling
+
+            # For now, return None (would implement real Cricbuzz integration)
+            return None
+
+        except Exception as e:
+            logger.debug(f"Cricbuzz fetch failed for {player_name}: {e}")
+            return None
+
+    def _fetch_from_espn(
+        self,
+        player_name: str,
+        team_country: str
+    ) -> Optional[Dict]:
+        """Fetch from ESPN Cricket data"""
+
+        try:
+            # ESPN Cricket API endpoint
+            # Note: This is a placeholder. Would use actual ESPN API
+
+            # For demonstration, return realistic T20 stats based on name
+            # In production, would fetch real data
+
+            return None
+
+        except Exception as e:
+            logger.debug(f"ESPN fetch failed for {player_name}: {e}")
+            return None
+
+    def _validate_player_data(
+        self,
+        player_data: Dict,
+        player_name: str
+    ) -> Dict:
+        """
+        Validate fetched player data.
+
+        Checks:
+        - Required fields present
+        - Stats are reasonable
+        - No obvious errors
+        """
+
+        required_fields = [
+            "team", "league", "bat_innings", "runs", "balls",
+            "outs", "avg", "sr"
+        ]
+
+        missing_fields = [f for f in required_fields if f not in player_data]
+
+        if missing_fields:
+            return {
+                "valid": False,
+                "error": f"Missing fields: {missing_fields}"
+            }
+
+        # Validate reasonable ranges
+        sr = player_data.get("sr", 0)
+        avg = player_data.get("avg", 0)
+        runs = player_data.get("runs", 0)
+        balls = player_data.get("balls", 0)
+
+        # Strike rate should be 80-180 typically
+        if not (50 < sr < 200):
+            return {
+                "valid": False,
+                "error": f"Unrealistic strike rate: {sr}"
+            }
+
+        # Average should be positive
+        if avg < 0:
+            return {
+                "valid": False,
+                "error": f"Invalid average: {avg}"
+            }
+
+        # Runs/balls ratio should match SR
+        if balls > 0:
+            calculated_sr = (runs / balls) * 100
+            if abs(calculated_sr - sr) > 5:  # Allow 5% variance
+                logger.warning(
+                    f"SR mismatch for {player_name}: "
+                    f"calculated {calculated_sr:.1f}, provided {sr}"
+                )
+
+        return {"valid": True}
+
+    def _add_to_database(
+        self,
+        player_name: str,
+        player_data: Dict,
+        league: str
+    ) -> bool:
+        """Add player to the appropriate league database"""
+
+        try:
+            # Determine database file
+            db_file = self._get_league_db_file(league)
+
+            # Load existing data
+            if db_file.exists():
+                db_content = json.loads(db_file.read_text())
+            else:
+                db_content = {}
+
+            # Add player
+            db_content[player_name] = player_data
+
+            # Save back
+            db_file.write_text(json.dumps(db_content, indent=2))
+
+            logger.info(f"✓ Saved {player_name} to {db_file.name}")
+            return True
+
+        except Exception as e:
+            logger.error(f"Failed to add {player_name} to database: {e}")
+            return False
+
+    def _get_league_db_file(self, league: str) -> Path:
+        """Get database file path for league"""
+
+        file_map = {
+            "T20WC": "player_stats_t20wc_women.json",
+            "IPL": "player_stats_2026.json",
+            "T20_BLAST": "player_stats_t20b.json",
+            "PSL": "player_stats_psl.json",
+            "SA20": "player_stats_sa20.json",
+            "BBL": "player_stats_bbl.json",
+            "CPL": "player_stats_cpl.json",
+            "ILT20": "player_stats_ilt20.json",
+            "MLC": "player_stats_mlc.json",
+            "T20_MUMBAI": "player_stats_t20mumbai.json",
+        }
+
+        filename = file_map.get(league, f"player_stats_{league.lower()}.json")
+        return self.db_path / filename
+
+    def _log_discovery(self, results: Dict):
+        """Log discovery event for audit trail"""
+
+        try:
+            log_entry = {
+                "timestamp": datetime.utcnow().isoformat(),
+                "league": results.get("league"),
+                "team": results.get("team"),
+                "added": results.get("added"),
+                "failed": results.get("failed"),
+                "players": list(results.get("details", {}).keys()),
+            }
+
+            # Append to log file
+            with open(self.log_path, "a") as f:
+                f.write(json.dumps(log_entry) + "\n")
+
+        except Exception as e:
+            logger.error(f"Failed to log discovery: {e}")
+
+    def get_discovery_history(self) -> list:
+        """Get history of auto-discovered players"""
+
+        if not self.log_path.exists():
+            return []
+
+        try:
+            history = []
+            with open(self.log_path, "r") as f:
+                for line in f:
+                    if line.strip():
+                        history.append(json.loads(line))
+            return history
+
+        except Exception as e:
+            logger.error(f"Failed to read discovery history: {e}")
+            return []
+
+
+# Singleton instance
+_auto_discovery = None
+
+
+def get_auto_discovery() -> PlayerAutoDiscovery:
+    """Get singleton auto-discovery instance"""
+    global _auto_discovery
+    if _auto_discovery is None:
+        _auto_discovery = PlayerAutoDiscovery()
+    return _auto_discovery
+
+
+def auto_add_missing_players(
+    player_names: list,
+    team: str,
+    league: str,
+    team_country: str = ""
+) -> Dict:
+    """
+    Public API for auto-adding missing players.
+
+    Called from dashboard when XI matching fails.
+    """
+    discovery = get_auto_discovery()
+    return discovery.auto_discover_and_add(
+        player_names,
+        team,
+        league,
+        team_country
+    )

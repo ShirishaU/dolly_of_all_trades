@@ -1099,6 +1099,69 @@ def api_place_hedge(match_id):
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# PLAYER AUTO-DISCOVERY ENDPOINTS
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@app.route("/api/auto-discover-players/<match_id>", methods=["POST"])
+@login_required
+def api_auto_discover_players(match_id):
+    """Auto-discover and add missing players from online sources"""
+    try:
+        from data.player_auto_discovery import auto_add_missing_players
+
+        body = request.get_json(force=True) or {}
+        player_names = body.get("player_names", [])
+        team = body.get("team", "")
+        league = body.get("league", "")
+        team_country = body.get("team_country", "")
+
+        if not player_names or not team or not league:
+            return jsonify({
+                "ok": False,
+                "error": "Missing required fields: player_names, team, league"
+            }), 400
+
+        # Auto-discover and add
+        result = auto_add_missing_players(
+            player_names,
+            team,
+            league,
+            team_country
+        )
+
+        return jsonify({
+            "ok": True,
+            "added": result.get("added"),
+            "failed": result.get("failed"),
+            "message": f"Added {result.get('added')} players, {result.get('failed')} failed",
+            "details": result.get("details", {})
+        })
+
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/api/player-discovery-history")
+@login_required
+def api_player_discovery_history():
+    """Get history of auto-discovered players"""
+    try:
+        from data.player_auto_discovery import get_auto_discovery
+
+        discovery = get_auto_discovery()
+        history = discovery.get_discovery_history()
+
+        return jsonify({
+            "ok": True,
+            "count": len(history),
+            "history": history[-100:]  # Return last 100 events
+        })
+
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
 @app.route("/api/rerun-conviction/<match_id>", methods=["POST"])
 @login_required
 def api_rerun_conviction(match_id: str):
