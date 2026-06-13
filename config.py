@@ -901,6 +901,8 @@ KELLY_FRACTION         = 0.25    # Fractional Kelly (conservative)
 HIGH_CONFIDENCE_THRESHOLD  = 0.75
 MED_CONFIDENCE_THRESHOLD   = 0.65
 LOW_CONFIDENCE_THRESHOLD   = 0.55
+WEAK_CONFIDENCE_CUTOFF     = 0.55  # Filter predictions < 55% prob (minimal edge for trading)
+                                    # Even if correct: edge = prob - 0.50 < 0.05 = poor ROI
 
 # ── Self-learning thresholds ──────────────────────────────────────────────────
 MIN_TRADES_FOR_RECALIBRATION = 5

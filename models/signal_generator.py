@@ -5,7 +5,7 @@ Implements all trigger rules from the Ballers Global Cricket Model.
 from dataclasses import dataclass, field
 from typing import List, Optional
 
-from config import EDGE_THRESHOLDS, HIGH_CONFIDENCE_THRESHOLD, MED_CONFIDENCE_THRESHOLD
+from config import EDGE_THRESHOLDS, HIGH_CONFIDENCE_THRESHOLD, MED_CONFIDENCE_THRESHOLD, WEAK_CONFIDENCE_CUTOFF
 from data.players import get_player
 from models.projection_engine import MatchData, ProjectionRange, calculate_projection
 
@@ -220,6 +220,13 @@ def generate_match_winner_signal(
     win_prob = projection.batting_team_win_prob
     edge_threshold = EDGE_THRESHOLDS.get(match.league, 0.10)
     triggers = []
+
+    # ── WEAK CONFIDENCE FILTER ─────────────────────────────────────────────────
+    # Predictions near 50% have minimal edge even when correct.
+    # If win_prob = 52%, max edge = 2% → poor ROI.
+    # Skip these to focus on high-conviction trades.
+    if abs(win_prob - 0.5) < (1.0 - WEAK_CONFIDENCE_CUTOFF):
+        return None  # weak signal — wait for higher confidence
 
     # ── CONFIRM_BEFORE_MATCH hard gate ────────────────────────────────────────
     if match.absent_players and not match.xi_absences_acknowledged:
