@@ -1012,6 +1012,93 @@ def api_lock_prediction(match_id: str):
     return jsonify({"ok": True, "match_id": match_id, "team": team, "prob": prob})
 
 
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# LIVE DETECTION & HEDGING ENDPOINTS
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@app.route("/api/live-detection/<match_id>")
+@login_required
+def api_live_detection(match_id):
+    """Get live detection data for a match (anomalies, hedge status, risk level)"""
+    try:
+        from models.dashboard_integration import get_dashboard_provider
+        provider = get_dashboard_provider()
+
+        data = provider.get_live_match_data(match_id)
+        if not data:
+            return jsonify({"ok": False, "error": "Match not found or not live"}), 404
+
+        return jsonify({"ok": True, "data": data})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/api/live-anomalies/<match_id>")
+@login_required
+def api_live_anomalies(match_id):
+    """Get detailed list of detected anomalies for a match"""
+    try:
+        from models.dashboard_integration import get_dashboard_provider
+        provider = get_dashboard_provider()
+
+        anomalies = provider.get_anomalies_for_match(match_id)
+        return jsonify({"ok": True, "anomalies": anomalies, "count": len(anomalies)})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/api/hedge-status/<match_id>")
+@login_required
+def api_hedge_status(match_id):
+    """Get hedge recommendation and execution status"""
+    try:
+        from models.dashboard_integration import get_dashboard_provider
+        provider = get_dashboard_provider()
+
+        status = provider.get_hedge_status(match_id)
+        if not status:
+            return jsonify({"ok": False, "error": "No entry data for match"}), 404
+
+        return jsonify({"ok": True, "status": status})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/api/progression-chart/<match_id>")
+@login_required
+def api_progression_chart(match_id):
+    """Get chart data for live progression (runs/wickets by over)"""
+    try:
+        from models.dashboard_integration import get_dashboard_provider
+        provider = get_dashboard_provider()
+
+        chart_data = provider.get_progression_chart_data(match_id)
+        return jsonify({"ok": True, "chart": chart_data})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/api/place-hedge/<match_id>", methods=["POST"])
+@login_required
+def api_place_hedge(match_id):
+    """Execute hedge bet (with user approval)"""
+    try:
+        from models.live_match_controller import LiveMatchController
+        controller = LiveMatchController()
+
+        body = request.get_json(force=True) or {}
+        approve = body.get("approve", False)
+
+        result = controller.place_hedge(match_id, approve=approve)
+
+        if result.get("success"):
+            return jsonify({"ok": True, "message": "Hedge placed", "details": result})
+        else:
+            return jsonify({"ok": False, "error": result.get("error", "Failed to place hedge")}), 400
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
 @app.route("/api/rerun-conviction/<match_id>", methods=["POST"])
 @login_required
 def api_rerun_conviction(match_id: str):
@@ -3850,29 +3937,28 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             if any(w in upd.lower() for w in ("won by", "tied", "no result", "abandoned")):
                 match_ended = True
 
-        # Comm API toss check — within 30 min of start, once per match.
+        # Comm API toss check — within 30 min of start, polls every 5 mins until toss found
         # Runs outside `if score:` because miniscore is null at toss time.
-        # Skipped once toss is detected (_toss_detected cache) to avoid repeated calls.
-        if not toss_winner and not match_ended and not _toss_detected.get(str(mid)):
-            _in_window = True
-            if start_iso:
-                try:
-                    _s = _dt.datetime.fromisoformat(start_iso.replace("Z", "+00:00"))
-                    if _s.tzinfo is None:
-                        _s = _s.replace(tzinfo=_dt.timezone.utc)
-                    _in_window = (_s - now_utc).total_seconds() <= 1800
-                except Exception:
-                    pass
-            if _in_window:
-                try:
-                    from data.cricbuzz_scraper import get_comm_state as _gcs
-                    _cs = _gcs(str(mid))
-                    if _cs.get("toss_winner"):
-                        toss_winner = _cs["toss_winner"]
-                        toss_choice = _cs.get("toss_choice", "")
-                        _toss_detected[str(mid)] = True
-                except Exception:
-                    pass
+        if not toss_winner and not match_ended:
+            try:
+                from models.dashboard_integration import get_toss_manager
+                toss_mgr = get_toss_manager()
+
+                # Should we poll for toss?
+                if toss_mgr.should_poll_toss(str(mid), start_iso or ""):
+                    toss_mgr.record_poll(str(mid))
+
+                    try:
+                        from data.cricbuzz_scraper import get_comm_state as _gcs
+                        _cs = _gcs(str(mid))
+                        if _cs.get("toss_winner"):
+                            toss_winner = _cs["toss_winner"]
+                            toss_choice = _cs.get("toss_choice", "")
+                            toss_mgr.record_toss_detected(str(mid))
+                    except Exception:
+                        pass
+            except Exception:
+                pass
 
         # Derive battingFirst from toss
         if toss_winner and toss_choice:
