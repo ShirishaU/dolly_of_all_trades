@@ -135,6 +135,34 @@ def get_weather_adjustment(match: MatchData) -> tuple[int, str]:
             return -8, f"Large ground ({venue.name}): -8 runs"
         return 0, ""
 
+    if league == "ILT20":
+        # Desert conditions (UAE/Oman): heat affects pitch behavior
+        # No actual temperature data available, so use conservative estimates
+        # based on typical desert venue characteristics
+        adj = 0
+        notes = []
+        # ILT20 venues (Sharjah, Abu Dhabi, Dubai) typically 35-40°C in May-June
+        # Drier pitch → less swing, faster outfield, but hot means shorter boundaries
+        # Conservative estimate: +2 to +5 runs for open stadium effect
+        # But: dry pitch means less help for spinners, more pace
+        # Net effect: typically NEUTRAL to slightly SLOWER scoring
+        if match.is_night_game:
+            adj += 3
+            notes.append("Night game in desert: better batting conditions: +3 runs")
+        else:
+            adj -= 4
+            notes.append("Day game in desert heat: tougher batting, drier pitch: -4 runs")
+
+        # Wind in deserts can be significant
+        if wind >= 25:
+            adj -= 6
+            notes.append(f"Strong desert wind ({wind:.0f} km/h): shorter boundaries, difficult batting: -6 runs")
+        elif wind >= 15:
+            adj -= 2
+            notes.append(f"Moderate wind ({wind:.0f} km/h): -2 runs")
+
+        return adj, " | ".join(notes) if notes else "Standard ILT20 desert conditions"
+
     return 0, ""
 
 

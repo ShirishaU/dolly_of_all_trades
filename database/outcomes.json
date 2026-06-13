@@ -2203,7 +2203,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 136,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1494265",
@@ -2275,7 +2277,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 122,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1494262",
@@ -2347,7 +2351,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 108,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1494261",
@@ -2455,7 +2461,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 188,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1494258",
@@ -2545,7 +2553,9 @@
     "second_innings_team": "Gulf Giants",
     "second_innings_score": 147,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1493250",
@@ -2581,7 +2591,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 126,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1494254",
@@ -2671,7 +2683,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 144,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1494253",
@@ -2707,7 +2721,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 138,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1493247",
@@ -2743,7 +2759,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 142,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1493246",
@@ -2779,7 +2797,9 @@
     "second_innings_team": "Sharjah Warriorz",
     "second_innings_score": 135,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501340",
@@ -2797,7 +2817,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 162,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501341",
@@ -2815,7 +2837,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 128,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1493244",
@@ -2851,7 +2875,9 @@
     "second_innings_team": "Abu Dhabi Knight Riders",
     "second_innings_score": 152,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501339",
@@ -2869,7 +2895,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 91,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1493243",
@@ -2905,7 +2933,9 @@
     "second_innings_team": "Sharjah Warriorz",
     "second_innings_score": 117,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1493242",
@@ -2941,7 +2971,9 @@
     "second_innings_team": "Abu Dhabi Knight Riders",
     "second_innings_score": 167,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1493241",
@@ -2977,7 +3009,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 130,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1493240",
@@ -3013,7 +3047,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 180,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501333",
@@ -3031,7 +3067,9 @@
     "second_innings_team": "Gulf Giants",
     "second_innings_score": 163,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1493238",
@@ -3067,7 +3105,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 168,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501332",
@@ -3085,7 +3125,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 171,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501330",
@@ -3103,7 +3145,9 @@
     "second_innings_team": "Abu Dhabi Knight Riders",
     "second_innings_score": 187,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501329",
@@ -3121,7 +3165,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 158,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501328",
@@ -3139,7 +3185,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 123,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501327",
@@ -3157,7 +3205,9 @@
     "second_innings_team": "Gulf Giants",
     "second_innings_score": 158,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501326",
@@ -3175,7 +3225,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 158,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501325",
@@ -3193,7 +3245,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 179,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501323",
@@ -3211,7 +3265,9 @@
     "second_innings_team": "Sharjah Warriorz",
     "second_innings_score": 181,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501324",
@@ -3229,7 +3285,9 @@
     "second_innings_team": "Abu Dhabi Knight Riders",
     "second_innings_score": 103,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501322",
@@ -3247,7 +3305,9 @@
     "second_innings_team": "Gulf Giants",
     "second_innings_score": 161,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501321",
@@ -3265,7 +3325,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 175,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501320",
@@ -3283,7 +3345,9 @@
     "second_innings_team": "Gulf Giants",
     "second_innings_score": 164,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501319",
@@ -3301,7 +3365,9 @@
     "second_innings_team": "Sharjah Warriorz",
     "second_innings_score": 194,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1501318",
@@ -3319,7 +3385,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 151,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1478005",
@@ -9657,7 +9725,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 191,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449667",
@@ -9693,7 +9763,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 165,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1462204",
@@ -9711,7 +9783,9 @@
     "second_innings_team": "Sharjah Warriorz",
     "second_innings_score": 149,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449666",
@@ -9747,7 +9821,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 193,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449665",
@@ -9801,7 +9877,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 138,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1462200",
@@ -9819,7 +9897,9 @@
     "second_innings_team": "Sharjah Warriorz",
     "second_innings_score": 176,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1462201",
@@ -9837,7 +9917,9 @@
     "second_innings_team": "Abu Dhabi Knight Riders",
     "second_innings_score": 191,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449663",
@@ -9873,7 +9955,9 @@
     "second_innings_team": "Gulf Giants",
     "second_innings_score": 124,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449661",
@@ -9927,7 +10011,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 174,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449660",
@@ -9963,7 +10049,9 @@
     "second_innings_team": "Sharjah Warriorz",
     "second_innings_score": 162,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449659",
@@ -9999,7 +10087,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 130,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449658",
@@ -10035,7 +10125,9 @@
     "second_innings_team": "Sharjah Warriorz",
     "second_innings_score": 135,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449657",
@@ -10089,7 +10181,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 74,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449656",
@@ -10125,7 +10219,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 207,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1462193",
@@ -10143,7 +10239,9 @@
     "second_innings_team": "Gulf Giants",
     "second_innings_score": 172,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449655",
@@ -10179,7 +10277,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 152,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1462191",
@@ -10197,7 +10297,9 @@
     "second_innings_team": "Gulf Giants",
     "second_innings_score": 152,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449653",
@@ -10269,7 +10371,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 140,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449652",
@@ -10305,7 +10409,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 154,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449651",
@@ -10359,7 +10465,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 95,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449650",
@@ -10413,7 +10521,9 @@
     "second_innings_team": "Abu Dhabi Knight Riders",
     "second_innings_score": 158,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1462185",
@@ -10431,7 +10541,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 140,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449648",
@@ -10485,7 +10597,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 177,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1462184",
@@ -10503,7 +10617,9 @@
     "second_innings_team": "Gulf Giants",
     "second_innings_score": 139,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449647",
@@ -10575,7 +10691,9 @@
     "second_innings_team": "Abu Dhabi Knight Riders",
     "second_innings_score": 140,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1462182",
@@ -10593,7 +10711,9 @@
     "second_innings_team": "Gulf Giants",
     "second_innings_score": 168,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449645",
@@ -10647,7 +10767,9 @@
     "second_innings_team": "Sharjah Warriorz",
     "second_innings_score": 202,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449644",
@@ -10701,7 +10823,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 161,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1443091",
@@ -10737,7 +10861,9 @@
     "second_innings_team": "Sharjah Warriorz",
     "second_innings_score": 129,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449642",
@@ -10791,7 +10917,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 121,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449640",
@@ -10863,7 +10991,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 161,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449639",
@@ -10917,7 +11047,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 168,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1462175",
@@ -10935,7 +11067,9 @@
     "second_innings_team": "Sharjah Warriorz",
     "second_innings_score": 175,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1443086",
@@ -10989,7 +11123,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 132,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1449636",
@@ -17467,7 +17603,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 163,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1406921",
@@ -17485,7 +17623,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 139,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1406919",
@@ -17503,7 +17643,9 @@
     "second_innings_team": "Gulf Giants",
     "second_innings_score": 118,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1406920",
@@ -17521,7 +17663,9 @@
     "second_innings_team": "Abu Dhabi Knight Riders",
     "second_innings_score": 103,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1406918",
@@ -17539,7 +17683,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 123,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1406916",
@@ -17557,7 +17703,9 @@
     "second_innings_team": "Abu Dhabi Knight Riders",
     "second_innings_score": 163,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1406917",
@@ -17575,7 +17723,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 128,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392685",
@@ -17611,7 +17761,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 172,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1406914",
@@ -17629,7 +17781,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 153,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392684",
@@ -17665,7 +17819,9 @@
     "second_innings_team": "Sharjah Warriors",
     "second_innings_score": 95,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392683",
@@ -17701,7 +17857,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 107,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392682",
@@ -17737,7 +17895,9 @@
     "second_innings_team": "Abu Dhabi Knight Riders",
     "second_innings_score": 79,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1406909",
@@ -17755,7 +17915,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 158,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1406910",
@@ -17773,7 +17935,9 @@
     "second_innings_team": "Sharjah Warriors",
     "second_innings_score": 108,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392681",
@@ -17809,7 +17973,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 161,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1406908",
@@ -17827,7 +17993,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 154,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392679",
@@ -17881,7 +18049,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 133,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392678",
@@ -17917,7 +18087,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 170,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392677",
@@ -17953,7 +18125,9 @@
     "second_innings_team": "Abu Dhabi Knight Riders",
     "second_innings_score": 164,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392676",
@@ -17989,7 +18163,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 150,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392675",
@@ -18025,7 +18201,9 @@
     "second_innings_team": "Sharjah Warriors",
     "second_innings_score": 105,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392674",
@@ -18061,7 +18239,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 189,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1406901",
@@ -18079,7 +18259,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 167,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392673",
@@ -18115,7 +18297,9 @@
     "second_innings_team": "Abu Dhabi Knight Riders",
     "second_innings_score": 160,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1406899",
@@ -18133,7 +18317,9 @@
     "second_innings_team": "Gulf Giants",
     "second_innings_score": 133,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392671",
@@ -18169,7 +18355,9 @@
     "second_innings_team": "Sharjah Warriors",
     "second_innings_score": 74,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392670",
@@ -18205,7 +18393,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 185,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392669",
@@ -18259,7 +18449,9 @@
     "second_innings_team": "Desert Vipers",
     "second_innings_score": 162,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392668",
@@ -18295,7 +18487,9 @@
     "second_innings_team": "MI Emirates",
     "second_innings_score": 96,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392667",
@@ -18331,7 +18525,9 @@
     "second_innings_team": "Sharjah Warriors",
     "second_innings_score": 171,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1406891",
@@ -18349,7 +18545,9 @@
     "second_innings_team": "Abu Dhabi Knight Riders",
     "second_innings_score": 166,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1406892",
@@ -18367,7 +18565,9 @@
     "second_innings_team": "Gulf Giants",
     "second_innings_score": 161,
     "venue_key": "zayed_abu_dhabi",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392665",
@@ -18421,7 +18621,9 @@
     "second_innings_team": "Dubai Capitals",
     "second_innings_score": 160,
     "venue_key": "dubai_international",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392663",
@@ -18475,7 +18677,9 @@
     "second_innings_team": "Sharjah Warriors",
     "second_innings_score": 167,
     "venue_key": "sharjah",
-    "league": "ILT20"
+    "league": "ILT20",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1392662",
@@ -28962,7 +29166,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:40:43.406337"
+    "logged_at": "2026-06-04T09:40:43.406337",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343973",
@@ -29022,7 +29228,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:40:52.178739"
+    "logged_at": "2026-06-04T09:40:52.178739",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1346947",
@@ -29052,7 +29260,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:40:55.419346"
+    "logged_at": "2026-06-04T09:40:55.419346",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343972",
@@ -29112,7 +29322,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:41:00.999650"
+    "logged_at": "2026-06-04T09:41:00.999650",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343971",
@@ -29202,7 +29414,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:41:13.960833"
+    "logged_at": "2026-06-04T09:41:13.960833",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343969",
@@ -29262,7 +29476,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:41:20.563689"
+    "logged_at": "2026-06-04T09:41:20.563689",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343967",
@@ -29382,7 +29598,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:41:43.571713"
+    "logged_at": "2026-06-04T09:41:43.571713",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1346943",
@@ -29412,7 +29630,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:41:48.010217"
+    "logged_at": "2026-06-04T09:41:48.010217",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343966",
@@ -29472,7 +29692,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:41:57.678079"
+    "logged_at": "2026-06-04T09:41:57.678079",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1324683",
@@ -29532,7 +29754,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:42:08.411399"
+    "logged_at": "2026-06-04T09:42:08.411399",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343963",
@@ -29592,7 +29816,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:42:21.825842"
+    "logged_at": "2026-06-04T09:42:21.825842",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1346938",
@@ -29622,7 +29848,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:42:25.229581"
+    "logged_at": "2026-06-04T09:42:25.229581",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1346937",
@@ -29652,7 +29880,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:42:31.580893"
+    "logged_at": "2026-06-04T09:42:31.580893",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1324682",
@@ -29712,7 +29942,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:42:44.536507"
+    "logged_at": "2026-06-04T09:42:44.536507",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1324681",
@@ -29772,7 +30004,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:42:53.498618"
+    "logged_at": "2026-06-04T09:42:53.498618",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1346935",
@@ -29802,7 +30036,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:43:02.748191"
+    "logged_at": "2026-06-04T09:43:02.748191",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1324680",
@@ -29952,7 +30188,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:43:26.933937"
+    "logged_at": "2026-06-04T09:43:26.933937",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343961",
@@ -30072,7 +30310,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:43:50.738432"
+    "logged_at": "2026-06-04T09:43:50.738432",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343960",
@@ -30192,7 +30432,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:44:20.736559"
+    "logged_at": "2026-06-04T09:44:20.736559",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1346928",
@@ -30222,7 +30464,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:44:28.091232"
+    "logged_at": "2026-06-04T09:44:28.091232",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343958",
@@ -30342,7 +30586,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:44:49.618413"
+    "logged_at": "2026-06-04T09:44:49.618413",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1346926",
@@ -30372,7 +30618,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:44:56.229520"
+    "logged_at": "2026-06-04T09:44:56.229520",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343956",
@@ -30522,7 +30770,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:45:28.229774"
+    "logged_at": "2026-06-04T09:45:28.229774",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343955",
@@ -30612,7 +30862,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:45:45.835617"
+    "logged_at": "2026-06-04T09:45:45.835617",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343954",
@@ -30702,7 +30954,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:45:58.186197"
+    "logged_at": "2026-06-04T09:45:58.186197",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343952",
@@ -30822,7 +31076,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:46:20.436433"
+    "logged_at": "2026-06-04T09:46:20.436433",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343950",
@@ -30942,7 +31198,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:46:38.966158"
+    "logged_at": "2026-06-04T09:46:38.966158",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343949",
@@ -31062,7 +31320,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:47:03.193235"
+    "logged_at": "2026-06-04T09:47:03.193235",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1346919",
@@ -31092,7 +31352,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:47:08.346392"
+    "logged_at": "2026-06-04T09:47:08.346392",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343948",
@@ -31212,7 +31474,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:47:25.551815"
+    "logged_at": "2026-06-04T09:47:25.551815",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343946",
@@ -31332,7 +31596,9 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-04T09:47:51.315264"
+    "logged_at": "2026-06-04T09:47:51.315264",
+    "weather_cloud_cover": 0.1,
+    "weather_wind_kmh": 16.0
   },
   {
     "match_id": "1343944",
