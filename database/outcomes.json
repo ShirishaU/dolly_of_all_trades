@@ -23728,7 +23728,7 @@
   },
   {
     "match_id": "145982",
-    "title": "Hampshire vs Essex \u2014 T20 Blast 2026 South Group",
+    "title": "Hampshire vs Essex South Group",
     "locked_team": "Hampshire",
     "locked_prob": 0.63,
     "winner": "Hampshire",
@@ -23808,7 +23808,7 @@
   },
   {
     "match_id": "145951_leics",
-    "title": "Derbyshire vs Leicestershire \u2014 T20 Blast 2026",
+    "title": "Derbyshire vs Leicestershire",
     "locked_team": "Leicestershire",
     "locked_prob": 0.68,
     "winner": "Derbyshire",
@@ -23835,7 +23835,7 @@
   },
   {
     "match_id": "158434",
-    "title": "Warwickshire vs Worcestershire \u2014 T20 Blast 2026",
+    "title": "Warwickshire vs Worcestershire",
     "locked_team": "Warwickshire",
     "locked_prob": 0.76,
     "winner": "Worcestershire",
@@ -23858,7 +23858,7 @@
   },
   {
     "match_id": "158374",
-    "title": "Lancashire Lightning vs Leicestershire Foxes \u2014 T20 Blast 2026",
+    "title": "Lancashire Lightning vs Leicestershire Foxes",
     "locked_team": "Lancashire Lightning",
     "locked_prob": 0.82,
     "winner": "Leicestershire",
@@ -23881,7 +23881,7 @@
   },
   {
     "match_id": "158385",
-    "title": "Glamorgan vs Somerset \u2014 T20 Blast 2026",
+    "title": "Glamorgan vs Somerset",
     "locked_team": "Somerset",
     "locked_prob": 0.919,
     "winner": "Glamorgan",
@@ -23904,7 +23904,7 @@
   },
   {
     "match_id": "158423",
-    "title": "Hampshire Hawks vs Surrey \u2014 T20 Blast 2026",
+    "title": "Hampshire Hawks vs Surrey",
     "locked_team": "Surrey",
     "locked_prob": 0.833,
     "winner": "Hampshire",
@@ -23950,7 +23950,7 @@
   },
   {
     "match_id": "158370",
-    "title": "Yorkshire vs Durham \u2014 T20 Blast 2026",
+    "title": "Yorkshire vs Durham",
     "locked_team": "Yorkshire",
     "locked_prob": 0.76,
     "winner": "Yorkshire",
@@ -23967,7 +23967,7 @@
   },
   {
     "match_id": "158396",
-    "title": "Derbyshire Falcons vs Notts Outlaws \u2014 T20 Blast 2026",
+    "title": "Derbyshire Falcons vs Notts Outlaws",
     "locked_team": "Derbyshire Falcons",
     "locked_prob": 0.576,
     "winner": "Derbyshire",
@@ -23984,7 +23984,7 @@
   },
   {
     "match_id": "158401",
-    "title": "Gloucestershire vs Northamptonshire Steelbacks \u2014 T20 Blast 2026",
+    "title": "Gloucestershire vs Northamptonshire Steelbacks",
     "locked_team": "Northamptonshire Steelbacks",
     "locked_prob": 0.724,
     "winner": "Northamptonshire",
@@ -24001,7 +24001,7 @@
   },
   {
     "match_id": "158412",
-    "title": "Kent Spitfires vs Essex \u2014 T20 Blast 2026",
+    "title": "Kent Spitfires vs Essex",
     "locked_team": "Kent Spitfires",
     "locked_prob": 0.589,
     "winner": "Kent",
@@ -24018,7 +24018,7 @@
   },
   {
     "match_id": "157355",
-    "title": "Durham Women vs Warwickshire Women \u2014 T20 Blast 2026",
+    "title": "Durham Women vs Warwickshire Women",
     "locked_team": "Warwickshire Women",
     "locked_prob": 0.747,
     "winner": "Durham Women",
@@ -24041,7 +24041,7 @@
   },
   {
     "match_id": "158445",
-    "title": "Middlesex vs Sussex \u2014 T20 Blast 2026",
+    "title": "Middlesex vs Sussex",
     "locked_team": "Sussex",
     "locked_prob": 0.68,
     "winner": "Middlesex",
@@ -24094,7 +24094,7 @@
   },
   {
     "match_id": "158478",
-    "title": "Gloucestershire vs Yorkshire \u2014 T20 Blast 2026",
+    "title": "Gloucestershire vs Yorkshire",
     "locked_team": "Yorkshire",
     "locked_prob": 0.723,
     "winner": "Gloucestershire",
@@ -24119,7 +24119,7 @@
   },
   {
     "match_id": "158456",
-    "title": "Derbyshire Falcons vs Essex \u2014 T20 Blast 2026",
+    "title": "Derbyshire Falcons vs Essex",
     "locked_team": "Derbyshire Falcons",
     "locked_prob": 0.734,
     "winner": "Essex",
@@ -24144,7 +24144,7 @@
   },
   {
     "match_id": "158489",
-    "title": "Surrey vs Kent Spitfires \u2014 T20 Blast 2026",
+    "title": "Surrey vs Kent Spitfires",
     "locked_team": "Surrey",
     "locked_prob": 0.742,
     "winner": "Kent Spitfires",
@@ -24170,7 +24170,7 @@
   },
   {
     "match_id": "158500",
-    "title": "Middlesex vs Hampshire Hawks \u2014 T20 Blast 2026",
+    "title": "Middlesex vs Hampshire Hawks",
     "locked_team": "Hampshire Hawks",
     "locked_prob": 0.68,
     "winner": "Hampshire Hawks",
@@ -24183,7 +24183,7 @@
   },
   {
     "match_id": "158511",
-    "title": "Durham vs Notts Outlaws \u2014 T20 Blast 2026",
+    "title": "Durham vs Notts Outlaws",
     "locked_team": "Durham",
     "locked_prob": 0.68,
     "winner": "Nottinghamshire",
@@ -24196,7 +24196,7 @@
   },
   {
     "match_id": "158467",
-    "title": "Warwickshire Bears vs Northamptonshire Steelbacks \u2014 T20 Blast 2026",
+    "title": "Warwickshire Bears vs Northamptonshire Steelbacks",
     "locked_team": "Warwickshire Bears",
     "locked_prob": 0.68,
     "winner": "Northamptonshire",
