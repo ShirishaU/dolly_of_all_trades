@@ -138,7 +138,7 @@ def api_state():
     # home-page navigate-back is instant instead of blocking on a full re-fetch.
     state["all_matches"] = _fetch_all_matches()
     if not state.get("live_matches"):
-        state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
+        state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m) and "women" not in (m.get("title", "") or "").lower()]
     state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
     return jsonify(state)
 
@@ -2430,7 +2430,7 @@ def stream():
                 if not state.get("live_matches"):
                     state["live_matches"] = [
                         m for m in state["all_matches"]
-                        if _is_live_match(m)
+                        if _is_live_match(m) and "women" not in (m.get("title", "") or "").lower()
                     ]
                 # Generate entry alerts across all matches
                 state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
