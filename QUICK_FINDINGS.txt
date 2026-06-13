@@ -1,0 +1,128 @@
+================================================================================
+CRICKET MODEL - PAST WEEK ANALYSIS (May 28 - June 4, 2026)
+================================================================================
+
+CRITICAL BLOCKERS:
+─────────────────────────────────────────────────────────────────────────────
+
+1. DATA CORRUPTION: 815 outcomes missing league labels
+   • All these records have empty league field
+   • Prevents market data and scenario validation
+   • Blocks 49% of historical dataset
+   • FIX: Backfill league="IPL" for these ~815 records
+
+2. MARKET DATA GONE: market_prob is NULL on ALL 1,333 records
+   • Cannot calculate edge (prediction vs market odds)
+   • Trading signals are theoretical, not actionable
+   • Betfair API integration appears disconnected
+   • FIX: Check Betfair credentials and reconnect API
+
+3. T20 MUMBAI BROKEN: 88.9% of signals skipped
+   • Only 1 of 9 matches entered into trading
+   • Missing 3 calibration parameters (home edge, bowling strength, chase adj)
+   • Status deferred "until after June 13" — deadline has passed
+   • FIX: Complete T20 Mumbai calibration now
+
+
+MODEL ACCURACY (Clean Data Only):
+─────────────────────────────────────────────────────────────────────────────
+
+Best performers:
+  ✓ CPL:         75.0% (96 matches)
+  ✓ The Hundred: 72.9% (96 matches)
+  ✓ SA20:        70.3% (91 matches)
+  ✓ BBL:         69.6% (115 matches)
+
+Acceptable:
+  ≈ IPL:         62.5% (240 matches) ← largest volume, concerning drop
+  ≈ PSL:         62.3% (106 matches)
+  ≈ T20 Blast:   67.2% (415 matches) ← 2nd largest volume
+
+Problematic:
+  ✗ ILT20:       58.8% (102 matches) ← below 60% trading viability
+  ✗ T20 Mumbai:  33.3% (9 matches) ← sample too small
+
+
+OVERALL STATS:
+─────────────────────────────────────────────────────────────────────────────
+• Total clean predictions: 1,345
+• Accuracy: 66.4% (893/1,345 correct)
+• Market integration: 0% (zero market data collected)
+• Data freshness: 8+ days stale
+• Live trading activity: STALLED (polling only, no trades)
+
+
+DATA QUALITY ISSUES:
+─────────────────────────────────────────────────────────────────────────────
+
+Issue A: Unlabeled historical data
+  - 815 outcomes with league = "" (appears to be IPL)
+  - All lack market_prob, entry_back, entry_lay, entry_edge
+  - Scenario validation cannot run
+
+Issue B: Weak prediction confidence
+  - T20 Blast: 28.7% of signals predict within [45%, 55%] (coin flips)
+  - IPL: 24.6% of signals predict within [45%, 55%]
+  - Even when correct, profit margin is minimal
+
+Issue C: Missing calibration output
+  - calibrated_prob is NULL on ALL outcomes
+  - Weekly recalibrator never ran (needs 5+ trades to activate)
+
+Issue D: Data collection stopped
+  - Latest data: June 4, 2026
+  - Current date: June 13, 2026
+  - No recent T20 Blast, T20 Mumbai, or other matches recorded
+
+
+WHY LEAGUE UNDERPERFORMANCE:
+─────────────────────────────────────────────────────────────────────────────
+
+ILT20 (58.8% accuracy):
+  → No weather integration (Oman conditions not in model)
+  → May lack venue calibration for Oman/UAE grounds
+  → Small sample (102 matches only)
+
+IPL/PSL (62-63% accuracy):
+  → Expected 65-70%, dropping below this
+  → Impact substitute rule (IPL) weighting unclear
+  → Mid-season player rotation effects not captured
+  → T20 Mumbai data missing (Aug-Sept period)
+
+T20 Blast (67.2%):
+  → Performing at expected level
+  → 415 matches = good sample size
+  → Minor weather integration working
+
+
+RECOMMENDED ACTIONS (Priority Order):
+─────────────────────────────────────────────────────────────────────────────
+
+BY JUNE 15:
+  1. Backfill 815 missing league labels (import/fix_league_labels.py)
+  2. Verify Betfair API connection (check .env, credentials, API status)
+  3. Run duplicate cleanup (outcomes.json deduplication)
+
+BY JUNE 18:
+  4. Complete T20 Mumbai calibration (home edge, bowling strength, chase adj)
+  5. Debug ILT20 underperformance (compare vs IPL venue baselines)
+  6. Restart live data collection (cricbuzz-live-master + trader)
+
+BY JUNE 25:
+  7. Resume live trading (with market data integration)
+  8. Activate weekly recalibrator (once 5+ trades logged)
+  9. Monitor accuracy dashboard per league
+
+
+VERDICT:
+─────────────────────────────────────────────────────────────────────────────
+✗ NOT READY FOR REAL MONEY TRADING
+
+Reasons:
+  • No market data → cannot calculate edge
+  • Data stale for 9 days → no recent model updates
+  • T20 Mumbai completely non-functional
+  • ILT20 accuracy too low
+  • Missing data labeling blocks analysis
+
+After fixes above, expected readiness: June 25-30, 2026
