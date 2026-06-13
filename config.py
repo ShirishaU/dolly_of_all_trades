@@ -633,6 +633,16 @@ TEAM_HOME_EDGE: Dict[str, Dict[str, float]] = {
     "derbyshire":       {"bat": +0.03, "chase": -0.10},
     # bat:   H=50%(7/14)   A=41%(12/29) → (+9pp)   × 0.40 = +0.034 → +0.03
     # chase: H=18%(7/40)   A=48%(12/25) → (−30pp)  × 0.40 = −0.120 → capped −0.10
+    # ── T20 Mumbai 2026 (all matches at Wankhede, n=5 sample) ──
+    # Uniform home edge = 2% for all teams (consistent with venue dew factor in wankhede_t20m)
+    "aakash tigers mws":     {"bat": +0.02, "chase": +0.02},
+    "arcs andheri":          {"bat": +0.02, "chase": +0.02},
+    "bandra blasters":       {"bat": +0.02, "chase": +0.02},
+    "eagle thane strikers":  {"bat": +0.02, "chase": +0.02},
+    "msc maratha royals":    {"bat": +0.02, "chase": +0.02},
+    "north mumbai panthers": {"bat": +0.02, "chase": +0.02},
+    "sobo mumbai falcons":   {"bat": +0.02, "chase": +0.02},
+    "triumphs knights mne":  {"bat": +0.02, "chase": +0.02},
 }
 
 # ── Raw home record per team — for UI display only (not used in probability math) ─
@@ -776,6 +786,15 @@ TEAM_BOWLING_STRENGTH: Dict[str, int] = {
     "kent":              -2,  # (covers Kent Spitfires)
     "somerset":          -2,
     "worcestershire":    -2,  # (covers Worcestershire Rapids)
+    # T20 Mumbai 2026 (n=5 sample, conservative estimates)
+    "aakash tigers mws":     0,   # insufficient data
+    "arcs andheri":          0,   # insufficient data
+    "bandra blasters":       0,   # insufficient data
+    "eagle thane strikers":  0,   # insufficient data
+    "msc maratha royals":    0,   # insufficient data
+    "north mumbai panthers": 0,   # insufficient data
+    "sobo mumbai falcons":   0,   # insufficient data
+    "triumphs knights mne":  0,   # insufficient data
 }
 
 # Win probability adjustment from bowling attack quality.
@@ -859,6 +878,18 @@ TEAM_CHASE_WIN_ADJ: Dict[str, float] = {
     "gloucestershire":   +0.03,  # 43% actual chs (n=37). Reasonable.
     "northamptonshire":  +0.03,  # 44% actual chs (n=34). Reasonable. (covers Northants Steelbacks)
     "nottinghamshire":   +0.04,  # 41% actual chs (n=42). OK. (covers Notts Outlaws)
+    # ── T20 Mumbai 2026 (n=5 sample, conservative cap ±0.10) ──
+    # Formula: 40% of (win_rate − 0.50), capped ±0.10. Baseline: 50%.
+    # NOTE: Sample size is too small for reliable estimation. These values will be
+    # recalibrated once n≥8. Use conservatively with reduced weight (50% pre-match discount).
+    "aakash tigers mws":      -0.100,  # 1W/1M (100% → +0.40, capped −0.10)
+    "arcs andheri":           -0.100,  # 1W/1M (100% → +0.40, capped −0.10)
+    "bandra blasters":        +0.100,  # 0W/1M (0% → −0.40, capped +0.10)
+    "eagle thane strikers":   +0.100,  # 0W/1M (0% → −0.40, capped +0.10)
+    "msc maratha royals":     +0.100,  # 0W/1M (0% → −0.40, capped +0.10)
+    "north mumbai panthers":  +0.000,  # 1W/2M (50% → 0)
+    "sobo mumbai falcons":    +0.000,  # 1W/2M (50% → 0)
+    "triumphs knights mne":   +0.100,  # 0W/1M (0% → −0.40, capped +0.10)
 }
 
 # ── Stake sizing limits ───────────────────────────────────────────────────────
