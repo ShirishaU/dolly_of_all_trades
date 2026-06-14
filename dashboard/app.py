@@ -138,7 +138,7 @@ def api_state():
     # home-page navigate-back is instant instead of blocking on a full re-fetch.
     state["all_matches"] = _fetch_all_matches()
     if not state.get("live_matches"):
-        state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m) and "women" not in (m.get("title", "") or "").lower()]
+        state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
     state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
     return jsonify(state)
 
@@ -251,8 +251,8 @@ def api_outcomes_by_date():
                 f"{conv.get('team_a','?')} vs {conv.get('team_b','?')}"
             )
 
-            # Skip women's — check title and conviction team names
-            if "women" in title.lower():
+            # Skip non-women — only show women's matches
+            if "women" not in title.lower():
                 continue
 
             # Use conviction computed_at date as the match date (most accurate)
@@ -2430,7 +2430,7 @@ def stream():
                 if not state.get("live_matches"):
                     state["live_matches"] = [
                         m for m in state["all_matches"]
-                        if _is_live_match(m) and "women" not in (m.get("title", "") or "").lower()
+                        if _is_live_match(m)
                     ]
                 # Generate entry alerts across all matches
                 state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
@@ -3798,8 +3798,8 @@ def _is_tradeable_match(m: dict) -> bool:
     series = (m.get("seriesName") or "").lower()
     title  = (m.get("title")      or "").lower()
 
-    # Drop women's cricket
-    if "women" in series or "women" in title:
+    # Only include women's cricket
+    if "women" not in series and "women" not in title:
         return False
 
     # Keep any known major franchise league or ICC event
@@ -3874,7 +3874,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
         is_t20mum  = "t20-mumbai" in sl or "mumbai-t20" in sl or "mca-t20" in sl
         if not (is_blast or is_t20mum):
             continue
-        if "women" in sl:
+        if "women" not in sl:
             continue
         tm = _re2.match(r'^([a-z]+)-vs-([a-z]+)-', sl)
         if not tm:
@@ -4470,8 +4470,8 @@ def _fetch_all_matches() -> list:
                     return (2, _inv)
 
             enriched.sort(key=_match_priority)
-            # Filter out women's matches BEFORE returning/caching
-            enriched = [m for m in enriched if "women" not in (m.get("title", "") or "").lower()]
+            # Keep ONLY T20 women's matches
+            enriched = [m for m in enriched if "women" in (m.get("title", "") or "").lower()]
             # Always cache the filtered result (even if empty), and return it
             _fetch_all_matches_cache[:] = enriched
             _fetch_all_matches_ts = time.time()
@@ -4543,8 +4543,8 @@ def _fetch_all_matches() -> list:
                     continue
             if enriched:
                 enriched.sort(key=_match_priority)
-                # Filter out women's matches BEFORE caching
-                enriched = [m for m in enriched if "women" not in (m.get("title", "") or "").lower()]
+                # Keep ONLY T20 women's matches
+                enriched = [m for m in enriched if "women" in (m.get("title", "") or "").lower()]
                 _fetch_all_matches_cache[:] = enriched
                 _fetch_all_matches_ts = time.time()
                 return enriched
