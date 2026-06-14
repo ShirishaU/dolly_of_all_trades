@@ -347,17 +347,23 @@ class PlayerAutoDiscovery:
             # Determine database file
             db_file = self._get_league_db_file(league)
 
-            # Load existing data
+            # Load existing data with error recovery
             if db_file.exists():
-                db_content = json.loads(db_file.read_text())
+                try:
+                    db_content = json.loads(db_file.read_text())
+                except json.JSONDecodeError:
+                    logger.warning(f"Corrupted JSON in {db_file.name}, rebuilding...")
+                    db_content = {}
             else:
                 db_content = {}
 
             # Add player
             db_content[player_name] = player_data
 
-            # Save back
-            db_file.write_text(json.dumps(db_content, indent=2))
+            # Write to temp file first, then move (atomic operation)
+            temp_file = db_file.with_suffix('.json.tmp')
+            temp_file.write_text(json.dumps(db_content, indent=2))
+            temp_file.replace(db_file)  # Atomic rename
 
             logger.info(f"✓ Saved {player_name} to {db_file.name}")
 
@@ -396,6 +402,36 @@ class PlayerAutoDiscovery:
 
         except Exception as e:
             logger.error(f"Failed to add {player_name} to database: {e}")
+            # FALLBACK: Even if file write fails, add to in-memory PLAYER_DATABASE
+            # so the player is still found by _match_player() in this session
+            try:
+                from data.players import PLAYER_DATABASE
+                from data.players import Player
+                player_key = player_name.lower().replace(" ", "_").replace("-", "_").replace("'", "")
+                if player_key not in PLAYER_DATABASE:
+                    PLAYER_DATABASE[player_key] = Player(
+                        player_id=player_key,
+                        name=player_name,
+                        country="Unknown",
+                        role="BOWLER",
+                        tier="T2",
+                        t20_sr=float(player_data.get("sr", 100)),
+                        batting_adj=0,
+                        batting_sr_trigger=0,
+                        batting_cut_no_sr=0,
+                        over_trigger=999,
+                        bowling_adj=0,
+                        absence_batting_adj=0,
+                        absence_bowling_adj=0,
+                        absence_prob_adj=0,
+                        teams=[],
+                        flags=["AUTO_ADDED"],
+                        notes=f"Auto-added (DB write failed) from {league}"
+                    )
+                    logger.info(f"✓ Added {player_name} to in-memory PLAYER_DATABASE (DB write failed)")
+                    return True  # Consider it a success since player is now findable
+            except Exception as fallback_e:
+                logger.debug(f"Could not add {player_name} to in-memory DB either: {fallback_e}")
             return False
 
     def _get_league_db_file(self, league: str) -> Path:
