@@ -4702,6 +4702,43 @@ def _fetch_all_matches() -> list:
             except Exception:
                 pass
 
+            # ── Supplement: MLC / WT20WC / WTB from direct Cricbuzz API ─────
+            # /api/home may not have all MLC/WT20WC/WTB matches; use direct API
+            try:
+                from data.cricket_client import get_upcoming_matches_from_cricbuzz, CRICBUZZ_LEAGUE_IDS
+                for league, league_id in CRICBUZZ_LEAGUE_IDS.items():
+                    if league not in ("MLC", "WT20WC", "WTB"):
+                        continue
+                    api_matches = get_upcoming_matches_from_cricbuzz(league_id)
+                    for api_m in api_matches:
+                        mid = str(api_m.get("match_id", ""))
+                        # Skip if already in the list
+                        if mid in existing_ids or not mid:
+                            continue
+                        # Convert API format to dashboard format
+                        try:
+                            m = {
+                                "id": mid,
+                                "matchId": mid,
+                                "title": api_m.get("title", f"{api_m.get('team_a')} vs {api_m.get('team_b')}"),
+                                "team1": {"teamName": api_m.get("team_a"), "teamSName": api_m.get("team_a_short", "")},
+                                "team2": {"teamName": api_m.get("team_b"), "teamSName": api_m.get("team_b_short", "")},
+                                "seriesName": api_m.get("series", ""),
+                                "league_detected": api_m.get("league", "UNKNOWN"),
+                                "matchType": api_m.get("match_format", "T20"),
+                                "matchStarted": False,
+                                "matchEnded": False,
+                                "dateTimeGMT": api_m.get("start_timestamp", ""),
+                                "venue": api_m.get("venue", ""),
+                                "city": api_m.get("city", ""),
+                            }
+                            pre_proj.append(m)
+                            existing_ids.add(mid)
+                        except Exception:
+                            pass
+            except Exception:
+                pass
+
             # ── Phase 2: parallel projection (get_playing_xi is the slow step) ─
             # _attach_projection calls get_playing_xi (HTML scrape, ~3-5s each).
             # Running 13 matches sequentially = ~50s; in parallel = ~5s.
@@ -4734,8 +4771,8 @@ def _fetch_all_matches() -> list:
                     return (2, _inv)
 
             enriched.sort(key=_match_priority)
-            # Keep ONLY T20 women's matches
-            enriched = [m for m in enriched if "women" in (m.get("title", "") or "").lower()]
+            # Show all T20 formats (including men's — MLC, T20Is)
+            # Note: filter removed to support MLC and other men's leagues
             # Always cache the filtered result (even if empty), and return it
             _fetch_all_matches_cache[:] = enriched
             _fetch_all_matches_ts = time.time()
