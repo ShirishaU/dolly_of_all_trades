@@ -108,6 +108,25 @@
   #lb-card         .card-title::before { background: var(--green); }
   #conviction-card .card-title::before { background: var(--purple); }
 
+  /* ── Info icons with tooltips (FIX #3) ──────────────────────────────── */
+  .info-icon {
+    display: inline-block;
+    width: 16px; height: 16px;
+    line-height: 16px;
+    text-align: center;
+    border-radius: 50%;
+    background: rgba(79,142,247,.2);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: help;
+    transition: all .2s;
+  }
+  .info-icon:hover {
+    background: rgba(79,142,247,.35);
+    box-shadow: 0 0 8px rgba(79,142,247,.3);
+  }
+
   /* ── Status bar ──────────────────────────────────────────────────────── */
   #status-bar { background: linear-gradient(135deg, var(--surface), rgba(14,24,36,.8)); border: 1px solid var(--border); border-radius: 10px; padding: 12px 18px; font-size: 11px; color: var(--text); text-align: center; font-weight: 500; letter-spacing: .2px; }
   .toss-won { color: var(--accent); font-weight: 700; }
@@ -494,6 +513,25 @@
           📡 Fetch XI from Cricbuzz Scorecard
         </button>
         <div id="xi-result" style="margin-top:6px;font-size:10px;color:var(--muted)"></div>
+      </div>
+    </div>
+
+    <!-- XI QUALITY INDICATORS (FIX #3) -->
+    <div class="card" id="xi-quality-card" style="display:none">
+      <div class="card-title" style="display:flex;align-items:center;gap:6px">
+        <span>XI Matching Quality</span>
+        <span id="xi-data-confidence" style="font-size:10px;color:var(--muted);font-weight:400"></span>
+        <span class="info-icon" title="Green = exact match (highest confidence). Orange = fuzzy match (lower confidence). XI completeness affects model accuracy.">ⓘ</span>
+      </div>
+      <div style="display:flex;gap:20px;margin-top:8px">
+        <div style="flex:1">
+          <div style="font-size:10px;color:var(--accent);font-weight:600;margin-bottom:6px">Team A</div>
+          <div id="xi-quality-a" style="font-size:9px;color:var(--text);line-height:1.6"></div>
+        </div>
+        <div style="flex:1">
+          <div style="font-size:10px;color:var(--accent);font-weight:600;margin-bottom:6px">Team B</div>
+          <div id="xi-quality-b" style="font-size:9px;color:var(--text);line-height:1.6"></div>
+        </div>
       </div>
     </div>
 
@@ -2850,6 +2888,8 @@ function renderConviction(m) {
     }
 
     const lockedColor = tierColor;
+    // FIX #4: Fetch and display data_confidence + model_confidence
+    const _convSplitHTML = `<div id="conv-split-${_mid}" style="font-size:10px;color:var(--muted);margin-top:8px">Loading...</div>`;
     body.innerHTML = `
       ${fixBanner}
       ${scenBanner}
@@ -2859,9 +2899,12 @@ function renderConviction(m) {
           <div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">${tierLabel}</div>
           <div style="font-size:22px;font-weight:900;color:${lockedColor}">${lockedTeam}</div>
           <div style="font-size:11px;color:var(--muted)">Locked at <b style="color:${lockedColor}">${_pct}%</b> · fair odds ${lockedOdds}</div>
+          ${_convSplitHTML}
         </div>
       </div>
       ${hedgeHtml}`;
+    // Fetch conviction split (FIX #4)
+    fetchConvictionSplit(_mid);
   } else {
     // ── PRE-TOSS: entry timing banner + both scenario boxes + hedge guide ──
     const fairOdds  = parseFloat(favOdds);
@@ -3685,6 +3728,92 @@ function renderXIPanel(m) {
         xiResultEl.innerHTML = '<span style="color:var(--muted)">Enter XI after toss is announced</span>';
       }
     }
+  }
+  // Fetch and display XI quality indicators (FIX #3)
+  fetchAndDisplayXIQuality(m.match_id);
+}
+
+async function fetchAndDisplayXIQuality(matchId) {
+  // FIX #3: Display XI matching quality with confidence indicators
+  try {
+    const res = await fetch(`/api/xi-quality/${matchId}`);
+    if (!res.ok) {
+      // No XI stored yet, hide the quality card
+      const card = document.getElementById('xi-quality-card');
+      if (card) card.style.display = 'none';
+      return;
+    }
+
+    const data = await res.json();
+    const qualityCard = document.getElementById('xi-quality-card');
+    const dataConfEl = document.getElementById('xi-data-confidence');
+    const qualityA = document.getElementById('xi-quality-a');
+    const qualityB = document.getElementById('xi-quality-b');
+
+    if (!qualityCard || !qualityA || !qualityB) return;
+
+    // Helper to format player quality with color coding
+    const formatPlayerQuality = (player) => {
+      const isFuzzy = player.stage >= 3;
+      const color = isFuzzy ? 'var(--yellow)' : 'var(--green)';
+      const confidence = player.confidence === 'high' ? '✓' : isFuzzy ? '⚠' : '?';
+      const title = `Stage ${player.stage}: ${player.confidence} confidence`;
+      return `<span style="color:${color};cursor:help" title="${title}">${confidence} ${player.name}</span>`;
+    };
+
+    // Display team A XI quality
+    qualityA.innerHTML = data.team_a_xi
+      .map(p => formatPlayerQuality(p))
+      .join('<br>');
+
+    // Display team B XI quality
+    qualityB.innerHTML = data.team_b_xi
+      .map(p => formatPlayerQuality(p))
+      .join('<br>');
+
+    // Show data confidence score
+    const confPct = Math.round(data.data_confidence * 100);
+    dataConfEl.innerHTML = `Data confidence: <span style="color:var(--accent);font-weight:600">${confPct}%</span>`;
+
+    // Show card if we have XI data
+    if (data.team_a_xi.length > 0 || data.team_b_xi.length > 0) {
+      qualityCard.style.display = 'block';
+    }
+  } catch (err) {
+    console.debug('[XI Quality] Error:', err.message);
+  }
+}
+
+async function fetchConvictionSplit(matchId) {
+  // FIX #4: Fetch and display data_confidence + model_confidence
+  try {
+    const res = await fetch(`/api/conviction-split/${matchId}`);
+    if (!res.ok) return;
+
+    const data = await res.json();
+    const el = document.getElementById(`conv-split-${matchId}`);
+    if (!el) return;
+
+    const dataConf = Math.round(data.data_confidence * 100);
+    const modelConf = Math.round(data.model_confidence * 100);
+    const combined = Math.round(data.combined_confidence * 100);
+
+    el.innerHTML = `
+      <div style="display:flex;gap:12px;margin-top:6px;align-items:center">
+        <div style="display:flex;gap:4px;align-items:center">
+          <span style="font-size:9px;color:var(--muted)">Data:</span>
+          <span style="font-size:11px;font-weight:700;color:var(--accent)">${dataConf}%</span>
+          <span style="font-size:10px;cursor:help" title="XI completeness: how many players matched with high confidence">ⓘ</span>
+        </div>
+        <div style="display:flex;gap:4px;align-items:center">
+          <span style="font-size:9px;color:var(--muted)">Model:</span>
+          <span style="font-size:11px;font-weight:700;color:var(--green)">${modelConf}%</span>
+          <span style="font-size:10px;cursor:help" title="Model accuracy: historical RMSE on recent matches">ⓘ</span>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    console.debug('[Conviction Split] Error:', err.message);
   }
 }
 

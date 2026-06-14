@@ -638,6 +638,27 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     if bss_adj:
         adjustments.append(f"Team BSS ({match.batting_team_bss}): {bss_adj:+d} runs")
 
+    # Step 3a — FIX #2: Recent form adjustment (pre-match only)
+    # get_team_xi_form_adj() already called at line 754 for win prob — this is a
+    # separate call for runs projection with before_date to avoid look-ahead bias.
+    form_runs_adj = 0
+    if match.current_over == 0.0 and len(match.batting_xi) >= 4:
+        try:
+            from data.player_form import get_team_xi_form_adj
+            # Extract player names (could be Player objects or strings depending on code path)
+            xi_names = [p.name if hasattr(p, 'name') else p for p in match.batting_xi]
+            _form_adj, _form_notes = get_team_xi_form_adj(
+                xi_players=xi_names,
+                batting_team=True,
+                league=match.league,
+                before_date=str(match.date) if hasattr(match, "date") else None,
+            )
+            form_runs_adj = round(_form_adj * 50)  # ±0.12 → ±6 runs max; tune after backtesting
+            if abs(form_runs_adj) >= 1:
+                adjustments.append(f"Form: {form_runs_adj:+d} runs")
+        except Exception as e:
+            pass  # Form adjustment failed silently, continue with form_runs_adj=0
+
     # Step 3b — team batting strength vs league average (data-driven)
     team_score_raw, team_score_note = get_team_score_adj(match.batting_team, match.league)
     team_score_adj = int(round(team_score_raw))
@@ -998,7 +1019,7 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     from config import ERA_ADJUSTMENT
     era_adj = ERA_ADJUSTMENT.get(match.league, ERA_ADJUSTMENT.get("UNKNOWN", 0))
     base = (
-                       venue_avg + bss_adj + team_score_adj + bowl_quality_adj + squad_bowl_score_adj + player_adj + weather_adj + wear_adj + momentum_score_adj + pitch_score_adj) * fmt_mult + era_adj
+                       venue_avg + bss_adj + form_runs_adj + team_score_adj + bowl_quality_adj + squad_bowl_score_adj + player_adj + weather_adj + wear_adj + momentum_score_adj + pitch_score_adj) * fmt_mult + era_adj
     adjustments.append(f"Era adjustment ({match.league}): {era_adj:+d} runs")
     half_w = PROJ_HALF_WIDTH.get(match.league, 25)
     # Widen further for known high-variance teams (erratic batting sides)

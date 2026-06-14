@@ -170,6 +170,62 @@ def _match_player(raw_name: str) -> Optional[Player]:
     return None
 
 
+def _match_player_with_stage(raw_name: str) -> tuple[Optional[Player], int]:
+    """
+    Fuzzy-match a player name and return both the player and the matching stage.
+
+    Stages:
+    - 1: Exact key match (highest confidence)
+    - 2: Full name match
+    - 3: Last-name + first-initial heuristic (lower confidence)
+    - 4: Surname only, if unique (lowest confidence)
+    - 0: No match (fuzzy matching failed)
+
+    Returns: (Player object or None, stage number)
+    """
+    # Strip prefixes
+    if ":" in raw_name:
+        raw_name = raw_name.split(":", 1)[1].strip()
+    elif " - " in raw_name:
+        raw_name = raw_name.split(" - ", 1)[1].strip()
+    norm = _normalise(raw_name)
+
+    # Check auto-added cache (treat as stage 1 since it's cached)
+    if norm in _auto_added_cache:
+        return _auto_added_cache[norm], 1
+
+    # Stage 1: Exact key match
+    key = norm.replace(" ", "_")
+    if key in PLAYER_DATABASE:
+        return PLAYER_DATABASE[key], 1
+
+    # Stage 2: Full name match
+    for p in PLAYER_DATABASE.values():
+        if _normalise(p.name) == norm:
+            return p, 2
+
+    # Stage 3: Last-name + first-initial heuristic
+    parts = norm.split()
+    if len(parts) >= 2:
+        last = parts[-1]
+        for p in PLAYER_DATABASE.values():
+            pparts = _normalise(p.name).split()
+            if pparts and pparts[-1] == last:
+                if parts[0][0] == pparts[0][0]:
+                    return p, 3
+
+    # Stage 4: Surname only (if unique)
+    if len(parts) == 1 or (len(parts) >= 2 and len(parts[0]) <= 2):
+        last = parts[-1]
+        hits = [p for p in PLAYER_DATABASE.values()
+                if _normalise(p.name).split()[-1] == last]
+        if len(hits) == 1:
+            return hits[0], 4
+
+    # No match
+    return None, 0
+
+
 # ---------------------------------------------------------------------------
 # HTML fetching
 # ---------------------------------------------------------------------------
@@ -410,8 +466,20 @@ def get_playing_xi(
                 raw_bat, raw_bowl = manual["team_b_xi"], manual["team_a_xi"]
                 impact_bat_name  = manual.get("team_b_impact")
                 impact_bowl_name = manual.get("team_a_impact")
-            bat_players  = [p for name in raw_bat  if (p := _match_player(name))]
-            bowl_players = [p for name in raw_bowl if (p := _match_player(name))]
+            bat_players  = []
+            for name in raw_bat:
+                p = _match_player(name)
+                if p:
+                    bat_players.append(p)
+                else:
+                    bat_players.append(_create_placeholder_player(name, _extract_country_from_team(batting_team)))
+            bowl_players = []
+            for name in raw_bowl:
+                p = _match_player(name)
+                if p:
+                    bowl_players.append(p)
+                else:
+                    bowl_players.append(_create_placeholder_player(name, _extract_country_from_team(bowling_team)))
             return {
                 "batting_xi":        bat_players,
                 "bowling_xi":        bowl_players,
