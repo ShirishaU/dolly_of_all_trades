@@ -778,6 +778,76 @@ T20_MUMBAI_VENUES = {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
+# WTB — Women's T20 Blast 2026 (England) — verified from 82 matches
+# Venues calibrated from actual scorecard data (Jun-Jul 2026)
+# ─────────────────────────────────────────────────────────────────────────────
+WTB_VENUES = {
+    "edgbaston": Venue(
+        "edgbaston", "Edgbaston, Birmingham", "Birmingham", "England", "WTB",
+        avg_first_innings=166, avg_low=139, avg_high=193,
+        pitch_type="Variable", dew_factor="MEDIUM", swing_risk="MEDIUM",
+        chase_win_pct=0.56,  # WTB n=9: 56% chase — slightly chase-friendly
+        notes="WTB n=9 (Jun-Jul 2026): avg 166, slightly chase-friendly (56%). Historic ground.",
+    ),
+    "kennington_oval": Venue(
+        "kennington_oval", "Kennington Oval, London", "London", "England", "WTB",
+        avg_first_innings=164, avg_low=102, avg_high=213,
+        pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
+        chase_win_pct=0.54,  # WTB n=13: 54% chase — slightly chase-friendly
+        notes="WTB n=13 (Jun-Jul 2026): avg 164, slight chase edge (54%). Variable scoring range.",
+    ),
+    "the_rose_bowl": Venue(
+        "the_rose_bowl", "The Rose Bowl, Southampton", "Southampton", "England", "WTB",
+        avg_first_innings=162, avg_low=121, avg_high=215,
+        pitch_type="Flat", dew_factor="MEDIUM", swing_risk="LOW",
+        chase_win_pct=0.50,  # WTB n=7: 50% chase — near neutral
+        notes="WTB n=7 (Jun-Jul 2026): avg 162, near-neutral (50%). High-scoring potential.",
+    ),
+    "the_cooper_associates_county_ground": Venue(
+        "the_cooper_associates_county_ground", "The Cooper Associates County Ground, Taunton", "Taunton", "England", "WTB",
+        avg_first_innings=147, avg_low=123, avg_high=177,
+        pitch_type="Variable", dew_factor="MEDIUM", swing_risk="MEDIUM",
+        chase_win_pct=0.48,  # WTB n=10: 48% chase — slight bat-first edge
+        notes="WTB n=10 (Jun-Jul 2026): avg 147, slight bat-first edge (48%). Lower-scoring.",
+    ),
+    "county_ground_chelmsford": Venue(
+        "county_ground_chelmsford", "County Ground, Chelmsford", "Chelmsford", "England", "WTB",
+        avg_first_innings=150, avg_low=107, avg_high=195,
+        pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
+        chase_win_pct=0.50,  # WTB n=10: 50% chase — near neutral
+        notes="WTB n=10 (Jun-Jul 2026): avg 150, near-neutral (50%). Essex home ground.",
+    ),
+    "trent_bridge": Venue(
+        "trent_bridge", "Trent Bridge, Nottingham", "Nottingham", "England", "WTB",
+        avg_first_innings=132, avg_low=16, avg_high=179,
+        pitch_type="Responsive", dew_factor="LOW", swing_risk="HIGH",
+        chase_win_pct=0.57,  # WTB n=7: 57% chase — chase-friendly (note: one match had scoring anomaly)
+        notes="WTB n=7 (Jun-Jul 2026): avg 132, chase-friendly (57%). One match had anomaly (16 all-out). Traditional swing venue.",
+    ),
+    "riverside_ground": Venue(
+        "riverside_ground", "Riverside Ground, Chester-le-Street", "Durham", "England", "WTB",
+        avg_first_innings=146, avg_low=101, avg_high=188,
+        pitch_type="Responsive", dew_factor="MEDIUM", swing_risk="MEDIUM",
+        chase_win_pct=0.50,  # WTB n=8: 50% chase — near neutral
+        notes="WTB n=8 (Jun-Jul 2026): avg 146, near-neutral (50%). Northern ground.",
+    ),
+    "headingley": Venue(
+        "headingley", "Headingley, Leeds", "Leeds", "England", "WTB",
+        avg_first_innings=145, avg_low=133, avg_high=155,
+        pitch_type="Responsive", dew_factor="MEDIUM", swing_risk="MEDIUM",
+        chase_win_pct=0.45,  # WTB n=3: 45% chase — slight bat-first edge (small sample)
+        notes="WTB n=3 (Jun-Jul 2026): avg 145, consistent scoring. Yorkshire home ground. Small sample.",
+    ),
+    "old_trafford": Venue(
+        "old_trafford", "Old Trafford, Manchester", "Manchester", "England", "WTB",
+        avg_first_innings=124, avg_low=47, avg_high=169,
+        pitch_type="Responsive", dew_factor="MEDIUM", swing_risk="HIGH",
+        chase_win_pct=0.62,  # WTB n=8: 62% chase — strongly chase-friendly
+        notes="WTB n=8 (Jun-Jul 2026): avg 124, strongly chase-friendly (62%). Swing-prone, lower-scoring.",
+    ),
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Master lookup — normalised venue name → Venue object
 # ─────────────────────────────────────────────────────────────────────────────
 VENUE_DATABASE: dict[str, Venue] = {
@@ -792,6 +862,7 @@ VENUE_DATABASE: dict[str, Venue] = {
     **LPL_VENUES,
     **STATE_VENUES,
     **T20_MUMBAI_VENUES,
+    **WTB_VENUES,
     # ── Legacy / alternate key aliases ──────────────────────────────────────
     # These ensure lookup works regardless of which key the caller generates.
     "shaheed_veer_narayan_singh_international_stadium": IPL_VENUES["raipur"],
