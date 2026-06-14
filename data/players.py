@@ -5101,6 +5101,3185 @@ T20_MUMBAI_2026_PLAYERS = {
 # ─────────────────────────────────────────────────────────────────────────────
 # Master player lookup
 # ─────────────────────────────────────────────────────────────────────────────
+WT20WC_2026_PLAYERS: dict[str, "Player"] = {
+
+    # =========================================================================
+    # GROUP 1 — AUSTRALIA
+    # =========================================================================
+    "sophie_molineux": Player(
+        "sophie_molineux", "Sophie Molineux", "Australia", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-10, absence_batting_adj=-5, absence_bowling_adj=8, absence_prob_adj=-0.07,
+        teams=["WT20WC2026", "Australia"], flags=["CAPTAIN", "DUAL_THREAT"],
+        notes="Australia captain WT20WC 2026. Left-arm orthodox spinner. Economy ~6.5. Took over captaincy from Healy era. Middle-order bat.",
+    ),
+    "ellyse_perry": Player(
+        "ellyse_perry", "Ellyse Perry", "Australia", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=124, batting_adj=10, batting_sr_trigger=130, batting_cut_no_sr=140, over_trigger=8,
+        bowling_adj=-10, absence_batting_adj=-10, absence_bowling_adj=8, absence_prob_adj=-0.10,
+        teams=["WT20WC2026", "Australia"], flags=["DUAL_THREAT", "POWERPLAY_SPECIALIST"],
+        notes="Australia legend. Career SR 124, economy 6.1 WT20WC history. Right-arm medium + top-order bat. One of greatest women's T20 all-rounders ever.",
+    ),
+    "ashleigh_gardner": Player(
+        "ashleigh_gardner", "Ashleigh Gardner", "Australia", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=142, batting_adj=10, batting_sr_trigger=145, batting_cut_no_sr=155, over_trigger=10,
+        bowling_adj=-10, absence_batting_adj=-10, absence_bowling_adj=8, absence_prob_adj=-0.10,
+        teams=["WT20WC2026", "Australia"], flags=["DUAL_THREAT"],
+        notes="ICC Women's T20 All-Rounder ranking top 5. Off-spin + explosive bat. SR 142. Economy sub-7. World-class dual threat.",
+    ),
+    "annabel_sutherland": Player(
+        "annabel_sutherland", "Annabel Sutherland", "Australia", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=132, batting_adj=8, batting_sr_trigger=135, batting_cut_no_sr=148, over_trigger=10,
+        bowling_adj=-8, absence_batting_adj=-8, absence_bowling_adj=6, absence_prob_adj=-0.08,
+        teams=["WT20WC2026", "Australia"], flags=["DUAL_THREAT"],
+        notes="Rising Australia all-rounder. Right-arm medium-fast + lower-order aggression. Economy ~7.5.",
+    ),
+    "tahlia_mcgrath": Player(
+        "tahlia_mcgrath", "Tahlia McGrath", "Australia", "ALL_ROUNDER", "T2",
+        t20_sr=130, batting_adj=7, batting_sr_trigger=130, batting_cut_no_sr=145, over_trigger=10,
+        bowling_adj=-7, absence_batting_adj=-6, absence_bowling_adj=5, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "Australia"], flags=["DUAL_THREAT"],
+        notes="Australia middle-order all-rounder. Right-arm medium + consistent bat. SR 130.",
+    ),
+    "phoebe_litchfield": Player(
+        "phoebe_litchfield", "Phoebe Litchfield", "Australia", "OPENER", "T1_POWER",
+        t20_sr=138, batting_adj=12, batting_sr_trigger=140, batting_cut_no_sr=150, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
+        teams=["WT20WC2026", "Australia"], flags=[],
+        notes="Australia young explosive opener. SR 138. Powerplay boundary threat. High ceiling.",
+    ),
+    "beth_mooney": Player(
+        "beth_mooney", "Beth Mooney", "Australia", "WK_BATTER", "T1_POWER",
+        t20_sr=136, batting_adj=10, batting_sr_trigger=138, batting_cut_no_sr=150, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
+        teams=["WT20WC2026", "Australia"], flags=["ANCHOR"],
+        notes="Australia WK and key anchor. ICC T20 batting top-10. SR 136. Consistent 30-50 scorer. Australia depth greatly weakened without her.",
+    ),
+    "grace_harris": Player(
+        "grace_harris", "Grace Harris", "Australia", "MIDDLE_ORDER", "T2",
+        t20_sr=148, batting_adj=10, batting_sr_trigger=148, batting_cut_no_sr=158, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.07,
+        teams=["WT20WC2026", "Australia"], flags=["DEATH_SPECIALIST"],
+        notes="Australia death finisher. SR 148+. Destructive in overs 14-20. Right-hand power hitter.",
+    ),
+    "georgia_voll": Player(
+        "georgia_voll", "Georgia Voll", "Australia", "TOP_ORDER", "T1_EXPLOSIVE",
+        t20_sr=156, batting_adj=14, batting_sr_trigger=155, batting_cut_no_sr=160, over_trigger=4,
+        bowling_adj=0, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.12,
+        teams=["WT20WC2026", "Australia"], flags=["WORLD_RANKED_1"],
+        notes="ICC #1 Women's T20I batter. SR 156.43. Age 22. 101 off 53 vs West Indies. Most dangerous Australia batter in 2026.",
+    ),
+    "alana_king": Player(
+        "alana_king", "Alana King", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-12, absence_batting_adj=0, absence_bowling_adj=10, absence_prob_adj=0.10,
+        teams=["WT20WC2026", "Australia"], flags=["MYSTERY_SPIN", "WORN_PITCH_DEVASTATOR"],
+        notes="Australia #1 T20 spinner. Leg-break + googly. Economy ~7. ICC ODI bowling #1. Key on English pitches.",
+    ),
+    "georgia_wareham": Player(
+        "georgia_wareham", "Georgia Wareham", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["WT20WC2026", "Australia"], flags=["MYSTERY_SPIN"],
+        notes="Australia leg-spin. Wicket-taking option. Economy ~8. Googly variation dangerous.",
+    ),
+    "megan_schutt": Player(
+        "megan_schutt", "Megan Schutt", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.08,
+        teams=["WT20WC2026", "Australia"], flags=["SWING_BOWLER", "POWERPLAY_SPECIALIST"],
+        notes="Australia right-arm swing. Powerplay destroyer. Economy ~7. Veteran campaigner. Key new-ball threat.",
+    ),
+    "kim_garth": Player(
+        "kim_garth", "Kim Garth", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WT20WC2026", "Australia"], flags=["SWING_BOWLER"],
+        notes="Australia right-arm medium-fast. Economy ~8. Good English conditions option. Replaced Darcie Brown in squad.",
+    ),
+    "lucy_hamilton": Player(
+        "lucy_hamilton", "Lucy Hamilton", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WT20WC2026", "Australia"], flags=[],
+        notes="Australia pace. Named in place of Darcie Brown. Economy ~8.5. Squad depth option.",
+    ),
+    "nicola_carey": Player(
+        "nicola_carey", "Nicola Carey", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WT20WC2026", "Australia"], flags=[],
+        notes="Australia right-arm medium. Economy ~8. Middle-overs wicket option.",
+    ),
+
+    # =========================================================================
+    # GROUP 1 — INDIA
+    # =========================================================================
+    "harmanpreet_kaur_w": Player(
+        "harmanpreet_kaur_w", "Harmanpreet Kaur", "India", "MIDDLE_ORDER", "T1_POWER",
+        t20_sr=138, batting_adj=12, batting_sr_trigger=138, batting_cut_no_sr=148, over_trigger=10,
+        bowling_adj=-4, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.12,
+        teams=["WT20WC2026", "India"], flags=["CAPTAIN", "DEATH_SPECIALIST", "4000_RUNS_T20I"],
+        notes="India captain. 4,000+ T20I runs milestone (Jun 2026). SR 138. Death-over aggression. ODI World Cup 2025 winner. Crucial absence signal for India.",
+    ),
+    "smriti_mandhana_w": Player(
+        "smriti_mandhana_w", "Smriti Mandhana", "India", "OPENER", "T1_POWER",
+        t20_sr=124, batting_adj=12, batting_sr_trigger=130, batting_cut_no_sr=138, over_trigger=4,
+        bowling_adj=0, absence_batting_adj=-15, absence_bowling_adj=0, absence_prob_adj=-0.12,
+        teams=["WT20WC2026", "India"], flags=["ANCHOR", "MOST_FIFTIES_WT20I"],
+        notes="India vice-captain WT20WC 2026. Career SR 124 T20I (4333 runs in 166 matches). Most fifties (33) in WT20I history. WPL 2026: 377 runs SR 150+. Left-hand opener.",
+    ),
+    "shafali_verma_w": Player(
+        "shafali_verma_w", "Shafali Verma", "India", "OPENER", "T1_EXPLOSIVE",
+        t20_sr=145, batting_adj=14, batting_sr_trigger=160, batting_cut_no_sr=148, over_trigger=3,
+        bowling_adj=0, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.12,
+        teams=["WT20WC2026", "India"], flags=["BIMODAL", "POWERPLAY_SPECIALIST"],
+        notes="India explosive opener. Career SR 145+. Bimodal — 87 in WC final or cheap. Former ICC #1. Match-winning 87 in ODI WC 2025 final.",
+    ),
+    "deepti_sharma_w": Player(
+        "deepti_sharma_w", "Deepti Sharma", "India", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=118, batting_adj=8, batting_sr_trigger=130, batting_cut_no_sr=135, over_trigger=12,
+        bowling_adj=-12, absence_batting_adj=-6, absence_bowling_adj=10, absence_prob_adj=-0.10,
+        teams=["WT20WC2026", "India"], flags=["DUAL_THREAT", "100_T20I_WICKETS"],
+        notes="India #1 T20 all-rounder. First Indian to 100 WT20I wickets. ICC T20 all-rounder top-5. Economy ~7. Off-spin wicket-taker. SR 118 bat.",
+    ),
+    "richa_ghosh_w": Player(
+        "richa_ghosh_w", "Richa Ghosh", "India", "WK_BATTER", "T1_POWER",
+        t20_sr=152, batting_adj=12, batting_sr_trigger=155, batting_cut_no_sr=160, over_trigger=13,
+        bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
+        teams=["WT20WC2026", "India"], flags=["DEATH_SPECIALIST", "BIMODAL"],
+        notes="India WK-finisher. ICC WT20I team of 2024. SR 152+ in death. 365 runs in 2024 at SR 165.65. Explosive when she connects.",
+    ),
+    "jemimah_rodrigues_w": Player(
+        "jemimah_rodrigues_w", "Jemimah Rodrigues", "India", "MIDDLE_ORDER", "T2",
+        t20_sr=134, batting_adj=10, batting_sr_trigger=138, batting_cut_no_sr=145, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.08,
+        teams=["WT20WC2026", "India"], flags=["ANCHOR"],
+        notes="India middle-order. 127* in ODI WC 2025 semi-final vs Australia (chasing 339). SR 134. Pivotal anchor in chases.",
+    ),
+    "yastika_bhatia_w": Player(
+        "yastika_bhatia_w", "Yastika Bhatia", "India", "WK_BATTER", "T2",
+        t20_sr=126, batting_adj=7, batting_sr_trigger=130, batting_cut_no_sr=140, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "India"], flags=[],
+        notes="India WK-batter (backup). SR 126. Solid middle-order option.",
+    ),
+    "shreyanka_patil_w": Player(
+        "shreyanka_patil_w", "Shreyanka Patil", "India", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=14,
+        bowling_adj=-8, absence_batting_adj=-4, absence_bowling_adj=6, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "India"], flags=["MYSTERY_SPIN"],
+        notes="India off-spin all-rounder. Mystery action. Economy ~7.5. Rising star in squad.",
+    ),
+    "nandani_sharma_w": Player(
+        "nandani_sharma_w", "Nandani Sharma", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.08,
+        teams=["WT20WC2026", "India"], flags=["POWERPLAY_SPECIALIST"],
+        notes="India right-arm pace. WPL 2026: joint top wicket-taker (17). Powerplay destroyer. Economy ~8.",
+    ),
+    "radha_yadav_w": Player(
+        "radha_yadav_w", "Radha Yadav", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WT20WC2026", "India"], flags=["MYSTERY_SPIN"],
+        notes="India slow left-arm. Economy ~7.5. Wicket-taking option in middle overs.",
+    ),
+    "renuka_singh_w": Player(
+        "renuka_singh_w", "Renuka Singh", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.08,
+        teams=["WT20WC2026", "India"], flags=["SWING_BOWLER", "POWERPLAY_SPECIALIST"],
+        notes="India #1 pace. Right-arm swing. ICC T20 bowling top-5. Economy ~7.5. Powerplay weapon.",
+    ),
+    "arundhati_reddy_w": Player(
+        "arundhati_reddy_w", "Arundhati Reddy", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WT20WC2026", "India"], flags=["PACE_BOWLER"],
+        notes="India right-arm medium-fast. Death bowling specialist. Economy ~9 but wickets.",
+    ),
+    "shree_charani_w": Player(
+        "shree_charani_w", "Shree Charani", "India", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=13,
+        bowling_adj=-6, absence_batting_adj=-3, absence_bowling_adj=5, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "India"], flags=["DUAL_THREAT"],
+        notes="India first call-up WT20WC 2026. Player of the Series vs England T20Is 2025. Off-spin all-rounder.",
+    ),
+    "bharti_fulmali_w": Player(
+        "bharti_fulmali_w", "Bharti Fulmali", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WT20WC2026", "India"], flags=[],
+        notes="India pace — first WC call-up. Squad depth bowler.",
+    ),
+    "kranti_gaud_w": Player(
+        "kranti_gaud_w", "Kranti Gaud", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WT20WC2026", "India"], flags=[],
+        notes="India — first WC call-up 2026. Spin option. Squad depth.",
+    ),
+
+    # =========================================================================
+    # GROUP 1 — SOUTH AFRICA
+    # =========================================================================
+    "laura_wolvaardt_w": Player(
+        "laura_wolvaardt_w", "Laura Wolvaardt", "South Africa", "OPENER", "T1_EXPLOSIVE",
+        t20_sr=140, batting_adj=14, batting_sr_trigger=142, batting_cut_no_sr=150, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-16, absence_bowling_adj=0, absence_prob_adj=-0.14,
+        teams=["WT20WC2026", "South Africa"], flags=["CAPTAIN", "ANCHOR"],
+        notes="SA captain. ICC Women's T20 batting top-3. 330 runs vs India in recent series. Centuries in ODI WC 2025 SF and F. Absence = massive SA projection drop.",
+    ),
+    "marizanne_kapp_w": Player(
+        "marizanne_kapp_w", "Marizanne Kapp", "South Africa", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=122, batting_adj=8, batting_sr_trigger=125, batting_cut_no_sr=138, over_trigger=10,
+        bowling_adj=-12, absence_batting_adj=-8, absence_bowling_adj=10, absence_prob_adj=-0.10,
+        teams=["WT20WC2026", "South Africa"], flags=["DUAL_THREAT", "POWERPLAY_SPECIALIST"],
+        notes="SA world-class all-rounder. ICC Women's ODI top-5 bowler. Right-arm medium + bat. Economy ~7. Key absence signal.",
+    ),
+    "sune_luus_w": Player(
+        "sune_luus_w", "Sune Luus", "South Africa", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=6, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=12,
+        bowling_adj=-8, absence_batting_adj=-5, absence_bowling_adj=6, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "South Africa"], flags=["DUAL_THREAT"],
+        notes="SA leg-spin all-rounder. Experienced campaigner. Economy ~8. Useful middle-order bat.",
+    ),
+    "dane_van_niekerk_w": Player(
+        "dane_van_niekerk_w", "Dane van Niekerk", "South Africa", "ALL_ROUNDER", "T2",
+        t20_sr=120, batting_adj=6, batting_sr_trigger=122, batting_cut_no_sr=135, over_trigger=12,
+        bowling_adj=-8, absence_batting_adj=-5, absence_bowling_adj=6, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "South Africa"], flags=["DUAL_THREAT"],
+        notes="SA veteran leg-spinner. Wicket-taking middle overs. Economy ~8. Useful bat.",
+    ),
+    "chloe_tryon_w": Player(
+        "chloe_tryon_w", "Chloe Tryon", "South Africa", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=148, batting_adj=12, batting_sr_trigger=148, batting_cut_no_sr=158, over_trigger=12,
+        bowling_adj=-5, absence_batting_adj=-10, absence_bowling_adj=4, absence_prob_adj=-0.08,
+        teams=["WT20WC2026", "South Africa"], flags=["DEATH_SPECIALIST", "DUAL_THREAT"],
+        notes="SA death hitter. SR 148+. Left-arm spin part-timer. Big-hitting finisher. Absence hurts SA death batting.",
+    ),
+    "nadine_de_klerk_w": Player(
+        "nadine_de_klerk_w", "Nadine de Klerk", "South Africa", "ALL_ROUNDER", "T2",
+        t20_sr=122, batting_adj=6, batting_sr_trigger=122, batting_cut_no_sr=135, over_trigger=13,
+        bowling_adj=-7, absence_batting_adj=-5, absence_bowling_adj=5, absence_prob_adj=-0.05,
+        teams=["WT20WC2026", "South Africa"], flags=["DUAL_THREAT"],
+        notes="SA right-arm medium all-rounder. Economy ~8. Lower-order bat.",
+    ),
+    "tazmin_brits_w": Player(
+        "tazmin_brits_w", "Tazmin Brits", "South Africa", "OPENER", "T2",
+        t20_sr=108, batting_adj=6, batting_sr_trigger=110, batting_cut_no_sr=125, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "South Africa"], flags=["ANCHOR"],
+        notes="SA left-hand anchor opener. 176 runs WT20WC 2023 semi-final run. SR 108, accumulator role.",
+    ),
+    "kayla_reyneke_w": Player(
+        "kayla_reyneke_w", "Kayla Reyneke", "South Africa", "MIDDLE_ORDER", "T2",
+        t20_sr=125, batting_adj=6, batting_sr_trigger=128, batting_cut_no_sr=140, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "South Africa"], flags=[],
+        notes="SA middle-order batter. SR 125. Developing international.",
+    ),
+    "karabo_meso_w": Player(
+        "karabo_meso_w", "Karabo Meso", "South Africa", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WT20WC2026", "South Africa"], flags=[],
+        notes="SA domestic middle-order. Squad depth.",
+    ),
+    "annerie_dercksen_w": Player(
+        "annerie_dercksen_w", "Annerie Dercksen", "South Africa", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WT20WC2026", "South Africa"], flags=[],
+        notes="SA middle-order batter. Squad depth.",
+    ),
+    "sinalo_jafta_w": Player(
+        "sinalo_jafta_w", "Sinalo Jafta", "South Africa", "WK_BATTER", "T2",
+        t20_sr=122, batting_adj=5, batting_sr_trigger=122, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "South Africa"], flags=[],
+        notes="SA WK-batter. Reliable glove work + decent bat.",
+    ),
+    "shabnim_ismail_w": Player(
+        "shabnim_ismail_w", "Shabnim Ismail", "South Africa", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-12, absence_batting_adj=0, absence_bowling_adj=10, absence_prob_adj=0.10,
+        teams=["WT20WC2026", "South Africa"], flags=["POWERPLAY_SPECIALIST", "SWING_BOWLER"],
+        notes="SA #1 pace. Reversed retirement for WT20WC 2026. Economy ~8. Right-arm fast, WT20WC 2023 semi-final destroyer. Key return.",
+    ),
+    "ayabonga_khaka_w": Player(
+        "ayabonga_khaka_w", "Ayabonga Khaka", "South Africa", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.08,
+        teams=["WT20WC2026", "South Africa"], flags=["POWERPLAY_SPECIALIST"],
+        notes="SA right-arm pace. 4 wickets in WT20WC 2023 semi. Economy ~8. Opening bowler.",
+    ),
+    "nonkululeko_mlaba_w": Player(
+        "nonkululeko_mlaba_w", "Nonkululeko Mlaba", "South Africa", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["WT20WC2026", "South Africa"], flags=["MYSTERY_SPIN"],
+        notes="SA left-arm spinner. Economy ~7.5. Wicket-taking option in middle overs.",
+    ),
+    "tumi_sekhukhune_w": Player(
+        "tumi_sekhukhune_w", "Tumi Sekhukhune", "South Africa", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WT20WC2026", "South Africa"], flags=[],
+        notes="SA medium-pace bowler. Economy ~9. Death option.",
+    ),
+
+    # =========================================================================
+    # GROUP 1 — PAKISTAN
+    # =========================================================================
+    "fatima_sana_w": Player(
+        "fatima_sana_w", "Fatima Sana", "Pakistan", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=122, batting_adj=8, batting_sr_trigger=125, batting_cut_no_sr=138, over_trigger=10,
+        bowling_adj=-12, absence_batting_adj=-8, absence_bowling_adj=10, absence_prob_adj=-0.10,
+        teams=["WT20WC2026", "Pakistan"], flags=["CAPTAIN", "DUAL_THREAT"],
+        notes="Pakistan captain. ICC T20 bowling #1 (Sadia Iqbal). Key dual threat — right-arm medium + hard-hitting bat. Economy ~7.5. Pakistan pivots around her.",
+    ),
+    "muneeba_ali_w": Player(
+        "muneeba_ali_w", "Muneeba Ali", "Pakistan", "WK_BATTER", "T2",
+        t20_sr=126, batting_adj=7, batting_sr_trigger=128, batting_cut_no_sr=140, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.07,
+        teams=["WT20WC2026", "Pakistan"], flags=["ANCHOR"],
+        notes="Pakistan WK-opener. Left-hand. Anchor for Pakistan top order. SR 126.",
+    ),
+    "gull_feroza_w": Player(
+        "gull_feroza_w", "Gull Feroza", "Pakistan", "OPENER", "T2",
+        t20_sr=128, batting_adj=7, batting_sr_trigger=130, batting_cut_no_sr=142, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "Pakistan"], flags=[],
+        notes="Pakistan opener. Right-hand. Aggressive starts.",
+    ),
+    "ayesha_zafar_w": Player(
+        "ayesha_zafar_w", "Ayesha Zafar", "Pakistan", "OPENER", "T2",
+        t20_sr=118, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "Pakistan"], flags=[],
+        notes="Pakistan anchor opener. SR 118. Steady accumulator.",
+    ),
+    "iram_javed_w": Player(
+        "iram_javed_w", "Iram Javed", "Pakistan", "MIDDLE_ORDER", "T2",
+        t20_sr=122, batting_adj=5, batting_sr_trigger=124, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=-5, absence_batting_adj=-4, absence_bowling_adj=4, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "Pakistan"], flags=[],
+        notes="Pakistan middle-order. Left-arm medium part-timer. Useful bat.",
+    ),
+    "aliya_riaz_w": Player(
+        "aliya_riaz_w", "Aliya Riaz", "Pakistan", "ALL_ROUNDER", "T2",
+        t20_sr=120, batting_adj=5, batting_sr_trigger=122, batting_cut_no_sr=135, over_trigger=12,
+        bowling_adj=-6, absence_batting_adj=-4, absence_bowling_adj=5, absence_prob_adj=-0.05,
+        teams=["WT20WC2026", "Pakistan"], flags=["DUAL_THREAT"],
+        notes="Pakistan all-rounder. Right-arm medium + solid bat. Economy ~8.5.",
+    ),
+    "natalia_parvaiz_w": Player(
+        "natalia_parvaiz_w", "Natalia Parvaiz", "Pakistan", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WT20WC2026", "Pakistan"], flags=[],
+        notes="Pakistan domestic batter. Squad depth.",
+    ),
+    "eyman_fatima_w": Player(
+        "eyman_fatima_w", "Eyman Fatima", "Pakistan", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=13,
+        bowling_adj=-6, absence_batting_adj=-3, absence_bowling_adj=5, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "Pakistan"], flags=["DUAL_THREAT"],
+        notes="Pakistan all-rounder. Left-arm spin. Economy ~8. Useful lower-order bat.",
+    ),
+    "rameen_shamim_w": Player(
+        "rameen_shamim_w", "Rameen Shamim", "Pakistan", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=13,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WT20WC2026", "Pakistan"], flags=[],
+        notes="Pakistan domestic batter. Squad depth.",
+    ),
+    "sadia_iqbal_w": Player(
+        "sadia_iqbal_w", "Sadia Iqbal", "Pakistan", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-14, absence_batting_adj=0, absence_bowling_adj=12, absence_prob_adj=0.12,
+        teams=["WT20WC2026", "Pakistan"], flags=["ICC_RANKED_1_BOWLER"],
+        notes="ICC Women's T20 Bowling #1 (746 rating). Off-spin. Economy sub-7. Pakistan's most dangerous weapon. Absence = huge projection shift.",
+    ),
+    "nashra_sandhu_w": Player(
+        "nashra_sandhu_w", "Nashra Sandhu", "Pakistan", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.08,
+        teams=["WT20WC2026", "Pakistan"], flags=["MYSTERY_SPIN"],
+        notes="Pakistan left-arm spin. Economy ~7.5. Key wicket-taker alongside Sadia Iqbal.",
+    ),
+    "tuba_hassan_w": Player(
+        "tuba_hassan_w", "Tuba Hassan", "Pakistan", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WT20WC2026", "Pakistan"], flags=[],
+        notes="Pakistan leg-spin. Economy ~8.5. Middle-overs wicket option.",
+    ),
+    "saira_jabeen_w": Player(
+        "saira_jabeen_w", "Saira Jabeen", "Pakistan", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WT20WC2026", "Pakistan"], flags=[],
+        notes="Pakistan right-arm medium. Economy ~8.5. Death option.",
+    ),
+    "diana_baig_w": Player(
+        "diana_baig_w", "Diana Baig", "Pakistan", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WT20WC2026", "Pakistan"], flags=["SWING_BOWLER"],
+        notes="Pakistan right-arm medium-fast. Swing in helpful conditions. Economy ~9.",
+    ),
+    "tasmia_rubab_w": Player(
+        "tasmia_rubab_w", "Tasmia Rubab", "Pakistan", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WT20WC2026", "Pakistan"], flags=[],
+        notes="Pakistan pace. Economy ~9. Squad depth bowler.",
+    ),
+
+    # =========================================================================
+    # GROUP 1 — BANGLADESH
+    # =========================================================================
+    "nigar_sultana_joty_w": Player(
+        "nigar_sultana_joty_w", "Nigar Sultana Joty", "Bangladesh", "WK_BATTER", "T2",
+        t20_sr=112, batting_adj=6, batting_sr_trigger=115, batting_cut_no_sr=128, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.07,
+        teams=["WT20WC2026", "Bangladesh"], flags=["CAPTAIN"],
+        notes="Bangladesh captain & WK. Right-hand anchor. Consistent 20-40 scorer for Bangladesh.",
+    ),
+    "nahida_akter_w": Player(
+        "nahida_akter_w", "Nahida Akter", "Bangladesh", "ALL_ROUNDER", "T2",
+        t20_sr=108, batting_adj=4, batting_sr_trigger=110, batting_cut_no_sr=125, over_trigger=12,
+        bowling_adj=-8, absence_batting_adj=-4, absence_bowling_adj=6, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "Bangladesh"], flags=["DUAL_THREAT"],
+        notes="Bangladesh VC & off-spin all-rounder. Economy ~7.5. Key wicket-taker.",
+    ),
+    "sharmin_akter_supta_w": Player(
+        "sharmin_akter_supta_w", "Sharmin Akter Supta", "Bangladesh", "OPENER", "T2",
+        t20_sr=118, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "Bangladesh"], flags=[],
+        notes="Bangladesh opener. SR 118. Positive starter.",
+    ),
+    "sobhana_mostary_w": Player(
+        "sobhana_mostary_w", "Sobhana Mostary", "Bangladesh", "MIDDLE_ORDER", "T2",
+        t20_sr=122, batting_adj=7, batting_sr_trigger=124, batting_cut_no_sr=135, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "Bangladesh"], flags=["ANCHOR"],
+        notes="Bangladesh leading batter. 134 runs WT20WC 2024. Top scorer for Bangladesh in major tournaments. Anchor role.",
+    ),
+    "shorna_akter_w": Player(
+        "shorna_akter_w", "Shorna Akter", "Bangladesh", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=10,
+        bowling_adj=-4, absence_batting_adj=-4, absence_bowling_adj=3, absence_prob_adj=-0.03,
+        teams=["WT20WC2026", "Bangladesh"], flags=[],
+        notes="Bangladesh middle-order. Part-time left-arm spin. SR 118.75 recent form.",
+    ),
+    "ritu_moni_w": Player(
+        "ritu_moni_w", "Ritu Moni", "Bangladesh", "ALL_ROUNDER", "T2",
+        t20_sr=110, batting_adj=4, batting_sr_trigger=112, batting_cut_no_sr=125, over_trigger=12,
+        bowling_adj=-6, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "Bangladesh"], flags=["DUAL_THREAT"],
+        notes="Bangladesh right-arm off-spin all-rounder. Economy ~8. Useful dual-threat.",
+    ),
+    "rabeya_khan_w": Player(
+        "rabeya_khan_w", "Rabeya Khan", "Bangladesh", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WT20WC2026", "Bangladesh"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Bangladesh #1 pace. Left-arm fast-medium. Powerplay wickets. Economy ~8.",
+    ),
+    "fahima_khatun_w": Player(
+        "fahima_khatun_w", "Fahima Khatun", "Bangladesh", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WT20WC2026", "Bangladesh"], flags=[],
+        notes="Bangladesh off-spin. Economy ~8.5. Middle-overs option.",
+    ),
+    "fariha_islam_trisna_w": Player(
+        "fariha_islam_trisna_w", "Fariha Islam Trisna", "Bangladesh", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WT20WC2026", "Bangladesh"], flags=[],
+        notes="Bangladesh right-arm medium. Economy ~9.",
+    ),
+    "marufa_akter_w": Player(
+        "marufa_akter_w", "Marufa Akter", "Bangladesh", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WT20WC2026", "Bangladesh"], flags=[],
+        notes="Bangladesh pace. Economy ~9.",
+    ),
+    "shanjida_akther_maghla_w": Player(
+        "shanjida_akther_maghla_w", "Shanjida Akther Maghla", "Bangladesh", "MIDDLE_ORDER", "T2",
+        t20_sr=112, batting_adj=4, batting_sr_trigger=114, batting_cut_no_sr=125, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WT20WC2026", "Bangladesh"], flags=[],
+        notes="Bangladesh middle-order. Domestic player.",
+    ),
+    "sultana_khatun_w": Player(
+        "sultana_khatun_w", "Sultana Khatun", "Bangladesh", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WT20WC2026", "Bangladesh"], flags=[],
+        notes="Bangladesh spin. Economy ~9. Squad depth.",
+    ),
+    "dilara_akter_w": Player(
+        "dilara_akter_w", "Dilara Akter", "Bangladesh", "MIDDLE_ORDER", "T2",
+        t20_sr=108, batting_adj=3, batting_sr_trigger=110, batting_cut_no_sr=122, over_trigger=13,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WT20WC2026", "Bangladesh"], flags=[],
+        notes="Bangladesh domestic batter.",
+    ),
+    "juairiya_ferdous_w": Player(
+        "juairiya_ferdous_w", "Juairiya Ferdous", "Bangladesh", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WT20WC2026", "Bangladesh"], flags=[],
+        notes="Bangladesh spin. Economy ~9. Squad depth.",
+    ),
+    "taj_nehar_w": Player(
+        "taj_nehar_w", "Taj Nehar", "Bangladesh", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WT20WC2026", "Bangladesh"], flags=[],
+        notes="Bangladesh pace. Squad depth bowler.",
+    ),
+
+    # =========================================================================
+    # GROUP 1 — NETHERLANDS (tournament debut)
+    # =========================================================================
+    "babette_de_leede_w": Player(
+        "babette_de_leede_w", "Babette de Leede", "Netherlands", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=6, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=10,
+        bowling_adj=-7, absence_batting_adj=-6, absence_bowling_adj=6, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "Netherlands"], flags=["CAPTAIN", "DUAL_THREAT"],
+        notes="Netherlands captain. WT20WC debut 2026. Right-arm medium + bat. Economy ~8. Netherlands #1 all-rounder.",
+    ),
+    "sterre_kalis_w": Player(
+        "sterre_kalis_w", "Sterre Kalis", "Netherlands", "ALL_ROUNDER", "T2",
+        t20_sr=120, batting_adj=6, batting_sr_trigger=122, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=-6, absence_batting_adj=-5, absence_bowling_adj=5, absence_prob_adj=-0.05,
+        teams=["WT20WC2026", "Netherlands"], flags=["DUAL_THREAT"],
+        notes="Netherlands all-rounder. Off-spin + bat. Netherlands key player.",
+    ),
+    "heather_siegers_w": Player(
+        "heather_siegers_w", "Heather Siegers", "Netherlands", "OPENER", "T2",
+        t20_sr=118, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "Netherlands"], flags=[],
+        notes="Netherlands opener. WT20WC debut 2026.",
+    ),
+    "silver_siegers_w": Player(
+        "silver_siegers_w", "Silver Siegers", "Netherlands", "ALL_ROUNDER", "T2",
+        t20_sr=112, batting_adj=4, batting_sr_trigger=114, batting_cut_no_sr=126, over_trigger=12,
+        bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["WT20WC2026", "Netherlands"], flags=[],
+        notes="Netherlands all-rounder. Sibling of Heather Siegers. Economy ~9.",
+    ),
+    "iris_zwilling_w": Player(
+        "iris_zwilling_w", "Iris Zwilling", "Netherlands", "WK_BATTER", "T2",
+        t20_sr=112, batting_adj=4, batting_sr_trigger=114, batting_cut_no_sr=126, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["WT20WC2026", "Netherlands"], flags=[],
+        notes="Netherlands WK-batter.",
+    ),
+    "frederique_overdijk_w": Player(
+        "frederique_overdijk_w", "Frédérique Overdijk", "Netherlands", "ALL_ROUNDER", "T2",
+        t20_sr=112, batting_adj=4, batting_sr_trigger=114, batting_cut_no_sr=126, over_trigger=11,
+        bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["WT20WC2026", "Netherlands"], flags=[],
+        notes="Netherlands all-rounder. Economy ~9.",
+    ),
+    "caroline_de_lange_w": Player(
+        "caroline_de_lange_w", "Caroline de Lange", "Netherlands", "ALL_ROUNDER", "T2",
+        t20_sr=108, batting_adj=3, batting_sr_trigger=110, batting_cut_no_sr=122, over_trigger=12,
+        bowling_adj=-5, absence_batting_adj=-2, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["WT20WC2026", "Netherlands"], flags=[],
+        notes="Netherlands all-rounder. Left-arm spin. Economy ~9.",
+    ),
+    "hannah_landheer_w": Player(
+        "hannah_landheer_w", "Hannah Landheer", "Netherlands", "MIDDLE_ORDER", "T2",
+        t20_sr=110, batting_adj=3, batting_sr_trigger=112, batting_cut_no_sr=124, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WT20WC2026", "Netherlands"], flags=[],
+        notes="Netherlands middle-order batter.",
+    ),
+    "isabel_van_der_woning_w": Player(
+        "isabel_van_der_woning_w", "Isabel van der Woning", "Netherlands", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WT20WC2026", "Netherlands"], flags=[],
+        notes="Netherlands pace bowler. Economy ~9.",
+    ),
+    "lara_leemhuis_w": Player(
+        "lara_leemhuis_w", "Lara Leemhuis", "Netherlands", "MIDDLE_ORDER", "T2",
+        t20_sr=108, batting_adj=3, batting_sr_trigger=110, batting_cut_no_sr=122, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WT20WC2026", "Netherlands"], flags=[],
+        notes="Netherlands domestic batter.",
+    ),
+    "myrthe_van_den_raad_w": Player(
+        "myrthe_van_den_raad_w", "Myrthe van den Raad", "Netherlands", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WT20WC2026", "Netherlands"], flags=[],
+        notes="Netherlands pace. Economy ~10.",
+    ),
+    "phebe_molkenboer_w": Player(
+        "phebe_molkenboer_w", "Phebe Molkenboer", "Netherlands", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WT20WC2026", "Netherlands"], flags=[],
+        notes="Netherlands pace. Economy ~10.",
+    ),
+    "robine_rijke_w": Player(
+        "robine_rijke_w", "Robine Rijke", "Netherlands", "MIDDLE_ORDER", "T2",
+        t20_sr=108, batting_adj=3, batting_sr_trigger=110, batting_cut_no_sr=122, over_trigger=13,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WT20WC2026", "Netherlands"], flags=[],
+        notes="Netherlands batter.",
+    ),
+    "rosalie_lawrence_w": Player(
+        "rosalie_lawrence_w", "Rosalie Lawrence", "Netherlands", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WT20WC2026", "Netherlands"], flags=[],
+        notes="Netherlands spin. Economy ~9.5.",
+    ),
+    "sanya_khurana_w": Player(
+        "sanya_khurana_w", "Sanya Khurana", "Netherlands", "MIDDLE_ORDER", "T2",
+        t20_sr=108, batting_adj=3, batting_sr_trigger=110, batting_cut_no_sr=122, over_trigger=13,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WT20WC2026", "Netherlands"], flags=[],
+        notes="Netherlands batter. India-origin Dutch player.",
+    ),
+
+    # =========================================================================
+    # GROUP 2 — ENGLAND (hosts)
+    # =========================================================================
+    "nat_sciver_brunt_w": Player(
+        "nat_sciver_brunt_w", "Nat Sciver-Brunt", "England", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=132, batting_adj=12, batting_sr_trigger=135, batting_cut_no_sr=145, over_trigger=8,
+        bowling_adj=-10, absence_batting_adj=-14, absence_bowling_adj=8, absence_prob_adj=-0.12,
+        teams=["WT20WC2026", "England"], flags=["CAPTAIN", "DUAL_THREAT", "WPL_STAR"],
+        notes="England captain. WPL 2025 orange cap (523 runs). Right-arm medium + elite bat. SR 132. Economy ~8. Most complete England player. Absence = massive signal.",
+    ),
+    "heather_knight_w": Player(
+        "heather_knight_w", "Heather Knight", "England", "TOP_ORDER", "T2",
+        t20_sr=122, batting_adj=8, batting_sr_trigger=124, batting_cut_no_sr=135, over_trigger=8,
+        bowling_adj=-4, absence_batting_adj=-8, absence_bowling_adj=3, absence_prob_adj=-0.07,
+        teams=["WT20WC2026", "England"], flags=["ANCHOR"],
+        notes="England experienced top-order. Age 35 still performing. Off-break part-timer. Anchor role.",
+    ),
+    "sophia_dunkley_w": Player(
+        "sophia_dunkley_w", "Sophia Dunkley", "England", "TOP_ORDER", "T1_POWER",
+        t20_sr=138, batting_adj=12, batting_sr_trigger=140, batting_cut_no_sr=148, over_trigger=8,
+        bowling_adj=-4, absence_batting_adj=-10, absence_bowling_adj=3, absence_prob_adj=-0.08,
+        teams=["WT20WC2026", "England"], flags=["POWERPLAY_SPECIALIST"],
+        notes="England top-order destroyer. SR 138+. 151 runs vs India 2025. Leg-spin part-timer.",
+    ),
+    "danni_wyatt_hodge_w": Player(
+        "danni_wyatt_hodge_w", "Danni Wyatt-Hodge", "England", "OPENER", "T1_POWER",
+        t20_sr=142, batting_adj=12, batting_sr_trigger=142, batting_cut_no_sr=152, over_trigger=4,
+        bowling_adj=-3, absence_batting_adj=-12, absence_bowling_adj=2, absence_prob_adj=-0.10,
+        teams=["WT20WC2026", "England"], flags=["POWERPLAY_SPECIALIST", "BIMODAL"],
+        notes="England explosive opener. SR 142+. Off-spin part-timer. Bimodal — 70 or cheap.",
+    ),
+    "alice_capsey_w": Player(
+        "alice_capsey_w", "Alice Capsey", "England", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=138, batting_adj=12, batting_sr_trigger=138, batting_cut_no_sr=150, over_trigger=8,
+        bowling_adj=-8, absence_batting_adj=-10, absence_bowling_adj=6, absence_prob_adj=-0.09,
+        teams=["WT20WC2026", "England"], flags=["DUAL_THREAT"],
+        notes="England age-21 star. Right-hand bat + off-spin. SR 138. IPL-standard player. Rising to top of women's T20.",
+    ),
+    "charlie_dean_w": Player(
+        "charlie_dean_w", "Charlie Dean", "England", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=6, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=-8, absence_batting_adj=-5, absence_bowling_adj=6, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "England"], flags=["DUAL_THREAT"],
+        notes="England VC. Off-spin + bat. Economy ~7.5. Wicket-taker in middle overs.",
+    ),
+    "danielle_gibson_w": Player(
+        "danielle_gibson_w", "Danielle Gibson", "England", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-6, absence_batting_adj=-4, absence_bowling_adj=5, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "England"], flags=["DUAL_THREAT"],
+        notes="England right-arm medium all-rounder. Economy ~8.5. Useful lower-order bat.",
+    ),
+    "freya_kemp_w": Player(
+        "freya_kemp_w", "Freya Kemp", "England", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=-7, absence_batting_adj=-4, absence_bowling_adj=5, absence_prob_adj=-0.05,
+        teams=["WT20WC2026", "England"], flags=["DUAL_THREAT"],
+        notes="England age-21 left-arm medium all-rounder. Economy ~8. Rising star.",
+    ),
+    "amy_jones_w": Player(
+        "amy_jones_w", "Amy Jones", "England", "WK_BATTER", "T2",
+        t20_sr=122, batting_adj=6, batting_sr_trigger=124, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["WT20WC2026", "England"], flags=[],
+        notes="England WK-batter. Reliable middle-order. SR 122.",
+    ),
+    "sophie_ecclestone_w": Player(
+        "sophie_ecclestone_w", "Sophie Ecclestone", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-14, absence_batting_adj=0, absence_bowling_adj=12, absence_prob_adj=0.12,
+        teams=["WT20WC2026", "England"], flags=["ICC_RANKED_TOP3_BOWLER", "WORN_PITCH_DEVASTATOR"],
+        notes="England #1 bowler. ICC T20 bowling #3. Slow left-arm. Economy sub-6 in T20WC 2023. Absence = very significant projection uplift for opposition.",
+    ),
+    "linsey_smith_w": Player(
+        "linsey_smith_w", "Linsey Smith", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-12, absence_batting_adj=0, absence_bowling_adj=10, absence_prob_adj=0.10,
+        teams=["WT20WC2026", "England"], flags=["ICC_RANKED_2_BOWLER"],
+        notes="England slow left-arm. ICC T20 bowling #2 (730 rating). Economy ~7. Key alongside Ecclestone.",
+    ),
+    "tilly_corteen_coleman_w": Player(
+        "tilly_corteen_coleman_w", "Tilly Corteen-Coleman", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WT20WC2026", "England"], flags=["DEBUTANT_2026"],
+        notes="England 18-yr-old slow left-arm. WT20WC debut. Made T20I debut vs India Jun 2026. High future ceiling.",
+    ),
+    "lauren_bell_w": Player(
+        "lauren_bell_w", "Lauren Bell", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.08,
+        teams=["WT20WC2026", "England"], flags=["POWERPLAY_SPECIALIST", "ICC_RANKED_TOP5_BOWLER"],
+        notes="England right-arm medium-fast. ICC T20 bowling #4 (722). 6 wickets vs India 2025. Powerplay destroyer.",
+    ),
+    "lauren_filer_w": Player(
+        "lauren_filer_w", "Lauren Filer", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WT20WC2026", "England"], flags=["SWING_BOWLER"],
+        notes="England right-arm fast. WT20WC debut. Express pace + swing. Economy ~9.",
+    ),
+    "issy_wong_w": Player(
+        "issy_wong_w", "Issy Wong", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WT20WC2026", "England"], flags=["PACE_BOWLER"],
+        notes="England right-arm fast-medium. WT20WC debut. Economy ~9. Pace option.",
+    ),
+
+    # =========================================================================
+    # GROUP 2 — NEW ZEALAND (defending champions)
+    # =========================================================================
+    "amelia_kerr_w": Player(
+        "amelia_kerr_w", "Amelia Kerr", "New Zealand", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=132, batting_adj=12, batting_sr_trigger=135, batting_cut_no_sr=145, over_trigger=8,
+        bowling_adj=-13, absence_batting_adj=-12, absence_bowling_adj=11, absence_prob_adj=-0.12,
+        teams=["WT20WC2026", "New Zealand"], flags=["CAPTAIN", "DUAL_THREAT", "ICC_RANKED_2_ALLROUNDER", "WPL_STAR"],
+        notes="NZ captain. ICC T20 All-Rounder #2 (478). WPL career: 54 wickets. Player of Tournament WT20WC 2024. Right-arm leg-break + hard-hitting bat. World-class on all surfaces.",
+    ),
+    "suzie_bates_w": Player(
+        "suzie_bates_w", "Suzie Bates", "New Zealand", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=7, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=8,
+        bowling_adj=-4, absence_batting_adj=-7, absence_bowling_adj=3, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "New Zealand"], flags=["RETIRING_AFTER_TOURNAMENT"],
+        notes="NZ legend retiring after WT20WC 2026. 38 yrs. Most T20I appearances for NZ. Off-spin + anchor bat. Significant farewell tournament.",
+    ),
+    "sophie_devine_w": Player(
+        "sophie_devine_w", "Sophie Devine", "New Zealand", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=138, batting_adj=10, batting_sr_trigger=140, batting_cut_no_sr=148, over_trigger=5,
+        bowling_adj=-4, absence_batting_adj=-10, absence_bowling_adj=3, absence_prob_adj=-0.09,
+        teams=["WT20WC2026", "New Zealand"], flags=["RETIRING_AFTER_TOURNAMENT", "WPL_STAR"],
+        notes="NZ legend retiring after WT20WC 2026. Former NZ captain. WPL: top scorer. SR 138+. Right-arm medium. FINAL TOURNAMENT.",
+    ),
+    "maddy_green_w": Player(
+        "maddy_green_w", "Maddy Green", "New Zealand", "TOP_ORDER", "T2",
+        t20_sr=128, batting_adj=7, batting_sr_trigger=130, batting_cut_no_sr=142, over_trigger=8,
+        bowling_adj=-3, absence_batting_adj=-7, absence_bowling_adj=2, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "New Zealand"], flags=[],
+        notes="NZ top-order. Right-arm off-break. Consistent 30-50 scorer.",
+    ),
+    "brooke_halliday_w": Player(
+        "brooke_halliday_w", "Brooke Halliday", "New Zealand", "ALL_ROUNDER", "T2",
+        t20_sr=122, batting_adj=6, batting_sr_trigger=124, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=-5, absence_batting_adj=-5, absence_bowling_adj=4, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "New Zealand"], flags=["DUAL_THREAT"],
+        notes="NZ left-hand bat + right-arm medium. Economy ~8.5. Useful dual threat.",
+    ),
+    "georgia_plimmer_w": Player(
+        "georgia_plimmer_w", "Georgia Plimmer", "New Zealand", "OPENER", "T2",
+        t20_sr=126, batting_adj=7, batting_sr_trigger=128, batting_cut_no_sr=138, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "New Zealand"], flags=[],
+        notes="NZ opener. Right-hand aggressive starter. SR 126.",
+    ),
+    "flora_devonshire_w": Player(
+        "flora_devonshire_w", "Flora Devonshire", "New Zealand", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-7, absence_batting_adj=-4, absence_bowling_adj=5, absence_prob_adj=-0.05,
+        teams=["WT20WC2026", "New Zealand"], flags=["DUAL_THREAT"],
+        notes="NZ slow left-arm all-rounder. Economy ~7.5. Left-hand bat.",
+    ),
+    "polly_inglis_w": Player(
+        "polly_inglis_w", "Polly Inglis", "New Zealand", "WK_BATTER", "T2",
+        t20_sr=120, batting_adj=5, batting_sr_trigger=122, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=-3, absence_batting_adj=-5, absence_bowling_adj=2, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "New Zealand"], flags=[],
+        notes="NZ WK #1. Reliable middle-order. Right-arm medium part-timer.",
+    ),
+    "izzy_gaze_w": Player(
+        "izzy_gaze_w", "Izzy Gaze", "New Zealand", "WK_BATTER", "T2",
+        t20_sr=115, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WT20WC2026", "New Zealand"], flags=[],
+        notes="NZ WK option. Age 22. Squad depth keeper.",
+    ),
+    "izzy_sharp_w": Player(
+        "izzy_sharp_w", "Izzy Sharp", "New Zealand", "WK_BATTER", "T2",
+        t20_sr=115, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WT20WC2026", "New Zealand"], flags=["DEBUTANT_2026"],
+        notes="NZ WK — first WT20WC 2026. Age 21. Squad depth option.",
+    ),
+    "nensi_patel_w": Player(
+        "nensi_patel_w", "Nensi Patel", "New Zealand", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WT20WC2026", "New Zealand"], flags=["DEBUTANT_2026"],
+        notes="NZ off-break spinner — WT20WC debut 2026. Economy ~8. Wicket-taking option.",
+    ),
+    "jess_kerr_w": Player(
+        "jess_kerr_w", "Jess Kerr", "New Zealand", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["WT20WC2026", "New Zealand"], flags=["POWERPLAY_SPECIALIST"],
+        notes="NZ right-arm medium. Powerplay weapon. Economy ~8. Consistent wicket-taker.",
+    ),
+    "rosemary_mair_w": Player(
+        "rosemary_mair_w", "Rosemary Mair", "New Zealand", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WT20WC2026", "New Zealand"], flags=[],
+        notes="NZ right-arm medium. Economy ~8.5. Death option.",
+    ),
+    "bree_illing_w": Player(
+        "bree_illing_w", "Bree Illing", "New Zealand", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WT20WC2026", "New Zealand"], flags=[],
+        notes="NZ left-arm medium. Economy ~8.5. Swing option.",
+    ),
+    "lea_tahuhu_w": Player(
+        "lea_tahuhu_w", "Lea Tahuhu", "New Zealand", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["WT20WC2026", "New Zealand"], flags=["RETIRING_AFTER_TOURNAMENT", "SWING_BOWLER"],
+        notes="NZ pace legend — retiring after WT20WC 2026. Right-arm medium-fast. FINAL TOURNAMENT. Experience priceless in English conditions.",
+    ),
+
+    # =========================================================================
+    # GROUP 2 — WEST INDIES
+    # =========================================================================
+    "hayley_matthews_w": Player(
+        "hayley_matthews_w", "Hayley Matthews", "West Indies", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=138, batting_adj=13, batting_sr_trigger=140, batting_cut_no_sr=148, over_trigger=6,
+        bowling_adj=-10, absence_batting_adj=-14, absence_bowling_adj=8, absence_prob_adj=-0.12,
+        teams=["WT20WC2026", "West Indies"], flags=["CAPTAIN", "DUAL_THREAT", "ICC_RANKED_1_ALLROUNDER"],
+        notes="WI captain. ICC Women's T20 All-Rounder #1 (483). 82* off 44 vs Ireland 2026. Off-spin + explosive bat. SR 138+. West Indies pivot entirely around her.",
+    ),
+    "stafanie_taylor_w": Player(
+        "stafanie_taylor_w", "Stafanie Taylor", "West Indies", "ALL_ROUNDER", "T2",
+        t20_sr=126, batting_adj=8, batting_sr_trigger=128, batting_cut_no_sr=138, over_trigger=8,
+        bowling_adj=-7, absence_batting_adj=-7, absence_bowling_adj=5, absence_prob_adj=-0.07,
+        teams=["WT20WC2026", "West Indies"], flags=["DUAL_THREAT", "VETERAN"],
+        notes="WI legend. Right-arm off-break + reliable bat. Decades of WI T20I service. Economy ~8.",
+    ),
+    "deandra_dottin_w": Player(
+        "deandra_dottin_w", "Deandra Dottin", "West Indies", "OPENER", "T1_POWER",
+        t20_sr=148, batting_adj=13, batting_sr_trigger=148, batting_cut_no_sr=158, over_trigger=4,
+        bowling_adj=-5, absence_batting_adj=-12, absence_bowling_adj=4, absence_prob_adj=-0.10,
+        teams=["WT20WC2026", "West Indies"], flags=["POWERPLAY_SPECIALIST", "BIMODAL"],
+        notes="WI explosive opener. SR 148+. Right-arm medium part-timer. Bimodal — match-winner or cheap.",
+    ),
+    "aaliyah_alleyne_w": Player(
+        "aaliyah_alleyne_w", "Aaliyah Alleyne", "West Indies", "ALL_ROUNDER", "T2",
+        t20_sr=122, batting_adj=6, batting_sr_trigger=124, batting_cut_no_sr=136, over_trigger=10,
+        bowling_adj=-5, absence_batting_adj=-5, absence_bowling_adj=4, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "West Indies"], flags=["DUAL_THREAT"],
+        notes="WI right-arm medium all-rounder. Economy ~8.5. Useful dual threat.",
+    ),
+    "shemaine_campbelle_w": Player(
+        "shemaine_campbelle_w", "Shemaine Campbelle", "West Indies", "MIDDLE_ORDER", "T2",
+        t20_sr=122, batting_adj=6, batting_sr_trigger=124, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["WT20WC2026", "West Indies"], flags=["ANCHOR"],
+        notes="WI middle-order anchor. Consistent 20-40 scorer. SR 122.",
+    ),
+    "chinelle_henry_w": Player(
+        "chinelle_henry_w", "Chinelle Henry", "West Indies", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=11,
+        bowling_adj=-4, absence_batting_adj=-4, absence_bowling_adj=3, absence_prob_adj=-0.03,
+        teams=["WT20WC2026", "West Indies"], flags=[],
+        notes="WI right-arm medium + middle-order bat. Economy ~8.5.",
+    ),
+    "mandy_mangru_w": Player(
+        "mandy_mangru_w", "Mandy Mangru", "West Indies", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WT20WC2026", "West Indies"], flags=[],
+        notes="WI domestic middle-order.",
+    ),
+    "qiana_joseph_w": Player(
+        "qiana_joseph_w", "Qiana Joseph", "West Indies", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WT20WC2026", "West Indies"], flags=[],
+        notes="WI middle-order batter.",
+    ),
+    "zaida_james_w": Player(
+        "zaida_james_w", "Zaida James", "West Indies", "MIDDLE_ORDER", "T2",
+        t20_sr=112, batting_adj=3, batting_sr_trigger=114, batting_cut_no_sr=126, over_trigger=13,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WT20WC2026", "West Indies"], flags=[],
+        notes="WI domestic batter. Squad depth.",
+    ),
+    "afy_fletcher_w": Player(
+        "afy_fletcher_w", "Afy Fletcher", "West Indies", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["WT20WC2026", "West Indies"], flags=["MYSTERY_SPIN"],
+        notes="WI leg-spin. Mystery variation. Economy ~8. Key WI wicket-taker.",
+    ),
+    "karishma_ramharack_w": Player(
+        "karishma_ramharack_w", "Karishma Ramharack", "West Indies", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WT20WC2026", "West Indies"], flags=[],
+        notes="WI left-arm orthodox spinner. Economy ~8. Middle-overs control.",
+    ),
+    "ashmini_munisar_w": Player(
+        "ashmini_munisar_w", "Ashmini Munisar", "West Indies", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WT20WC2026", "West Indies"], flags=[],
+        notes="WI right-arm medium. Economy ~8.5.",
+    ),
+    "jannillea_glasgow_w": Player(
+        "jannillea_glasgow_w", "Jannillea Glasgow", "West Indies", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WT20WC2026", "West Indies"], flags=[],
+        notes="WI right-arm medium. Economy ~9.",
+    ),
+    "jahzara_claxton_w": Player(
+        "jahzara_claxton_w", "Jahzara Claxton", "West Indies", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WT20WC2026", "West Indies"], flags=[],
+        notes="WI pace. Economy ~9.5. Squad depth option.",
+    ),
+    "shawnisha_hector_w": Player(
+        "shawnisha_hector_w", "Shawnisha Hector", "West Indies", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WT20WC2026", "West Indies"], flags=[],
+        notes="WI right-arm medium. Economy ~9.5.",
+    ),
+
+    # =========================================================================
+    # GROUP 2 — SRI LANKA
+    # =========================================================================
+    "chamari_athapaththu_w": Player(
+        "chamari_athapaththu_w", "Chamari Athapaththu", "Sri Lanka", "OPENER", "T1_EXPLOSIVE",
+        t20_sr=145, batting_adj=14, batting_sr_trigger=148, batting_cut_no_sr=152, over_trigger=4,
+        bowling_adj=-6, absence_batting_adj=-16, absence_bowling_adj=5, absence_prob_adj=-0.14,
+        teams=["WT20WC2026", "Sri Lanka"], flags=["CAPTAIN", "DUAL_THREAT", "ICC_RANKED_3_ALLROUNDER"],
+        notes="SL captain. ICC T20 All-Rounder #3 (368). 304 runs in Women's Asia Cup 2024 avg 101.33 SR 146.85. Left-arm spin + explosive opener. Absence = major SL projection drop.",
+    ),
+    "hasini_perera_w": Player(
+        "hasini_perera_w", "Hasini Perera", "Sri Lanka", "OPENER", "T2",
+        t20_sr=128, batting_adj=7, batting_sr_trigger=130, batting_cut_no_sr=140, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "Sri Lanka"], flags=[],
+        notes="SL opener. Right-hand aggressive starter. SR 128.",
+    ),
+    "vishmi_gunarathne_w": Player(
+        "vishmi_gunarathne_w", "Vishmi Gunarathne", "Sri Lanka", "TOP_ORDER", "T2",
+        t20_sr=122, batting_adj=6, batting_sr_trigger=124, batting_cut_no_sr=135, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "Sri Lanka"], flags=[],
+        notes="SL top-order batter. SR 122. Solid contributor.",
+    ),
+    "harshitha_samarawickrama_w": Player(
+        "harshitha_samarawickrama_w", "Harshitha Samarawickrama", "Sri Lanka", "MIDDLE_ORDER", "T2",
+        t20_sr=128, batting_adj=8, batting_sr_trigger=130, batting_cut_no_sr=140, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.07,
+        teams=["WT20WC2026", "Sri Lanka"], flags=["ANCHOR"],
+        notes="SL match-winner. 69* in Women's Asia Cup 2024 final. ICC T20 batters top-20. Key SL middle-order.",
+    ),
+    "imesha_dulani_w": Player(
+        "imesha_dulani_w", "Imesha Dulani", "Sri Lanka", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["WT20WC2026", "Sri Lanka"], flags=[],
+        notes="SL middle-order batter. Domestic regular.",
+    ),
+    "kaveesha_dilhari_w": Player(
+        "kaveesha_dilhari_w", "Kaveesha Dilhari", "Sri Lanka", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["WT20WC2026", "Sri Lanka"], flags=["DUAL_THREAT"],
+        notes="SL right-arm medium all-rounder. Economy ~8.5.",
+    ),
+    "hansima_karunarathne_w": Player(
+        "hansima_karunarathne_w", "Hansima Karunarathne", "Sri Lanka", "WK_BATTER", "T2",
+        t20_sr=115, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["WT20WC2026", "Sri Lanka"], flags=[],
+        notes="SL WK-batter. Domestic keeper. SR 115.",
+    ),
+    "nilakshika_silva_w": Player(
+        "nilakshika_silva_w", "Nilakshika Silva", "Sri Lanka", "ALL_ROUNDER", "T2",
+        t20_sr=112, batting_adj=4, batting_sr_trigger=114, batting_cut_no_sr=126, over_trigger=12,
+        bowling_adj=-6, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["WT20WC2026", "Sri Lanka"], flags=["DUAL_THREAT"],
+        notes="SL off-spin all-rounder. Economy ~8. Useful middle-overs option.",
+    ),
+    "kaushini_nuthyangana_w": Player(
+        "kaushini_nuthyangana_w", "Kaushini Nuthyangana", "Sri Lanka", "ALL_ROUNDER", "T2",
+        t20_sr=110, batting_adj=3, batting_sr_trigger=112, batting_cut_no_sr=124, over_trigger=13,
+        bowling_adj=-5, absence_batting_adj=-2, absence_bowling_adj=4, absence_prob_adj=-0.02,
+        teams=["WT20WC2026", "Sri Lanka"], flags=[],
+        notes="SL all-rounder. Economy ~9.",
+    ),
+    "sugandika_dassanayaka_w": Player(
+        "sugandika_dassanayaka_w", "Sugandika Dassanayaka", "Sri Lanka", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WT20WC2026", "Sri Lanka"], flags=["SWING_BOWLER"],
+        notes="SL right-arm medium. Swing in helpful conditions. Economy ~8.5.",
+    ),
+    "nimasha_madushani_w": Player(
+        "nimasha_madushani_w", "Nimasha Madushani", "Sri Lanka", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WT20WC2026", "Sri Lanka"], flags=[],
+        notes="SL right-arm medium. Economy ~9.",
+    ),
+    "kawya_kavindi_w": Player(
+        "kawya_kavindi_w", "Kawya Kavindi", "Sri Lanka", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WT20WC2026", "Sri Lanka"], flags=[],
+        notes="SL right-arm medium. Economy ~9.",
+    ),
+    "malki_madara_w": Player(
+        "malki_madara_w", "Malki Madara", "Sri Lanka", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WT20WC2026", "Sri Lanka"], flags=[],
+        notes="SL right-arm medium. Economy ~9. Climbed ICC rankings May 2026.",
+    ),
+    "mithali_ayodhya_w": Player(
+        "mithali_ayodhya_w", "Mithali Ayodhya", "Sri Lanka", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WT20WC2026", "Sri Lanka"], flags=[],
+        notes="SL pace. Economy ~9.5.",
+    ),
+    "chethana_vimukthi_w": Player(
+        "chethana_vimukthi_w", "Chethana Vimukthi", "Sri Lanka", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WT20WC2026", "Sri Lanka"], flags=[],
+        notes="SL pace. Economy ~9.5. Squad depth.",
+    ),
+
+    # =========================================================================
+    # GROUP 2 — IRELAND
+    # =========================================================================
+    "gaby_lewis_w": Player(
+        "gaby_lewis_w", "Gaby Lewis", "Ireland", "OPENER", "T1_POWER",
+        t20_sr=138, batting_adj=12, batting_sr_trigger=140, batting_cut_no_sr=148, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.12,
+        teams=["WT20WC2026", "Ireland"], flags=["CAPTAIN", "TOP_QUALIFIER_SCORER"],
+        notes="Ireland captain. 276 runs in WT20WC Qualifier 2026 — tournament top scorer. Right-hand explosive opener. Ireland's match-winner.",
+    ),
+    "orla_prendergast_w": Player(
+        "orla_prendergast_w", "Orla Prendergast", "Ireland", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=132, batting_adj=10, batting_sr_trigger=134, batting_cut_no_sr=144, over_trigger=8,
+        bowling_adj=-8, absence_batting_adj=-10, absence_bowling_adj=6, absence_prob_adj=-0.09,
+        teams=["WT20WC2026", "Ireland"], flags=["DUAL_THREAT"],
+        notes="Ireland #1 all-rounder. ICC Women's T20I team of 2024. Right-arm medium + explosive bat. Economy ~7.5. Ireland's best player.",
+    ),
+    "amy_hunter_w": Player(
+        "amy_hunter_w", "Amy Hunter", "Ireland", "WK_BATTER", "T2",
+        t20_sr=122, batting_adj=6, batting_sr_trigger=124, batting_cut_no_sr=135, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "Ireland"], flags=["ANCHOR"],
+        notes="Ireland WK-batter. Youngest ever to score a T20I century. Right-hand anchor. SR 122.",
+    ),
+    "alice_tector_w": Player(
+        "alice_tector_w", "Alice Tector", "Ireland", "TOP_ORDER", "T2",
+        t20_sr=118, batting_adj=6, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["WT20WC2026", "Ireland"], flags=[],
+        notes="Ireland top-order. Consistent performer. SR 118.",
+    ),
+    "leah_paul_w": Player(
+        "leah_paul_w", "Leah Paul", "Ireland", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["WT20WC2026", "Ireland"], flags=[],
+        notes="Ireland middle-order. Reliable domestic performer.",
+    ),
+    "lara_mcbride_w": Player(
+        "lara_mcbride_w", "Lara McBride", "Ireland", "MIDDLE_ORDER", "T2",
+        t20_sr=112, batting_adj=4, batting_sr_trigger=114, batting_cut_no_sr=126, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WT20WC2026", "Ireland"], flags=[],
+        notes="Ireland middle-order. Domestic player.",
+    ),
+    "alana_dalzell_w": Player(
+        "alana_dalzell_w", "Alana Dalzell", "Ireland", "ALL_ROUNDER", "T2",
+        t20_sr=112, batting_adj=4, batting_sr_trigger=114, batting_cut_no_sr=126, over_trigger=11,
+        bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["WT20WC2026", "Ireland"], flags=[],
+        notes="Ireland all-rounder. Off-spin + lower-order bat. Economy ~9.",
+    ),
+    "georgina_dempsey_w": Player(
+        "georgina_dempsey_w", "Georgina Dempsey", "Ireland", "ALL_ROUNDER", "T2",
+        t20_sr=110, batting_adj=3, batting_sr_trigger=112, batting_cut_no_sr=124, over_trigger=12,
+        bowling_adj=-5, absence_batting_adj=-2, absence_bowling_adj=4, absence_prob_adj=-0.02,
+        teams=["WT20WC2026", "Ireland"], flags=[],
+        notes="Ireland right-arm medium all-rounder. Economy ~9.",
+    ),
+    "christina_coulter_reilly_w": Player(
+        "christina_coulter_reilly_w", "Christina Coulter Reilly", "Ireland", "ALL_ROUNDER", "T2",
+        t20_sr=108, batting_adj=3, batting_sr_trigger=110, batting_cut_no_sr=122, over_trigger=12,
+        bowling_adj=-5, absence_batting_adj=-2, absence_bowling_adj=4, absence_prob_adj=-0.02,
+        teams=["WT20WC2026", "Ireland"], flags=[],
+        notes="Ireland off-spin all-rounder. Economy ~9.",
+    ),
+    "rebecca_stokell_w": Player(
+        "rebecca_stokell_w", "Rebecca Stokell", "Ireland", "MIDDLE_ORDER", "T2",
+        t20_sr=108, batting_adj=3, batting_sr_trigger=110, batting_cut_no_sr=122, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WT20WC2026", "Ireland"], flags=[],
+        notes="Ireland domestic batter.",
+    ),
+    "aimee_maguire_w": Player(
+        "aimee_maguire_w", "Aimee Maguire", "Ireland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WT20WC2026", "Ireland"], flags=[],
+        notes="Ireland right-arm medium. Economy ~9.",
+    ),
+    "arlene_kelly_w": Player(
+        "arlene_kelly_w", "Arlene Kelly", "Ireland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WT20WC2026", "Ireland"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Ireland right-arm medium. Economy ~8.5. Powerplay option.",
+    ),
+    "cara_murray_w": Player(
+        "cara_murray_w", "Cara Murray", "Ireland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WT20WC2026", "Ireland"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Ireland right-arm fast-medium. Economy ~9. Wicket-taking option. WT20WC Qualifier: 15 wickets (Tara Norris). WT20WC Qualifier top wicket-taker.",
+    ),
+    "louise_little_w": Player(
+        "louise_little_w", "Louise Little", "Ireland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WT20WC2026", "Ireland"], flags=[],
+        notes="Ireland right-arm medium. Economy ~9.",
+    ),
+    "ava_canning_w": Player(
+        "ava_canning_w", "Ava Canning", "Ireland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WT20WC2026", "Ireland"], flags=[],
+        notes="Ireland pace. Economy ~9.5. Squad depth.",
+    ),
+
+    # =========================================================================
+    # GROUP 2 — SCOTLAND
+    # =========================================================================
+    "kathryn_bryce_w": Player(
+        "kathryn_bryce_w", "Kathryn Bryce", "Scotland", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=128, batting_adj=8, batting_sr_trigger=130, batting_cut_no_sr=140, over_trigger=8,
+        bowling_adj=-10, absence_batting_adj=-10, absence_bowling_adj=8, absence_prob_adj=-0.10,
+        teams=["WT20WC2026", "Scotland"], flags=["CAPTAIN", "DUAL_THREAT"],
+        notes="Scotland captain. Right-arm medium + hard-hitting bat. Scotland's best all-rounder. Key player in any Scotland win.",
+    ),
+    "sarah_bryce_w": Player(
+        "sarah_bryce_w", "Sarah Bryce", "Scotland", "WK_BATTER", "T2",
+        t20_sr=122, batting_adj=6, batting_sr_trigger=124, batting_cut_no_sr=135, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["WT20WC2026", "Scotland"], flags=[],
+        notes="Scotland WK-batter. Reliable performer. SR 122.",
+    ),
+    "priyanaz_chatterji_w": Player(
+        "priyanaz_chatterji_w", "Priyanaz Chatterji", "Scotland", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=6, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=9,
+        bowling_adj=-7, absence_batting_adj=-5, absence_bowling_adj=5, absence_prob_adj=-0.05,
+        teams=["WT20WC2026", "Scotland"], flags=["DUAL_THREAT"],
+        notes="Scotland off-spin all-rounder. Economy ~8. Key dual threat.",
+    ),
+    "abtaha_maqsood_w": Player(
+        "abtaha_maqsood_w", "Abtaha Maqsood", "Scotland", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=10,
+        bowling_adj=-8, absence_batting_adj=-4, absence_bowling_adj=6, absence_prob_adj=-0.06,
+        teams=["WT20WC2026", "Scotland"], flags=["DUAL_THREAT"],
+        notes="Scotland right-arm off-spin all-rounder. Economy ~7.5. Key Scotland wicket-taker.",
+    ),
+    "kirstie_gordon_w": Player(
+        "kirstie_gordon_w", "Kirstie Gordon", "Scotland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["WT20WC2026", "Scotland"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Scotland slow left-arm. Economy ~8. Scotland's #1 bowler. IPL-circuit familiar.",
+    ),
+    "megan_mccoll_w": Player(
+        "megan_mccoll_w", "Megan McColl", "Scotland", "OPENER", "T2",
+        t20_sr=120, batting_adj=5, batting_sr_trigger=122, batting_cut_no_sr=134, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["WT20WC2026", "Scotland"], flags=[],
+        notes="Scotland opener. Right-hand. SR 120.",
+    ),
+    "chloe_abel_w": Player(
+        "chloe_abel_w", "Chloe Abel", "Scotland", "MIDDLE_ORDER", "T2",
+        t20_sr=112, batting_adj=4, batting_sr_trigger=114, batting_cut_no_sr=126, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WT20WC2026", "Scotland"], flags=[],
+        notes="Scotland domestic batter.",
+    ),
+    "darcey_carter_w": Player(
+        "darcey_carter_w", "Darcey Carter", "Scotland", "MIDDLE_ORDER", "T2",
+        t20_sr=110, batting_adj=3, batting_sr_trigger=112, batting_cut_no_sr=124, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WT20WC2026", "Scotland"], flags=[],
+        notes="Scotland middle-order. Domestic player.",
+    ),
+    "gabriella_fontenla_w": Player(
+        "gabriella_fontenla_w", "Gabriella Fontenla", "Scotland", "MIDDLE_ORDER", "T2",
+        t20_sr=110, batting_adj=3, batting_sr_trigger=112, batting_cut_no_sr=124, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WT20WC2026", "Scotland"], flags=[],
+        notes="Scotland domestic batter.",
+    ),
+    "katherine_fraser_w": Player(
+        "katherine_fraser_w", "Katherine Fraser", "Scotland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WT20WC2026", "Scotland"], flags=[],
+        notes="Scotland right-arm medium. Economy ~9.",
+    ),
+    "ailsa_lister_w": Player(
+        "ailsa_lister_w", "Ailsa Lister", "Scotland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WT20WC2026", "Scotland"], flags=[],
+        notes="Scotland pace. Economy ~9.5.",
+    ),
+    "maisie_maceira_w": Player(
+        "maisie_maceira_w", "Maisie Maceira", "Scotland", "MIDDLE_ORDER", "T2",
+        t20_sr=108, batting_adj=3, batting_sr_trigger=110, batting_cut_no_sr=122, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WT20WC2026", "Scotland"], flags=[],
+        notes="Scotland domestic batter.",
+    ),
+    "rachel_slater_w": Player(
+        "rachel_slater_w", "Rachel Slater", "Scotland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WT20WC2026", "Scotland"], flags=[],
+        notes="Scotland pace. Economy ~9.5.",
+    ),
+    "pippa_sproul_w": Player(
+        "pippa_sproul_w", "Pippa Sproul", "Scotland", "ALL_ROUNDER", "T2",
+        t20_sr=108, batting_adj=3, batting_sr_trigger=110, batting_cut_no_sr=122, over_trigger=13,
+        bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["WT20WC2026", "Scotland"], flags=[],
+        notes="Scotland left-arm spin all-rounder. Economy ~9.",
+    ),
+    "olivia_bell_w": Player(
+        "olivia_bell_w", "Olivia Bell", "Scotland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WT20WC2026", "Scotland"], flags=[],
+        notes="Scotland pace. Economy ~9.5. Squad depth.",
+    ),
+}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# MAJOR LEAGUE CRICKET (MLC) 2026
+# USA · 18 June – 18 July 2026 · 6 Teams · 34 Matches · 111 Players
+# Venues: Grand Prairie Stadium (TX), Oakland Coliseum, KR Cricket Field (LA)
+# Defending champions: MI New York (2023, 2025)
+# Washington Freedom: 2024 champions
+# _mlc suffix on IDs to avoid collision with existing entries
+# teams = ["MLC2026", "<franchise_code>"]
+# Franchise codes: MINY | WF | SFU | TSK | SO | LAKR
+# ─────────────────────────────────────────────────────────────────────────────
+
+MLC_2026_PLAYERS: dict = {
+
+    # =========================================================================
+    # MI NEW YORK  (Defending champions 2023, 2025 | Captain: Nicholas Pooran)
+    # Coach: Mark Boucher | Owner: Indiawin Sports (Reliance / MI group)
+    # =========================================================================
+
+    # Nicholas Pooran already in DB as nicholas_pooran → add MLC team tag via notes
+    "nicholas_pooran_mlc": Player(
+        "nicholas_pooran_mlc", "Nicholas Pooran", "West Indies", "TOP_ORDER", "T1_EXPLOSIVE",
+        t20_sr=196, batting_adj=22, batting_sr_trigger=187, batting_cut_no_sr=165, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-20, absence_bowling_adj=0, absence_prob_adj=-0.16,
+        teams=["MLC2026", "MINY"], flags=["CAPTAIN", "MLC_FRANCHISE_LEGEND"],
+        notes="MI New York captain. MLC franchise legend — unbeaten 137 off 55 in 2023 final. SR 196 T20. "
+              "Left-hand destroyer. MLC 2026 primary run machine and match-winner.",
+    ),
+    "quinton_de_kock_mlc": Player(
+        "quinton_de_kock_mlc", "Quinton de Kock", "South Africa", "OPENER", "T1_EXPLOSIVE",
+        t20_sr=148, batting_adj=12, batting_sr_trigger=145, batting_cut_no_sr=152, over_trigger=3,
+        bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
+        teams=["MLC2026", "MINY"], flags=["POWERPLAY_SPECIALIST"],
+        notes="MI New York SA WK-opener. Explosive powerplay. SR 148. MI group synergy player.",
+    ),
+    "ryan_rickelton_mlc": Player(
+        "ryan_rickelton_mlc", "Ryan Rickelton", "South Africa", "OPENER", "T2",
+        t20_sr=151, batting_adj=11, batting_sr_trigger=145, batting_cut_no_sr=160, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-9, absence_bowling_adj=0, absence_prob_adj=-0.07,
+        teams=["MLC2026", "MINY"], flags=[],
+        notes="MI New York SA WK-opener. IPL 2025 standout. SR 151. Aggressive top-order anchor.",
+    ),
+    "kieron_pollard_mlc": Player(
+        "kieron_pollard_mlc", "Kieron Pollard", "West Indies", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=162, batting_adj=14, batting_sr_trigger=155, batting_cut_no_sr=165, over_trigger=13,
+        bowling_adj=-7, absence_batting_adj=-10, absence_bowling_adj=5, absence_prob_adj=-0.08,
+        teams=["MLC2026", "MINY"], flags=["DUAL_THREAT", "DEATH_SPECIALIST", "MLC_FRANCHISE_LEGEND"],
+        notes="MI New York veteran legend. T20 franchise icon. Death hitter + medium pace. SR 162+. "
+              "Extraordinary MLC value — crowd favourite and death specialist.",
+    ),
+    "corey_anderson_mlc": Player(
+        "corey_anderson_mlc", "Corey Anderson", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=148, batting_adj=10, batting_sr_trigger=145, batting_cut_no_sr=158, over_trigger=12,
+        bowling_adj=-7, absence_batting_adj=-7, absence_bowling_adj=5, absence_prob_adj=-0.06,
+        teams=["MLC2026", "MINY"], flags=["DUAL_THREAT"],
+        notes="USA international all-rounder. MLC domestic stalwart. Left-arm medium + hard-hitting bat. SR 148.",
+    ),
+    "corbin_bosch_mlc": Player(
+        "corbin_bosch_mlc", "Corbin Bosch", "South Africa", "ALL_ROUNDER", "T2",
+        t20_sr=145, batting_adj=8, batting_sr_trigger=142, batting_cut_no_sr=158, over_trigger=13,
+        bowling_adj=-8, absence_batting_adj=-5, absence_bowling_adj=6, absence_prob_adj=-0.05,
+        teams=["MLC2026", "MINY"], flags=["DUAL_THREAT"],
+        notes="MI New York SA pace all-rounder. IPL 2026 MI. Economy ~8.8. Death specialist.",
+    ),
+    "romario_shepherd_mlc": Player(
+        "romario_shepherd_mlc", "Romario Shepherd", "West Indies", "ALL_ROUNDER", "T2",
+        t20_sr=165, batting_adj=14, batting_sr_trigger=158, batting_cut_no_sr=165, over_trigger=14,
+        bowling_adj=-9, absence_batting_adj=-9, absence_bowling_adj=7, absence_prob_adj=-0.07,
+        teams=["MLC2026", "MINY"], flags=["DUAL_THREAT", "DEATH_SPECIALIST"],
+        notes="MI New York death all-rounder. WI CPL legend. SR 165 batting. Economy ~8.5. +14 runs death overs.",
+    ),
+    "trent_boult_mlc": Player(
+        "trent_boult_mlc", "Trent Boult", "New Zealand", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-15, absence_batting_adj=0, absence_bowling_adj=13, absence_prob_adj=0.12,
+        teams=["MLC2026", "MINY"], flags=["SWING_BOWLER", "POWERPLAY_SPECIALIST"],
+        notes="MI New York NZ left-arm swing. Economy ~8. Elite PP wicket-taker. Absence = major signal.",
+    ),
+    "allah_ghazanfar_mlc": Player(
+        "allah_ghazanfar_mlc", "Allah Ghazanfar", "Afghanistan", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-13, absence_batting_adj=0, absence_bowling_adj=10, absence_prob_adj=0.10,
+        teams=["MLC2026", "MINY"], flags=["MYSTERY_SPIN", "WICKET_CLUSTER"],
+        notes="MI New York Afghan mystery spinner. Economy 7.5. Clusters wickets. IPL 2026 MI stand-out.",
+    ),
+    "rushil_ugarkar_mlc": Player(
+        "rushil_ugarkar_mlc", "Rushil Ugarkar", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.08,
+        teams=["MLC2026", "MINY"], flags=["DEATH_SPECIALIST"],
+        notes="USA young pace. Defended 12 in last over of 2025 MLC final to win title for MINY. Death specialist.",
+    ),
+    "monank_patel_mlc": Player(
+        "monank_patel_mlc", "Monank Patel", "USA", "WK_BATTER", "T2",
+        t20_sr=128, batting_adj=6, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["MLC2026", "MINY"], flags=["USA_DOMESTIC"],
+        notes="USA WK anchor. MLC domestic backbone. Reliable 30-45 scorer.",
+    ),
+    "tajinder_singh_mlc": Player(
+        "tajinder_singh_mlc", "Tajinder Singh", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=122, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=11,
+        bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["MLC2026", "MINY"], flags=["USA_DOMESTIC"],
+        notes="USA domestic all-rounder. Local backbone. Economy ~9.",
+    ),
+    "nosthush_kenjige_mlc": Player(
+        "nosthush_kenjige_mlc", "Nosthush Kenjige", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["MLC2026", "MINY"], flags=["USA_DOMESTIC"],
+        notes="USA domestic left-arm spin all-rounder. Economy ~8.5.",
+    ),
+    "agni_chopra_mlc": Player(
+        "agni_chopra_mlc", "Agni Chopra", "USA", "TOP_ORDER", "T2",
+        t20_sr=125, batting_adj=5, batting_sr_trigger=122, batting_cut_no_sr=138, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["MLC2026", "MINY"], flags=["USA_DOMESTIC"],
+        notes="USA domestic top-order batter. Local MLC squad member.",
+    ),
+    "sunny_patel_mlc": Player(
+        "sunny_patel_mlc", "Sunny Patel", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=3, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=13,
+        bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["MLC2026", "MINY"], flags=["USA_DOMESTIC"],
+        notes="USA domestic all-rounder. Squad depth.",
+    ),
+    "kunwarjeet_singh_mlc": Player(
+        "kunwarjeet_singh_mlc", "Kunwarjeet Singh", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=13,
+        bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["MLC2026", "MINY"], flags=["USA_DOMESTIC"],
+        notes="USA domestic all-rounder. Squad depth.",
+    ),
+    "faisal_ahmadzai_mlc": Player(
+        "faisal_ahmadzai_mlc", "Faisal Khan Ahmadzai", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["MLC2026", "MINY"], flags=["USA_DOMESTIC"],
+        notes="USA domestic pace. Economy ~9.5. Squad depth.",
+    ),
+    "tristan_luus_mlc": Player(
+        "tristan_luus_mlc", "Tristan Luus", "South Africa", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["MLC2026", "MINY"], flags=[],
+        notes="MI New York SA seam bowler. Economy ~9. MLC regular.",
+    ),
+
+    # =========================================================================
+    # WASHINGTON FREEDOM  (2024 champions | Captain: Glenn Maxwell)
+    # Coach: Ricky Ponting | Owner: Sanjay Govil
+    # =========================================================================
+    "steve_smith_mlc": Player(
+        "steve_smith_mlc", "Steve Smith", "Australia", "TOP_ORDER", "T1_POWER",
+        t20_sr=132, batting_adj=12, batting_sr_trigger=132, batting_cut_no_sr=142, over_trigger=8,
+        bowling_adj=-4, absence_batting_adj=-12, absence_bowling_adj=3, absence_prob_adj=-0.10,
+        teams=["MLC2026", "WF"], flags=["MLC_FRANCHISE_LEGEND", "2024_CHAMPION"],
+        notes="Washington Freedom captain (shared with Maxwell). 2024 MLC champion. Top T20 performer beyond test cricket. "
+              "SR 132 T20. Key absence signal. Ricky Ponting as coach — formidable combination.",
+    ),
+    "glenn_maxwell_mlc": Player(
+        "glenn_maxwell_mlc", "Glenn Maxwell", "Australia", "MIDDLE_ORDER", "T1_POWER",
+        t20_sr=162, batting_adj=16, batting_sr_trigger=160, batting_cut_no_sr=162, over_trigger=9,
+        bowling_adj=-8, absence_batting_adj=-14, absence_bowling_adj=6, absence_prob_adj=-0.12,
+        teams=["MLC2026", "WF"], flags=["CAPTAIN", "DUAL_THREAT", "MAXWELL_ABSENT_KEY_FLAG"],
+        notes="Washington Freedom 2026 lead captain. 3 wickets in one MLC match. SR 162. Off-spin underrated. "
+              "Ricky Ponting coaching — Maxwell's most dangerous season yet. Key MLC absence signal.",
+    ),
+    "rachin_ravindra_mlc": Player(
+        "rachin_ravindra_mlc", "Rachin Ravindra", "New Zealand", "ALL_ROUNDER", "T2",
+        t20_sr=140, batting_adj=10, batting_sr_trigger=138, batting_cut_no_sr=152, over_trigger=9,
+        bowling_adj=-7, absence_batting_adj=-8, absence_bowling_adj=5, absence_prob_adj=-0.07,
+        teams=["MLC2026", "WF"], flags=["DUAL_THREAT"],
+        notes="Washington Freedom NZ all-rounder. MLC 2024: 263 runs + 4 wickets. SR 140. Joins after WT20WC. "
+              "Left-arm spin + elegant top-order bat. Replaces Mark Chapman mid-tournament.",
+    ),
+    "mitchell_owen_mlc": Player(
+        "mitchell_owen_mlc", "Mitchell Owen", "Australia", "OPENER", "T1_POWER",
+        t20_sr=155, batting_adj=14, batting_sr_trigger=152, batting_cut_no_sr=160, over_trigger=4,
+        bowling_adj=-6, absence_batting_adj=-12, absence_bowling_adj=4, absence_prob_adj=-0.10,
+        teams=["MLC2026", "WF"], flags=["POWERPLAY_SPECIALIST", "DUAL_THREAT"],
+        notes="Washington Freedom Australia explosive opener-all-rounder. MLC 2024: 313 runs + 14 wickets. "
+              "SR 155+. Left-arm medium + power at top. One of MLC's most complete players.",
+    ),
+    "marco_jansen_mlc": Player(
+        "marco_jansen_mlc", "Marco Jansen", "South Africa", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-12, absence_batting_adj=0, absence_bowling_adj=10, absence_prob_adj=0.10,
+        teams=["MLC2026", "WF"], flags=["SWING_BOWLER", "TALL_BOWLER"],
+        notes="Washington Freedom SA left-arm seamer. Tall (2.06m) generates steep bounce. Economy ~8.5. "
+              "Key Freedom bowler — generates uncomfortable angles on American pitches.",
+    ),
+    "lockie_ferguson_mlc": Player(
+        "lockie_ferguson_mlc", "Lockie Ferguson", "New Zealand", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-13, absence_batting_adj=0, absence_bowling_adj=11, absence_prob_adj=0.11,
+        teams=["MLC2026", "WF"], flags=["POWERPLAY_SPECIALIST", "PACE_BOWLER"],
+        notes="Washington Freedom NZ express pace. 150+ km/h. IPL franchise regular. Economy ~9 but wickets. "
+              "Powerplay destroyer on flat American pitches.",
+    ),
+    "jack_edwards_mlc": Player(
+        "jack_edwards_mlc", "Jack Edwards", "Australia", "ALL_ROUNDER", "T2",
+        t20_sr=132, batting_adj=7, batting_sr_trigger=130, batting_cut_no_sr=145, over_trigger=11,
+        bowling_adj=-8, absence_batting_adj=-5, absence_bowling_adj=6, absence_prob_adj=-0.05,
+        teams=["MLC2026", "WF"], flags=["DUAL_THREAT"],
+        notes="Washington Freedom Australia pace all-rounder. Right-arm seam + aggressive bat. Economy ~8.5.",
+    ),
+    "mark_chapman_mlc": Player(
+        "mark_chapman_mlc", "Mark Chapman", "New Zealand", "MIDDLE_ORDER", "T2",
+        t20_sr=148, batting_adj=12, batting_sr_trigger=145, batting_cut_no_sr=155, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.07,
+        teams=["MLC2026", "WF"], flags=["DEATH_FINISHER"],
+        notes="Washington Freedom NZ middle-order. First half of MLC only (then replaced by Rachin Ravindra for WT20WC). "
+              "69* off 33 in PSL 2026. Death finisher. SR 148.",
+    ),
+    "ben_dwarshuis_mlc": Player(
+        "ben_dwarshuis_mlc", "Ben Dwarshuis", "Netherlands", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["MLC2026", "WF"], flags=["SWING_BOWLER"],
+        notes="Washington Freedom Dutch left-arm swing. Worcestershire T20 Blast + MLC. Economy ~8. Swing threat.",
+    ),
+    "nikhil_chaudhary_mlc": Player(
+        "nikhil_chaudhary_mlc", "Nikhil Chaudhary", "Australia", "ALL_ROUNDER", "T2",
+        t20_sr=128, batting_adj=5, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=11,
+        bowling_adj=-5, absence_batting_adj=-4, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["MLC2026", "WF"], flags=[],
+        notes="Washington Freedom Australia all-rounder. Useful dual threat. Economy ~9.",
+    ),
+    "saurabh_netravalkar_mlc": Player(
+        "saurabh_netravalkar_mlc", "Saurabh Netravalkar", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-12, absence_batting_adj=0, absence_bowling_adj=10, absence_prob_adj=0.10,
+        teams=["MLC2026", "WF"], flags=["USA_DOMESTIC", "T20WC_HERO"],
+        notes="USA #1 pace. 2024 T20WC hero vs Pakistan (3 wickets). Software engineer turned cricketer. "
+              "Left-arm swing. Economy ~8. Freedom domestic spine pillar.",
+    ),
+    "andries_gous_mlc": Player(
+        "andries_gous_mlc", "Andries Gous", "USA", "WK_BATTER", "T2",
+        t20_sr=130, batting_adj=7, batting_sr_trigger=128, batting_cut_no_sr=142, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["MLC2026", "WF"], flags=["USA_DOMESTIC", "T20WC_HERO"],
+        notes="USA WK-batter. 2024 T20WC standout. MLC 2024: 216 runs. Freedom domestic backbone. SR 130.",
+    ),
+    "obus_pienaar_mlc": Player(
+        "obus_pienaar_mlc", "Obus Pienaar", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=120, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=11,
+        bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["MLC2026", "WF"], flags=["USA_DOMESTIC"],
+        notes="USA domestic all-rounder. Freedom domestic core. Economy ~9. SA-origin.",
+    ),
+    "ian_holland_mlc": Player(
+        "ian_holland_mlc", "Ian Holland", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=-7, absence_batting_adj=-4, absence_bowling_adj=5, absence_prob_adj=-0.03,
+        teams=["MLC2026", "WF"], flags=["USA_DOMESTIC", "DUAL_THREAT"],
+        notes="USA born all-rounder. Hampshire + Freedom. Right-arm medium + useful bat. Economy ~8.5.",
+    ),
+    "mukhtar_ahmed_mlc": Player(
+        "mukhtar_ahmed_mlc", "Mukhtar Ahmed", "USA", "MIDDLE_ORDER", "T2",
+        t20_sr=122, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=134, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["MLC2026", "WF"], flags=["USA_DOMESTIC"],
+        notes="USA domestic middle-order. Freedom squad regular.",
+    ),
+    "lahiru_milantha_mlc": Player(
+        "lahiru_milantha_mlc", "Lahiru Milantha", "USA", "WK_BATTER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["MLC2026", "WF"], flags=["USA_DOMESTIC"],
+        notes="USA domestic WK-batter. Freedom squad depth.",
+    ),
+    "abhishek_paradkar_mlc": Player(
+        "abhishek_paradkar_mlc", "Abhishek Paradkar", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["MLC2026", "WF"], flags=["USA_DOMESTIC"],
+        notes="USA domestic pace. Economy ~9.5. Squad depth.",
+    ),
+    "yasir_mohammad_mlc": Player(
+        "yasir_mohammad_mlc", "Yasir Mohammad", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["MLC2026", "WF"], flags=["USA_DOMESTIC"],
+        notes="USA domestic U23 spinner. Economy ~9. Draft rookie pick.",
+    ),
+    "amila_aponso_mlc": Player(
+        "amila_aponso_mlc", "Amila Aponso", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["MLC2026", "WF"], flags=["USA_DOMESTIC"],
+        notes="USA domestic left-arm spin. Economy ~9. Squad depth.",
+    ),
+    "asif_mehmood_mlc": Player(
+        "asif_mehmood_mlc", "Asif Mehmood", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["MLC2026", "WF"], flags=["USA_DOMESTIC"],
+        notes="USA domestic pace — MLC 2026 draft pick. Economy ~9.5.",
+    ),
+
+    # =========================================================================
+    # SAN FRANCISCO UNICORNS  (Runners-up 2024 | Captain: Matthew Short)
+    # Coach: Cameron White | Owner: Cambrian Ventures (Rajaraman & Harinarayan)
+    # =========================================================================
+    "matthew_short_mlc": Player(
+        "matthew_short_mlc", "Matthew Short", "Australia", "OPENER", "T1_POWER",
+        t20_sr=158, batting_adj=14, batting_sr_trigger=152, batting_cut_no_sr=162, over_trigger=5,
+        bowling_adj=-5, absence_batting_adj=-13, absence_bowling_adj=4, absence_prob_adj=-0.11,
+        teams=["MLC2026", "SFU"], flags=["CAPTAIN", "DUAL_THREAT", "POWERPLAY_SPECIALIST"],
+        notes="SF Unicorns captain. Australia opening bat + off-spin. BBL standout. SR 158+. "
+              "Key MLC signal batter — absence hurts Unicorns significantly.",
+    ),
+    "ravichandran_ashwin_mlc": Player(
+        "ravichandran_ashwin_mlc", "Ravichandran Ashwin", "India", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-14, absence_batting_adj=0, absence_bowling_adj=12, absence_prob_adj=0.12,
+        teams=["MLC2026", "SFU"], flags=["MYSTERY_SPIN", "FIRST_INDIA_CAPPED_MLC", "WORN_PITCH_DEVASTATOR"],
+        notes="SF Unicorns India legend. HISTORIC: first India-capped player in MLC. Off-spin + carrom ball. "
+              "Economy ~7. Career 765 international wickets. MLC's biggest name signing in 2026.",
+    ),
+    "finn_allen_mlc": Player(
+        "finn_allen_mlc", "Finn Allen", "New Zealand", "OPENER", "T1_EXPLOSIVE",
+        t20_sr=168, batting_adj=18, batting_sr_trigger=225, batting_cut_no_sr=165, over_trigger=3,
+        bowling_adj=0, absence_batting_adj=-16, absence_bowling_adj=0, absence_prob_adj=-0.13,
+        teams=["MLC2026", "SFU"], flags=["BIMODAL", "POWERPLAY_SPECIALIST"],
+        notes="SF Unicorns NZ explosive opener. SR 168+ T20I. 50 in 20 balls or cheap — classic bimodal. "
+              "KKR IPL 2026. American flat pitches suit his power game perfectly.",
+    ),
+    "haris_rauf_mlc": Player(
+        "haris_rauf_mlc", "Haris Rauf", "Pakistan", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-14, absence_batting_adj=0, absence_bowling_adj=12, absence_prob_adj=0.11,
+        teams=["MLC2026", "SFU"], flags=["PACE_BOWLER", "POWERPLAY_SPECIALIST"],
+        notes="SF Unicorns Pakistan express pace. 150+ km/h. Economy ~9 but elite wicket-taker. "
+              "American pitches with no swing = extra bounce value.",
+    ),
+    "cooper_connolly_mlc": Player(
+        "cooper_connolly_mlc", "Cooper Connolly", "Australia", "ALL_ROUNDER", "T2",
+        t20_sr=138, batting_adj=9, batting_sr_trigger=135, batting_cut_no_sr=150, over_trigger=10,
+        bowling_adj=-7, absence_batting_adj=-7, absence_bowling_adj=5, absence_prob_adj=-0.06,
+        teams=["MLC2026", "SFU"], flags=["DUAL_THREAT"],
+        notes="SF Unicorns Australia left-arm orthodox all-rounder. Economy ~8. Quality middle-order bat SR 138.",
+    ),
+    "xavier_bartlett_mlc": Player(
+        "xavier_bartlett_mlc", "Xavier Bartlett", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.08,
+        teams=["MLC2026", "SFU"], flags=["PACE_BOWLER", "POWERPLAY_SPECIALIST"],
+        notes="SF Unicorns Australia right-arm fast-medium. Economy ~8.5. BBL standout pacer. Powerplay weapon.",
+    ),
+    "aaron_hardie_mlc": Player(
+        "aaron_hardie_mlc", "Aaron Hardie", "Australia", "ALL_ROUNDER", "T2",
+        t20_sr=138, batting_adj=8, batting_sr_trigger=135, batting_cut_no_sr=150, over_trigger=11,
+        bowling_adj=-7, absence_batting_adj=-6, absence_bowling_adj=5, absence_prob_adj=-0.05,
+        teams=["MLC2026", "SFU"], flags=["DUAL_THREAT"],
+        notes="SF Unicorns Australia pace all-rounder. Economy ~8.5. Consistent T20 performer.",
+    ),
+    "lhuan_dre_pretorius_mlc": Player(
+        "lhuan_dre_pretorius_mlc", "Lhuan-dre Pretorius", "South Africa", "TOP_ORDER", "T2",
+        t20_sr=167, batting_adj=12, batting_sr_trigger=155, batting_cut_no_sr=172, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.08,
+        teams=["MLC2026", "SFU"], flags=["POWERPLAY_SPECIALIST"],
+        notes="SF Unicorns SA young top-order. SA20 2025 leading scorer (397 runs SR 166.8). SR 167+. "
+              "Youngest SA Test centurion 2025. Exciting addition to MLC 2026.",
+    ),
+    "hassan_khan_mlc": Player(
+        "hassan_khan_mlc", "Hassan Khan", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=128, batting_adj=6, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=10,
+        bowling_adj=-6, absence_batting_adj=-4, absence_bowling_adj=5, absence_prob_adj=-0.04,
+        teams=["MLC2026", "SFU"], flags=["USA_DOMESTIC", "DUAL_THREAT"],
+        notes="USA domestic all-rounder. SF Unicorns key domestic player. Economy ~9.",
+    ),
+    "hammad_azam_mlc": Player(
+        "hammad_azam_mlc", "Hammad Azam", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=125, batting_adj=5, batting_sr_trigger=122, batting_cut_no_sr=138, over_trigger=11,
+        bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["MLC2026", "SFU"], flags=["USA_DOMESTIC"],
+        notes="USA domestic all-rounder. SF Unicorns squad member.",
+    ),
+    "sanjay_krishnamurthi_mlc": Player(
+        "sanjay_krishnamurthi_mlc", "Sanjay Krishnamurthi", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=-5, absence_batting_adj=-2, absence_bowling_adj=4, absence_prob_adj=-0.02,
+        teams=["MLC2026", "SFU"], flags=["USA_DOMESTIC"],
+        notes="USA domestic all-rounder. SF Unicorns squad depth.",
+    ),
+    "zia_ul_haq_mlc": Player(
+        "zia_ul_haq_mlc", "Zia Ul-Haq", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=13,
+        bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["MLC2026", "SFU"], flags=["USA_DOMESTIC"],
+        notes="USA domestic all-rounder. SF Unicorns squad depth.",
+    ),
+    "mohammad_ilyas_mlc": Player(
+        "mohammad_ilyas_mlc", "Mohammad Ilyas", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["MLC2026", "SFU"], flags=["USA_DOMESTIC"],
+        notes="USA domestic pace. SF Unicorns. Economy ~9.5.",
+    ),
+    "anirudh_immanuel_mlc": Player(
+        "anirudh_immanuel_mlc", "Anirudh Immanuel", "USA", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=3, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["MLC2026", "SFU"], flags=["USA_DOMESTIC"],
+        notes="USA domestic batter. SF Unicorns squad.",
+    ),
+    "saideep_ganesh_mlc": Player(
+        "saideep_ganesh_mlc", "Saideep Ganesh", "USA", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=13,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["MLC2026", "SFU"], flags=["USA_DOMESTIC"],
+        notes="USA domestic batter. SF Unicorns squad depth.",
+    ),
+    "oliver_peake_mlc": Player(
+        "oliver_peake_mlc", "Oliver Peake", "USA", "TOP_ORDER", "T2",
+        t20_sr=122, batting_adj=4, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["MLC2026", "SFU"], flags=["USA_DOMESTIC"],
+        notes="USA domestic top-order batter. SF Unicorns.",
+    ),
+    "aakarshit_gomel_mlc": Player(
+        "aakarshit_gomel_mlc", "Aakarshit Gomel", "USA", "OPENER", "T2",
+        t20_sr=122, batting_adj=4, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["MLC2026", "SFU"], flags=["USA_DOMESTIC"],
+        notes="USA domestic opener. SF Unicorns. Local talent.",
+    ),
+    "juanoy_drysdale_mlc": Player(
+        "juanoy_drysdale_mlc", "Juanoy Drysdale", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["MLC2026", "SFU"], flags=["USA_DOMESTIC"],
+        notes="USA domestic pace. SF Unicorns. Economy ~9.5.",
+    ),
+    "brody_couch_mlc": Player(
+        "brody_couch_mlc", "Brody Couch", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["MLC2026", "SFU"], flags=["USA_DOMESTIC"],
+        notes="USA domestic pace. SF Unicorns. Economy ~9.5.",
+    ),
+
+    # =========================================================================
+    # TEXAS SUPER KINGS  (CSK franchise | Captain: Faf du Plessis)
+    # Coach: Stephen Fleming | Owner: CSK Cricket + Ross Perot Jr. + Anurag Jain
+    # =========================================================================
+    "faf_du_plessis_mlc": Player(
+        "faf_du_plessis_mlc", "Faf du Plessis", "South Africa", "OPENER", "T2",
+        t20_sr=142, batting_adj=11, batting_sr_trigger=142, batting_cut_no_sr=152, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
+        teams=["MLC2026", "TSK"], flags=["CAPTAIN", "CSK_LINK", "ANCHOR"],
+        notes="Texas Super Kings captain. CSK franchise link (coached by Fleming). SR 142. "
+              "Has batting pedigree but TSK have yet to win MLC title. Key leadership figure.",
+    ),
+    "rilee_rossouw_mlc": Player(
+        "rilee_rossouw_mlc", "Rilee Rossouw", "South Africa", "OPENER", "T1_POWER",
+        t20_sr=156, batting_adj=14, batting_sr_trigger=152, batting_cut_no_sr=162, over_trigger=4,
+        bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
+        teams=["MLC2026", "TSK"], flags=["POWERPLAY_SPECIALIST", "BIMODAL"],
+        notes="Texas Super Kings SA explosive opener. SR 156+. Left-hand destroyer. Flat American pitches = "
+              "ideal Rossouw conditions. Bimodal — massive score or cheap.",
+    ),
+    "wiaan_mulder_mlc": Player(
+        "wiaan_mulder_mlc", "Wiaan Mulder", "South Africa", "ALL_ROUNDER", "T2",
+        t20_sr=135, batting_adj=8, batting_sr_trigger=132, batting_cut_no_sr=148, over_trigger=12,
+        bowling_adj=-8, absence_batting_adj=-6, absence_bowling_adj=6, absence_prob_adj=-0.05,
+        teams=["MLC2026", "TSK"], flags=["DUAL_THREAT"],
+        notes="Texas SA pace all-rounder. Essex T20 Blast + TSK. Economy ~9. Aggressive lower-order bat.",
+    ),
+    "donovan_ferreira_mlc": Player(
+        "donovan_ferreira_mlc", "Donovan Ferreira", "South Africa", "FINISHER", "T2",
+        t20_sr=140, batting_adj=9, batting_sr_trigger=138, batting_cut_no_sr=155, over_trigger=14,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["MLC2026", "TSK"], flags=["DEATH_SPECIALIST"],
+        notes="Texas SA WK-finisher. SA20 standout. Death-overs specialist. SR 140+.",
+    ),
+    "keshav_maharaj_mlc": Player(
+        "keshav_maharaj_mlc", "Keshav Maharaj", "South Africa", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["MLC2026", "TSK"], flags=["SPIN_SPECIALIST"],
+        notes="Texas SA left-arm spin. Economy ~7.5 franchise cricket. Middle-overs wicket-taker.",
+    ),
+    "adam_milne_mlc": Player(
+        "adam_milne_mlc", "Adam Milne", "New Zealand", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.08,
+        teams=["MLC2026", "TSK"], flags=["PACE_BOWLER"],
+        notes="Texas NZ express pacer. Economy ~8.5. Wicket-taker in powerplay and death.",
+    ),
+    "nandre_burger_mlc": Player(
+        "nandre_burger_mlc", "Nandre Burger", "South Africa", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["MLC2026", "TSK"], flags=["SWING_BOWLER"],
+        notes="Texas SA left-arm seamer. Economy ~9. Swing option on American surfaces.",
+    ),
+    "akeal_hosein_mlc": Player(
+        "akeal_hosein_mlc", "Akeal Hosein", "West Indies", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["MLC2026", "TSK"], flags=["MYSTERY_SPIN"],
+        notes="Texas WI left-arm orthodox. Economy ~8. Took 4 wickets in MLC 2025 match vs LAKR. Wicket cluster threat.",
+    ),
+    "hardus_viljoen_mlc": Player(
+        "hardus_viljoen_mlc", "Hardus Viljoen", "South Africa", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["MLC2026", "TSK"], flags=[],
+        notes="Texas SA right-arm fast-medium. Economy ~9. Death option.",
+    ),
+    "calvin_savage_mlc": Player(
+        "calvin_savage_mlc", "Calvin Savage", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=122, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=11,
+        bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["MLC2026", "TSK"], flags=["USA_DOMESTIC"],
+        notes="USA domestic all-rounder. Texas Super Kings squad member.",
+    ),
+    "amshi_de_silva_mlc": Player(
+        "amshi_de_silva_mlc", "Amshi de Silva", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["MLC2026", "TSK"], flags=["USA_DOMESTIC"],
+        notes="USA domestic all-rounder. Texas squad.",
+    ),
+    "abhimanyu_lamba_mlc": Player(
+        "abhimanyu_lamba_mlc", "Abhimanyu Lamba", "USA", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["MLC2026", "TSK"], flags=["USA_DOMESTIC"],
+        notes="USA domestic batter. Texas squad depth.",
+    ),
+    "smit_patel_mlc": Player(
+        "smit_patel_mlc", "Smit Patel", "USA", "WK_BATTER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["MLC2026", "TSK"], flags=["USA_DOMESTIC"],
+        notes="USA domestic WK-batter. Texas Super Kings squad.",
+    ),
+    "milind_kumar_mlc": Player(
+        "milind_kumar_mlc", "Milind Kumar", "USA", "TOP_ORDER", "T2",
+        t20_sr=120, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["MLC2026", "TSK"], flags=["USA_DOMESTIC"],
+        notes="USA domestic top-order batter. Texas Super Kings.",
+    ),
+    "saiteja_mukkamalla_mlc": Player(
+        "saiteja_mukkamalla_mlc", "Saiteja Mukkamalla", "USA", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["MLC2026", "TSK"], flags=["USA_DOMESTIC"],
+        notes="USA domestic batter. Texas squad.",
+    ),
+    "shubham_ranjane_mlc": Player(
+        "shubham_ranjane_mlc", "Shubham Ranjane", "USA", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["MLC2026", "TSK"], flags=["USA_DOMESTIC"],
+        notes="USA domestic batter. Texas squad.",
+    ),
+    "joshua_tromp_mlc": Player(
+        "joshua_tromp_mlc", "Joshua Tromp", "USA", "WK_BATTER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["MLC2026", "TSK"], flags=["USA_DOMESTIC"],
+        notes="USA domestic WK-batter. Texas Super Kings.",
+    ),
+    "mohammad_mohsin_mlc": Player(
+        "mohammad_mohsin_mlc", "Mohammad Mohsin", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["MLC2026", "TSK"], flags=["USA_DOMESTIC"],
+        notes="USA domestic pace. Texas Super Kings. Economy ~10.",
+    ),
+
+    # =========================================================================
+    # SEATTLE ORCAS  (Topped league 2023 | Captain: Sikandar Raza)
+    # Coach: Adam Voges | Owner: GMR + JSW + Satya Nadella
+    # =========================================================================
+    "sikandar_raza_mlc": Player(
+        "sikandar_raza_mlc", "Sikandar Raza", "Zimbabwe", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=158, batting_adj=14, batting_sr_trigger=150, batting_cut_no_sr=162, over_trigger=9,
+        bowling_adj=-9, absence_batting_adj=-13, absence_bowling_adj=7, absence_prob_adj=-0.11,
+        teams=["MLC2026", "SO"], flags=["CAPTAIN", "DUAL_THREAT", "BLAST_SPECIALIST"],
+        notes="Seattle Orcas captain. Took over from Klaasen mid-2025. Off-spin + explosive bat. "
+              "SR 158+. Worcestershire T20 Blast + Seattle. Zimbabwe captain. MLC 2026 leadership change.",
+    ),
+    "marcus_stoinis_mlc": Player(
+        "marcus_stoinis_mlc", "Marcus Stoinis", "Australia", "ALL_ROUNDER", "T2",
+        t20_sr=148, batting_adj=11, batting_sr_trigger=155, batting_cut_no_sr=158, over_trigger=11,
+        bowling_adj=-8, absence_batting_adj=-9, absence_bowling_adj=6, absence_prob_adj=-0.08,
+        teams=["MLC2026", "SO"], flags=["DUAL_THREAT"],
+        notes="Seattle Orcas Australia aggressive all-rounder. SR 148+. Right-arm medium + power bat. "
+              "BBL franchise veteran. Key MLC dual threat.",
+    ),
+    "shimron_hetmyer_mlc": Player(
+        "shimron_hetmyer_mlc", "Shimron Hetmyer", "West Indies", "FINISHER", "T1_POWER",
+        t20_sr=155, batting_adj=15, batting_sr_trigger=148, batting_cut_no_sr=155, over_trigger=15,
+        bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
+        teams=["MLC2026", "SO"], flags=["DEATH_SPECIALIST"],
+        notes="Seattle Orcas WI death finisher. SR 155. RR IPL + CPL. 86 off 44 vs LAKR in 2025 MLC. "
+              "Left-hand death specialist. Overs 15-20 projection marker.",
+    ),
+    "matthew_breetzke_mlc": Player(
+        "matthew_breetzke_mlc", "Matthew Breetzke", "South Africa", "OPENER", "T2",
+        t20_sr=130, batting_adj=7, batting_sr_trigger=128, batting_cut_no_sr=145, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["MLC2026", "SO"], flags=[],
+        notes="Seattle Orcas SA WK-opener. Northamptonshire. Franchise cricket experience. Powerplay threat.",
+    ),
+    "dasun_shanaka_mlc": Player(
+        "dasun_shanaka_mlc", "Dasun Shanaka", "Sri Lanka", "ALL_ROUNDER", "T2",
+        t20_sr=138, batting_adj=9, batting_sr_trigger=135, batting_cut_no_sr=152, over_trigger=13,
+        bowling_adj=-7, absence_batting_adj=-6, absence_bowling_adj=5, absence_prob_adj=-0.05,
+        teams=["MLC2026", "SO"], flags=["DUAL_THREAT"],
+        notes="Seattle Orcas SL all-rounder. Former SL T20I captain. Right-arm medium + aggressive middle-order. SR 138.",
+    ),
+    "tanveer_sangha_mlc": Player(
+        "tanveer_sangha_mlc", "Tanveer Sangha", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.08,
+        teams=["MLC2026", "SO"], flags=["MYSTERY_SPIN"],
+        notes="Seattle Orcas Australia legspinner. Sydney Thunder BBL. Googly + flipper. Economy ~8. "
+              "New MLC 2026 signing — bolsters Seattle spin attack.",
+    ),
+    "lungi_ngidi_mlc": Player(
+        "lungi_ngidi_mlc", "Lungi Ngidi", "South Africa", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-11, absence_batting_adj=0, absence_bowling_adj=9, absence_prob_adj=0.09,
+        teams=["MLC2026", "SO"], flags=["PACE_BOWLER"],
+        notes="Seattle Orcas SA express pacer. 145+ km/h. Economy ~9 but elite wickets. DC IPL 2026 + SO MLC.",
+    ),
+    "ottniel_baartman_mlc": Player(
+        "ottniel_baartman_mlc", "Ottniel Baartman", "South Africa", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["MLC2026", "SO"], flags=["PACE_BOWLER"],
+        notes="Seattle Orcas SA right-arm fast. Economy ~9. Pace depth option.",
+    ),
+    "jason_behrendorff_mlc": Player(
+        "jason_behrendorff_mlc", "Jason Behrendorff", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["MLC2026", "SO"], flags=["SWING_BOWLER", "POWERPLAY_SPECIALIST"],
+        notes="Seattle Orcas Australia left-arm swing. Economy ~8.5. Powerplay threat on flat American tracks.",
+    ),
+    "raymon_reifer_mlc": Player(
+        "raymon_reifer_mlc", "Raymon Reifer", "West Indies", "ALL_ROUNDER", "T2",
+        t20_sr=128, batting_adj=6, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=12,
+        bowling_adj=-6, absence_batting_adj=-4, absence_bowling_adj=4, absence_prob_adj=-0.04,
+        teams=["MLC2026", "SO"], flags=["DUAL_THREAT"],
+        notes="Seattle Orcas WI all-rounder. Left-arm pace + hard-hitting bat. Economy ~9.",
+    ),
+    "shehan_jayasuriya_mlc": Player(
+        "shehan_jayasuriya_mlc", "Shehan Jayasuriya", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=120, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=11,
+        bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["MLC2026", "SO"], flags=["USA_DOMESTIC"],
+        notes="USA domestic all-rounder. Seattle Orcas squad.",
+    ),
+    "harmeet_singh_mlc": Player(
+        "harmeet_singh_mlc", "Harmeet Singh", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["MLC2026", "SO"], flags=["USA_DOMESTIC"],
+        notes="USA domestic left-arm spin. Seattle Orcas. Economy ~9.",
+    ),
+    "tim_seifert_mlc": Player(
+        "tim_seifert_mlc", "Tim Seifert", "New Zealand", "OPENER", "T1_EXPLOSIVE",
+        t20_sr=148, batting_adj=12, batting_sr_trigger=145, batting_cut_no_sr=152, over_trigger=3,
+        bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.08,
+        teams=["MLC2026", "SO"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Seattle Orcas NZ WK-opener. 125* in franchise cricket 2025. KKR IPL + SO MLC. Explosive starter.",
+    ),
+    "cameron_gannon_mlc": Player(
+        "cameron_gannon_mlc", "Cameron Gannon", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["MLC2026", "SO"], flags=["USA_DOMESTIC"],
+        notes="USA domestic pace. Seattle Orcas. Economy ~9.5.",
+    ),
+    "shayan_jahangir_mlc": Player(
+        "shayan_jahangir_mlc", "Shayan Jahangir", "USA", "TOP_ORDER", "T2",
+        t20_sr=122, batting_adj=4, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["MLC2026", "SO"], flags=["USA_DOMESTIC"],
+        notes="USA domestic batter. Seattle Orcas squad.",
+    ),
+    "ayan_desai_mlc": Player(
+        "ayan_desai_mlc", "Ayan Desai", "USA", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=3, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["MLC2026", "SO"], flags=["USA_DOMESTIC"],
+        notes="USA domestic batter. Seattle squad depth.",
+    ),
+    "rahul_jariwala_mlc": Player(
+        "rahul_jariwala_mlc", "Rahul Jariwala", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["MLC2026", "SO"], flags=["USA_DOMESTIC"],
+        notes="USA domestic all-rounder. Seattle squad.",
+    ),
+    "ali_sheikh_mlc": Player(
+        "ali_sheikh_mlc", "Ali Sheikh", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["MLC2026", "SO"], flags=["USA_DOMESTIC"],
+        notes="USA domestic pace. Seattle squad.",
+    ),
+    "sharad_lumba_mlc": Player(
+        "sharad_lumba_mlc", "Sharad Lumba", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["MLC2026", "SO"], flags=["USA_DOMESTIC"],
+        notes="USA domestic spin. Seattle squad depth.",
+    ),
+
+    # =========================================================================
+    # LA KNIGHT RIDERS  (Owner: Shah Rukh Khan / Knight Riders Group)
+    # Captain: Jason Holder | Coach: Dwayne Bravo
+    # Home: NEW VENUE — Knight Riders Cricket Field, Pomona CA (debut 2026)
+    # =========================================================================
+    "jason_holder_mlc": Player(
+        "jason_holder_mlc", "Jason Holder", "West Indies", "ALL_ROUNDER", "T2",
+        t20_sr=128, batting_adj=9, batting_sr_trigger=103, batting_cut_no_sr=145, over_trigger=13,
+        bowling_adj=-8, absence_batting_adj=-8, absence_bowling_adj=6, absence_prob_adj=-0.07,
+        teams=["MLC2026", "LAKR"], flags=["CAPTAIN", "DUAL_THREAT"],
+        notes="LA Knight Riders captain. WI tall pace + hard-hitting lower order. Economy ~8.5. "
+              "GT IPL 2026 + LAKR MLC. New home ground in Pomona LA from 2026.",
+    ),
+    "alex_hales_mlc": Player(
+        "alex_hales_mlc", "Alex Hales", "England", "OPENER", "T1_POWER",
+        t20_sr=158, batting_adj=16, batting_sr_trigger=148, batting_cut_no_sr=162, over_trigger=4,
+        bowling_adj=0, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.12,
+        teams=["MLC2026", "LAKR"], flags=["POWERPLAY_SPECIALIST"],
+        notes="LA Knight Riders England opener. 116 runs in 7 MLC games (lower than expected). "
+              "But SR 158+ on flat American pitches makes him a major LAKR signal batter.",
+    ),
+    "andre_russell_mlc": Player(
+        "andre_russell_mlc", "Andre Russell", "West Indies", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=170, batting_adj=20, batting_sr_trigger=160, batting_cut_no_sr=162, over_trigger=14,
+        bowling_adj=-10, absence_batting_adj=-16, absence_bowling_adj=8, absence_prob_adj=-0.14,
+        teams=["MLC2026", "LAKR"], flags=["DUAL_THREAT", "DEATH_SPECIALIST", "MLC_FRANCHISE_LEGEND"],
+        notes="LA Knight Riders legend. KKR CPL + LAKR. SR 170 T20 career. Absence = huge LAKR signal. "
+              "Death destroyer + pace. Any time batting over 15: +20 runs projection.",
+    ),
+    "sunil_narine_mlc": Player(
+        "sunil_narine_mlc", "Sunil Narine", "West Indies", "ALL_ROUNDER", "T2",
+        t20_sr=158, batting_adj=13, batting_sr_trigger=165, batting_cut_no_sr=168, over_trigger=5,
+        bowling_adj=-12, absence_batting_adj=-10, absence_bowling_adj=10, absence_prob_adj=-0.09,
+        teams=["MLC2026", "LAKR"], flags=["MYSTERY_SPIN", "DUAL_THREAT", "MLC_FRANCHISE_LEGEND"],
+        notes="LA Knight Riders legend. KKR + LAKR franchise stalwart. Mystery off-spin economy sub-7. "
+              "SR 158 batting top-order. Both batting and bowling variables active for LAKR.",
+    ),
+    "colin_munro_mlc": Player(
+        "colin_munro_mlc", "Colin Munro", "New Zealand", "OPENER", "T1_EXPLOSIVE",
+        t20_sr=165, batting_adj=16, batting_sr_trigger=158, batting_cut_no_sr=168, over_trigger=4,
+        bowling_adj=0, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.12,
+        teams=["MLC2026", "LAKR"], flags=["POWERPLAY_SPECIALIST", "BIMODAL"],
+        notes="LA Knight Riders NZ explosive opener. SR 165+. Left-hand power at top. "
+              "Three T20I centuries. American flat tracks = ideal Munro conditions.",
+    ),
+    "andre_fletcher_mlc": Player(
+        "andre_fletcher_mlc", "Andre Fletcher", "West Indies", "OPENER", "T1_POWER",
+        t20_sr=155, batting_adj=14, batting_sr_trigger=152, batting_cut_no_sr=160, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
+        teams=["MLC2026", "LAKR"], flags=["POWERPLAY_SPECIALIST"],
+        notes="LA Knight Riders WI explosive opener. 100* in MLC 2025 (even in losing cause). SR 155+. "
+              "Left-hand destroyer. One of MLC's most dangerous openers.",
+    ),
+    "lloyd_pope_mlc": Player(
+        "lloyd_pope_mlc", "Lloyd Pope", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["MLC2026", "LAKR"], flags=["MYSTERY_SPIN", "MLC_DEBUT"],
+        notes="LA Knight Riders Australia legspinner — MLC debut 2026. BBL 2025-26 strong form. "
+              "Googly specialist. Age 26. First MLC season — high ceiling.",
+    ),
+    "shadley_van_schalkwyk_mlc": Player(
+        "shadley_van_schalkwyk_mlc", "Shadley van Schalkwyk", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=128, batting_adj=6, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=10,
+        bowling_adj=-6, absence_batting_adj=-4, absence_bowling_adj=5, absence_prob_adj=-0.04,
+        teams=["MLC2026", "LAKR"], flags=["USA_DOMESTIC", "DUAL_THREAT"],
+        notes="USA domestic SA-origin all-rounder. LAKR domestic backbone. Economy ~9.",
+    ),
+    "ali_khan_mlc": Player(
+        "ali_khan_mlc", "Ali Khan", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["MLC2026", "LAKR"], flags=["USA_DOMESTIC", "POWERPLAY_SPECIALIST"],
+        notes="USA #1 pace. LAKR franchise regular. Right-arm fast. Economy ~9. Powerplay wicket threat.",
+    ),
+    "unmukt_chand_mlc": Player(
+        "unmukt_chand_mlc", "Unmukt Chand", "USA", "TOP_ORDER", "T2",
+        t20_sr=128, batting_adj=7, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["MLC2026", "LAKR"], flags=["USA_DOMESTIC"],
+        notes="USA domestic top-order. Former India U19 WC captain. LAKR mainstay. SR 128. "
+              "Chand + Russell partnership a LAKR signal when both fire.",
+    ),
+    "saif_badar_mlc": Player(
+        "saif_badar_mlc", "Saif Badar", "USA", "TOP_ORDER", "T2",
+        t20_sr=122, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["MLC2026", "LAKR"], flags=["USA_DOMESTIC"],
+        notes="USA domestic top-order. LAKR local talent.",
+    ),
+    "kartikh_gatepalli_mlc": Player(
+        "kartikh_gatepalli_mlc", "Kartikh Gatepalli", "USA", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["MLC2026", "LAKR"], flags=["USA_DOMESTIC"],
+        notes="USA domestic middle-order. LAKR squad.",
+    ),
+    "matthew_tromp_mlc": Player(
+        "matthew_tromp_mlc", "Matthew Tromp", "USA", "WK_BATTER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["MLC2026", "LAKR"], flags=["USA_DOMESTIC"],
+        notes="USA domestic WK-batter. LAKR U23 draft pick. Young local talent.",
+    ),
+    "carmi_le_roux_mlc": Player(
+        "carmi_le_roux_mlc", "Carmi le Roux", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["MLC2026", "LAKR"], flags=["USA_DOMESTIC"],
+        notes="USA domestic pace. LAKR. Economy ~9.5.",
+    ),
+    "jahmar_hamilton_mlc": Player(
+        "jahmar_hamilton_mlc", "Jahmar Hamilton", "USA", "WK_BATTER", "T2",
+        t20_sr=118, batting_adj=3, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["MLC2026", "LAKR"], flags=["USA_DOMESTIC"],
+        notes="USA domestic WK. LAKR squad.",
+    ),
+    "nitish_kumar_mlc": Player(
+        "nitish_kumar_mlc", "Nitish Kumar", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=120, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=11,
+        bowling_adj=-4, absence_batting_adj=-3, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["MLC2026", "LAKR"], flags=["USA_DOMESTIC"],
+        notes="USA domestic all-rounder. LAKR squad regular.",
+    ),
+    "kristopher_ramsaran_mlc": Player(
+        "kristopher_ramsaran_mlc", "Kristopher Ramsaran", "USA", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["MLC2026", "LAKR"], flags=["USA_DOMESTIC"],
+        notes="USA domestic all-rounder. LAKR squad depth.",
+    ),
+}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+
+# WOMEN'S T20 BLAST (VITALITY BLAST WOMEN) 2026
+# England · 22 May – 17 July 2026 · 18 teams · 132 player entries
+#
+# LEAGUE ONE (L1):  SUR_W | LAN_W | BLZ_W | WAR_W | ESS_W |
+#                   DUR_W | HAM_W | SOM_W | YRK_W
+# LEAGUE TWO (L2):  KEN_W | MID_W | GLO_W | SUS_W | WOR_W |
+#                   LEI_W | NOR_W | DER_W | GLA_W
+#
+# _wblast suffix on IDs to avoid collision with existing men's Blast + WT20WC entries
+# teams = ["WBLAST2026", "<county_code>", "L1" or "L2"]
+# WT20WC_ABSENT flag = player absent during Jun 12–Jul 5 for Women's T20 World Cup
+# ─────────────────────────────────────────────────────────────────────────────
+WBLAST_2026_PLAYERS: dict = {
+
+    # =========================================================================
+    # ── LEAGUE ONE ────────────────────────────────────────────────────────────
+    # =========================================================================
+
+    # ── SURREY WOMEN (defending champions 2025) ────────────────────────────
+    "alice_capsey_wblast": Player(
+        "alice_capsey_wblast", "Alice Capsey", "England", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=138, batting_adj=12, batting_sr_trigger=138, batting_cut_no_sr=150, over_trigger=8,
+        bowling_adj=-8, absence_batting_adj=-10, absence_bowling_adj=6, absence_prob_adj=-0.09,
+        teams=["WBLAST2026", "SUR_W", "L1"], flags=["DUAL_THREAT", "WT20WC_ABSENT"],
+        notes="Surrey Women. England star. Off-spin + explosive bat SR 138. Absent for WT20WC phase Jun 12–Jul 5. "
+              "When present: key Surrey signal. Also in WT20WC squad.",
+    ),
+    "sophia_dunkley_wblast": Player(
+        "sophia_dunkley_wblast", "Sophia Dunkley", "England", "TOP_ORDER", "T1_POWER",
+        t20_sr=138, batting_adj=12, batting_sr_trigger=140, batting_cut_no_sr=148, over_trigger=8,
+        bowling_adj=-4, absence_batting_adj=-10, absence_bowling_adj=3, absence_prob_adj=-0.08,
+        teams=["WBLAST2026", "SUR_W", "L1"], flags=["POWERPLAY_SPECIALIST", "WT20WC_ABSENT"],
+        notes="Surrey Women. England T20I regular. SR 138. Absent WT20WC Jun–Jul. Leg-spin part-timer.",
+    ),
+    "danni_wyatt_hodge_wblast": Player(
+        "danni_wyatt_hodge_wblast", "Danni Wyatt-Hodge", "England", "OPENER", "T1_POWER",
+        t20_sr=142, batting_adj=12, batting_sr_trigger=142, batting_cut_no_sr=152, over_trigger=4,
+        bowling_adj=-3, absence_batting_adj=-12, absence_bowling_adj=2, absence_prob_adj=-0.10,
+        teams=["WBLAST2026", "SUR_W", "L1"], flags=["POWERPLAY_SPECIALIST", "WT20WC_ABSENT"],
+        notes="Surrey Women explosive opener. SR 142. Absent WT20WC. Off-spin part-timer.",
+    ),
+    "ryana_macdonald_gay_wblast": Player(
+        "ryana_macdonald_gay_wblast", "Ryana MacDonald-Gay", "England", "TOP_ORDER", "T2",
+        t20_sr=128, batting_adj=7, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["WBLAST2026", "SUR_W", "L1"], flags=[],
+        notes="Surrey Women top-order. Domestic anchor. SR 128.",
+    ),
+    "kalea_moore_wblast": Player(
+        "kalea_moore_wblast", "Kalea Moore", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=122, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["WBLAST2026", "SUR_W", "L1"], flags=[],
+        notes="Surrey Women middle-order batter.",
+    ),
+    "tilly_corteen_coleman_wblast": Player(
+        "tilly_corteen_coleman_wblast", "Tilly Corteen-Coleman", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WBLAST2026", "SUR_W", "L1"], flags=["WT20WC_ABSENT"],
+        notes="Surrey Women slow left-arm. Age 18. Absent WT20WC. Economy ~8.5.",
+    ),
+    "phoebe_franklin_wblast": Player(
+        "phoebe_franklin_wblast", "Phoebe Franklin", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WBLAST2026", "SUR_W", "L1"], flags=[],
+        notes="Surrey Women pace bowler. Economy ~9.",
+    ),
+    "emma_jones_sur_wblast": Player(
+        "emma_jones_sur_wblast", "Emma Jones", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "SUR_W", "L1"], flags=[],
+        notes="Surrey Women domestic batter.",
+    ),
+    "bryony_smith_wblast": Player(
+        "bryony_smith_wblast", "Bryony Smith", "England", "ALL_ROUNDER", "T2",
+        t20_sr=128, batting_adj=7, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=9,
+        bowling_adj=-6, absence_batting_adj=-6, absence_bowling_adj=5, absence_prob_adj=-0.05,
+        teams=["WBLAST2026", "SUR_W", "L1"], flags=["DUAL_THREAT", "CHAMPION_PLAYER"],
+        notes="Surrey Women all-rounder. Key player from 2025 championship win. Economy ~8.5.",
+    ),
+    "laura_harris_wblast": Player(
+        "laura_harris_wblast", "Laura Harris", "Australia", "MIDDLE_ORDER", "T1_POWER",
+        t20_sr=148, batting_adj=12, batting_sr_trigger=148, batting_cut_no_sr=158, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.08,
+        teams=["WBLAST2026", "SUR_W", "L1"], flags=["OVERSEAS", "DEATH_SPECIALIST"],
+        notes="Surrey Women Australia overseas power hitter. SR 148. Death-overs specialist. "
+              "Replaced sister Grace Harris as Surrey overseas for 2026.",
+    ),
+    "alice_monaghan_wblast": Player(
+        "alice_monaghan_wblast", "Alice Monaghan", "England", "TOP_ORDER", "T2",
+        t20_sr=122, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=9,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["WBLAST2026", "SUR_W", "L1"], flags=[],
+        notes="Surrey Women top-order batter. County domestic regular.",
+    ),
+    "grace_harris_wblast": Player(
+        "grace_harris_wblast", "Grace Harris", "Australia", "MIDDLE_ORDER", "T2",
+        t20_sr=148, batting_adj=10, batting_sr_trigger=148, batting_cut_no_sr=158, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-8, absence_bowling_adj=0, absence_prob_adj=-0.07,
+        teams=["WBLAST2026", "SUR_W", "L1"], flags=["OVERSEAS"],
+        notes="Surrey Women — note: Grace Harris also listed in WT20WC Australia squad. "
+              "Death hitter SR 148. Squad utility player.",
+    ),
+
+    # ── LANCASHIRE THUNDER ─────────────────────────────────────────────────
+    "sophie_ecclestone_wblast": Player(
+        "sophie_ecclestone_wblast", "Sophie Ecclestone", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-14, absence_batting_adj=0, absence_bowling_adj=12, absence_prob_adj=0.12,
+        teams=["WBLAST2026", "LAN_W", "L1"], flags=["ICC_RANKED_TOP3_BOWLER", "WT20WC_ABSENT"],
+        notes="Lancashire Thunder. ICC Women's T20 bowling #3. Economy sub-6. "
+              "Absent WT20WC Jun–Jul. When present: dominant absence signal.",
+    ),
+    "meg_lanning_wblast": Player(
+        "meg_lanning_wblast", "Meg Lanning", "Australia", "OPENER", "T1_EXPLOSIVE",
+        t20_sr=142, batting_adj=14, batting_sr_trigger=142, batting_cut_no_sr=152, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-14, absence_bowling_adj=0, absence_prob_adj=-0.12,
+        teams=["WBLAST2026", "LAN_W", "L1"], flags=["OVERSEAS", "CHAMPION_PLAYER"],
+        notes="Lancashire Thunder Australian legend. 7 x T20WC winner (6 as captain). SR 142. "
+              "Star signing of WT20 Blast 2026 women. Massive absence signal.",
+    ),
+    "emma_lamb_wblast": Player(
+        "emma_lamb_wblast", "Emma Lamb", "England", "TOP_ORDER", "T2",
+        t20_sr=128, batting_adj=8, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["WBLAST2026", "LAN_W", "L1", "NOR_W", "L2"], flags=[],
+        notes="Lancashire Thunder top-order. England domestic anchor. SR 128. Also Northants L2.",
+    ),
+    "kate_cross_wblast": Player(
+        "kate_cross_wblast", "Kate Cross", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.08,
+        teams=["WBLAST2026", "LAN_W", "L1"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Lancashire Thunder England pace. Powerplay wicket-taker. Economy ~8.5.",
+    ),
+    "ellie_threlkeld_wblast": Player(
+        "ellie_threlkeld_wblast", "Ellie Threlkeld", "England", "WK_BATTER", "T2",
+        t20_sr=128, batting_adj=7, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["WBLAST2026", "LAN_W", "L1"], flags=[],
+        notes="Lancashire Thunder WK-opener. Consistent domestic performer. SR 128.",
+    ),
+    "alana_king_wblast": Player(
+        "alana_king_wblast", "Alana King", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-12, absence_batting_adj=0, absence_bowling_adj=10, absence_prob_adj=0.10,
+        teams=["WBLAST2026", "LAN_W", "L1"], flags=["OVERSEAS", "MYSTERY_SPIN", "WT20WC_ABSENT"],
+        notes="Lancashire Thunder Australia legspin. ICC ODI bowling #1. Economy ~7. "
+              "Absent WT20WC with Australia. Elite on English pitches.",
+    ),
+    "maddie_penna_wblast": Player(
+        "maddie_penna_wblast", "Maddie Penna", "Australia", "ALL_ROUNDER", "T2",
+        t20_sr=130, batting_adj=7, batting_sr_trigger=128, batting_cut_no_sr=142, over_trigger=10,
+        bowling_adj=-6, absence_batting_adj=-5, absence_bowling_adj=5, absence_prob_adj=-0.04,
+        teams=["WBLAST2026", "LAN_W", "L1", "ESS_W", "L1"], flags=["OVERSEAS", "DUAL_THREAT"],
+        notes="Lancashire Thunder + Essex Women Australia overseas all-rounder. Middle-order + spin. SR 130.",
+    ),
+    "ailsa_lister_wblast": Player(
+        "ailsa_lister_wblast", "Ailsa Lister", "Scotland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WBLAST2026", "LAN_W", "L1", "NOR_W", "L2"], flags=[],
+        notes="Lancashire Thunder + Northants Scotland pace. Economy ~9. Also in WT20WC Scotland squad.",
+    ),
+    "mahika_gaur_wblast": Player(
+        "mahika_gaur_wblast", "Mahika Gaur", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WBLAST2026", "LAN_W", "L1", "NOR_W", "L2"], flags=[],
+        notes="Lancashire Thunder + Northants young spinner. Economy ~9. Promising county talent.",
+    ),
+    "olivia_bell_wblast": Player(
+        "olivia_bell_wblast", "Olivia Bell", "Scotland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WBLAST2026", "LAN_W", "L1", "NOR_W", "L2"], flags=[],
+        notes="Lancashire Thunder + Northants Scotland pace. Economy ~9.5.",
+    ),
+    "grace_potts_wblast": Player(
+        "grace_potts_wblast", "Grace Potts", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WBLAST2026", "LAN_W", "L1", "NOR_W", "L2"], flags=[],
+        notes="Lancashire Thunder + Northants domestic seamer. Economy ~9.5.",
+    ),
+
+    # ── THE BLAZE WOMEN ────────────────────────────────────────────────────
+    "tammy_beaumont_wblast": Player(
+        "tammy_beaumont_wblast", "Tammy Beaumont", "England", "OPENER", "T1_POWER",
+        t20_sr=132, batting_adj=11, batting_sr_trigger=132, batting_cut_no_sr=145, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-11, absence_bowling_adj=0, absence_prob_adj=-0.09,
+        teams=["WBLAST2026", "BLZ_W", "L1"], flags=["ANCHOR", "WT20WC_ABSENT"],
+        notes="The Blaze. England experienced opener. SR 132. Absent WT20WC. County T20 stalwart.",
+    ),
+    "kathryn_bryce_wblast": Player(
+        "kathryn_bryce_wblast", "Kathryn Bryce", "Scotland", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=128, batting_adj=8, batting_sr_trigger=130, batting_cut_no_sr=140, over_trigger=8,
+        bowling_adj=-10, absence_batting_adj=-10, absence_bowling_adj=8, absence_prob_adj=-0.10,
+        teams=["WBLAST2026", "BLZ_W", "L1"], flags=["DUAL_THREAT", "WT20WC_ABSENT"],
+        notes="The Blaze. Scotland captain. Right-arm medium + bat. Absent WT20WC with Scotland. "
+              "Key Blaze all-rounder. Economy ~8.5.",
+    ),
+    "sarah_bryce_wblast": Player(
+        "sarah_bryce_wblast", "Sarah Bryce", "Scotland", "WK_BATTER", "T2",
+        t20_sr=122, batting_adj=6, batting_sr_trigger=124, batting_cut_no_sr=135, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["WBLAST2026", "BLZ_W", "L1"], flags=["WT20WC_ABSENT"],
+        notes="The Blaze Scotland WK-batter. Absent WT20WC with Scotland. SR 122.",
+    ),
+    "marie_kelly_wblast": Player(
+        "marie_kelly_wblast", "Marie Kelly", "England", "MIDDLE_ORDER", "T1_POWER",
+        t20_sr=138, batting_adj=12, batting_sr_trigger=138, batting_cut_no_sr=148, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-11, absence_bowling_adj=0, absence_prob_adj=-0.09,
+        teams=["WBLAST2026", "BLZ_W", "L1"], flags=["DEATH_SPECIALIST"],
+        notes="The Blaze. England domestic power hitter. SR 138. Key middle-order finisher.",
+    ),
+    "georgia_elwiss_wblast": Player(
+        "georgia_elwiss_wblast", "Georgia Elwiss", "England", "ALL_ROUNDER", "T2",
+        t20_sr=122, batting_adj=7, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=-7, absence_batting_adj=-6, absence_bowling_adj=5, absence_prob_adj=-0.06,
+        teams=["WBLAST2026", "BLZ_W", "L1"], flags=["DUAL_THREAT"],
+        notes="The Blaze. England all-rounder veteran. Economy ~8. Off-spin + bat.",
+    ),
+    "kirstie_gordon_wblast": Player(
+        "kirstie_gordon_wblast", "Kirstie Gordon", "Scotland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["WBLAST2026", "BLZ_W", "L1"], flags=["POWERPLAY_SPECIALIST", "WT20WC_ABSENT"],
+        notes="The Blaze Scotland slow left-arm. Economy ~8. Absent WT20WC with Scotland. "
+              "Scotland #1 bowler. Key Blaze spinner.",
+    ),
+    "charli_knott_wblast": Player(
+        "charli_knott_wblast", "Charli Knott", "Australia", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=135, batting_adj=10, batting_sr_trigger=132, batting_cut_no_sr=148, over_trigger=10,
+        bowling_adj=-8, absence_batting_adj=-8, absence_bowling_adj=6, absence_prob_adj=-0.07,
+        teams=["WBLAST2026", "BLZ_W", "L1"], flags=["OVERSEAS", "DUAL_THREAT"],
+        notes="The Blaze Australia overseas. WPL and WBBL veteran. Dynamic modern T20 all-rounder. "
+              "Economy ~8. SR 135. Franchise circuit experience.",
+    ),
+    "georgia_elwiss_blaze_charley_phillips_wblast": Player(
+        "charley_phillips_wblast", "Charley Phillips", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WBLAST2026", "BLZ_W", "L1"], flags=["MYSTERY_SPIN"],
+        notes="The Blaze spinner. Economy ~8. Wicket-taking option in middle overs.",
+    ),
+    "amy_jones_wblast": Player(
+        "amy_jones_wblast", "Amy Jones", "England", "WK_BATTER", "T2",
+        t20_sr=122, batting_adj=6, batting_sr_trigger=124, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["WBLAST2026", "BLZ_W", "L1"], flags=["WT20WC_ABSENT"],
+        notes="The Blaze England WK. Absent WT20WC. Reliable middle-order. SR 122.",
+    ),
+    "ella_claridge_wblast": Player(
+        "ella_claridge_wblast", "Ella Claridge", "USA", "FINISHER", "T2",
+        t20_sr=130, batting_adj=7, batting_sr_trigger=128, batting_cut_no_sr=142, over_trigger=13,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["WBLAST2026", "BLZ_W", "L1"], flags=["USA_INTERNATIONAL"],
+        notes="The Blaze USA international X-factor finisher. SR 130. Death hitter.",
+    ),
+    "grace_ballinger_wblast": Player(
+        "grace_ballinger_wblast", "Grace Ballinger", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "BLZ_W", "L1"], flags=[],
+        notes="The Blaze domestic batter.",
+    ),
+
+    # ── WARWICKSHIRE BEARS WOMEN ────────────────────────────────────────────
+    "issy_wong_wblast": Player(
+        "issy_wong_wblast", "Issy Wong", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WBLAST2026", "WAR_W", "L1", "WOR_W", "L2"], flags=["WT20WC_ABSENT", "PACE_BOWLER"],
+        notes="Warwickshire Bears + Worcestershire. England right-arm fast-medium. "
+              "WT20WC debut 2026 — absent for WC phase. Economy ~9. Pace option.",
+    ),
+    "georgia_redmayne_wblast": Player(
+        "georgia_redmayne_wblast", "Georgia Redmayne", "Australia", "WK_BATTER", "T1_POWER",
+        t20_sr=142, batting_adj=13, batting_sr_trigger=140, batting_cut_no_sr=152, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
+        teams=["WBLAST2026", "WAR_W", "L1"], flags=["OVERSEAS", "POWERPLAY_SPECIALIST"],
+        notes="Warwickshire Bears Australia overseas WK-batter. SR 142. WBBL standout. "
+              "Elite top-order addition. Key absence signal for Warwickshire.",
+    ),
+    "georgia_davis_wblast": Player(
+        "georgia_davis_wblast", "Georgia Davis", "England", "OPENER", "T2",
+        t20_sr=128, batting_adj=7, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["WBLAST2026", "WAR_W", "L1"], flags=[],
+        notes="Warwickshire Bears opener. Domestic anchor. SR 128.",
+    ),
+    "millie_taylor_wblast": Player(
+        "millie_taylor_wblast", "Millie Taylor", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WBLAST2026", "WAR_W", "L1", "WOR_W", "L2"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Warwickshire + Worcestershire pace. Economy ~8.5. Powerplay wicket option.",
+    ),
+    "meg_austin_wblast": Player(
+        "meg_austin_wblast", "Meg Austin", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=125, batting_adj=6, batting_sr_trigger=122, batting_cut_no_sr=138, over_trigger=10,
+        bowling_adj=-4, absence_batting_adj=-4, absence_bowling_adj=3, absence_prob_adj=-0.03,
+        teams=["WBLAST2026", "WAR_W", "L1", "GLO_W", "L2"], flags=[],
+        notes="Warwickshire + Gloucestershire domestic all-rounder. SR 125.",
+    ),
+    "katie_george_wblast": Player(
+        "katie_george_wblast", "Katie George", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WBLAST2026", "WAR_W", "L1", "WOR_W", "L2"], flags=[],
+        notes="Warwickshire + Worcestershire left-arm swing. Economy ~8.5.",
+    ),
+    "davina_perrin_wblast": Player(
+        "davina_perrin_wblast", "Davina Perrin", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=120, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["WBLAST2026", "WAR_W", "L1"], flags=["CONFIRM_BEFORE_MATCH"],
+        notes="Warwickshire domestic. Recovering from injury — CONFIRM_BEFORE_MATCH.",
+    ),
+    "emily_arlott_wblast": Player(
+        "emily_arlott_wblast", "Em Arlott", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WBLAST2026", "WAR_W", "L1", "WOR_W", "L2"], flags=[],
+        notes="Warwickshire + Worcestershire pace. Economy ~9.",
+    ),
+    "sterre_kalis_wblast": Player(
+        "sterre_kalis_wblast", "Sterre Kalis", "Netherlands", "ALL_ROUNDER", "T2",
+        t20_sr=120, batting_adj=6, batting_sr_trigger=122, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=-6, absence_batting_adj=-5, absence_bowling_adj=5, absence_prob_adj=-0.04,
+        teams=["WBLAST2026", "WAR_W", "L1", "YRK_W", "L1", "LEI_W", "L2", "NL_WT20WC2026"],
+        flags=["DUAL_THREAT", "WT20WC_ABSENT"],
+        notes="Warwickshire + Yorkshire + Leicestershire Netherlands all-rounder. "
+              "Also in WT20WC Netherlands squad. Economy ~9. Off-spin + bat.",
+    ),
+    "hannah_baker_wblast": Player(
+        "hannah_baker_wblast", "Hannah Baker", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WBLAST2026", "WAR_W", "L1", "WOR_W", "L2"], flags=[],
+        notes="Warwickshire + Worcestershire domestic bowler.",
+    ),
+    "abbey_freeborn_wblast": Player(
+        "abbey_freeborn_wblast", "Abbey Freeborn", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=13,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WBLAST2026", "WAR_W", "L1", "KEN_W", "L2", "WOR_W", "L2"], flags=[],
+        notes="Warwickshire + Kent + Worcestershire domestic batter.",
+    ),
+
+    # ── ESSEX WOMEN ────────────────────────────────────────────────────────
+    "grace_scrivens_wblast": Player(
+        "grace_scrivens_wblast", "Grace Scrivens", "England", "OPENER", "T1_POWER",
+        t20_sr=138, batting_adj=12, batting_sr_trigger=136, batting_cut_no_sr=148, over_trigger=5,
+        bowling_adj=-4, absence_batting_adj=-11, absence_bowling_adj=3, absence_prob_adj=-0.09,
+        teams=["WBLAST2026", "ESS_W", "L1"], flags=["POWERPLAY_SPECIALIST", "DUAL_THREAT"],
+        notes="Essex Women. England domestic star. SR 138. Off-spin part-timer. Essex's key batter.",
+    ),
+    "cordelia_griffith_wblast": Player(
+        "cordelia_griffith_wblast", "Cordelia Griffith", "England", "TOP_ORDER", "T2",
+        t20_sr=128, batting_adj=7, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["WBLAST2026", "ESS_W", "L1"], flags=[],
+        notes="Essex Women top-order anchor. SR 128.",
+    ),
+    "jodi_grewcock_wblast": Player(
+        "jodi_grewcock_wblast", "Jodi Grewcock", "England", "TOP_ORDER", "T2",
+        t20_sr=125, batting_adj=7, batting_sr_trigger=122, batting_cut_no_sr=138, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["WBLAST2026", "ESS_W", "L1"], flags=[],
+        notes="Essex Women. Recent England ODI cap. Rising domestic star. SR 125.",
+    ),
+    "lauren_winfield_hill_wblast": Player(
+        "lauren_winfield_hill_wblast", "Lauren Winfield-Hill", "England", "OPENER", "T1_POWER",
+        t20_sr=132, batting_adj=10, batting_sr_trigger=130, batting_cut_no_sr=145, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-10, absence_bowling_adj=0, absence_prob_adj=-0.08,
+        teams=["WBLAST2026", "ESS_W", "L1", "YRK_W", "L1"], flags=["ANCHOR"],
+        notes="Essex Women + Yorkshire Women. England experienced opener. SR 132. County T20 stalwart.",
+    ),
+    "abtaha_maqsood_wblast": Player(
+        "abtaha_maqsood_wblast", "Abtaha Maqsood", "Scotland", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=10,
+        bowling_adj=-8, absence_batting_adj=-4, absence_bowling_adj=6, absence_prob_adj=-0.06,
+        teams=["WBLAST2026", "ESS_W", "L1"], flags=["DUAL_THREAT", "WT20WC_ABSENT"],
+        notes="Essex Women Scotland off-spin all-rounder. Economy ~7.5. Absent WT20WC with Scotland.",
+    ),
+    "esmae_macgregor_wblast": Player(
+        "esmae_macgregor_wblast", "Esmae MacGregor", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WBLAST2026", "ESS_W", "L1"], flags=[],
+        notes="Essex Women pace. Economy ~9.",
+    ),
+    "bess_heath_wblast": Player(
+        "bess_heath_wblast", "Bess Heath", "England", "WK_BATTER", "T2",
+        t20_sr=122, batting_adj=6, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=9,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["WBLAST2026", "ESS_W", "L1", "DUR_W", "L1"], flags=[],
+        notes="Essex Women + Durham Women WK-batter. The Hundred regular. SR 122.",
+    ),
+    "eva_gray_wblast": Player(
+        "eva_gray_wblast", "Eva Gray", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WBLAST2026", "ESS_W", "L1"], flags=[],
+        notes="Essex Women spin. Economy ~9.",
+    ),
+
+    # ── DURHAM WOMEN ───────────────────────────────────────────────────────
+    "hollie_armitage_wblast": Player(
+        "hollie_armitage_wblast", "Hollie Armitage", "England", "OPENER", "T1_POWER",
+        t20_sr=135, batting_adj=11, batting_sr_trigger=132, batting_cut_no_sr=148, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-11, absence_bowling_adj=0, absence_prob_adj=-0.09,
+        teams=["WBLAST2026", "DUR_W", "L1"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Durham Women captain. England domestic star. SR 135+. Hundred winner momentum. Key Durham batter.",
+    ),
+    "heather_graham_wblast": Player(
+        "heather_graham_wblast", "Heather Graham", "Australia", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=132, batting_adj=10, batting_sr_trigger=130, batting_cut_no_sr=145, over_trigger=9,
+        bowling_adj=-8, absence_batting_adj=-8, absence_bowling_adj=6, absence_prob_adj=-0.07,
+        teams=["WBLAST2026", "DUR_W", "L1"], flags=["OVERSEAS", "DUAL_THREAT", "WT20WC_ABSENT"],
+        notes="Durham Women Australia overseas all-rounder. Replaced Suzie Bates. Right-arm medium + bat SR 132. "
+              "Absent WT20WC with Australia. Economy ~8.5.",
+    ),
+    "mady_villiers_wblast": Player(
+        "mady_villiers_wblast", "Mady Villiers", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["WBLAST2026", "DUR_W", "L1"], flags=["MYSTERY_SPIN"],
+        notes="Durham Women. Elite off-spin. Economy ~7.5. Top domestic wicket-taker. Key Durham spinner.",
+    ),
+    "katie_levick_wblast": Player(
+        "katie_levick_wblast", "Katie Levick", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WBLAST2026", "DUR_W", "L1"], flags=["WORN_PITCH_DEVASTATOR"],
+        notes="Durham Women legspin. Economy ~8. Middle-overs wicket-taker.",
+    ),
+    "lauren_filer_wblast": Player(
+        "lauren_filer_wblast", "Lauren Filer", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WBLAST2026", "DUR_W", "L1"], flags=["WT20WC_ABSENT", "SWING_BOWLER"],
+        notes="Durham Women. England right-arm fast. WT20WC debut — absent for WC phase. Economy ~9.",
+    ),
+    "rachel_slater_wblast": Player(
+        "rachel_slater_wblast", "Rachel Slater", "Scotland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WBLAST2026", "DUR_W", "L1", "YRK_W", "L1"], flags=["WT20WC_ABSENT"],
+        notes="Durham + Yorkshire Scotland pace. Absent WT20WC with Scotland. Economy ~9.5.",
+    ),
+    "katherine_fraser_wblast": Player(
+        "katherine_fraser_wblast", "Katherine Fraser", "Scotland", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WBLAST2026", "DUR_W", "L1"], flags=["WT20WC_ABSENT"],
+        notes="Durham Women Scotland pace. Absent WT20WC. Economy ~9.",
+    ),
+    "sophia_turner_wblast": Player(
+        "sophia_turner_wblast", "Sophia Turner", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "DUR_W", "L1", "GLA_W", "L2"], flags=[],
+        notes="Durham + Glamorgan domestic batter.",
+    ),
+
+    # ── HAMPSHIRE WOMEN ────────────────────────────────────────────────────
+    "maia_bouchier_wblast": Player(
+        "maia_bouchier_wblast", "Maia Bouchier", "England", "OPENER", "T1_POWER",
+        t20_sr=138, batting_adj=12, batting_sr_trigger=136, batting_cut_no_sr=148, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-12, absence_bowling_adj=0, absence_prob_adj=-0.10,
+        teams=["WBLAST2026", "HAM_W", "L1"], flags=["POWERPLAY_SPECIALIST"],
+        notes="Hampshire Women. England explosive opener. SR 138. Key Hampshire run-scorer.",
+    ),
+    "charlie_dean_wblast": Player(
+        "charlie_dean_wblast", "Charlie Dean", "England", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=6, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=-8, absence_batting_adj=-5, absence_bowling_adj=6, absence_prob_adj=-0.06,
+        teams=["WBLAST2026", "HAM_W", "L1"], flags=["DUAL_THREAT", "WT20WC_ABSENT"],
+        notes="Hampshire Women. England VC WT20WC. Off-spin + bat. Absent WC phase. Economy ~7.5.",
+    ),
+    "lauren_bell_wblast": Player(
+        "lauren_bell_wblast", "Lauren Bell", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.08,
+        teams=["WBLAST2026", "HAM_W", "L1"], flags=["POWERPLAY_SPECIALIST", "WT20WC_ABSENT",
+                                                      "ICC_RANKED_TOP5_BOWLER"],
+        notes="Hampshire Women. England #1 pace. ICC T20 bowling #4. Absent WT20WC. Economy ~8.5.",
+    ),
+    "freya_kemp_wblast": Player(
+        "freya_kemp_wblast", "Freya Kemp", "England", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=-7, absence_batting_adj=-4, absence_bowling_adj=5, absence_prob_adj=-0.05,
+        teams=["WBLAST2026", "HAM_W", "L1"], flags=["DUAL_THREAT", "WT20WC_ABSENT"],
+        notes="Hampshire Women. England left-arm medium all-rounder. Absent WT20WC. Economy ~8.",
+    ),
+    "linsey_smith_wblast": Player(
+        "linsey_smith_wblast", "Linsey Smith", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-12, absence_batting_adj=0, absence_bowling_adj=10, absence_prob_adj=0.10,
+        teams=["WBLAST2026", "HAM_W", "L1"], flags=["ICC_RANKED_2_BOWLER", "WT20WC_ABSENT"],
+        notes="Hampshire Women. England ICC T20 bowling #2 (730). Economy ~7. Absent WT20WC. "
+              "When present: dominant Hampshire bowling signal.",
+    ),
+    "georgia_adams_wblast": Player(
+        "georgia_adams_wblast", "Georgia Adams", "England", "TOP_ORDER", "T2",
+        t20_sr=128, batting_adj=8, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["WBLAST2026", "HAM_W", "L1", "SUS_W", "L2"], flags=["ANCHOR"],
+        notes="Hampshire + Sussex Women top-order anchor. SR 128. Experienced domestic performer.",
+    ),
+    "ella_mccaughan_wblast": Player(
+        "ella_mccaughan_wblast", "Ella McCaughan", "England", "TOP_ORDER", "T2",
+        t20_sr=130, batting_adj=8, batting_sr_trigger=128, batting_cut_no_sr=142, over_trigger=7,
+        bowling_adj=0, absence_batting_adj=-7, absence_bowling_adj=0, absence_prob_adj=-0.06,
+        teams=["WBLAST2026", "HAM_W", "L1"], flags=["CONFIRM_BEFORE_MATCH"],
+        notes="Hampshire Women. Promising top-order. CONFIRM — recovering from injury 2025. "
+              "When fit: strong signal batter. SR 130.",
+    ),
+    "naomi_dattani_wblast": Player(
+        "naomi_dattani_wblast", "Naomi Dattani", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=122, batting_adj=6, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["WBLAST2026", "HAM_W", "L1", "MID_W", "L2"], flags=[],
+        notes="Hampshire + Middlesex domestic middle-order. SR 122.",
+    ),
+    "amanda_jade_wellington_wblast": Player(
+        "amanda_jade_wellington_wblast", "Amanda-Jade Wellington", "Australia", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=128, batting_adj=8, batting_sr_trigger=125, batting_cut_no_sr=140, over_trigger=10,
+        bowling_adj=-12, absence_batting_adj=-8, absence_bowling_adj=10, absence_prob_adj=-0.10,
+        teams=["WBLAST2026", "HAM_W", "L1", "SOM_W", "L1", "DER_W", "L2"],
+        flags=["OVERSEAS", "DUAL_THREAT", "MYSTERY_SPIN", "WT20WC_ABSENT"],
+        notes="Hampshire + Somerset + Derbyshire Australia wrist-spin all-rounder. "
+              "Certified T20 match-winner. Economy ~7.5. Absent WT20WC with Australia. "
+              "Key multi-county overseas player 2026.",
+    ),
+
+    # ── SOMERSET WOMEN ─────────────────────────────────────────────────────
+    "heather_knight_wblast": Player(
+        "heather_knight_wblast", "Heather Knight", "England", "TOP_ORDER", "T2",
+        t20_sr=122, batting_adj=8, batting_sr_trigger=124, batting_cut_no_sr=135, over_trigger=8,
+        bowling_adj=-4, absence_batting_adj=-8, absence_bowling_adj=3, absence_prob_adj=-0.07,
+        teams=["WBLAST2026", "SOM_W", "L1"], flags=["ANCHOR", "WT20WC_ABSENT"],
+        notes="Somerset Women. England top-order. Age 35, still performing. Absent WT20WC. "
+              "Off-break part-timer. SR 122.",
+    ),
+    "dani_gibson_wblast": Player(
+        "dani_gibson_wblast", "Dani Gibson", "England", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-6, absence_batting_adj=-4, absence_bowling_adj=5, absence_prob_adj=-0.04,
+        teams=["WBLAST2026", "SOM_W", "L1", "DER_W", "L2"], flags=["DUAL_THREAT", "WT20WC_ABSENT"],
+        notes="Somerset + Derbyshire Women. England right-arm medium all-rounder. "
+              "Absent WT20WC with England. Economy ~8.5.",
+    ),
+    "sophie_luff_wblast": Player(
+        "sophie_luff_wblast", "Sophie Luff", "England", "TOP_ORDER", "T2",
+        t20_sr=122, batting_adj=6, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["WBLAST2026", "SOM_W", "L1", "GLO_W", "L2"], flags=["ANCHOR"],
+        notes="Somerset + Gloucestershire Women domestic anchor. SR 122. Somerset captain.",
+    ),
+    "anika_learoyd_wblast": Player(
+        "anika_learoyd_wblast", "Anika Learoyd", "Australia", "MIDDLE_ORDER", "T2",
+        t20_sr=128, batting_adj=7, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=9,
+        bowling_adj=0, absence_batting_adj=-6, absence_bowling_adj=0, absence_prob_adj=-0.05,
+        teams=["WBLAST2026", "SOM_W", "L1"], flags=["OVERSEAS", "WT20WC_ABSENT"],
+        notes="Somerset Women Australia overseas middle-order. Absent WT20WC. SR 128. Domestic stability.",
+    ),
+    "fran_wilson_wblast": Player(
+        "fran_wilson_wblast", "Fran Wilson", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=120, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["WBLAST2026", "SOM_W", "L1", "DER_W", "L2"], flags=[],
+        notes="Somerset + Derbyshire Women domestic batter. SR 120.",
+    ),
+    "chloe_skelton_wblast": Player(
+        "chloe_skelton_wblast", "Chloe Skelton", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WBLAST2026", "SOM_W", "L1", "GLO_W", "L2", "DER_W", "L2"], flags=[],
+        notes="Somerset + Gloucestershire + Derbyshire domestic spinner. Economy ~9.",
+    ),
+    "charlie_dean_som_wblast": Player(
+        "charlie_dean_som_alias_wblast", "Charlie Dean", "England", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=6, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=-8, absence_batting_adj=-5, absence_bowling_adj=6, absence_prob_adj=-0.06,
+        teams=["WBLAST2026", "SOM_W", "L1"], flags=["DUAL_THREAT", "WT20WC_ABSENT"],
+        notes="Somerset Women alias for Charlie Dean (England VC). Same player as charlie_dean_wblast (HAM_W). "
+              "Off-spin + bat. Absent WT20WC.",
+    ),
+
+    # ── YORKSHIRE WOMEN (promoted to L1 for 2026) ──────────────────────────
+    "jess_jonassen_wblast": Player(
+        "jess_jonassen_wblast", "Jess Jonassen", "Australia", "ALL_ROUNDER", "T1_POWER",
+        t20_sr=122, batting_adj=8, batting_sr_trigger=125, batting_cut_no_sr=138, over_trigger=10,
+        bowling_adj=-12, absence_batting_adj=-8, absence_bowling_adj=10, absence_prob_adj=-0.10,
+        teams=["WBLAST2026", "YRK_W", "L1"], flags=["OVERSEAS", "DUAL_THREAT", "WT20WC_ABSENT"],
+        notes="Yorkshire Women Australia overseas. Left-arm orthodox spinner + bat. Economy ~7. "
+              "Absent WT20WC with Australia. Multi-trophy winner. Yorkshire #1 bowling asset.",
+    ),
+    "sarah_glenn_wblast": Player(
+        "sarah_glenn_wblast", "Sarah Glenn", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["WBLAST2026", "YRK_W", "L1"], flags=["MYSTERY_SPIN", "WORN_PITCH_DEVASTATOR"],
+        notes="Yorkshire Women. England legspin. Economy ~8. Wicket-taker on Headingley wearing pitches.",
+    ),
+    "georgie_boyce_wblast": Player(
+        "georgie_boyce_wblast", "Georgie Boyce", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=125, batting_adj=6, batting_sr_trigger=122, batting_cut_no_sr=138, over_trigger=10,
+        bowling_adj=-3, absence_batting_adj=-5, absence_bowling_adj=2, absence_prob_adj=-0.04,
+        teams=["WBLAST2026", "YRK_W", "L1", "WAR_W", "L1", "LEI_W", "L2", "WOR_W", "L2"], flags=[],
+        notes="Yorkshire + Warwickshire + Leicestershire + Worcestershire domestic all-rounder. SR 125.",
+    ),
+    "ria_fackrell_wblast": Player(
+        "ria_fackrell_wblast", "Ria Fackrell", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WBLAST2026", "YRK_W", "L1", "LEI_W", "L2"], flags=[],
+        notes="Yorkshire + Leicestershire domestic pace. Economy ~9.",
+    ),
+    "ines_blackwell_wblast": Player(
+        "ines_blackwell_wblast", "Ines Blackwell", "England", "ALL_ROUNDER", "T2",
+        t20_sr=128, batting_adj=8, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=9,
+        bowling_adj=-5, absence_batting_adj=-6, absence_bowling_adj=4, absence_prob_adj=-0.05,
+        teams=["WBLAST2026", "YRK_W", "L1"], flags=["YOUNG_PLAYER"],
+        notes="Yorkshire Women 16-yr-old prodigy. All-rounder with impactful hitting. High ceiling.",
+    ),
+    "beth_langston_wblast": Player(
+        "beth_langston_wblast", "Beth Langston", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-7, absence_batting_adj=0, absence_bowling_adj=5, absence_prob_adj=0.05,
+        teams=["WBLAST2026", "YRK_W", "L1", "LEI_W", "L2"], flags=[],
+        notes="Yorkshire + Leicestershire pace. Economy ~9.",
+    ),
+
+    # =========================================================================
+    # ── LEAGUE TWO ────────────────────────────────────────────────────────────
+    # =========================================================================
+
+    # ── KENT WOMEN ─────────────────────────────────────────────────────────
+    "grace_gibbs_wblast": Player(
+        "grace_gibbs_wblast", "Grace Gibbs", "England", "OPENER", "T2",
+        t20_sr=128, batting_adj=6, batting_sr_trigger=126, batting_cut_no_sr=140, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-5, absence_bowling_adj=0, absence_prob_adj=-0.04,
+        teams=["WBLAST2026", "KEN_W", "L2"], flags=[],
+        notes="Kent Women domestic opener. SR 128.",
+    ),
+    "saskia_horley_wblast": Player(
+        "saskia_horley_wblast", "Saskia Horley", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "KEN_W", "L2", "MID_W", "L2"], flags=[],
+        notes="Kent + Middlesex domestic batter.",
+    ),
+    "alexa_stonehouse_wblast": Player(
+        "alexa_stonehouse_wblast", "Alexa Stonehouse", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "KEN_W", "L2", "SUR_W", "L1", "WAR_W", "L1", "SUS_W", "L2"], flags=[],
+        notes="Kent + Surrey + Warwickshire + Sussex domestic batter.",
+    ),
+    "olivia_barnes_wblast": Player(
+        "olivia_barnes_wblast", "Olivia Barnes", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WBLAST2026", "KEN_W", "L2"], flags=[],
+        notes="Kent Women domestic pace. Economy ~9.5.",
+    ),
+
+    # ── MIDDLESEX WOMEN ────────────────────────────────────────────────────
+    "sonali_patel_wblast": Player(
+        "sonali_patel_wblast", "Sonali Patel", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WBLAST2026", "MID_W", "L2"], flags=[],
+        notes="Middlesex Women domestic spinner. Economy ~9.",
+    ),
+    "riva_pindoria_wblast": Player(
+        "riva_pindoria_wblast", "Riva Pindoria", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WBLAST2026", "MID_W", "L2"], flags=[],
+        notes="Middlesex Women domestic batter.",
+    ),
+
+    # ── GLOUCESTERSHIRE WOMEN ──────────────────────────────────────────────
+    "fi_morris_wblast": Player(
+        "fi_morris_wblast", "Fi Morris", "England", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=11,
+        bowling_adj=-6, absence_batting_adj=-4, absence_bowling_adj=4, absence_prob_adj=-0.04,
+        teams=["WBLAST2026", "GLO_W", "L2", "LAN_W", "L1"], flags=["DUAL_THREAT"],
+        notes="Gloucestershire + Lancashire domestic all-rounder. Economy ~9.",
+    ),
+    "mollie_robbins_wblast": Player(
+        "mollie_robbins_wblast", "Mollie Robbins", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WBLAST2026", "GLO_W", "L2"], flags=[],
+        notes="Gloucestershire Women domestic batter.",
+    ),
+
+    # ── SUSSEX WOMEN ───────────────────────────────────────────────────────
+    "rachel_king_wblast": Player(
+        "rachel_king_wblast", "Rachel King", "Australia", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-10, absence_batting_adj=0, absence_bowling_adj=8, absence_prob_adj=0.08,
+        teams=["WBLAST2026", "SUS_W", "L2"], flags=["OVERSEAS", "MYSTERY_SPIN", "WT20WC_ABSENT"],
+        notes="Sussex Women Australia overseas off-spin. ICC ODI bowling #1. Absent WT20WC. Economy ~7.",
+    ),
+    "freya_davies_wblast": Player(
+        "freya_davies_wblast", "Freya Davies", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-8, absence_batting_adj=0, absence_bowling_adj=6, absence_prob_adj=0.06,
+        teams=["WBLAST2026", "SUS_W", "L2"], flags=["SWING_BOWLER"],
+        notes="Sussex Women pace. Economy ~8.5. Left-arm medium swing.",
+    ),
+    "paige_scholfield_wblast": Player(
+        "paige_scholfield_wblast", "Paige Scholfield", "England", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=11,
+        bowling_adj=-6, absence_batting_adj=-4, absence_bowling_adj=4, absence_prob_adj=-0.04,
+        teams=["WBLAST2026", "SUS_W", "L2"], flags=["DUAL_THREAT"],
+        notes="Sussex Women all-rounder. Economy ~9.",
+    ),
+    "nancy_harman_wblast": Player(
+        "nancy_harman_wblast", "Nancy Harman", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=120, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["WBLAST2026", "SUS_W", "L2"], flags=[],
+        notes="Sussex Women domestic batter. SR 120.",
+    ),
+    "tara_norris_wblast": Player(
+        "tara_norris_wblast", "Tara Norris", "USA", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-9, absence_batting_adj=0, absence_bowling_adj=7, absence_prob_adj=0.07,
+        teams=["WBLAST2026", "SUS_W", "L2", "LAN_W", "L1"], flags=["USA_INTERNATIONAL"],
+        notes="Sussex + Lancashire Women USA pace. Top wicket-taker WT20WC Qualifier 2026 (15 wickets). "
+              "Economy ~8.5. Emerging USA star.",
+    ),
+
+    # ── WORCESTERSHIRE WOMEN ───────────────────────────────────────────────
+    "ellie_mitchell_wblast": Player(
+        "ellie_mitchell_wblast", "Ellie Mitchell", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WBLAST2026", "WOR_W", "L2"], flags=[],
+        notes="Worcestershire Women domestic pace. Economy ~9.",
+    ),
+    "chloe_hill_wblast": Player(
+        "chloe_hill_wblast", "Chloe Hill", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WBLAST2026", "WOR_W", "L2"], flags=[],
+        notes="Worcestershire Women domestic batter.",
+    ),
+    "charis_pavely_wblast": Player(
+        "charis_pavely_wblast", "Charis Pavely", "England", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "WOR_W", "L2", "WAR_W", "L1"], flags=[],
+        notes="Worcestershire + Warwickshire domestic all-rounder.",
+    ),
+    "chloe_brewer_wblast": Player(
+        "chloe_brewer_wblast", "Chloe Brewer", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["WBLAST2026", "WOR_W", "L2"], flags=[],
+        notes="Worcestershire Women domestic pace.",
+    ),
+
+    # ── LEICESTERSHIRE WOMEN ───────────────────────────────────────────────
+    "grace_hall_wblast": Player(
+        "grace_hall_wblast", "Grace Hall", "England", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=12,
+        bowling_adj=-5, absence_batting_adj=-3, absence_bowling_adj=4, absence_prob_adj=-0.03,
+        teams=["WBLAST2026", "LEI_W", "L2", "YRK_W", "L1"], flags=[],
+        notes="Leicestershire + Yorkshire domestic all-rounder. Economy ~9.",
+    ),
+    "olivia_thomas_wblast": Player(
+        "olivia_thomas_wblast", "Olivia Thomas", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WBLAST2026", "LEI_W", "L2", "YRK_W", "L1"], flags=[],
+        notes="Leicestershire + Yorkshire domestic batter.",
+    ),
+    "maddie_ward_wblast": Player(
+        "maddie_ward_wblast", "Maddie Ward", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WBLAST2026", "LEI_W", "L2", "YRK_W", "L1"], flags=[],
+        notes="Leicestershire + Yorkshire domestic pace.",
+    ),
+
+    # ── NORTHAMPTONSHIRE WOMEN ─────────────────────────────────────────────
+    "anisha_patel_wblast": Player(
+        "anisha_patel_wblast", "Anisha Patel", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WBLAST2026", "NOR_W", "L2"], flags=[],
+        notes="Northants Women domestic spinner. Economy ~9.",
+    ),
+    "gemma_marriott_wblast": Player(
+        "gemma_marriott_wblast", "Gemma Marriott", "England", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "NOR_W", "L2"], flags=[],
+        notes="Northants Women domestic all-rounder.",
+    ),
+    "lucy_ryall_wblast": Player(
+        "lucy_ryall_wblast", "Lucy Ryall", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=112, batting_adj=3, batting_sr_trigger=112, batting_cut_no_sr=126, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WBLAST2026", "NOR_W", "L2"], flags=[],
+        notes="Northants Women domestic batter.",
+    ),
+    "seren_smale_wblast": Player(
+        "seren_smale_wblast", "Seren Smale", "England", "OPENER", "T2",
+        t20_sr=120, batting_adj=5, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["WBLAST2026", "LAN_W", "L1", "NOR_W", "L2"], flags=[],
+        notes="Lancashire + Northants domestic opener. SR 120.",
+    ),
+    "eve_jones_wblast": Player(
+        "eve_jones_wblast", "Eve Jones", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=11,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "LAN_W", "L1", "NOR_W", "L2"], flags=[],
+        notes="Lancashire + Northants domestic batter.",
+    ),
+    "rebecca_duckworth_wblast": Player(
+        "rebecca_duckworth_wblast", "Rebecca Duckworth", "England", "WK_BATTER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=10,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "LAN_W", "L1", "NOR_W", "L2"], flags=[],
+        notes="Lancashire + Northants domestic WK-batter.",
+    ),
+
+    # ── DERBYSHIRE WOMEN ───────────────────────────────────────────────────
+    "megan_pittman_wblast": Player(
+        "megan_pittman_wblast", "Megan Pittman", "England", "OPENER", "T2",
+        t20_sr=122, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["WBLAST2026", "DER_W", "L2"], flags=[],
+        notes="Derbyshire Women domestic opener. SR 122.",
+    ),
+    "lara_shaw_wblast": Player(
+        "lara_shaw_wblast", "Lara Shaw", "England", "TOP_ORDER", "T2",
+        t20_sr=118, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=8,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "DER_W", "L2"], flags=[],
+        notes="Derbyshire Women domestic batter.",
+    ),
+    "niamh_holland_wblast": Player(
+        "niamh_holland_wblast", "Niamh Holland", "England", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "SOM_W", "L1", "DER_W", "L2"], flags=[],
+        notes="Somerset + Derbyshire domestic all-rounder.",
+    ),
+    "erin_vukusic_wblast": Player(
+        "erin_vukusic_wblast", "Erin Vukusic", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WBLAST2026", "SOM_W", "L1", "DER_W", "L2"], flags=[],
+        notes="Somerset + Derbyshire domestic pace.",
+    ),
+
+    # ── GLAMORGAN WOMEN ────────────────────────────────────────────────────
+    "lauren_parfitt_wblast": Player(
+        "lauren_parfitt_wblast", "Lauren Parfitt", "Wales", "OPENER", "T2",
+        t20_sr=122, batting_adj=5, batting_sr_trigger=120, batting_cut_no_sr=135, over_trigger=5,
+        bowling_adj=0, absence_batting_adj=-4, absence_bowling_adj=0, absence_prob_adj=-0.03,
+        teams=["WBLAST2026", "GLA_W", "L2"], flags=[],
+        notes="Glamorgan Women Welsh opener. SR 122. County domestic.",
+    ),
+    "alex_griffiths_wblast": Player(
+        "alex_griffiths_wblast", "Alex Griffiths", "Wales", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "GLA_W", "L2", "SOM_W", "L1", "DER_W", "L2"], flags=[],
+        notes="Glamorgan + Somerset + Derbyshire Welsh all-rounder.",
+    ),
+    "emily_windsor_wblast": Player(
+        "emily_windsor_wblast", "Emily Windsor", "Wales", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WBLAST2026", "GLA_W", "L2"], flags=[],
+        notes="Glamorgan Women Welsh pace. Economy ~9.5.",
+    ),
+    "rhiannon_bartlett_wblast": Player(
+        "rhiannon_bartlett_wblast", "Rhiannon Bartlett", "Wales", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["WBLAST2026", "GLA_W", "L2"], flags=[],
+        notes="Glamorgan Women Welsh pace.",
+    ),
+    "bethan_gammon_wblast": Player(
+        "bethan_gammon_wblast", "Bethan Gammon", "Wales", "ALL_ROUNDER", "T2",
+        t20_sr=112, batting_adj=3, batting_sr_trigger=112, batting_cut_no_sr=126, over_trigger=13,
+        bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "GLA_W", "L2", "GLO_W", "L2"], flags=[],
+        notes="Glamorgan + Gloucestershire Welsh all-rounder.",
+    ),
+    "lucy_rees_wblast": Player(
+        "lucy_rees_wblast", "Lucy Rees", "Wales", "MIDDLE_ORDER", "T2",
+        t20_sr=110, batting_adj=2, batting_sr_trigger=110, batting_cut_no_sr=124, over_trigger=13,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WBLAST2026", "GLA_W", "L2"], flags=[],
+        notes="Glamorgan Women Welsh domestic batter.",
+    ),
+    "ellie_james_wblast": Player(
+        "ellie_james_wblast", "Ellie James", "Wales", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-4, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.02,
+        teams=["WBLAST2026", "GLA_W", "L2"], flags=[],
+        notes="Glamorgan Women Welsh domestic bowler.",
+    ),
+    "claire_nicholas_wblast": Player(
+        "claire_nicholas_wblast", "Claire Nicholas", "Wales", "MIDDLE_ORDER", "T2",
+        t20_sr=108, batting_adj=2, batting_sr_trigger=108, batting_cut_no_sr=122, over_trigger=13,
+        bowling_adj=0, absence_batting_adj=-1, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WBLAST2026", "GLA_W", "L2"], flags=[],
+        notes="Glamorgan Women Welsh domestic batter.",
+    ),
+    "nicole_reid_wblast": Player(
+        "nicole_reid_wblast", "Nicole Reid", "Wales", "ALL_ROUNDER", "T2",
+        t20_sr=108, batting_adj=2, batting_sr_trigger=108, batting_cut_no_sr=122, over_trigger=13,
+        bowling_adj=-3, absence_batting_adj=-1, absence_bowling_adj=2, absence_prob_adj=-0.01,
+        teams=["WBLAST2026", "GLA_W", "L2"], flags=[],
+        notes="Glamorgan Women Welsh all-rounder.",
+    ),
+
+    # ── Additional shared / multi-county players ────────────────────────────
+    "suzie_bates_wblast": Player(
+        "suzie_bates_wblast", "Suzie Bates", "New Zealand", "ALL_ROUNDER", "T2",
+        t20_sr=118, batting_adj=7, batting_sr_trigger=120, batting_cut_no_sr=132, over_trigger=8,
+        bowling_adj=-4, absence_batting_adj=-7, absence_bowling_adj=3, absence_prob_adj=-0.06,
+        teams=["WBLAST2026", "DUR_W", "L1"], flags=["OVERSEAS", "WT20WC_ABSENT", "RETIRING_AFTER_WT20WC"],
+        notes="Durham Women NZ overseas. Also in WT20WC NZ squad (retiring after tournament). "
+              "SR 118. Off-spin + anchor bat.",
+    ),
+    "lola_harris_wblast": Player(
+        "lola_harris_wblast", "Lola Harris", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-6, absence_batting_adj=0, absence_bowling_adj=4, absence_prob_adj=0.04,
+        teams=["WBLAST2026", "SOM_W", "L1"], flags=["YOUNG_PLAYER"],
+        notes="Somerset Women teenage legspin. Highly-rated county prospect with beautiful repeatable action.",
+    ),
+    "ellie_anderson_wblast": Player(
+        "ellie_anderson_wblast", "Ellie Anderson", "England", "ALL_ROUNDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "SOM_W", "L1", "GLO_W", "L2", "DER_W", "L2"], flags=[],
+        notes="Somerset + Gloucestershire + Derbyshire domestic all-rounder.",
+    ),
+    "poppy_tulloch_wblast": Player(
+        "poppy_tulloch_wblast", "Poppy Tulloch", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WBLAST2026", "HAM_W", "L1", "NOR_W", "L2", "GLA_W", "L2"], flags=[],
+        notes="Hampshire + Northants + Glamorgan domestic batter.",
+    ),
+    "bex_tyson_wblast": Player(
+        "bex_tyson_wblast", "Bex Tyson", "England", "BOWLER", "BOWLER",
+        t20_sr=0, batting_adj=0, batting_sr_trigger=0, batting_cut_no_sr=0, over_trigger=99,
+        bowling_adj=-5, absence_batting_adj=0, absence_bowling_adj=3, absence_prob_adj=0.03,
+        teams=["WBLAST2026", "HAM_W", "L1"], flags=[],
+        notes="Hampshire Women domestic pace. Economy ~9.5.",
+    ),
+    "katie_jones_wblast": Player(
+        "katie_jones_wblast", "Katie Jones", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WBLAST2026", "SOM_W", "L1", "KEN_W", "L2", "DER_W", "L2"], flags=[],
+        notes="Somerset + Kent + Derbyshire domestic batter.",
+    ),
+    "phoebe_turner_wblast": Player(
+        "phoebe_turner_wblast", "Phoebe Turner", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WBLAST2026", "DUR_W", "L1"], flags=[],
+        notes="Durham Women domestic batter.",
+    ),
+    "claudie_cooper_wblast": Player(
+        "claudie_cooper_wblast", "Claudie Cooper", "England", "OPENER", "T2",
+        t20_sr=120, batting_adj=4, batting_sr_trigger=118, batting_cut_no_sr=132, over_trigger=6,
+        bowling_adj=0, absence_batting_adj=-3, absence_bowling_adj=0, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "YRK_W", "L1", "LEI_W", "L2"], flags=[],
+        notes="Yorkshire + Leicestershire domestic opener. SR 120.",
+    ),
+    "ami_campbell_wblast": Player(
+        "ami_campbell_wblast", "Ami Campbell", "England", "MIDDLE_ORDER", "T2",
+        t20_sr=115, batting_adj=3, batting_sr_trigger=115, batting_cut_no_sr=130, over_trigger=12,
+        bowling_adj=0, absence_batting_adj=-2, absence_bowling_adj=0, absence_prob_adj=-0.01,
+        teams=["WBLAST2026", "YRK_W", "L1", "LEI_W", "L2"], flags=[],
+        notes="Yorkshire + Leicestershire domestic batter.",
+    ),
+    "emma_fishwick_wblast": Player(
+        "emma_fishwick_wblast", "Emma Fishwick", "England", "ALL_ROUNDER", "T2",
+        t20_sr=112, batting_adj=3, batting_sr_trigger=112, batting_cut_no_sr=126, over_trigger=13,
+        bowling_adj=-4, absence_batting_adj=-2, absence_bowling_adj=3, absence_prob_adj=-0.02,
+        teams=["WBLAST2026", "YRK_W", "L1", "LEI_W", "L2"], flags=[],
+        notes="Yorkshire + Leicestershire domestic all-rounder.",
+    ),
+}
+
 PLAYER_DATABASE: dict[str, Player] = {
     **TIER1_OPENERS,
     **TIER1_MIDDLE,
@@ -5112,7 +8291,97 @@ PLAYER_DATABASE: dict[str, Player] = {
     **_COUNTY_FRINGE,
     **_IPL_2026_PLAYOFF,
     **T20_MUMBAI_2026_PLAYERS,
+    **WT20WC_2026_PLAYERS,    # ICC Women's T20 World Cup 2026 — 12 teams, 180 players
+    **MLC_2026_PLAYERS,       # Major League Cricket 2026 — 6 teams, 111 players
+    **WBLAST_2026_PLAYERS,    # Women's T20 Blast (Vitality Blast Women) 2026 — 18 teams, 132 entries
 }
+
+
+def get_player(name: str) -> Player | None:
+    key = name.lower().replace(" ", "_").replace("-", "_").replace("'", "")
+    if key in PLAYER_DATABASE:
+        return PLAYER_DATABASE[key]
+    for k, v in PLAYER_DATABASE.items():
+        if v.name.lower() == name.lower():
+            return v
+    return None
+
+
+def get_absence_flags(player_name: str) -> dict:
+    """Return high-impact absence adjustments for a given player."""
+    p = get_player(player_name)
+    if not p:
+        return {}
+    return {
+        "batting_adj": p.absence_batting_adj,
+        "bowling_adj": p.absence_bowling_adj,
+        "prob_adj": p.absence_prob_adj,
+    }
+
+
+
+
+def get_wt20wc_squad(country: str) -> list[Player]:
+    """Return all WT20WC 2026 players for a given country (case-insensitive)."""
+    return [
+        p for p in WT20WC_2026_PLAYERS.values()
+        if p.country.lower() == country.lower()
+    ]
+
+
+def get_wt20wc_key_players(country: str) -> list[Player]:
+    """Return high-impact WT20WC 2026 players (T1_EXPLOSIVE or T1_POWER tier, or bowling_adj <= -10)."""
+    return [
+        p for p in WT20WC_2026_PLAYERS.values()
+        if p.country.lower() == country.lower()
+        and (p.tier in ("T1_EXPLOSIVE", "T1_POWER") or p.bowling_adj <= -10)
+    ]
+
+
+def get_mlc_squad(franchise: str) -> list:
+    """Return all MLC 2026 players for a given franchise code.
+    Codes: MINY | WF | SFU | TSK | SO | LAKR  (case-insensitive)
+    """
+    code = franchise.upper()
+    return [
+        p for p in MLC_2026_PLAYERS.values()
+        if code in p.teams
+    ]
+
+
+def get_mlc_key_players(franchise: str) -> list:
+    """Return high-impact MLC 2026 players for a franchise
+    (T1_EXPLOSIVE or T1_POWER tier, or bowling_adj <= -10).
+    """
+    code = franchise.upper()
+    return [
+        p for p in MLC_2026_PLAYERS.values()
+        if code in p.teams
+        and (p.tier in ("T1_EXPLOSIVE", "T1_POWER") or p.bowling_adj <= -10)
+    ]
+
+
+def get_wblast_squad(county: str, tier: str = None) -> list:
+    """Return Women's T20 Blast 2026 players for a county code.
+    county: e.g. 'SUR_W', 'LAN_W', 'BLZ_W' (case-insensitive)
+    tier: 'L1' or 'L2' (optional filter)
+    """
+    code = county.upper()
+    result = [p for p in WBLAST_2026_PLAYERS.values() if code in p.teams]
+    if tier:
+        result = [p for p in result if tier.upper() in p.teams]
+    return result
+
+
+def get_wblast_absent_players(county: str) -> list:
+    """Return Women's T20 Blast players absent for WT20WC (Jun 12–Jul 5 2026)."""
+    code = county.upper()
+    return [
+        p for p in WBLAST_2026_PLAYERS.values()
+        if code in p.teams and "WT20WC_ABSENT" in p.flags
+    ]
+
+
 
 
 def get_player(name: str) -> Player | None:
