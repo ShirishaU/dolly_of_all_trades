@@ -411,6 +411,7 @@ def get_playing_xi(
             auto_added_players = {}
             try:
                 from data.player_auto_discovery import auto_add_missing_players
+                import logging
                 missing_bat = [n for n in raw_bat if not _match_player(n)]
                 missing_bowl = [n for n in raw_bowl if not _match_player(n)]
 
@@ -421,12 +422,13 @@ def get_playing_xi(
                         league=league,
                         team_country=_extract_country_from_team(batting_team)
                     )
-                    if result_bat.get("added"):
-                        import logging
-                        logging.info(f"Auto-added {result_bat['added']} batting players for {batting_team}")
-                        # Track added players for matching
-                        for pname in missing_bat:
-                            auto_added_players[pname] = True
+                    added = result_bat.get("added", 0)
+                    failed = result_bat.get("failed", 0)
+                    if added > 0 or failed > 0:
+                        logging.info(f"Auto-discovery batting: {added} added, {failed} failed for {batting_team}")
+                    # Track ALL missing players as auto-added (use placeholders even if DB write failed)
+                    for pname in missing_bat:
+                        auto_added_players[pname] = True
 
                 if missing_bowl:
                     result_bowl = auto_add_missing_players(
@@ -435,12 +437,13 @@ def get_playing_xi(
                         league=league,
                         team_country=_extract_country_from_team(bowling_team)
                     )
-                    if result_bowl.get("added"):
-                        import logging
-                        logging.info(f"Auto-added {result_bowl['added']} bowling players for {bowling_team}")
-                        # Track added players for matching
-                        for pname in missing_bowl:
-                            auto_added_players[pname] = True
+                    added = result_bowl.get("added", 0)
+                    failed = result_bowl.get("failed", 0)
+                    if added > 0 or failed > 0:
+                        logging.info(f"Auto-discovery bowling: {added} added, {failed} failed for {bowling_team}")
+                    # Track ALL missing players as auto-added (use placeholders even if DB write failed)
+                    for pname in missing_bowl:
+                        auto_added_players[pname] = True
             except Exception as e:
                 import logging
                 logging.debug(f"Auto-add players failed: {e}")

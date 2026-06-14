@@ -370,7 +370,7 @@ class PlayerAutoDiscovery:
         """Get database file path for league"""
 
         file_map = {
-            "T20WC": "player_stats_t20wc_women.json",
+            "T20WC": "player_stats_t20wc.json",
             "IPL": "player_stats_2026.json",
             "T20_BLAST": "player_stats_t20b.json",
             "PSL": "player_stats_psl.json",
