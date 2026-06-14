@@ -1630,6 +1630,18 @@ def api_set_xi(match_id: str):
             import logging
             logger = logging.getLogger(__name__)
 
+            # Get league from match data
+            league = "T20WC"  # Default to T20WC for women's matches
+            try:
+                # Try to find the match and get its league
+                for m in _fetch_all_matches_cache:
+                    m_id = str(m.get("id") or m.get("match_id") or "")
+                    if m_id == match_id:
+                        league = m.get("league_detected") or m.get("league", "T20WC")
+                        break
+            except Exception:
+                pass  # Use default T20WC
+
             if a_unmatched:
                 result_a = auto_add_missing_players(
                     player_names=a_unmatched,
