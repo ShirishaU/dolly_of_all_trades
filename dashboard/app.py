@@ -2698,6 +2698,45 @@ def _load_logged_outcomes():
             pass
 
 
+def _extract_first_innings_score(live_score_data: dict) -> Optional[int]:
+    """Extract first innings score from get_live_score() response.
+
+    Tries two methods:
+    1. Parse from innings list: [{'team': 'Team', 'score': '229/10'}, ...]
+    2. Fallback: parse from liveScore string: "Team: 229/10 (50 ov) | Team2: 155/8"
+    """
+    if not live_score_data:
+        return None
+
+    # Primary: parse from innings list (cleanest)
+    innings = live_score_data.get('innings', [])
+    if len(innings) >= 1:
+        try:
+            score_str = innings[0].get('score', '')
+            if score_str and '/' in score_str:
+                runs = int(score_str.split('/')[0])
+                if 50 < runs < 350:  # sanity check: T20 first innings typically 75-264
+                    return runs
+        except (ValueError, IndexError, AttributeError):
+            pass
+
+    # Fallback: parse from liveScore string
+    # Format: "RCB: 161/5 (18 ov) | GT: 155/8"
+    live_str = live_score_data.get('liveScore', '')
+    if live_str:
+        import re
+        scores = re.findall(r'(\d{2,3})/\d{1,2}', live_str)
+        if scores:
+            try:
+                runs = int(scores[0])
+                if 50 < runs < 350:
+                    return runs
+            except ValueError:
+                pass
+
+    return None
+
+
 def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float,
                  winner: str, result_text: str, rain_affected: bool = False,
                  calibrated_prob: float | None = None,
@@ -4881,6 +4920,7 @@ def _attach_live_score(m: dict) -> dict:
         m["runRate"]          = d.get("runRate", "")
         m["update"]           = d.get("update", "")
         m["result"]           = d.get("result", "")
+        m["_live_score_data"] = d  # FIX #3: Store full live score response for backtesting
 
         # Toss (only set if not already populated by CricAPI)
         if d.get("tossWinner") and not m.get("tossWinner"):
@@ -5748,6 +5788,11 @@ def _attach_projection(m: dict) -> dict:
                                "stops play", "due to rain", "weather")
                 )
                 _conv = _model_convictions.get(match_id) or {}
+
+                # Extract first innings score from live data
+                _live_data = m.get("_live_score_data", {}) or {}
+                _first_innings_score = _extract_first_innings_score(_live_data) or m.get("first_innings_runs", 0)
+
                 _log_outcome(
                     match_id=match_id,
                     title=m.get("title", m.get("name", "")),
@@ -5764,8 +5809,8 @@ def _attach_projection(m: dict) -> dict:
                     skip_signal=bool(_log_lock.get("skip_signal")),
                     locked_at_over=float(_log_lock.get("locked_at_over", sc_over)),
                     toss_known=bool(_log_lock.get("toss_known", toss_known)),
-                    # FIX #2: For backtesting — scores from live match data if available
-                    first_innings_score=m.get("first_innings_runs", 0),
+                    # FIX #3: Extract first innings from live scorecard data
+                    first_innings_score=_first_innings_score,
                     first_innings_wickets=m.get("first_innings_wickets", 0),
                     first_innings_team=bat,
                     second_innings_score=m.get("second_innings_runs", 0),
@@ -5774,6 +5819,10 @@ def _attach_projection(m: dict) -> dict:
                     venue_key=venue_key,
                     projected_runs=_conv.get("projected_runs", 0),
                 )
+
+                if _first_innings_score:
+                    import logging as _logging
+                    _logging.getLogger(__name__).info(f"[BACKTEST] match={match_id} first_innings={_first_innings_score}")
             # Always attempt to record match data for self-learning (independent of winner)
             _record_completed_match(match_id, m)
 
