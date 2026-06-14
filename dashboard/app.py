@@ -4470,6 +4470,8 @@ def _fetch_all_matches() -> list:
                     return (2, _inv)
 
             enriched.sort(key=_match_priority)
+            # Filter out women's matches BEFORE returning/caching
+            enriched = [m for m in enriched if "women" not in (m.get("title", "") or "").lower()]
 
             if enriched:
                 _fetch_all_matches_cache[:] = enriched
@@ -4542,14 +4544,14 @@ def _fetch_all_matches() -> list:
                     continue
             if enriched:
                 enriched.sort(key=_match_priority)
+                # Filter out women's matches BEFORE caching
+                enriched = [m for m in enriched if "women" not in (m.get("title", "") or "").lower()]
                 _fetch_all_matches_cache[:] = enriched
                 _fetch_all_matches_ts = time.time()
-            # Filter out women's matches
             result = enriched if enriched else _fetch_all_matches_cache[:]
-            return [m for m in result if "women" not in (m.get("title", "") or "").lower()]
+            return result
     except Exception:
-        result = _fetch_all_matches_cache[:]
-        return [m for m in result if "women" not in (m.get("title", "") or "").lower()]
+        return _fetch_all_matches_cache[:]
 
 
 def _attach_cricbuzz_scraper_meta(m: dict) -> dict:
