@@ -2630,10 +2630,22 @@ function renderConviction(m) {
     preEntryHtml = `
       <div style="font-size:11px;color:var(--text);line-height:1.8;padding:8px 10px;background:rgba(255,255,255,.02);border-radius:6px;margin-bottom:8px">
         <div style="font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Entry guide — Back <span style="color:#3fb950">${proj.locked_team || cv.team}</span></div>
-        <span style="color:var(--muted)">Target:</span> back at <b style="color:#3fb950;font-family:var(--num-font)">${_targetOdds}</b>
-        <span style="color:var(--muted)">(${_vsNote} · model fair <b style="font-family:var(--num-font)">${favOdds}</b>)</span><br>
-        <span style="color:var(--muted)">Hedge exit:</span> lay them when price falls below your entry<br>
-        <span style="color:var(--muted)">Cut signal:</span> back <b>${proj.locked_team ? (proj.locked_team === cv.team ? cv.und_team : cv.team) : cv.und_team}</b> at ~<b style="font-family:var(--num-font)">${hedgePrice}</b> if model conviction drops
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+          <span style="color:var(--muted)">Target:</span> back at <b style="color:#3fb950;font-family:var(--num-font)">${_targetOdds}</b>
+          <span style="color:var(--muted)">(${_vsNote} · model fair <b style="font-family:var(--num-font)">${favOdds}</b>)</span>
+          <span title="The recommended odds to place your back bet. Compare with live exchange odds to find value."
+                style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;background:rgba(79,142,247,.2);border-radius:50%;color:var(--accent);font-size:11px;font-weight:700;cursor:help;flex-shrink:0">ℹ</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+          <span style="color:var(--muted)">Hedge exit:</span> lay them when price falls below your entry
+          <span title="Exit your back position by laying (betting against) at your entry price or lower. Locks in profit if price drops."
+                style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;background:rgba(79,142,247,.2);border-radius:50%;color:var(--accent);font-size:11px;font-weight:700;cursor:help;flex-shrink:0">ℹ</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="color:var(--muted)">Cut signal:</span> back <b>${proj.locked_team ? (proj.locked_team === cv.team ? cv.und_team : cv.team) : cv.und_team}</b> at ~<b style="font-family:var(--num-font)">${hedgePrice}</b> if model conviction drops
+          <span title="If model conviction drops significantly, switch your bet to the opposing team. Indicates a major shift in match dynamics."
+                style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;background:rgba(79,142,247,.2);border-radius:50%;color:var(--accent);font-size:11px;font-weight:700;cursor:help;flex-shrink:0">ℹ</span>
+        </div>
       </div>`;
   }
 
