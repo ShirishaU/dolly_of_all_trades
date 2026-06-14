@@ -42,6 +42,7 @@ _CS_ZIPS: dict[str, str] = {
     "MLC":         "mlc_json.zip",
     "THE_HUNDRED": "hnd_male_json.zip",
     "T20_BLAST":   "ntb_male_json.zip",
+    "WTB":         "wtb_json.zip",
 }
 
 # ── internal league names used by cricsheet ─────────────────────────────────
@@ -55,6 +56,7 @@ _CS_LEAGUE_NAMES: dict[str, list[str]] = {
     "MLC":         ["Major League Cricket"],
     "THE_HUNDRED": ["The Hundred"],
     "T20_BLAST":   ["NatWest T20 Blast", "Vitality Blast", "T20 Blast"],
+    "WTB":         ["Vitality Blast Women", "Women's T20 Blast"],
 }
 
 

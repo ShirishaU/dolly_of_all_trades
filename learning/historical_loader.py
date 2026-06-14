@@ -34,6 +34,7 @@ LEAGUE_ZIPS = {
     "T20_BLAST":   "ntb_male_json.zip",
     "THE_HUNDRED": "hnd_male_json.zip",
     "MLC":         "mlc_json.zip",
+    "WTB":         "wtb_json.zip",
 }
 
 # No event-name filtering needed — each league has its own zip
