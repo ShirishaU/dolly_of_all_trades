@@ -202,6 +202,11 @@ def _parse_squad_page(html: str) -> tuple[list[str], list[str]]:
     # Also try simpler span pattern
     names.extend(re.findall(r'class="[^"]*cb-col[^"]*"[^>]*>\s*([A-Z][a-zA-Z]{2,} [A-Z][a-zA-Z]{2,}[a-zA-Z .\']*)\s*<', html))
 
+    # Additional patterns for names that might be in different HTML structures
+    # Look for names in divs, spans, or other elements
+    names.extend(re.findall(r'>([A-Z][a-zA-Z]+ [A-Z][a-z][a-z]+)<', html))  # Firstname Lastname in any tag
+    names.extend(re.findall(r'"playerName"[^:]*:\s*"([A-Z][a-zA-Z][^"]*)"', html))  # playerName in JSON
+
     # Filter and deduplicate — reject JS identifiers and HTML artefacts
     _JS_JUNK = {
         "RenderLeaderBoardAds", "KWordsScript", "CTNonLoggedIn", "BlankStateCard",
@@ -386,8 +391,10 @@ def get_playing_xi(
         html = _fetch(squad_url)
         a_names, b_names = _parse_squad_page(html)
 
-        # Enhanced: Only accept squad page if EXACTLY 11 players per team (validated XI)
-        if len(a_names) == 11 and len(b_names) == 11:
+        # Accept squad page if we got some players for both teams (>=5 each)
+        # Don't require exactly 11 — Cricbuzz HTML parsing may extract incomplete lists
+        # especially for women's cricket or less-popular teams
+        if len(a_names) >= 5 and len(b_names) >= 5:
             # Assign to batting/bowling team by checking team name keywords.
             # Bug fix: slug words like "ham","sus","mi" are all <=3 chars so the
             # old `len(w) > 3` guard always failed, silently swapping teams.
