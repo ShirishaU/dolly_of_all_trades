@@ -249,32 +249,24 @@ class PlayerAutoDiscovery:
             return None
 
     def _create_default_player_stats(self, player_name: str) -> Dict:
-        """Create default T20 women's cricket stats for new players"""
-        import hashlib
+        """
+        Create default T20 stats using UNIVERSAL DEFAULTS (not name-based hashing).
 
-        # Use player name hash for deterministic but varied stats
-        name_hash = int(hashlib.md5(player_name.encode()).hexdigest(), 16)
+        FIX #1: Previously used name hashing, which caused spelling variations
+        (Sarah vs Sara) to get different stats. Now uses universal defaults.
+        """
+        from models.accuracy_improvements import UniversalPlaceholderStats
 
-        # Generate reasonable T20 ranges (women's cricket)
-        base_sr = 100 + (name_hash % 40)  # 100-140 SR
-        base_runs = 200 + (name_hash % 800)  # 200-1000 runs
-        base_innings = 5 + (name_hash % 15)  # 5-20 innings
-
-        balls = max(int(base_runs * 100 / base_sr), 10)
-        outs = max(1, base_innings - (name_hash % 3))
-        avg = round(base_runs / outs, 2) if outs > 0 else round(base_runs, 2)
+        # Get universal placeholder stats (same for all missing players)
+        stats = UniversalPlaceholderStats.get_placeholder_stats(
+            player_name,
+            self.league or "T20WC"
+        )
 
         return {
             "team": "Unknown",
             "league": "T20WC",
-            "bat_innings": base_innings,
-            "runs": base_runs,
-            "balls": balls,
-            "outs": outs,
-            "avg": avg,
-            "sr": base_sr,
-            "source": "default",
-            "note": "Auto-generated default stats. Update when real data available."
+            **stats  # Include universal defaults
         }
 
     def _validate_player_data(
