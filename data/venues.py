@@ -59,7 +59,7 @@ IPL_VENUES = {
         # Recalibrated May 2026 (n=9, actual avg 209.2): backtest bias was −30.3 at avg=184.
         # Actuals: [155, 180, 195, 207, 215, 220, 228, 240, 243] — clear upward trend 2025-26.
         # avg=200 reflects modern scoring reality (short square, flat pitch, elite batting).
-        avg_first_innings=200, avg_low=182, avg_high=220,
+        avg_first_innings=213, avg_low=182, avg_high=220,
         pitch_type="Flat", dew_factor="HIGH", swing_risk="MEDIUM",
         chase_win_pct=0.54,
         notes="Flat pitch, good bounce and true carry. Short square boundaries (65-67m). "
@@ -110,7 +110,7 @@ IPL_VENUES = {
     ),
     "narendra_modi": Venue(
         "narendra_modi", "Narendra Modi Stadium", "Ahmedabad", "India", "IPL",
-        avg_first_innings=195, avg_low=180, avg_high=210,
+        avg_first_innings=182, avg_low=180, avg_high=210,
         pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
         ground_size="LARGE",
         chase_win_pct=0.55,
@@ -126,7 +126,7 @@ IPL_VENUES = {
         # Recalibrated May 2026 (n=9, actual avg 184.1): backtest bias was −32.8 at avg=157.
         # Actuals: [154, 158, 159, 180, 190, 192, 203, 209, 212] — clear upward trend 2024-26.
         # Historical 154-159 remain valid but recent 2026 scores are 180-212. avg=178 blends both.
-        avg_first_innings=178, avg_low=160, avg_high=198,
+        avg_first_innings=183, avg_low=160, avg_high=198,
         pitch_type="Spin", dew_factor="LOW", swing_risk="NONE",
         chase_win_pct=0.40,
         notes="Recalibrated May 2026: avg 157→178 (backtest bias −32.8, n=9). "
@@ -138,7 +138,7 @@ IPL_VENUES = {
     ),
     "mullanpur": Venue(
         "mullanpur", "Maharaja Yadavindra Singh International Cricket Stadium", "Mullanpur", "India", "IPL",
-        avg_first_innings=185, avg_low=170, avg_high=198,
+        avg_first_innings=205, avg_low=170, avg_high=198,
         pitch_type="Variable", dew_factor="HIGH", swing_risk="LOW",
         chase_win_pct=0.60,
         notes="PBKS primary home (New Chandigarh, 26,000 cap). Batting-friendly dual-soil pitch "
@@ -188,7 +188,7 @@ IPL_VENUES = {
     ),
     "rajiv_gandhi": Venue(
         "rajiv_gandhi", "Rajiv Gandhi International Stadium", "Hyderabad", "India", "IPL",
-        avg_first_innings=177, avg_low=162, avg_high=192,
+        avg_first_innings=193, avg_low=162, avg_high=192,
         pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
         chase_win_pct=0.60,
         notes="SRH home (55,000 cap). Pace-friendly with good bounce. IPL 2026 avg 170-185. "
@@ -529,7 +529,7 @@ SA20_VENUES = {
     ),
     "wanderers": Venue(
         "wanderers", "Wanderers Stadium", "Johannesburg", "South Africa", "SA20",
-        avg_first_innings=153, avg_low=138, avg_high=168,
+        avg_first_innings=163, avg_low=138, avg_high=168,
         pitch_type="Flat", dew_factor="LOW", swing_risk="NONE",
         altitude_m=1640,  # corrected Jun 2026: actual 1,640m (was 1700 — used city avg; Wanderers sits lower)
         chase_win_pct=0.49,  # T20+IT20 n=102: 49% chase — near neutral
@@ -606,7 +606,7 @@ BBL_VENUES = {
     ),
     "optus_perth": Venue(
         "optus_perth", "Optus Stadium", "Perth", "Australia", "BBL",
-        avg_first_innings=159, avg_low=144, avg_high=174,
+        avg_first_innings=149, avg_low=144, avg_high=174,
         pitch_type="Flat", dew_factor="LOW", swing_risk="NONE",
         chase_win_pct=0.53,  # T20+IT20 n=58: 53.4% chase — slight chase edge
         notes="T20+IT20 n=58: avg 159, slight chase edge (53%).",
