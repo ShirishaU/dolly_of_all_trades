@@ -16,10 +16,18 @@ from typing import Optional, List
 import requests
 
 SERVER_URL = "http://localhost:8000"
+CRICBUZZ_API = "https://www.cricbuzz.com/api/cricket-schedule/upcoming-series/league"
 REQUEST_TIMEOUT = 5
 
 # Poll interval in seconds — every 30s is one ball every ~2 deliveries, fine for in-play
 POLL_INTERVAL = 30
+
+# League IDs for direct Cricbuzz API calls
+CRICBUZZ_LEAGUE_IDS = {
+    "MLC": "1781901000000",      # Major League Cricket 2026
+    "WTB": "1781900000000",      # Women's T20 Blast (to be verified)
+    "WT20WC": "1781902000000",   # Women's T20 World Cup (to be verified)
+}
 
 # Leagues we trade — mapped from Cricbuzz series name keywords
 # Note: keywords work in both normal text (series name) and slug format (hyphenated)
@@ -438,47 +446,118 @@ def get_recent_matches() -> List[dict]:
     return []
 
 
-def get_upcoming_matches() -> List[dict]:
-    """Fetch and enrich upcoming matches with parsed team and league info."""
-    resp = _get("/v1/matches/upcoming")
-    if not resp:
-        return []
-
-    raw_matches = resp.get("data", {}).get("matches", [])
+def get_upcoming_matches_from_cricbuzz(league_id: str) -> List[dict]:
+    """Fetch upcoming matches directly from Cricbuzz API for a specific league."""
     enriched = []
 
-    for raw in raw_matches:
-        # Parse teams from title (e.g. "India Women vs Pakistan Women")
-        title = raw.get("title", "")
-        teams = title.split(" vs ")
-        team_a = teams[0].strip() if len(teams) > 0 else None
-        team_b = teams[1].strip() if len(teams) > 1 else None
+    try:
+        url = f"{CRICBUZZ_API}/{league_id}"
+        import requests
+        resp = requests.get(url, timeout=10, verify=False)
+        if resp.status_code != 200:
+            return enriched
 
-        # Detect league from series name and slug
-        series_name = raw.get("seriesName", "").lower()
-        slug = raw.get("slug", "").lower()
-        league = None
+        data = resp.json()
+        if not isinstance(data, list):
+            return enriched
 
-        # Check keywords in both series name and slug
-        for lg, keywords in LEAGUE_KEYWORDS.items():
-            if any(kw in series_name for kw in keywords) or any(kw in slug for kw in keywords):
-                league = lg
-                break
+        # Parse the schedule wrappers (date-grouped matches)
+        for wrapper in data:
+            schedule = wrapper.get("scheduleAdWrapper", {})
+            match_list = schedule.get("matchScheduleList", [])
 
-        enriched.append({
-            "match_id": raw.get("id"),
-            "team_a": team_a,
-            "team_b": team_b,
-            "title": title,
-            "league": league,
-            "series": raw.get("seriesName"),
-            "status": raw.get("status"),
-            "venue": raw.get("timeAndPlace", {}).get("place"),
-            "match_date": raw.get("timeAndPlace", {}).get("date"),
-            "match_time": raw.get("timeAndPlace", {}).get("time"),
-            "slug": raw.get("slug"),
-            "raw": raw,
-        })
+            for series_group in match_list:
+                series_name = series_group.get("seriesName", "")
+                league = None
+
+                # Detect league from series name
+                for lg, keywords in LEAGUE_KEYWORDS.items():
+                    if any(kw in series_name.lower() for kw in keywords):
+                        league = lg
+                        break
+
+                # Parse each match in this series
+                for match in series_group.get("matchInfo", []):
+                    team1 = match.get("team1", {})
+                    team2 = match.get("team2", {})
+                    venue = match.get("venueInfo", {})
+
+                    enriched.append({
+                        "match_id": str(match.get("matchId")),
+                        "team_a": team1.get("teamName"),
+                        "team_b": team2.get("teamName"),
+                        "team_a_short": team1.get("teamSName"),
+                        "team_b_short": team2.get("teamSName"),
+                        "title": f"{team1.get('teamName')} vs {team2.get('teamName')}",
+                        "league": league,
+                        "series": series_name,
+                        "match_desc": match.get("matchDesc"),
+                        "status": "Upcoming",
+                        "venue": venue.get("ground"),
+                        "city": venue.get("city"),
+                        "country": venue.get("country"),
+                        "timezone": venue.get("timezone"),
+                        "match_format": match.get("matchFormat"),
+                        "start_timestamp": match.get("startDate"),
+                        "end_timestamp": match.get("endDate"),
+                        "raw": match,
+                    })
+    except Exception as e:
+        print(f"Error fetching Cricbuzz data: {e}")
+
+    return enriched
+
+
+def get_upcoming_matches() -> List[dict]:
+    """Fetch and enrich upcoming matches with parsed team and league info.
+
+    Tries Cricbuzz API first, falls back to local server if needed.
+    """
+    enriched = []
+
+    # Try fetching from Cricbuzz API for known leagues
+    for league, league_id in CRICBUZZ_LEAGUE_IDS.items():
+        matches = get_upcoming_matches_from_cricbuzz(league_id)
+        enriched.extend(matches)
+
+    # Fall back to local server if no matches found
+    if not enriched:
+        resp = _get("/v1/matches/upcoming")
+        if resp:
+            raw_matches = resp.get("data", {}).get("matches", [])
+
+            for raw in raw_matches:
+                # Parse teams from title (e.g. "India Women vs Pakistan Women")
+                title = raw.get("title", "")
+                teams = title.split(" vs ")
+                team_a = teams[0].strip() if len(teams) > 0 else None
+                team_b = teams[1].strip() if len(teams) > 1 else None
+
+                # Detect league from series name and slug
+                series_name = raw.get("seriesName", "").lower()
+                slug = raw.get("slug", "").lower()
+                league = None
+
+                # Check keywords in both series name and slug
+                for lg, keywords in LEAGUE_KEYWORDS.items():
+                    if any(kw in series_name for kw in keywords) or any(kw in slug for kw in keywords):
+                        league = lg
+                        break
+
+                enriched.append({
+                    "match_id": raw.get("id"),
+                    "team_a": team_a,
+                    "team_b": team_b,
+                    "title": title,
+                    "league": league,
+                    "series": raw.get("seriesName"),
+                    "status": raw.get("status"),
+                    "venue": raw.get("timeAndPlace", {}).get("place"),
+                    "match_date": raw.get("timeAndPlace", {}).get("date"),
+                    "match_time": raw.get("timeAndPlace", {}).get("time"),
+                    "slug": raw.get("slug"),
+                    "raw": raw,
+                })
 
     return enriched
 
