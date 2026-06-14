@@ -656,6 +656,7 @@ def api_backfill_result():
     conv     = _model_convictions.get(match_id, {})
     locked_team = lock.get("team") or conv.get("team", "")
     locked_prob = lock.get("prob") or conv.get("prob", 0.5)
+    projected_runs = conv.get("projected_runs", 0)  # FIX #2: For backtesting
 
     if not locked_team:
         return jsonify({"error": "No conviction found for this match_id"}), 404
@@ -678,6 +679,7 @@ def api_backfill_result():
         second_innings_team=si_team,
         venue_key=_venue_key,
         league=_league,
+        projected_runs=projected_runs,  # FIX #2: For backtesting
     )
     return jsonify({
         "status":       "logged",
@@ -1444,6 +1446,7 @@ def api_toss_override(match_id):
         "und_prob":          round(und_raw, 3),
         "calibrated_und":    cal_und,
         "strength":          strength,
+        "projected_runs":    proj.midpoint,  # FIX #2: Store for backtesting
         "reasons": [
             f"Venue: {venue_key.replace('_',' ').title()}",
             f"✅ TOSS: {bowl_team} opt to bowl — {bat_team} bat first",
@@ -2118,6 +2121,148 @@ def api_xi_store(match_id: str):
     })
 
 
+@app.route("/api/conviction-split/<match_id>")
+@login_required
+def api_conviction_split(match_id: str):
+    """
+    Split conviction score into data_confidence and model_confidence (FIX #4).
+
+    Returns:
+    {
+        "data_confidence": 0.95,  # XI completeness (0-1)
+        "model_confidence": 0.72,  # Historical accuracy (0-1)
+        "combined_confidence": 0.68  # Geometric mean for display
+    }
+    """
+    from data.xi_scraper import _match_player_with_stage
+    from data.xi_store import get_xi as _get_xi
+    from models.accuracy_improvements import BacktestingFramework
+
+    mid = str(match_id)
+
+    # ── Data Confidence: XI completeness ──
+    stored_xi = _get_xi(mid)
+    data_conf = 1.0
+    if stored_xi:
+        team_a_xi = stored_xi.get("team_a_xi", [])
+        team_b_xi = stored_xi.get("team_b_xi", [])
+        all_players = team_a_xi + team_b_xi
+
+        if all_players:
+            high_conf_count = 0
+            for name in all_players:
+                _, stage = _match_player_with_stage(name)
+                if stage <= 2:  # Exact or full-name match
+                    high_conf_count += 1
+
+            data_conf = high_conf_count / len(all_players)
+
+        # Penalize for XI size < 11 per team
+        if len(team_a_xi) < 11:
+            data_conf *= (len(team_a_xi) / 11.0)
+        if len(team_b_xi) < 11:
+            data_conf *= (len(team_b_xi) / 11.0)
+
+    # ── Model Confidence: Historical accuracy ──
+    try:
+        bt = BacktestingFramework()
+        metrics = bt.calculate_metrics(league_filter=None, days_back=90)
+
+        if metrics.get("count", 0) > 0:
+            # Convert RMSE to confidence score
+            # Higher RMSE = lower confidence
+            # RMSE of 20 runs = 0.5 confidence, RMSE of 10 runs = 0.8 confidence
+            rmse = metrics.get("rmse", 20)
+            model_conf = max(0.1, 1.0 - (rmse / 50.0))  # 50 runs is baseline
+        else:
+            model_conf = 0.5  # No data, neutral confidence
+    except Exception:
+        model_conf = 0.5
+
+    # Combined confidence: geometric mean (harmonic weighting)
+    combined = (data_conf * model_conf) ** 0.5 if (data_conf * model_conf) > 0 else 0.0
+
+    return jsonify({
+        "data_confidence": round(data_conf, 2),
+        "model_confidence": round(model_conf, 2),
+        "combined_confidence": round(combined, 2),
+    })
+
+
+@app.route("/api/xi-quality/<match_id>")
+@login_required
+def api_xi_quality(match_id: str):
+    """
+    Return XI with fuzzy matching quality flags for each player.
+    Stages 3-4 indicate fuzzy matches (lower data confidence).
+
+    Returns:
+    {
+        "team_a_xi": [
+            {"name": "player_name", "stage": 1, "is_fuzzy": false, "confidence": "high"},
+            {"name": "player_name", "stage": 3, "is_fuzzy": true, "confidence": "low"},
+            ...
+        ],
+        "team_b_xi": [...],
+        "data_confidence": 0.95  # Fraction of XI matched at stage 1-2
+    }
+    """
+    from data.xi_scraper import _match_player_with_stage
+    from data.xi_store import get_xi as _get_xi
+
+    mid = str(match_id)
+    stored = _get_xi(mid)
+
+    if not stored:
+        return jsonify({"error": "No XI found for match"}), 404
+
+    def assess_xi(raw_names: list) -> tuple[list, float]:
+        """Assess XI quality and return detailed player info + confidence score."""
+        if not raw_names:
+            return [], 1.0
+
+        results = []
+        high_conf_count = 0
+
+        for name in raw_names:
+            player, stage = _match_player_with_stage(name)
+            is_fuzzy = stage >= 3
+            if stage >= 1:
+                if stage <= 2:
+                    high_conf_count += 1
+
+            confidence_map = {
+                0: "unmached",
+                1: "high",
+                2: "high",
+                3: "medium",
+                4: "low",
+            }
+
+            results.append({
+                "name": name if not player else player.name,
+                "stage": stage,
+                "is_fuzzy": is_fuzzy,
+                "confidence": confidence_map.get(stage, "unknown"),
+            })
+
+        # Data confidence = fraction of players matched at stages 1-2
+        data_confidence = high_conf_count / len(raw_names) if raw_names else 1.0
+        return results, data_confidence
+
+    team_a_xi, a_conf = assess_xi(stored.get("team_a_xi", []))
+    team_b_xi, b_conf = assess_xi(stored.get("team_b_xi", []))
+
+    # Overall data confidence is the lower of the two
+    overall_conf = min(a_conf, b_conf) if team_a_xi and team_b_xi else 1.0
+
+    return jsonify({
+        "team_a_xi": team_a_xi,
+        "team_b_xi": team_b_xi,
+        "data_confidence": round(overall_conf, 2),
+    })
+
+
 @app.route("/api/xi-auto/<match_id>", methods=["POST"])
 @login_required
 def api_xi_auto(match_id: str):
@@ -2570,7 +2715,8 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
                  second_innings_score: int = 0,
                  second_innings_wickets: int = 0,
                  second_innings_team: str = "",
-                 venue_key: str = ""):
+                 venue_key: str = "",
+                 projected_runs: int = 0):
     """Record whether the locked prediction was correct. Runs once per match."""
     mid = str(match_id)
     # BUG F-1: if no prediction was ever made (locked_team=None), there is nothing to
@@ -2711,6 +2857,24 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
         except Exception:
             pass
 
+    # ── Record prediction for backtesting & baseline measurement (FIX #2) ────
+    # When match completes with actual scores, record predicted vs actual for
+    # accuracy tracking. Only records if we have both projection and actual runs.
+    if projected_runs and first_innings_score:
+        try:
+            from models.accuracy_improvements import BacktestingFramework
+            bt = BacktestingFramework()
+            bt.record_prediction(
+                match_id=mid,
+                predicted_mid=int(projected_runs),
+                actual_runs=int(first_innings_score),
+                confidence=float(locked_prob),
+                league=league or "unknown",
+            )
+            logger.info(f"✓ Backtesting: {mid} predicted={int(projected_runs)} actual={int(first_innings_score)}")
+        except Exception as e:
+            logger.debug(f"Backtesting record failed for {mid}: {e}")
+
     # ── Auto-log player performance for form tracking ─────────────────────────
     # Fires once per match outcome (match_id already in _logged_outcomes so
     # re-entrant calls are blocked).  Silently skips if scorecard_logger fails
@@ -2800,6 +2964,7 @@ def _retroactive_outcome_log():
                 lock = _locked_predictions.get(mid, {})
                 locked_team = lock.get("team") or conv["team"]
                 locked_prob = lock.get("prob") or conv["prob"]
+                projected_runs = conv.get("projected_runs", 0)  # FIX #2: For backtesting
                 title = (hm.get("title") or
                          conv.get("team_a", bat) + " vs " + conv.get("team_b", bowl))
 
@@ -2818,6 +2983,13 @@ def _retroactive_outcome_log():
                     winner=winner,
                     result_text=result,
                     rain_affected=_retro_rain,
+                    first_innings_score=s1,  # FIX #2: For backtesting
+                    first_innings_team=bat,
+                    second_innings_score=s2,
+                    second_innings_team=bowl,
+                    league=hm.get("league", ""),
+                    venue_key=hm.get("venue_key", ""),
+                    projected_runs=projected_runs,  # FIX #2: For backtesting
                 )
             except Exception:
                 continue
@@ -5575,6 +5747,7 @@ def _attach_projection(m: dict) -> dict:
                     for kw in ("rain", "d/l", "dls", "duckworth", "revised target",
                                "stops play", "due to rain", "weather")
                 )
+                _conv = _model_convictions.get(match_id) or {}
                 _log_outcome(
                     match_id=match_id,
                     title=m.get("title", m.get("name", "")),
@@ -5585,12 +5758,21 @@ def _attach_projection(m: dict) -> dict:
                     result_text=_result_txt,
                     rain_affected=_rain,
                     # metadata for accuracy slice analysis
-                    strength=(_model_convictions.get(match_id) or {}).get("strength", ""),
+                    strength=_conv.get("strength", ""),
                     league=league,
                     scenario_ok=_log_lock.get("scenario_ok"),
                     skip_signal=bool(_log_lock.get("skip_signal")),
                     locked_at_over=float(_log_lock.get("locked_at_over", sc_over)),
                     toss_known=bool(_log_lock.get("toss_known", toss_known)),
+                    # FIX #2: For backtesting — scores from live match data if available
+                    first_innings_score=m.get("first_innings_runs", 0),
+                    first_innings_wickets=m.get("first_innings_wickets", 0),
+                    first_innings_team=bat,
+                    second_innings_score=m.get("second_innings_runs", 0),
+                    second_innings_wickets=m.get("second_innings_wickets", 0),
+                    second_innings_team=bowl,
+                    venue_key=venue_key,
+                    projected_runs=_conv.get("projected_runs", 0),
                 )
             # Always attempt to record match data for self-learning (independent of winner)
             _record_completed_match(match_id, m)
