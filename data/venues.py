@@ -848,6 +848,62 @@ WTB_VENUES = {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
+# WT20WC — Women's T20 World Cup 2026 (England) — International venues
+# Tournament: 12 Jun – 5 Jul 2026 · 7 venues · 17 matches
+# ─────────────────────────────────────────────────────────────────────────────
+WT20WC_VENUES = {
+    "lords": Venue(
+        "lords", "Lord's Cricket Ground", "London", "England", "WT20WC",
+        avg_first_innings=152, avg_low=135, avg_high=169,
+        pitch_type="Seaming", dew_factor="MEDIUM", swing_risk="MEDIUM",
+        chase_win_pct=0.46,  # 1st innings advantage 0.54
+        notes="WT20WC 2026 Final (5 Jul). Double-header group stage (28 Jun). Iconic venue, slope affects movement.",
+    ),
+    "the_oval": Venue(
+        "the_oval", "The Oval (Kia Oval)", "London", "England", "WT20WC",
+        avg_first_innings=158, avg_low=145, avg_high=171,
+        pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
+        chase_win_pct=0.49,  # 1st innings advantage 0.51
+        notes="WT20WC 2026 Semi-finals (30 Jun + 2 Jul). Flatter, truer surface. High-scoring ground.",
+    ),
+    "edgbaston": Venue(
+        "edgbaston", "Edgbaston Cricket Ground", "Birmingham", "England", "WT20WC",
+        avg_first_innings=149, avg_low=138, avg_high=160,
+        pitch_type="Variable", dew_factor="MEDIUM", swing_risk="HIGH",
+        chase_win_pct=0.44,  # 1st innings advantage 0.56
+        notes="WT20WC 2026 Opener (12 Jun: ENG vs SRI). Also IND vs PAK (14 Jun), NED vs BAN (14 Jun). Seam-friendly.",
+    ),
+    "old_trafford": Venue(
+        "old_trafford", "Emirates Old Trafford", "Manchester", "England", "WT20WC",
+        avg_first_innings=147, avg_low=135, avg_high=159,
+        pitch_type="Seaming", dew_factor="LOW", swing_risk="HIGH",
+        chase_win_pct=0.43,  # 1st innings advantage 0.57
+        notes="WT20WC 2026 Group stage (AUS vs SA, IND vs SA). High rain risk, seam paradise.",
+    ),
+    "headingley": Venue(
+        "headingley", "Headingley Cricket Ground", "Leeds", "England", "WT20WC",
+        avg_first_innings=150, avg_low=140, avg_high=160,
+        pitch_type="Variable", dew_factor="MEDIUM", swing_risk="MEDIUM",
+        chase_win_pct=0.45,  # 1st innings advantage 0.55
+        notes="WT20WC 2026 Group-stage host. Fast outfield, partisan crowd. Yorkshire weather.",
+    ),
+    "county_ground_bristol": Venue(
+        "county_ground_bristol", "County Ground Bristol", "Bristol", "England", "WT20WC",
+        avg_first_innings=155, avg_low=148, avg_high=162,
+        pitch_type="Flat", dew_factor="MEDIUM", swing_risk="LOW",
+        chase_win_pct=0.48,  # 1st innings advantage 0.52
+        notes="WT20WC 2026 Group matches (SA vs NED, WI vs SRI, WI vs IRE). High-scoring county ground.",
+    ),
+    "rose_bowl_southampton": Venue(
+        "rose_bowl_southampton", "The Ageas Bowl", "Southampton", "England", "WT20WC",
+        avg_first_innings=155, avg_low=147, avg_high=163,
+        pitch_type="Neutral", dew_factor="HIGH", swing_risk="LOW",
+        chase_win_pct=0.51,  # Dew flattens 1st innings advantage (0.49)
+        notes="WT20WC 2026 Group-stage host. Highest dew risk (0.45). South Coast location. On-site hotel.",
+    ),
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Master lookup — normalised venue name → Venue object
 # ─────────────────────────────────────────────────────────────────────────────
 VENUE_DATABASE: dict[str, Venue] = {
@@ -863,6 +919,7 @@ VENUE_DATABASE: dict[str, Venue] = {
     **STATE_VENUES,
     **T20_MUMBAI_VENUES,
     **WTB_VENUES,
+    **WT20WC_VENUES,
     # ── Legacy / alternate key aliases ──────────────────────────────────────
     # These ensure lookup works regardless of which key the caller generates.
     "shaheed_veer_narayan_singh_international_stadium": IPL_VENUES["raipur"],

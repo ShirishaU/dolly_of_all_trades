@@ -23,6 +23,8 @@ ERA_ADJUSTMENT: Dict[str, int] = {
     "BBL":          6,   # was 9  | bias −3.5 (overestimating) → 9−4=5→6 (round up, sample 245)
     "MLC":          3,   # was 5  | bias −2.4 (overestimating) → 5−2=3
     "T20_MUMBAI":   7,   # MCA domestic T20 — Wankhede + Brabourne. Same grounds as IPL → use IPL ERA
+    "WT20WC":       0,   # Women's T20 World Cup 2026 — international format, lower-scoring (avg 155-165)
+    "WTB":          2,   # Women's T20 Blast 2026 — lower-scoring county cricket (avg 145-160)
     "UNKNOWN":      0,
 }
 
