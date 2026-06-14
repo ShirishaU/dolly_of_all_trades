@@ -39,23 +39,32 @@ Backtesting entry format:
 ---
 
 ### Task 1.2: Run Baseline Measurement (Current Model)
-**Deadline**: June 20, 2026  
+**Deadline**: Continuous until 15 matches collected (not fixed date)  
 **Owner**: [Assign]  
 **Definition of Done**: 15 completed women's T20 matches recorded, baseline metrics calculated
 
-- [ ] Run model on 15 women's T20 matches (current, unchanged)
-- [ ] Enable backtesting recording for all 15 matches
-- [ ] Calculate metrics using `BacktestingFramework.calculate_metrics()`
+⚠️ **CRITICAL FIXTURE DEPENDENCY**: Don't set a fixed deadline before checking the women's T20 fixture calendar. At 6-7 matches/week, you need 2-3 weeks to collect 15 matches, not 6 days.
+
+**Revised approach**:
+- [ ] Check women's T20 fixture calendar for June-July 2026
+- [ ] Estimate realistic completion date (likely June 20 → July 4)
+- [ ] Run model on all women's T20 matches that complete (no cherry-picking)
+- [ ] Enable backtesting recording for every match
+- [ ] Calculate metrics once you reach 15 matches
 - [ ] Document baseline values in "Baseline Results" section below
 
 **Success Criteria**:
-- ✓ 15+ matches recorded
+- ✓ 15+ matches recorded (continuous collection, not fixed date)
 - ✓ RMSE calculated (expected ~25 runs)
 - ✓ All metrics documented
+- ✓ Sample size risk documented (if <15, note statistical caveat)
+
+**Sample size note**: 
+If you only get 8-10 matches by June 20, document it explicitly and proceed with caution — your gate decisions will have wider confidence intervals. Don't force a deadline and accept bad data.
 
 **Sign-off**: [Name] on [Date]  
 **Notes**: 
-"We need to know what we're starting with before we change anything."
+"We need to know what we're starting with before we change anything. Get real data, not rushed data."
 
 ---
 
@@ -169,19 +178,22 @@ Verified by: [Name] on [Date]
 ---
 
 ### Task 2.3: Measure Recent Form Impact (A/B Test)
-**Deadline**: June 27, 2026  
+**Deadline**: Once Week 2 matches complete (dependent on fixture calendar)  
 **Owner**: [Data/Model Lead]  
 **Definition of Done**: 15 matches measured, improvement quantified
+
+**⚠️ Sample variance caveat**: You're comparing 15 matches from Week 2 (with fix) against 15 matches from Week 1 (without). These are different match populations, not the same matches A/B tested. If you see a surprising result (fix made things worse), don't immediately revert — sanity check whether Week 2 happened to include harder venues, stronger opponents, or higher variance matches than Week 1.
 
 - [ ] Run projection engine with recent form integrated on next 15 women's T20 matches
 - [ ] Record all 15 predictions via backtesting framework
 - [ ] Calculate metrics: RMSE, MAE, within-N
 - [ ] Compare to baseline (Task 1.2)
+- [ ] **Check match difficulty**: Visually inspect Week 2 matches vs Week 1 (different teams? venues? variance?)
 - [ ] Document improvement in "Recent Form Results" section below
 
 **Success Criteria**:
 - ✓ RMSE improved by >0.5 runs → **ACCEPT, move to Task 2.4**
-- ✓ RMSE worsened → **REJECT, revert changes, skip to Phase 3**
+- ✓ RMSE worsened → **PAUSE, sanity check match populations before reverting**
 - ✓ RMSE unchanged (<0.5) → **NEUTRAL, decide to keep/remove**
 
 **Sign-off**: [Name] on [Date]
@@ -240,7 +252,16 @@ Verified by: [Name] on [Date]
 
 ## WEEK 3: BOWLING MATCHUPS (June 28-July 4, 2026)
 
-**⚠️ ONLY PROCEED IF RECENT FORM WAS ACCEPTED ⚠️**
+**⚠️ IMPORTANT: Parallelize build, not integration ⚠️**
+
+**DO**: Start Tasks 3.1 & 3.2 (build/code) while Week 2 is measuring  
+**DON'T**: Integrate into projection engine until Gate 2.4 passes (June 28)
+
+This way if recent form is accepted, Week 3 is ready to measure immediately. If rejected, you've wasted code time but not calendar time.
+
+**GATE 2.4 MUST PASS BEFORE INTEGRATING**: If recent form failed, do not activate bowling matchups in production.
+
+Rationale: You can build code in parallel, but you can't activate fixes that haven't been validated.
 
 ### Task 3.1: Initialize Bowling Matchups Database
 **Deadline**: June 30, 2026  
@@ -504,24 +525,60 @@ Next Steps:
 
 ## BLOCKERS & RISKS
 
+### PRE-EXECUTION CHECKLIST (Check before Monday, June 14)
+
+- [ ] **Verify fixture calendar**: How many women's T20 matches June 14 - July 12? Realistic date for 15 matches? (Task 1.2 deadline is flexible based on this)
+- [ ] **Check player role data**: Does `data/players.py` have a `batting_role` field? If not, Task 4.2 is blocked.
+- [ ] **Verify backtesting framework**: Test recording one completed match to ensure BacktestingFramework works
+- [ ] **Confirm resource availability**: All owners assigned for Week 1-4 tasks?
+
 ### Known Risks
 
 | Risk | Mitigation | Owner | Status |
 |------|-----------|-------|--------|
+| **Fixture shortage**: Task 1.2 deadline unrealistic if <15 women's T20 matches in window | Use continuous collection, don't rush. VERIFY CALENDAR FIRST. | [Name] | ⚠️ CHECK NOW |
+| **Sample variance**: Week 2 matches may have different difficulty than Week 1 | Sanity check match populations before reverting on negative results | [Name] | ☐ Mitigated |
+| **Role data missing**: Task 4.2 assumes `batting_role` field exists | **PRE-CHECK**: Grep players.py for batting_role. If missing, skip Task 4.2 or build role tagger. | [Name] | ⚠️ CHECK NOW |
 | Recent form data unavailable (API down) | Implement fallback to career average | [Name] | ☐ Mitigated |
 | Cold start: too few bowling matchups initially | Seed with known data, use type fallback | [Name] | ☐ Mitigated |
-| Fixes don't improve accuracy | Revert, investigate root causes | [Name] | ☐ Plan ready |
-| RMSE worse after integration | A/B testing catches early | [Name] | ☐ Plan ready |
+| Fixes don't improve accuracy | A/B testing catches early; use rollback procedure below | [Name] | ☐ Plan ready |
+
+---
+
+### ROLLBACK PROCEDURE (If a gate fails)
+
+**If Gate 2.4 rejects recent form** (RMSE worsened or unchanged):
+1. Revert recent form integration in projection engine (remove RecentFormWeighting calls) in <5 min
+2. Keep backtesting data tagged with `note: "recent_form_rejected"` for post-mortem analysis
+3. Continue with current model for live matches (no user impact)
+4. Proceed to Week 3 build (parallel build of bowling matchups unaffected)
+5. Document in "Recent Form Results" why it failed before proceeding
+
+**If Gate 3.5 rejects bowling matchups** (RMSE worsened or unchanged):
+1. Revert bowling matchup integration in projection engine in <5 min
+2. Keep recorded matchup data (useful for future investigation)
+3. Continue with recent-form-only model (or original if recent form also failed)
+4. Document in "Bowling Matchups Results" why it failed
+
+**If both gates fail**:
+1. Revert both to original model immediately
+2. Don't use any changed model in production until you understand root cause
+3. Phase 4 becomes a deep investigation rather than tuning
+
+**Model continuity (CRITICAL)**:
+- Before integrating any fix, commit a backup branch: `git checkout -b backup/projection_engine_<date>`
+- If gate fails, revert from backup in seconds: `git revert <commit-hash>`
+- This ensures <5 minute rollback time, no model outage
 
 ### Decision Gates
 
 All of these **must be passed** to proceed to next phase:
 
 - **After Task 1.2**: Baseline recorded? ☐ YES → Proceed to Week 2
-- **After Task 2.4**: Recent form accepted? ☐ YES → Proceed to Week 3
-- **After Task 3.5**: Bowling matchups accepted? ☐ YES → Proceed to Week 4
+- **After Task 2.4**: Recent form accepted (RMSE >0.5 improvement)? ☐ YES → Proceed to Week 3
+- **After Task 3.5**: Bowling matchups accepted (RMSE >0.5 improvement)? ☐ YES → Proceed to Week 4
 
-If any gate blocked: Document reason, decide next steps (revert/modify/try different approach)
+If any gate blocked: **Use rollback procedure above**, document reason, investigate before trying another approach
 
 ---
 
