@@ -228,37 +228,349 @@ rolling = backtesting.get_rolling_accuracy(window_days=7)
 
 ---
 
-## IMPLEMENTATION ROADMAP
+## IMPLEMENTATION ROADMAP (CORRECTED ORDER)
+
+⚠️ **CRITICAL**: Establish baseline FIRST. If you integrate all fixes at once, you won't know which one helped (or if they hurt).
 
 ### Phase 1 (COMPLETED) ✅
 - [x] Create accuracy improvements module
 - [x] Implement universal placeholder stats
-- [x] Integrate into auto-discovery
-- [x] Implement recent form weighting
-- [x] Implement bowling matchup system
+- [x] Integrate into auto-discovery (Fix #1 only, leave #2 and #3 disabled)
+- [x] Implement recent form weighting (code ready, not integrated yet)
+- [x] Implement bowling matchup system (code ready, not integrated yet)
 - [x] Create backtesting framework
 
-### Phase 2 (NEXT)
-- [ ] Add recent form data to player match logs
-- [ ] Build initial bowling matchups database
-- [ ] Integrate recent form weighting into projection engine
-- [ ] Integrate bowling matchups into projection engine
-- [ ] Add backtesting recording when matches complete
-- [ ] Create accuracy dashboard (RMSE tracking)
+### Phase 2A (BASELINE) — CRITICAL FIRST STEP ⚠️
+**DO THIS BEFORE ANY OTHER FIXES**
+- [ ] **Integrate backtesting recording** into dashboard (when matches complete)
+- [ ] **Run baseline measurements** on current model (no recent form, no bowling matchups)
+- [ ] **Collect 10-15 matches** of RMSE/MAE/within-20 data
+- [ ] **Document baseline metrics** before proceeding
+  - Baseline RMSE: ___ (expected ~25)
+  - Baseline MAE: ___ (expected ~20)
+  - Baseline within ±20: ___% (expected ~60%)
+  - Baseline within ±10: ___% (expected ~40%)
 
-### Phase 3 (VALIDATION)
-- [ ] Run on 30 matches, collect baseline metrics
-- [ ] Measure improvement from each fix
-- [ ] Adjust weights (60/40 may not be optimal)
-- [ ] Tune bowling matchup adjustment values
-- [ ] Build confidence threshold from RMSE
+### Phase 2B (FIX #2: RECENT FORM) — AFTER BASELINE
+**Prerequisite decision**: How to get recent form data?
 
-### Phase 4 (OPTIMIZATION)
-- [ ] Identify which fixes help most
-- [ ] Remove fixes that don't help
-- [ ] Optimize weight distributions
+**Option A: Live Fetch** (Simpler, adds latency)
+- Fetch last 5 matches from Cricbuzz at projection time
+- Pro: No data pipeline needed
+- Con: +500ms latency per projection, API failure mode, rate limiting
+- Recommendation: Start here for MVP, move to B later
+
+**Option B: Rolling Log** (More reliable, requires data job)
+- Maintain rolling `recent_matches` array per player in JSON
+- Update after every match (automated job)
+- Pro: Zero latency, no API calls, reliable
+- Con: Requires post-match update job
+
+**Implementation (whichever option chosen):**
+- [ ] Build recent form data pipeline (choose A or B above)
+- [ ] Integrate `RecentFormWeighting.calculate_weighted_sr()` into projection engine
+- [ ] **Start with 50/50 weighting** (not 60/40 — reason below)
+- [ ] Run 10-15 matches, measure RMSE
+- [ ] Record improvement: Baseline → After Recent Form Fix
+
+### Phase 2C (FIX #3: BOWLING MATCHUPS) — AFTER FIX #2
+**Cold start mitigation**: Don't use data until statistically valid
+- [ ] Define minimum encounters threshold: `if encounters < 3: use bowler-type only`
+- [ ] Build initial `bowling_matchups.json` with a few known matchups (manual seed)
+- [ ] Integrate `BowlingMatchupAnalyzer.get_bowling_adjustment()` into projection
+- [ ] Run 10-15 matches, measure RMSE
+- [ ] Record improvement: Fix #2 → After Fix #3
+
+### Phase 3 (TUNING & OPTIMIZATION) — AFTER BASELINE & FIXES
+- [ ] Analyze which fixes contributed most to accuracy
+- [ ] Tune 50/50 weighting per player role:
+  - Aggressive openers: 70/30 (recent form matters more)
+  - Finishers: 40/60 (career stability matters more)
+  - All-rounders: 55/45 (balanced)
+- [ ] Validate ±10 bowling adjustment against actual data (may need ±8 or ±12)
+- [ ] Build rolling accuracy dashboard (RMSE over time)
+- [ ] Add conviction score splitting (see new section below)
+
+### Phase 4 (ADVANCED OPTIMIZATION)
 - [ ] Add venue-specific adjustments
 - [ ] Add weather impact weighting
+- [ ] Model decay function (how quickly does recent form matter less?)
+- [ ] Seasonal adjustments (player form changes through tournament)
+- [ ] Opposition-specific adjustments (e.g., specific bowler's record vs team)
+
+---
+
+## CRITICAL DECISION: RECENT FORM DATA SOURCE
+
+### Option A: Live Fetch from Cricbuzz (MVP — recommended for now)
+```python
+def extract_recent_form_live(player_name: str) -> Tuple[float, float]:
+    """Fetch last 5 matches from Cricbuzz at projection time."""
+    try:
+        # Call Cricbuzz API for player profile
+        profile = cricbuzz_api.get_player_profile(player_name)
+        recent_matches = profile.get('recent_t20_matches', [])[:5]
+        
+        runs = sum(m['runs'] for m in recent_matches)
+        balls = sum(m['balls'] for m in recent_matches)
+        recent_sr = (runs / balls * 100) if balls > 0 else None
+        
+        return recent_sr, calculate_avg(runs, recent_matches)
+    except Exception as e:
+        logger.debug(f"Live fetch failed for {player_name}: {e}")
+        return None, None
+```
+
+**Pros**:
+- No data pipeline needed
+- Always fresh (up-to-date through last match)
+- Simple to implement
+
+**Cons**:
+- +500ms latency per projection
+- Rate limiting on API
+- Cascading failure (if Cricbuzz down, lose recent form data)
+
+**When to use**: MVP phase, <5 matches/day
+
+---
+
+### Option B: Rolling Log in Database (Production — use after MVP)
+```json
+{
+  "Player Name": {
+    "recent_matches": [
+      {"date": "2026-06-14", "runs": 45, "balls": 32, "out": false},
+      {"date": "2026-06-12", "runs": 12, "balls": 18, "out": true},
+      {"date": "2026-06-10", "runs": 67, "balls": 55, "out": false},
+      {"date": "2026-06-08", "runs": 0, "balls": 3, "out": true},
+      {"date": "2026-06-06", "runs": 23, "balls": 20, "out": false}
+    ],
+    "career": {
+      "bat_innings": 45,
+      "runs": 1250,
+      ...
+    }
+  }
+}
+```
+
+**Post-match job** (runs after every completed match):
+```python
+def update_player_recent_log(match_id: str):
+    """Update player recent-form logs after match completes."""
+    scorecard = cricbuzz_api.get_scorecard(match_id)
+    
+    for player_name, performance in scorecard.get_batting_stats():
+        # Append to recent_matches
+        player_log = load_player_log(player_name)
+        player_log['recent_matches'].insert(0, {
+            'date': match_id,
+            'runs': performance['runs'],
+            'balls': performance['balls'],
+            'out': performance['wicket']
+        })
+        
+        # Keep only last 10 matches
+        player_log['recent_matches'] = player_log['recent_matches'][:10]
+        save_player_log(player_name, player_log)
+```
+
+**Pros**:
+- Zero latency (local read)
+- No API calls (no rate limiting)
+- Reliable (no cascading failures)
+
+**Cons**:
+- Requires post-match update job
+- Database schema change
+
+**When to use**: After MVP validates recent form helps
+
+---
+
+## COLD START MITIGATION: BOWLING MATCHUPS
+
+### Minimum Encounters Floor
+
+**Do NOT use individual matchup data until statistically valid:**
+
+```python
+def get_bowling_adjustment(bowler, batter, matchups_db):
+    """Get adjustment, only if statistically valid."""
+    key = f"{bowler}vs{batter}"
+    
+    if key not in matchups_db:
+        # Unknown matchup — use bowler type only (not individual data)
+        return get_bowler_type_adjustment(bowler)
+    
+    matchup = matchups_db[key]
+    
+    # COLD START GATE: Require minimum encounters
+    if matchup['encounters_count'] < 3:
+        # Not enough data — fall back to bowler type
+        logger.debug(f"Not enough data for {key} ({matchup['encounters_count']} encounters)")
+        return get_bowler_type_adjustment(bowler)
+    
+    # Data is valid — use individual matchup
+    return calculate_matchup_adjustment(matchup['avg_sr'])
+```
+
+**Bowler type fallback** (when not enough individual data):
+```python
+def get_bowler_type_adjustment(bowler):
+    """Use generic adjustment based on bowler specialty."""
+    bowler_type = get_bowler_specialty(bowler)  # "pace", "spin", "all-rounder"
+    
+    # Apply generic adjustment (not individual)
+    return BOWLER_TYPE_ADJUSTMENTS.get(bowler_type, 0)
+
+BOWLER_TYPE_ADJUSTMENTS = {
+    "pace": -3,      # Pace bowlers take 3 runs off average
+    "spin": -2,      # Spin bowlers take 2 runs off
+    "all-rounder": -1
+}
+```
+
+### Initial Seeding
+
+Don't start with empty database. Seed with manual matchups from known data:
+
+```python
+INITIAL_MATCHUPS = {
+    "Jhulan Goswamivalevance_Agarwal": {
+        "avg_sr": 65,  # Strong bowler vs weak batter
+        "encounters_count": 8
+    },
+    "Alick Athvalevance_Sehra": {
+        "avg_sr": 95,  # Balanced matchup
+        "encounters_count": 5
+    }
+}
+```
+
+---
+
+## WEIGHTING IS TUNABLE, NOT FIXED
+
+### Why 50/50 to Start (Not 60/40)
+
+The 60/40 weighting in the guide was a placeholder assumption. In reality, optimal weight varies:
+
+```python
+ROLE_WEIGHTS = {
+    "OPENER_AGGRESSIVE": {"recent": 0.70, "career": 0.30},  # Hot hand matters
+    "OPENER_STEADY": {"recent": 0.50, "career": 0.50},      # Balanced
+    "MIDDLE_ORDER": {"recent": 0.50, "career": 0.50},       # Balanced
+    "FINISHER": {"recent": 0.40, "career": 0.60},           # Experience matters
+    "BOWLER": {"recent": 0.45, "career": 0.55},             # Consistency matters
+}
+```
+
+**How to calibrate**:
+1. Start with 50/50 across all roles (neutral)
+2. After 50 matches, analyze by role which weight improved RMSE most
+3. Adjust per role, re-measure
+4. Converge to optimal weights
+
+**Don't hardcode 60/40 yet** — the backtesting will tell you what's right.
+
+---
+
+## MISSING PIECE: CONVICTION SCORE SPLITTING
+
+The current model has a single "conviction" number (0-100%) that conflates two things:
+1. **Data confidence**: Do we have complete, reliable data? (XI matched, recent form available)
+2. **Model confidence**: Does the math predict well? (based on RMSE)
+
+### Proposal: Split the signal
+
+```python
+@dataclass
+class ImprovedConviction:
+    data_confidence: float      # 0-1: How good is our input data?
+    model_confidence: float     # 0-1: How good is our model for this match?
+    combined_confidence: float  # 0-1: Final signal
+    
+def calculate_data_confidence(match_data) -> float:
+    """Based on XI completeness, recent form availability, etc."""
+    score = 1.0
+    
+    # Dock for missing XI players
+    matched_count = len([p for p in match_data.batting_xi if _match_player(p)])
+    if matched_count < 11:
+        score *= (matched_count / 11)  # 9 matched → 0.82
+    
+    # Dock for missing recent form data
+    if not has_recent_form_data(match_data):
+        score *= 0.85  # 15% dock for no recent form
+    
+    return score
+
+def calculate_model_confidence(rmse_history: List[float]) -> float:
+    """Based on historical accuracy."""
+    recent_rmse = mean(rmse_history[-20:])  # Last 20 matches
+    
+    # Map RMSE to confidence
+    if recent_rmse < 15:
+        return 0.85
+    elif recent_rmse < 20:
+        return 0.70
+    elif recent_rmse < 25:
+        return 0.55
+    else:
+        return 0.40
+
+combined = (data_confidence * 0.4) + (model_confidence * 0.6)
+```
+
+### Use case
+- **High data + high model**: Normal signal, standard sizing
+- **Low data + high model**: Trust the model, ignore missing data
+- **High data + low model**: Model is weak, reduce sizing
+- **Low data + low model**: High risk, skip or minimum sizing
+
+---
+
+## MEASUREMENT PROTOCOL
+
+This is how to validate each fix without confounding variables:
+
+### Before Phase 2B (Recent Form)
+```
+Run current model on 15 matches with backtesting enabled.
+Record:
+  BASELINE_RMSE = ___
+  BASELINE_MAE = ___
+  BASELINE_WITHIN_20 = ___%
+  BASELINE_WITHIN_10 = ___%
+```
+
+### After Phase 2B (Integrate Recent Form)
+```
+Run model with recent form weighting (50/50) on next 15 matches.
+Record:
+  RECENT_FORM_RMSE = ___
+  RECENT_FORM_MAE = ___
+  
+Change = (BASELINE_RMSE - RECENT_FORM_RMSE)
+If change > 0: Fix helped. If < 0: Fix hurt. If ≈0: No effect.
+```
+
+### After Phase 2C (Add Bowling Matchups)
+```
+Run model with both recent form + bowling matchups on next 15 matches.
+Record:
+  BOWLING_MATCHUP_RMSE = ___
+  
+Marginal change = (RECENT_FORM_RMSE - BOWLING_MATCHUP_RMSE)
+This isolates bowling matchups' contribution.
+```
+
+### Accept/Reject Criteria
+- **Accept fix** if it improves RMSE by >0.5 runs
+- **Reject fix** if it worsens RMSE
+- **Neutral** if change <0.5 (may keep for other reasons, e.g., interpretability)
 
 ---
 
