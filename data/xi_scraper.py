@@ -100,9 +100,12 @@ def _normalise(name: str) -> str:
     return re.sub(r"[^a-z0-9 ]", "", name.lower()).strip()
 
 
+# Cache for auto-added/placeholder players (keyed by normalized name)
+_auto_added_cache: dict[str, Player] = {}
+
 def _create_placeholder_player(name: str, country: str = "") -> Player:
     """Create a minimal Player object for auto-added/unknown players."""
-    return Player(
+    player = Player(
         player_id=_normalise(name).replace(" ", "_"),
         name=name,
         country=country or "Unknown",
@@ -121,9 +124,12 @@ def _create_placeholder_player(name: str, country: str = "") -> Player:
         flags=["AUTO_ADDED"],
         notes="Auto-added unknown player"
     )
+    # Cache it for future lookups
+    _auto_added_cache[_normalise(name)] = player
+    return player
 
 def _match_player(raw_name: str) -> Optional[Player]:
-    """Fuzzy-match a scraped name against PLAYER_DATABASE."""
+    """Fuzzy-match a scraped name against PLAYER_DATABASE, with fallback to auto-added cache."""
     # Strip "TeamName: " or "TeamName - " prefixes that appear in some
     # scorecard / paste formats (e.g. "Hampshire: James Vince").
     if ":" in raw_name:
@@ -131,7 +137,12 @@ def _match_player(raw_name: str) -> Optional[Player]:
     elif " - " in raw_name:
         raw_name = raw_name.split(" - ", 1)[1].strip()
     norm = _normalise(raw_name)
-    # 1. Exact key match
+
+    # Check auto-added cache first (recent discoveries)
+    if norm in _auto_added_cache:
+        return _auto_added_cache[norm]
+
+    # 1. Exact key match in PLAYER_DATABASE
     key = norm.replace(" ", "_")
     if key in PLAYER_DATABASE:
         return PLAYER_DATABASE[key]
