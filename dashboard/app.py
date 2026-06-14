@@ -1622,6 +1622,43 @@ def api_set_xi(match_id: str):
     a_unmatched = [n for n in team_a_xi if not _match_player(n)]
     b_unmatched = [n for n in team_b_xi if not _match_player(n)]
 
+    # Auto-discover and add missing players
+    if a_unmatched or b_unmatched:
+        try:
+            from data.player_auto_discovery import auto_add_missing_players
+            from data.xi_scraper import _extract_country_from_team
+            import logging
+            logger = logging.getLogger(__name__)
+
+            if a_unmatched:
+                result_a = auto_add_missing_players(
+                    player_names=a_unmatched,
+                    team=team_a_name,
+                    league=league,
+                    team_country=_extract_country_from_team(team_a_name)
+                )
+                if result_a.get("added", 0) > 0:
+                    logger.info(f"Auto-added {result_a['added']} players for {team_a_name}")
+                    # Re-match now that players are in DB
+                    a_matched = [p.name for name in team_a_xi if (p := _match_player(name))]
+                    a_unmatched = [n for n in team_a_xi if not _match_player(n)]
+
+            if b_unmatched:
+                result_b = auto_add_missing_players(
+                    player_names=b_unmatched,
+                    team=team_b_name,
+                    league=league,
+                    team_country=_extract_country_from_team(team_b_name)
+                )
+                if result_b.get("added", 0) > 0:
+                    logger.info(f"Auto-added {result_b['added']} players for {team_b_name}")
+                    # Re-match now that players are in DB
+                    b_matched = [p.name for name in team_b_xi if (p := _match_player(name))]
+                    b_unmatched = [n for n in team_b_xi if not _match_player(n)]
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).debug(f"Auto-discovery on set-xi failed: {e}")
+
     # Trigger recompute in a background thread so the response returns immediately.
     # _compute_conviction makes Cricbuzz + weather HTTP calls (up to 8s each) — running
     # it synchronously here caused the browser to hang on "Saving…" indefinitely.
