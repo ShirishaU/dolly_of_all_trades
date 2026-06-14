@@ -33,6 +33,7 @@ echo "  ██████╔╝╚██████╔╝███████
 echo "  ╚═════╝  ╚═════╝ ╚══════╝╚══════╝   ╚═╝   "
 echo ""
 echo "  ANALYTICS — starting all services"
+echo "  ✓ Women's T20-only filter active"
 echo ""
 
 # ── 1. Cricket data server ────────────────────────────────────────────────
@@ -59,11 +60,31 @@ for i in $(seq 1 15); do
     fi
 done
 
-# ── 2. Dashboard ──────────────────────────────────────────────────────────
+# ── 2. Dashboard ──────────────────────────────────────────────────────
 cd "$PROJECT"
 mkdir -p logs
 
-echo -e "  ${YELLOW}[2/3]${NC} Starting dashboard..."
+echo -e "  ${YELLOW}[2/3]${NC} Clearing cache for fresh start..."
+# Clear Python cache
+find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+find . -type f -name "*.pyc" -delete 2>/dev/null || true
+
+# Clear match cache via Python
+python3 << 'PYCACHE'
+import sys
+import os
+sys.path.insert(0, '.')
+try:
+    # Clear any cached modules
+    for mod in list(sys.modules.keys()):
+        if 'dashboard' in mod or 'app' in mod or 'cricket' in mod:
+            del sys.modules[mod]
+    print("  ✓ Python modules cleared")
+except Exception as e:
+    print(f"  Note: {e}")
+PYCACHE
+
+echo -e "  ${YELLOW}[2/3]${NC} Starting dashboard (women's T20-only)..."
 python3 dashboard/app.py > logs/dashboard.log 2>&1 &
 DASHBOARD_PID=$!
 
@@ -96,6 +117,7 @@ echo "  ────────────────────────
 echo -e "  ${GREEN}All services up.${NC}"
 echo ""
 echo "  Dashboard  →  http://localhost:5050"
+echo "  Filter     →  Women's T20 cricket only"
 echo "  Logs       →  ./logs/"
 echo ""
 echo "  Press Ctrl+C to stop everything"

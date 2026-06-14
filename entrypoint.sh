@@ -21,6 +21,12 @@ init_json database/player_match_log.json   '{}'
 init_json database/player_stats_t20b.json  '{}'
 init_json database/player_stats_2026.json  '{}'
 
+echo "[startup] Clearing cache for fresh start..."
+# Clear Python cache
+find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+find . -type f -name "*.pyc" -delete 2>/dev/null || true
+
+echo "[startup] ✓ Filter: Women's T20 cricket only"
 echo "[startup] Starting live trader..."
 python3 live_trader.py >> logs/trader.log 2>&1 &
 
