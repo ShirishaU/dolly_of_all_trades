@@ -4472,11 +4472,10 @@ def _fetch_all_matches() -> list:
             enriched.sort(key=_match_priority)
             # Filter out women's matches BEFORE returning/caching
             enriched = [m for m in enriched if "women" not in (m.get("title", "") or "").lower()]
-
-            if enriched:
-                _fetch_all_matches_cache[:] = enriched
-                _fetch_all_matches_ts = time.time()
-                return enriched
+            # Always cache the filtered result (even if empty), and return it
+            _fetch_all_matches_cache[:] = enriched
+            _fetch_all_matches_ts = time.time()
+            return enriched
     except Exception:
         pass
 
@@ -4548,8 +4547,9 @@ def _fetch_all_matches() -> list:
                 enriched = [m for m in enriched if "women" not in (m.get("title", "") or "").lower()]
                 _fetch_all_matches_cache[:] = enriched
                 _fetch_all_matches_ts = time.time()
-            result = enriched if enriched else _fetch_all_matches_cache[:]
-            return result
+                return enriched
+            else:
+                return _fetch_all_matches_cache[:]
     except Exception:
         return _fetch_all_matches_cache[:]
 
