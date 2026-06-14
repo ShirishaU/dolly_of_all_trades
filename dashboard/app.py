@@ -1637,9 +1637,11 @@ def api_set_xi(match_id: str):
                     league=league,
                     team_country=_extract_country_from_team(team_a_name)
                 )
-                if result_a.get("added", 0) > 0:
-                    logger.info(f"Auto-added {result_a['added']} players for {team_a_name}")
-                    # Re-match now that players are in DB
+                # Re-match ALWAYS (even if DB write failed, in-memory fallback adds to PLAYER_DATABASE)
+                added_count = result_a.get("added", 0)
+                if added_count > 0 or result_a.get("failed", 0) > 0:
+                    logger.info(f"Auto-discovery: {added_count} added, {result_a.get('failed', 0)} failed for {team_a_name}")
+                    # Re-match now that players may be in DB or in-memory cache
                     a_matched = [p.name for name in team_a_xi if (p := _match_player(name))]
                     a_unmatched = [n for n in team_a_xi if not _match_player(n)]
 
@@ -1650,9 +1652,11 @@ def api_set_xi(match_id: str):
                     league=league,
                     team_country=_extract_country_from_team(team_b_name)
                 )
-                if result_b.get("added", 0) > 0:
-                    logger.info(f"Auto-added {result_b['added']} players for {team_b_name}")
-                    # Re-match now that players are in DB
+                # Re-match ALWAYS (even if DB write failed, in-memory fallback adds to PLAYER_DATABASE)
+                added_count = result_b.get("added", 0)
+                if added_count > 0 or result_b.get("failed", 0) > 0:
+                    logger.info(f"Auto-discovery: {added_count} added, {result_b.get('failed', 0)} failed for {team_b_name}")
+                    # Re-match now that players may be in DB or in-memory cache
                     b_matched = [p.name for name in team_b_xi if (p := _match_player(name))]
                     b_unmatched = [n for n in team_b_xi if not _match_player(n)]
         except Exception as e:
