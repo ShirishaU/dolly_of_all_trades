@@ -28,6 +28,25 @@ HEADERS = {
 BASE    = "https://www.cricbuzz.com"
 TIMEOUT = 8
 
+# Country code mapping for team names
+_TEAM_COUNTRY_MAP = {
+    "india": "IND", "bangladesh": "BAN", "pakistan": "PAK", "new zealand": "NZ",
+    "west indies": "WI", "australia": "AUS", "england": "ENG", "south africa": "SA",
+    "ireland": "IRE", "afghanistan": "AFG", "scotland": "SCO", "netherlands": "NED",
+    "sri lanka": "SL", "zimbabwe": "ZIM", "thailand": "THA", "oman": "OMA",
+    "namibia": "NAM", "uae": "UAE", "kenya": "KEN", "nepal": "NEP",
+}
+
+def _extract_country_from_team(team_name: str) -> str:
+    """Extract country code from team name."""
+    team_lower = team_name.lower().replace(" women", "").replace(" men", "").strip()
+    for team_key, code in _TEAM_COUNTRY_MAP.items():
+        if team_key in team_lower:
+            return code
+    # Fallback: take first word as country code
+    words = team_lower.split()
+    return words[0][:3].upper() if words else ""
+
 _ssl_ctx = ssl.create_default_context()
 _ssl_ctx.check_hostname = False
 _ssl_ctx.verify_mode    = ssl.CERT_NONE
@@ -344,7 +363,9 @@ def get_playing_xi(
         squad_url = f"{BASE}/cricket-match-squads/{match_id}/{slug}"
         html = _fetch(squad_url)
         a_names, b_names = _parse_squad_page(html)
-        if a_names or b_names:
+
+        # Enhanced: Only accept squad page if EXACTLY 11 players per team (validated XI)
+        if len(a_names) == 11 and len(b_names) == 11:
             # Assign to batting/bowling team by checking team name keywords.
             # Bug fix: slug words like "ham","sus","mi" are all <=3 chars so the
             # old `len(w) > 3` guard always failed, silently swapping teams.
@@ -356,6 +377,38 @@ def get_playing_xi(
             else:
                 raw_bat, raw_bowl = b_names, a_names
             source = "squad_page"
+
+            # Auto-add missing players from online sources
+            try:
+                from data.player_auto_discovery import auto_add_missing_players
+                missing_bat = [n for n in raw_bat if not _match_player(n)]
+                missing_bowl = [n for n in raw_bowl if not _match_player(n)]
+
+                if missing_bat:
+                    result_bat = auto_add_missing_players(
+                        player_names=missing_bat,
+                        team=batting_team,
+                        league=league,
+                        team_country=_extract_country_from_team(batting_team)
+                    )
+                    if result_bat.get("added"):
+                        import logging
+                        logging.info(f"Auto-added {result_bat['added']} batting players for {batting_team}")
+
+                if missing_bowl:
+                    result_bowl = auto_add_missing_players(
+                        player_names=missing_bowl,
+                        team=bowling_team,
+                        league=league,
+                        team_country=_extract_country_from_team(bowling_team)
+                    )
+                    if result_bowl.get("added"):
+                        import logging
+                        logging.info(f"Auto-added {result_bowl['added']} bowling players for {bowling_team}")
+            except Exception as e:
+                import logging
+                logging.debug(f"Auto-add players failed: {e}")
+
     except Exception:
         pass
 
