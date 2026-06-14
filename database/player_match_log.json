@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "last_updated": "2026-06-03T14:30:34Z",
+  "last_updated": "2026-06-13T19:36:38Z",
   "matches": {
     "IPL_1": {
       "match_id": "1",
@@ -143843,6 +143843,682 @@
           "runs_conceded": 9,
           "wickets": 3,
           "economy": 4.5
+        }
+      ]
+    },
+    "T20_MUMBAI_156927": {
+      "match_id": "156927",
+      "date": "2026-06-13",
+      "league": "T20_MUMBAI",
+      "teams": [
+        "MSC Maratha Royals",
+        "ARCS Andheri"
+      ],
+      "batting": [
+        {
+          "player": "Aryan Patni",
+          "team": "MSC Maratha Royals",
+          "runs": 17,
+          "balls": 16,
+          "fours": 1,
+          "sixes": 1,
+          "sr": 106.2,
+          "out": true
+        },
+        {
+          "player": "Sachin Madhuker Yadav",
+          "team": "MSC Maratha Royals",
+          "runs": 11,
+          "balls": 8,
+          "fours": 2,
+          "sixes": 0,
+          "sr": 137.5,
+          "out": true
+        },
+        {
+          "player": "Ayaz Khan",
+          "team": "MSC Maratha Royals",
+          "runs": 6,
+          "balls": 5,
+          "fours": 1,
+          "sixes": 0,
+          "sr": 120.0,
+          "out": true
+        },
+        {
+          "player": "Chinmay Rajesh Sutar",
+          "team": "MSC Maratha Royals",
+          "runs": 61,
+          "balls": 52,
+          "fours": 4,
+          "sixes": 2,
+          "sr": 117.3,
+          "out": true
+        },
+        {
+          "player": "Siddhesh Lad",
+          "team": "MSC Maratha Royals",
+          "runs": 33,
+          "balls": 25,
+          "fours": 3,
+          "sixes": 1,
+          "sr": 132.0,
+          "out": true
+        },
+        {
+          "player": "Tushar Deshpande",
+          "team": "MSC Maratha Royals",
+          "runs": 9,
+          "balls": 10,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 90.0,
+          "out": false
+        },
+        {
+          "player": "Rohan Raje",
+          "team": "MSC Maratha Royals",
+          "runs": 7,
+          "balls": 4,
+          "fours": 0,
+          "sixes": 1,
+          "sr": 175.0,
+          "out": false
+        },
+        {
+          "player": "Om Bangar",
+          "team": "MSC Maratha Royals",
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": false
+        },
+        {
+          "player": "Maxwell Swaminathan",
+          "team": "MSC Maratha Royals",
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": false
+        },
+        {
+          "player": "Aditya Dhumal",
+          "team": "MSC Maratha Royals",
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": false
+        },
+        {
+          "player": "Irfan Umair",
+          "team": "MSC Maratha Royals",
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": false
+        },
+        {
+          "player": "Divyaansh Saxena",
+          "team": "ARCS Andheri",
+          "runs": 51,
+          "balls": 40,
+          "fours": 4,
+          "sixes": 3,
+          "sr": 127.5,
+          "out": true
+        },
+        {
+          "player": "Musheer Khan",
+          "team": "ARCS Andheri",
+          "runs": 0,
+          "balls": 1,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": true
+        },
+        {
+          "player": "Arjun Tendulkar",
+          "team": "ARCS Andheri",
+          "runs": 2,
+          "balls": 12,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 16.7,
+          "out": true
+        },
+        {
+          "player": "Prasad Pawar",
+          "team": "ARCS Andheri",
+          "runs": 9,
+          "balls": 9,
+          "fours": 1,
+          "sixes": 0,
+          "sr": 100.0,
+          "out": true
+        },
+        {
+          "player": "Pragnesh Kanpillewar",
+          "team": "ARCS Andheri",
+          "runs": 28,
+          "balls": 21,
+          "fours": 2,
+          "sixes": 1,
+          "sr": 133.3,
+          "out": true
+        },
+        {
+          "player": "Gaurav Jathar",
+          "team": "ARCS Andheri",
+          "runs": 23,
+          "balls": 17,
+          "fours": 1,
+          "sixes": 1,
+          "sr": 135.3,
+          "out": true
+        },
+        {
+          "player": "Shivam Dube",
+          "team": "ARCS Andheri",
+          "runs": 15,
+          "balls": 10,
+          "fours": 0,
+          "sixes": 1,
+          "sr": 150.0,
+          "out": true
+        },
+        {
+          "player": "Moin Naushad Ahmed",
+          "team": "ARCS Andheri",
+          "runs": 4,
+          "balls": 5,
+          "fours": 1,
+          "sixes": 0,
+          "sr": 80.0,
+          "out": false
+        },
+        {
+          "player": "Hrishikesh Bhushan Gore",
+          "team": "ARCS Andheri",
+          "runs": 2,
+          "balls": 2,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 100.0,
+          "out": true
+        },
+        {
+          "player": "Ashutosh Ghagre",
+          "team": "ARCS Andheri",
+          "runs": 1,
+          "balls": 3,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 33.3,
+          "out": false
+        },
+        {
+          "player": "Prasoon Singh",
+          "team": "ARCS Andheri",
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": false
+        },
+        {
+          "player": "Ajay B Mishra",
+          "team": "ARCS Andheri",
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": false
+        }
+      ],
+      "bowling": [
+        {
+          "player": "Arjun Tendulkar",
+          "team": "ARCS Andheri",
+          "overs": 4.0,
+          "runs_conceded": 36,
+          "wickets": 2,
+          "economy": 9.0
+        },
+        {
+          "player": "Shivam Dube",
+          "team": "ARCS Andheri",
+          "overs": 4.0,
+          "runs_conceded": 46,
+          "wickets": 1,
+          "economy": 11.5
+        },
+        {
+          "player": "Ajay B Mishra",
+          "team": "ARCS Andheri",
+          "overs": 4.0,
+          "runs_conceded": 17,
+          "wickets": 0,
+          "economy": 4.2
+        },
+        {
+          "player": "Musheer Khan",
+          "team": "ARCS Andheri",
+          "overs": 4.0,
+          "runs_conceded": 25,
+          "wickets": 1,
+          "economy": 6.2
+        },
+        {
+          "player": "Pragnesh Kanpillewar",
+          "team": "ARCS Andheri",
+          "overs": 3.0,
+          "runs_conceded": 24,
+          "wickets": 0,
+          "economy": 8.0
+        },
+        {
+          "player": "Divyaansh Saxena",
+          "team": "ARCS Andheri",
+          "overs": 1.0,
+          "runs_conceded": 5,
+          "wickets": 0,
+          "economy": 5.0
+        },
+        {
+          "player": "Atharva Bhosale",
+          "team": "MSC Maratha Royals",
+          "overs": 2.0,
+          "runs_conceded": 11,
+          "wickets": 1,
+          "economy": 5.5
+        },
+        {
+          "player": "Maxwell Swaminathan",
+          "team": "MSC Maratha Royals",
+          "overs": 3.0,
+          "runs_conceded": 13,
+          "wickets": 1,
+          "economy": 4.3
+        },
+        {
+          "player": "Irfan Umair",
+          "team": "MSC Maratha Royals",
+          "overs": 4.0,
+          "runs_conceded": 42,
+          "wickets": 2,
+          "economy": 10.5
+        },
+        {
+          "player": "Tushar Deshpande",
+          "team": "MSC Maratha Royals",
+          "overs": 4.0,
+          "runs_conceded": 33,
+          "wickets": 2,
+          "economy": 8.2
+        },
+        {
+          "player": "Aditya Dhumal",
+          "team": "MSC Maratha Royals",
+          "overs": 3.0,
+          "runs_conceded": 20,
+          "wickets": 2,
+          "economy": 6.7
+        },
+        {
+          "player": "Siddhesh Lad",
+          "team": "MSC Maratha Royals",
+          "overs": 2.0,
+          "runs_conceded": 12,
+          "wickets": 0,
+          "economy": 6.0
+        },
+        {
+          "player": "Rohan Raje",
+          "team": "MSC Maratha Royals",
+          "overs": 2.0,
+          "runs_conceded": 12,
+          "wickets": 0,
+          "economy": 6.0
+        }
+      ]
+    },
+    "T20WC_121791": {
+      "match_id": "121791",
+      "date": "2026-06-13",
+      "league": "T20WC",
+      "teams": [
+        "Australia Women",
+        "South Africa Women"
+      ],
+      "batting": [
+        {
+          "player": "Beth Mooney",
+          "team": "Australia Women",
+          "runs": 7,
+          "balls": 9,
+          "fours": 1,
+          "sixes": 0,
+          "sr": 77.8,
+          "out": true
+        },
+        {
+          "player": "Georgia Voll",
+          "team": "Australia Women",
+          "runs": 0,
+          "balls": 4,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": true
+        },
+        {
+          "player": "Phoebe Litchfield",
+          "team": "Australia Women",
+          "runs": 50,
+          "balls": 24,
+          "fours": 9,
+          "sixes": 1,
+          "sr": 208.3,
+          "out": true
+        },
+        {
+          "player": "Ellyse Perry",
+          "team": "Australia Women",
+          "runs": 36,
+          "balls": 26,
+          "fours": 4,
+          "sixes": 0,
+          "sr": 138.5,
+          "out": true
+        },
+        {
+          "player": "Ashleigh Gardner",
+          "team": "Australia Women",
+          "runs": 1,
+          "balls": 3,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 33.3,
+          "out": true
+        },
+        {
+          "player": "Georgia Wareham",
+          "team": "Australia Women",
+          "runs": 32,
+          "balls": 22,
+          "fours": 6,
+          "sixes": 0,
+          "sr": 145.4,
+          "out": true
+        },
+        {
+          "player": "Annabel Sutherland",
+          "team": "Australia Women",
+          "runs": 21,
+          "balls": 14,
+          "fours": 1,
+          "sixes": 1,
+          "sr": 150.0,
+          "out": true
+        },
+        {
+          "player": "Nicola Carey",
+          "team": "Australia Women",
+          "runs": 13,
+          "balls": 11,
+          "fours": 1,
+          "sixes": 0,
+          "sr": 118.2,
+          "out": false
+        },
+        {
+          "player": "Alana King",
+          "team": "Australia Women",
+          "runs": 4,
+          "balls": 4,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 100.0,
+          "out": true
+        },
+        {
+          "player": "Kim Garth",
+          "team": "Australia Women",
+          "runs": 5,
+          "balls": 3,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 166.7,
+          "out": false
+        },
+        {
+          "player": "Sophie Molineux",
+          "team": "Australia Women",
+          "runs": 0,
+          "balls": 0,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": false
+        },
+        {
+          "player": "Sune Luus",
+          "team": "South Africa Women",
+          "runs": 1,
+          "balls": 5,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 20.0,
+          "out": true
+        },
+        {
+          "player": "Laura Wolvaardt",
+          "team": "South Africa Women",
+          "runs": 44,
+          "balls": 39,
+          "fours": 2,
+          "sixes": 1,
+          "sr": 112.8,
+          "out": true
+        },
+        {
+          "player": "Annerie Dercksen",
+          "team": "South Africa Women",
+          "runs": 4,
+          "balls": 4,
+          "fours": 1,
+          "sixes": 0,
+          "sr": 100.0,
+          "out": true
+        },
+        {
+          "player": "Nadine de Klerk",
+          "team": "South Africa Women",
+          "runs": 25,
+          "balls": 22,
+          "fours": 1,
+          "sixes": 2,
+          "sr": 113.6,
+          "out": true
+        },
+        {
+          "player": "Marizanne Kapp",
+          "team": "South Africa Women",
+          "runs": 12,
+          "balls": 6,
+          "fours": 2,
+          "sixes": 0,
+          "sr": 200.0,
+          "out": true
+        },
+        {
+          "player": "Chloe Tryon",
+          "team": "South Africa Women",
+          "runs": 9,
+          "balls": 13,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 69.2,
+          "out": true
+        },
+        {
+          "player": "Kayla Reyneke",
+          "team": "South Africa Women",
+          "runs": 0,
+          "balls": 3,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": true
+        },
+        {
+          "player": "Sinalo Jafta",
+          "team": "South Africa Women",
+          "runs": 2,
+          "balls": 3,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 66.7,
+          "out": true
+        },
+        {
+          "player": "Shabnim Ismail",
+          "team": "South Africa Women",
+          "runs": 2,
+          "balls": 2,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 100.0,
+          "out": true
+        },
+        {
+          "player": "Ayabonga Khaka",
+          "team": "South Africa Women",
+          "runs": 1,
+          "balls": 2,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 50.0,
+          "out": false
+        },
+        {
+          "player": "Nonkululeko Mlaba",
+          "team": "South Africa Women",
+          "runs": 0,
+          "balls": 1,
+          "fours": 0,
+          "sixes": 0,
+          "sr": 0.0,
+          "out": true
+        }
+      ],
+      "bowling": [
+        {
+          "player": "Marizanne Kapp",
+          "team": "South Africa Women",
+          "overs": 4.0,
+          "runs_conceded": 29,
+          "wickets": 1,
+          "economy": 7.2
+        },
+        {
+          "player": "Shabnim Ismail",
+          "team": "South Africa Women",
+          "overs": 3.0,
+          "runs_conceded": 33,
+          "wickets": 1,
+          "economy": 11.0
+        },
+        {
+          "player": "Ayabonga Khaka",
+          "team": "South Africa Women",
+          "overs": 3.0,
+          "runs_conceded": 33,
+          "wickets": 2,
+          "economy": 11.0
+        },
+        {
+          "player": "Nonkululeko Mlaba",
+          "team": "South Africa Women",
+          "overs": 4.0,
+          "runs_conceded": 22,
+          "wickets": 2,
+          "economy": 5.5
+        },
+        {
+          "player": "Chloe Tryon",
+          "team": "South Africa Women",
+          "overs": 2.0,
+          "runs_conceded": 20,
+          "wickets": 0,
+          "economy": 10.0
+        },
+        {
+          "player": "Nadine de Klerk",
+          "team": "South Africa Women",
+          "overs": 4.0,
+          "runs_conceded": 35,
+          "wickets": 2,
+          "economy": 8.8
+        },
+        {
+          "player": "Sophie Molineux",
+          "team": "Australia Women",
+          "overs": 3.0,
+          "runs_conceded": 17,
+          "wickets": 2,
+          "economy": 5.7
+        },
+        {
+          "player": "Kim Garth",
+          "team": "Australia Women",
+          "overs": 2.0,
+          "runs_conceded": 13,
+          "wickets": 1,
+          "economy": 6.5
+        },
+        {
+          "player": "Alana King",
+          "team": "Australia Women",
+          "overs": 4.0,
+          "runs_conceded": 26,
+          "wickets": 2,
+          "economy": 6.5
+        },
+        {
+          "player": "Annabel Sutherland",
+          "team": "Australia Women",
+          "overs": 2.0,
+          "runs_conceded": 21,
+          "wickets": 0,
+          "economy": 10.5
+        },
+        {
+          "player": "Georgia Wareham",
+          "team": "Australia Women",
+          "overs": 2.4,
+          "runs_conceded": 13,
+          "wickets": 3,
+          "economy": 4.9
+        },
+        {
+          "player": "Ashleigh Gardner",
+          "team": "Australia Women",
+          "overs": 3.0,
+          "runs_conceded": 16,
+          "wickets": 1,
+          "economy": 5.3
         }
       ]
     }

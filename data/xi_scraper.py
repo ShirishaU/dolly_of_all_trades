@@ -100,6 +100,28 @@ def _normalise(name: str) -> str:
     return re.sub(r"[^a-z0-9 ]", "", name.lower()).strip()
 
 
+def _create_placeholder_player(name: str, country: str = "") -> Player:
+    """Create a minimal Player object for auto-added/unknown players."""
+    return Player(
+        player_id=_normalise(name).replace(" ", "_"),
+        name=name,
+        country=country or "Unknown",
+        role="BOWLER",
+        tier="T2",
+        t20_sr=100.0,
+        batting_adj=0,
+        batting_sr_trigger=0,
+        batting_cut_no_sr=0,
+        over_trigger=999,
+        bowling_adj=0,
+        absence_batting_adj=0,
+        absence_bowling_adj=0,
+        absence_prob_adj=0,
+        teams=[],
+        flags=["AUTO_ADDED"],
+        notes="Auto-added unknown player"
+    )
+
 def _match_player(raw_name: str) -> Optional[Player]:
     """Fuzzy-match a scraped name against PLAYER_DATABASE."""
     # Strip "TeamName: " or "TeamName - " prefixes that appear in some
@@ -379,6 +401,7 @@ def get_playing_xi(
             source = "squad_page"
 
             # Auto-add missing players from online sources
+            auto_added_players = {}
             try:
                 from data.player_auto_discovery import auto_add_missing_players
                 missing_bat = [n for n in raw_bat if not _match_player(n)]
@@ -394,6 +417,9 @@ def get_playing_xi(
                     if result_bat.get("added"):
                         import logging
                         logging.info(f"Auto-added {result_bat['added']} batting players for {batting_team}")
+                        # Track added players for matching
+                        for pname in missing_bat:
+                            auto_added_players[pname] = True
 
                 if missing_bowl:
                     result_bowl = auto_add_missing_players(
@@ -405,6 +431,9 @@ def get_playing_xi(
                     if result_bowl.get("added"):
                         import logging
                         logging.info(f"Auto-added {result_bowl['added']} bowling players for {bowling_team}")
+                        # Track added players for matching
+                        for pname in missing_bowl:
+                            auto_added_players[pname] = True
             except Exception as e:
                 import logging
                 logging.debug(f"Auto-add players failed: {e}")
@@ -442,10 +471,16 @@ def get_playing_xi(
         p = _match_player(name)
         if p:
             bat_players.append(p)
+        elif name in auto_added_players:
+            # Use placeholder for recently auto-added players
+            bat_players.append(_create_placeholder_player(name))
     for name in raw_bowl[:11]:
         p = _match_player(name)
         if p:
             bowl_players.append(p)
+        elif name in auto_added_players:
+            # Use placeholder for recently auto-added players
+            bowl_players.append(_create_placeholder_player(name))
 
     batting_bss = _bss_from_players(bat_players, league=league)
 
