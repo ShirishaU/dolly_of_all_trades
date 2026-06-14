@@ -360,6 +360,38 @@ class PlayerAutoDiscovery:
             db_file.write_text(json.dumps(db_content, indent=2))
 
             logger.info(f"✓ Saved {player_name} to {db_file.name}")
+
+            # IMPORTANT: Also add to in-memory PLAYER_DATABASE so it's immediately findable
+            try:
+                from data.players import PLAYER_DATABASE
+                from data.players import Player
+                # Create a minimal Player object for in-memory use
+                player_key = player_name.lower().replace(" ", "_").replace("-", "_").replace("'", "")
+                if player_key not in PLAYER_DATABASE:
+                    # Create minimal player for in-memory database
+                    PLAYER_DATABASE[player_key] = Player(
+                        player_id=player_key,
+                        name=player_name,
+                        country="Unknown",
+                        role="BOWLER",
+                        tier="T2",
+                        t20_sr=float(player_data.get("sr", 100)),
+                        batting_adj=0,
+                        batting_sr_trigger=0,
+                        batting_cut_no_sr=0,
+                        over_trigger=999,
+                        bowling_adj=0,
+                        absence_batting_adj=0,
+                        absence_bowling_adj=0,
+                        absence_prob_adj=0,
+                        teams=[],
+                        flags=["AUTO_ADDED"],
+                        notes=f"Auto-added from {league}"
+                    )
+                    logger.info(f"✓ Added {player_name} to in-memory PLAYER_DATABASE")
+            except Exception as e:
+                logger.debug(f"Could not add {player_name} to in-memory DB: {e}")
+
             return True
 
         except Exception as e:
