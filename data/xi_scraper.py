@@ -212,7 +212,34 @@ def _parse_squad_page(html: str) -> tuple[list[str], list[str]]:
         "RenderLeaderBoardAds", "KWordsScript", "CTNonLoggedIn", "BlankStateCard",
         "MatchSquadsContainer", "TaboolaAdUnit", "TaboolaAdProvider", "CbScreenNameEvent",
         "About Us", "Privacy Notice", "Terms of Service",
+        # Cricket UI elements and headers
+        "Points Table", "Bowling Allrounder", "Batting Allrounder", "Head Coach",
+        "Bowling Coach", "Fielding Coach", "Batting Coach", "More Videos",
+        "Navbharat Times", "Full Commentary", "Browse", "Stats",
     }
+
+    def _is_likely_player_name(name: str) -> bool:
+        """Check if string looks like a cricket player name."""
+        # Must have at least one space (first + last name)
+        if ' ' not in name:
+            return False
+        # Should be 2-4 words max (First, Middle?, Last, Suffix?)
+        words = name.split()
+        if len(words) > 4:
+            return False
+        # Each word should start with capital (except particles like "de", "van", "O'", etc)
+        for word in words:
+            if not word or word[0].islower() and word not in ("de", "van", "von", "la", "le"):
+                if not re.match(r"^[A-Z][a-z]+$|^O'[A-Z]|^Mc[A-Z]", word):
+                    return False
+        # Should not be all uppercase (acronyms are artifacts)
+        if name.isupper():
+            return False
+        # Should not contain numbers
+        if any(c.isdigit() for c in name):
+            return False
+        return True
+
     seen: set[str] = set()
     unique = []
     for n in names:
@@ -224,6 +251,9 @@ def _parse_squad_page(html: str) -> tuple[list[str], list[str]]:
             continue
         # Reject strings with code characters
         if any(c in n for c in ('<', '>', '{', '}', '(', ')', '=', ';', '/', '_')):
+            continue
+        # Reject if doesn't look like a player name
+        if not _is_likely_player_name(n):
             continue
         seen.add(n)
         unique.append(n)
