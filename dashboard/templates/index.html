@@ -3135,7 +3135,10 @@ function renderAllMatches(matches) {
 
   const groups = { live: [], upcoming: [], completed: [] };
   _matchStore = {};
-  filtered.forEach((m, i) => {
+  // Upcoming section always shows all matches (not filtered by category)
+  // so users see all upcoming T20 matches regardless of category filter
+  const forGroups = amFilter === 'all' || amFilter === 'upcoming' ? _lastAllMatches : filtered;
+  forGroups.forEach((m, i) => {
     _matchStore[i] = m;
     groups[_classifyMatch(m)].push({ m, i });
   });
