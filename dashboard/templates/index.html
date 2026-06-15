@@ -2777,6 +2777,17 @@ function renderMatches(matches) {
         <div class="match-title">${m.title || batTeam + ' vs ' + bowlTeam}</div>
         ${leagueTag(league, m)}
       </div>
+      ${(() => {
+        const dt = m.dateTimeGMT || m.match_date || m.start_time || '';
+        if (!dt) return '';
+        try {
+          const d = new Date(dt);
+          if (isNaN(d.getTime())) return '';
+          const dateStr = d.toLocaleDateString('en-US', {month:'short', day:'numeric'});
+          const timeStr = d.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit'});
+          return `<div style="margin-top:4px;margin-bottom:8px;font-size:10px;color:var(--muted)">📅 ${dateStr} · 🕐 ${timeStr}</div>`;
+        } catch(e) { return ''; }
+      })()}
       ${_fixLevel === 'AVOID' ? `
       <div style="margin:6px 0 4px;display:flex;align-items:center;gap:7px;padding:6px 10px;background:rgba(220,38,38,.12);border-radius:6px;border-left:3px solid #ef4444">
         <span style="font-size:13px">🚨</span>
