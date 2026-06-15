@@ -1,0 +1,234 @@
+{
+  "league": "T20WC",
+  "season": 2026,
+  "teams": {
+    "Australia": {
+      "squad": [
+        "Annabel Sutherland",
+        "Ashleigh Gardner",
+        "Ellyse Perry",
+        "Sophie Molineux",
+        "Tahlia McGrath",
+        "Alana King",
+        "Georgia Wareham",
+        "Kim Garth",
+        "Lucy Hamilton",
+        "Megan Schutt",
+        "Nicola Carey",
+        "Grace Harris",
+        "Phoebe Litchfield",
+        "Georgia Voll",
+        "Beth Mooney"
+      ]
+    },
+    "India": {
+      "squad": [
+        "Deepti Sharma",
+        "Shree Charani",
+        "Shreyanka Patil",
+        "Arundhati Reddy",
+        "Bharti Fulmali",
+        "Kranti Gaud",
+        "Nandani Sharma",
+        "Radha Yadav",
+        "Renuka Singh",
+        "Harmanpreet Kaur",
+        "Jemimah Rodrigues",
+        "Shafali Verma",
+        "Smriti Mandhana",
+        "Richa Ghosh",
+        "Yastika Bhatia"
+      ]
+    },
+    "South Africa": {
+      "squad": [
+        "Chloe Tryon",
+        "Dane van Niekerk",
+        "Marizanne Kapp",
+        "Nadine de Klerk",
+        "Sune Luus",
+        "Ayabonga Khaka",
+        "Nonkululeko Mlaba",
+        "Shabnim Ismail",
+        "Tumi Sekhukhune",
+        "Annerie Dercksen",
+        "Karabo Meso",
+        "Kayla Reyneke",
+        "Laura Wolvaardt",
+        "Tazmin Brits",
+        "Sinalo Jafta"
+      ]
+    },
+    "Pakistan": {
+      "squad": [
+        "Aliya Riaz",
+        "Eyman Fatima",
+        "Fatima Sana",
+        "Diana Baig",
+        "Nashra Sandhu",
+        "Sadia Iqbal",
+        "Saira Jabeen",
+        "Tasmia Rubab",
+        "Tuba Hassan",
+        "Iram Javed",
+        "Natalia Parvaiz",
+        "Rameen Shamim",
+        "Ayesha Zafar",
+        "Gull Feroza",
+        "Muneeba Ali"
+      ]
+    },
+    "Bangladesh": {
+      "squad": [
+        "Nahida Akter",
+        "Ritu Moni",
+        "Fahima Khatun",
+        "Fariha Islam Trisna",
+        "Juairiya Ferdous",
+        "Marufa Akter",
+        "Rabeya Khan",
+        "Sultana Khatun",
+        "Taj Nehar",
+        "Dilara Akter",
+        "Shanjida Akther Maghla",
+        "Shorna Akter",
+        "Sobhana Mostary",
+        "Sharmin Akter Supta",
+        "Nigar Sultana Joty"
+      ]
+    },
+    "Netherlands": {
+      "squad": [
+        "Babette de Leede",
+        "Caroline de Lange",
+        "Frédérique Overdijk",
+        "Silver Siegers",
+        "Sterre Kalis",
+        "Isabel van der Woning",
+        "Myrthe van den Raad",
+        "Phebe Molkenboer",
+        "Rosalie Lawrence",
+        "Hannah Landheer",
+        "Lara Leemhuis",
+        "Robine Rijke",
+        "Sanya Khurana",
+        "Heather Siegers",
+        "Iris Zwilling"
+      ]
+    },
+    "England": {
+      "squad": [
+        "Alice Capsey",
+        "Charlie Dean",
+        "Danielle Gibson",
+        "Freya Kemp",
+        "Nat Sciver-Brunt",
+        "Issy Wong",
+        "Lauren Bell",
+        "Lauren Filer",
+        "Linsey Smith",
+        "Sophie Ecclestone",
+        "Tilly Corteen-Coleman",
+        "Danni Wyatt-Hodge",
+        "Heather Knight",
+        "Sophia Dunkley",
+        "Amy Jones"
+      ]
+    },
+    "New Zealand": {
+      "squad": [
+        "Amelia Kerr",
+        "Brooke Halliday",
+        "Flora Devonshire",
+        "Sophie Devine",
+        "Suzie Bates",
+        "Bree Illing",
+        "Jess Kerr",
+        "Lea Tahuhu",
+        "Nensi Patel",
+        "Rosemary Mair",
+        "Georgia Plimmer",
+        "Maddy Green",
+        "Izzy Gaze",
+        "Izzy Sharp",
+        "Polly Inglis"
+      ]
+    },
+    "West Indies": {
+      "squad": [
+        "Aaliyah Alleyne",
+        "Hayley Matthews",
+        "Stafanie Taylor",
+        "Afy Fletcher",
+        "Ashmini Munisar",
+        "Jahzara Claxton",
+        "Jannillea Glasgow",
+        "Karishma Ramharack",
+        "Shawnisha Hector",
+        "Chinelle Henry",
+        "Mandy Mangru",
+        "Qiana Joseph",
+        "Shemaine Campbelle",
+        "Zaida James",
+        "Deandra Dottin"
+      ]
+    },
+    "Sri Lanka": {
+      "squad": [
+        "Kaushini Nuthyangana",
+        "Kaveesha Dilhari",
+        "Nilakshika Silva",
+        "Chethana Vimukthi",
+        "Kawya Kavindi",
+        "Malki Madara",
+        "Mithali Ayodhya",
+        "Nimasha Madushani",
+        "Sugandika Dassanayaka",
+        "Harshitha Samarawickrama",
+        "Imesha Dulani",
+        "Chamari Athapaththu",
+        "Hasini Perera",
+        "Vishmi Gunarathne",
+        "Hansima Karunarathne"
+      ]
+    },
+    "Ireland": {
+      "squad": [
+        "Alana Dalzell",
+        "Christina Coulter Reilly",
+        "Georgina Dempsey",
+        "Orla Prendergast",
+        "Aimee Maguire",
+        "Arlene Kelly",
+        "Ava Canning",
+        "Cara Murray",
+        "Louise Little",
+        "Lara McBride",
+        "Leah Paul",
+        "Rebecca Stokell",
+        "Gaby Lewis",
+        "Alice Tector",
+        "Amy Hunter"
+      ]
+    },
+    "Scotland": {
+      "squad": [
+        "Abtaha Maqsood",
+        "Kathryn Bryce",
+        "Pippa Sproul",
+        "Priyanaz Chatterji",
+        "Ailsa Lister",
+        "Katherine Fraser",
+        "Kirstie Gordon",
+        "Olivia Bell",
+        "Rachel Slater",
+        "Chloe Abel",
+        "Darcey Carter",
+        "Gabriella Fontenla",
+        "Maisie Maceira",
+        "Megan McColl",
+        "Sarah Bryce"
+      ]
+    }
+  }
+}

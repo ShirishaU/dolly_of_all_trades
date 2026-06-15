@@ -90,12 +90,12 @@ def _load_season_stats() -> None:
     _extra: dict[str, dict] = {}
     _file_map = {
         "T20_MUMBAI": _db / "player_stats_t20mumbai.json",
+        "MLC":        _db / "player_stats_mlc.json",
         "T20WC":      _db / "player_stats_t20wc_women.json",
         "PSL":        _db / "player_stats_psl.json",
         "SA20":       _db / "player_stats_sa20.json",
         "BBL":        _db / "player_stats_bbl.json",
         "CPL":        _db / "player_stats_cpl.json",
-        "MLC":        _db / "player_stats_mlc.json",
         "ILT20":      _db / "player_stats_ilt20.json",
     }
     for lg, path in _file_map.items():

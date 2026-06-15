@@ -62,6 +62,8 @@ class MatchData:
     # When batting or bowling team has ≥3 new signings, H2H weight is halved.
     batting_new_signings: int = 0
     bowling_new_signings: int = 0
+    # Special match context (e.g., tied matches, super overs, etc.)
+    context: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -553,6 +555,19 @@ def get_motivation_adjustment(match: MatchData) -> tuple[float, str]:
 # ─────────────────────────────────────────────────────────────────────────────
 def calculate_projection(match: MatchData) -> ProjectionRange:
     adjustments = []
+
+    # ── Tied match detection: if context indicates regulation tie, return 50-50 ──
+    if match.context and match.context.get("is_tied_match"):
+        return ProjectionRange(
+            low=match.context.get("batting_team_1i_low", 150),
+            high=match.context.get("batting_team_1i_high", 200),
+            midpoint=match.context.get("batting_team_1i_mid", 175),
+            confidence=0.40,  # Low confidence — super over dynamics override form
+            league=match.league,
+            venue=match.venue_key,
+            adjustments=["Regulation tie detected — super over outcome unpredictable"],
+            batting_team_win_prob=0.50,  # Equal chance for either team in super over
+        )
 
     # ── 1st innings complete: lock projection to actual score, compute chase win prob ──
     innings_done = (

@@ -1401,6 +1401,21 @@ def api_toss_override(match_id):
     # was previously hardcoded False → dew factor wrong for all night matches.
     _is_night = conv.get("is_night_game", True)
 
+    # Load actual toss winner from manual_xi.json if available
+    _actual_toss_winner = ""
+    _is_tied = False
+    try:
+        from data.xi_store import get_xi as _gxi_store
+        _xi_stored = _gxi_store(match_id)
+        if _xi_stored:
+            _actual_toss_winner = _xi_stored.get("toss_winner", "")
+            # Detect tied matches
+            result = _xi_stored.get("match_result", "")
+            if result and "tied" in result.lower():
+                _is_tied = True
+    except Exception:
+        pass
+
     # Run projection for the actual toss scenario
     md = MatchData(
         league=league, venue_key=venue_key,
@@ -1409,9 +1424,10 @@ def api_toss_override(match_id):
         absent_players=absent_players,
         is_night_game=_is_night,
         weather_cloud_cover=cloud_cover,
-        toss_winner=bat_team,
+        toss_winner=_actual_toss_winner or bat_team,
         batting_impact_sub=_bat_impact,
         bowling_impact_sub=_bowl_impact,
+        context={"is_tied_match": _is_tied},
     )
     proj = calculate_projection(md)
 

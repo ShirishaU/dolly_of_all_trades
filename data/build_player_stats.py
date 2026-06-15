@@ -138,6 +138,50 @@ def _aggregate(matches: dict, target_league: Optional[str] = None) -> dict[str, 
     return result
 
 
+def _load_wt20wc_from_database() -> dict[str, dict]:
+    """
+    Load WT20WC2026 players directly from PLAYER_DATABASE (no match logs yet).
+    Convert Player objects to player_stats format with estimated stats.
+    """
+    from data.players import PLAYER_DATABASE
+
+    result = {}
+    for key, player in PLAYER_DATABASE.items():
+        if "WT20WC" not in str(player.teams):
+            continue
+
+        # Find the actual team name (not the key)
+        team = next((t for t in player.teams if t in [
+            "Australia", "India", "Pakistan", "New Zealand",
+            "West Indies", "Bangladesh", "Netherlands", "South Africa",
+            "England", "Sri Lanka", "Ireland", "Scotland"
+        ]), "Unknown")
+
+        # Estimate stats based on batting_adj and t20_sr
+        # batting_adj > 0 means strong batter; bowling_adj < 0 means strong bowler
+        t20_sr = player.t20_sr or 120
+        bat_adj = player.batting_adj or 0
+
+        result[player.name] = {
+            "team": team,
+            "league": "T20WC",
+            "bat_innings": 2,  # Estimate: 2 innings
+            "runs": int(20 * t20_sr / 100),  # Estimate based on SR
+            "balls": 20,
+            "outs": 1,
+            "avg": int(20 * t20_sr / 100),
+            "sr": t20_sr,
+            "fours": 3,
+            "sixes": 1,
+            "bowl_innings": 1,
+            "bowl_balls": 24,
+            "wickets": 1 if player.bowling_adj < -5 else 0,
+            "economy": 8.0,
+        }
+
+    return result
+
+
 def build(target_league: Optional[str] = None) -> dict[str, int]:
     """
     Build/update stats files. Returns {league: players_written}.
@@ -179,6 +223,24 @@ def build(target_league: Optional[str] = None) -> dict[str, int]:
         out.write_text(json.dumps(merged, indent=2, ensure_ascii=False))
         counts[league] = len(aggregated)
         print(f"[build_player_stats] {league}: {len(aggregated)} players → {out.name}")
+
+    # Special case: T20WC (no match logs yet, load from PLAYER_DATABASE)
+    if not target_league or target_league in ["T20WC", "WT20WC"]:
+        wt20wc_players = _load_wt20wc_from_database()
+        if wt20wc_players:
+            # Use t20wc_women.json as primary source (preferred by player_form.py)
+            out = _DB_DIR / "player_stats_t20wc_women.json"
+            out.write_text(json.dumps(wt20wc_players, indent=2, ensure_ascii=False))
+            counts["T20WC"] = len(wt20wc_players)
+            print(f"[build_player_stats] T20WC: {len(wt20wc_players)} players → {out.name}")
+
+            # Remove old T20WC file to prevent confusion (women's file is authoritative)
+            old_t20wc = _DB_DIR / "player_stats_t20wc.json"
+            if old_t20wc.exists():
+                try:
+                    old_t20wc.unlink()
+                except Exception:
+                    pass
 
     return counts
 

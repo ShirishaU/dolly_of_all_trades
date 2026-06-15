@@ -1,0 +1,144 @@
+{
+  "league": "MLC",
+  "season": 2026,
+  "teams": {
+    "MI New York": {
+      "squad": [
+        "Corbin Bosch",
+        "Corey Anderson",
+        "Kieron Pollard",
+        "Kunwarjeet Singh",
+        "Nosthush Kenjige",
+        "Romario Shepherd",
+        "Sunny Patel",
+        "Tajinder Singh",
+        "Allah Ghazanfar",
+        "Faisal Khan Ahmadzai",
+        "Rushil Ugarkar",
+        "Trent Boult",
+        "Tristan Luus",
+        "Quinton de Kock",
+        "Ryan Rickelton",
+        "Agni Chopra",
+        "Nicholas Pooran",
+        "Monank Patel"
+      ]
+    },
+    "Washington Freedom": {
+      "squad": [
+        "Ian Holland",
+        "Jack Edwards",
+        "Nikhil Chaudhary",
+        "Obus Pienaar",
+        "Rachin Ravindra",
+        "Abhishek Paradkar",
+        "Amila Aponso",
+        "Asif Mehmood",
+        "Ben Dwarshuis",
+        "Lockie Ferguson",
+        "Marco Jansen",
+        "Saurabh Netravalkar",
+        "Yasir Mohammad",
+        "Glenn Maxwell",
+        "Mark Chapman",
+        "Mukhtar Ahmed",
+        "Mitchell Owen",
+        "Steve Smith",
+        "Andries Gous",
+        "Lahiru Milantha"
+      ]
+    },
+    "San Francisco Unicorns": {
+      "squad": [
+        "Aaron Hardie",
+        "Cooper Connolly",
+        "Hammad Azam",
+        "Hassan Khan",
+        "Sanjay Krishnamurthi",
+        "Zia Ul-Haq",
+        "Brody Couch",
+        "Haris Rauf",
+        "Juanoy Drysdale",
+        "Mohammad Ilyas",
+        "Ravichandran Ashwin",
+        "Xavier Bartlett",
+        "Anirudh Immanuel",
+        "Saideep Ganesh",
+        "Aakarshit Gomel",
+        "Finn Allen",
+        "Matthew Short",
+        "Lhuan-dre Pretorius",
+        "Oliver Peake"
+      ]
+    },
+    "Texas Super Kings": {
+      "squad": [
+        "Amshi de Silva",
+        "Calvin Savage",
+        "Wiaan Mulder",
+        "Adam Milne",
+        "Akeal Hosein",
+        "Hardus Viljoen",
+        "Keshav Maharaj",
+        "Mohammad Mohsin",
+        "Nandre Burger",
+        "Lockie Ferguson",
+        "Marco Jansen",
+        "Saurabh Netravalkar",
+        "Yasir Mohammad",
+        "Glenn Maxwell",
+        "Mukhtar Ahmed",
+        "Mitchell Owen",
+        "Faf du Plessis",
+        "Rilee Rossouw",
+        "Milind Kumar",
+        "Joshua Tromp",
+        "Smit Patel"
+      ]
+    },
+    "Seattle Orcas": {
+      "squad": [
+        "Dasun Shanaka",
+        "Marcus Stoinis",
+        "Rahul Jariwala",
+        "Raymon Reifer",
+        "Shehan Jayasuriya",
+        "Sikandar Raza",
+        "Ali Sheikh",
+        "Cameron Gannon",
+        "Harmeet Singh",
+        "Jason Behrendorff",
+        "Lungi Ngidi",
+        "Ottniel Baartman",
+        "Sharad Lumba",
+        "Tanveer Sangha",
+        "Shimron Hetmyer",
+        "Ayan Desai",
+        "Matthew Breetzke",
+        "Tim Seifert",
+        "Shayan Jahangir"
+      ]
+    },
+    "LA Knight Riders": {
+      "squad": [
+        "Andre Russell",
+        "Jason Holder",
+        "Kristopher Ramsaran",
+        "Nitish Kumar",
+        "Shadley van Schalkwyk",
+        "Sunil Narine",
+        "Ali Khan",
+        "Carmi le Roux",
+        "Lloyd Pope",
+        "Kartikh Gatepalli",
+        "Alex Hales",
+        "Andre Fletcher",
+        "Colin Munro",
+        "Saif Badar",
+        "Unmukt Chand",
+        "Jahmar Hamilton",
+        "Matthew Tromp"
+      ]
+    }
+  }
+}

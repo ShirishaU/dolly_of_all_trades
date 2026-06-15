@@ -420,6 +420,20 @@ BLAST_VENUES = {
         chase_win_pct=0.33,  # n=6 ONLY — effectively uncalibrated, directionally bat-first but small sample
         notes="Gloucestershire festival ground. n=6 — SMALL SAMPLE, chase_win_pct unreliable. Directionally bat-first but treat with caution.",
     ),
+    "kibworth": Venue(
+        "kibworth", "Kibworth Cricket Club New Ground", "Kibworth", "England", "T20_BLAST",
+        avg_first_innings=172, avg_low=155, avg_high=189,
+        pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
+        chase_win_pct=0.55,
+        notes="Leicestershire home for women's T20 Blast. Variable pitch with moderate swing risk. Estimated avg 172 based on county ground benchmarks. Chase-slightly friendly (55%).",
+    ),
+    "radlett": Venue(
+        "radlett", "Radlett Cricket Club", "Radlett", "England", "T20_BLAST",
+        avg_first_innings=168, avg_low=152, avg_high=184,
+        pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
+        chase_win_pct=0.50,
+        notes="Hertfordshire venue used for women's T20 cricket. Smaller ground, variable pitch. Estimated avg 168 based on county women's ground benchmarks. Neutral chase win rate (50%).",
+    ),
 }
 
 # The Hundred uses the same venue keys as T20 Blast (edgbaston, headingley, etc.)
@@ -938,6 +952,10 @@ VENUE_DATABASE: dict[str, Venue] = {
     "spitfire_ground":         BLAST_VENUES["spitfire_ground"],   # keep for backward compat
     "st_lawrence":             BLAST_VENUES["spitfire_ground"],   # BUG 15: official name alias was missing
     "st_lawrence_ground":      BLAST_VENUES["spitfire_ground"],   # also map full official name
+    "college_ground_cheltenham": BLAST_VENUES["county_cheltenham"],  # Women's T20 Blast venue
+    "college_ground":          BLAST_VENUES["county_cheltenham"],  # Generic college ground reference
+    "cheltenham_college":      BLAST_VENUES["county_cheltenham"],  # Alternative name
+    "cheltenham_college_ground": BLAST_VENUES["county_cheltenham"],  # Full name variant
     "supersport_park":         SA20_VENUES["supersport_centurion"],
     "national_cricket_centre": CPL_VENUES["brian_lara"],
     # LPL aliases
