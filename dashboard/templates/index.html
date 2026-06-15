@@ -2757,6 +2757,22 @@ function renderMatches(matches) {
           <div class="match-title">${m.title || batTeam + ' vs ' + bowlTeam}</div>
           ${leagueTag(league, m)}
         </div>
+        ${(() => {
+          const dt = m.dateTimeGMT || m.startTimeISO || m.match_date || m.start_time || m.startDate || '';
+          if (!dt) return '';
+          try {
+            let d;
+            if (typeof dt === 'number') {
+              d = new Date(dt * 1000);
+            } else {
+              d = new Date(dt);
+            }
+            if (isNaN(d.getTime())) return '';
+            const dateStr = d.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'2-digit'});
+            const timeStr = d.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit', hour12:true});
+            return `<div style="margin:4px 0 8px;font-size:9px;color:#888;display:flex;gap:8px">📅 ${dateStr} &nbsp;🕐 ${timeStr}</div>`;
+          } catch(e) { return ''; }
+        })()}
         <div style="margin:10px 0 8px;display:flex;flex-direction:column;align-items:flex-start;gap:3px">
           ${inningsHtml}
         </div>
