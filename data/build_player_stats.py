@@ -138,35 +138,38 @@ def _aggregate(matches: dict, target_league: Optional[str] = None) -> dict[str, 
     return result
 
 
-def _load_wt20wc_from_database() -> dict[str, dict]:
+def _load_from_database(league_tag: str, team_codes: list[str]) -> dict[str, dict]:
     """
-    Load WT20WC2026 players directly from PLAYER_DATABASE (no match logs yet).
-    Convert Player objects to player_stats format with estimated stats.
+    Generic loader: Load players for any league directly from PLAYER_DATABASE.
+    Converts Player objects to player_stats format with estimated stats.
+
+    Args:
+        league_tag: Tag to search in player.teams (e.g., "WT20WC", "MLC_2026", "WBLAST_2026")
+        team_codes: List of valid team codes/names to match against player.teams
+
+    Returns:
+        Dict of {player_name: {stats dict}}
     """
     from data.players import PLAYER_DATABASE
 
     result = {}
     for key, player in PLAYER_DATABASE.items():
-        if "WT20WC" not in str(player.teams):
+        if league_tag not in player.teams:
             continue
 
-        # Find the actual team name (not the key)
-        team = next((t for t in player.teams if t in [
-            "Australia", "India", "Pakistan", "New Zealand",
-            "West Indies", "Bangladesh", "Netherlands", "South Africa",
-            "England", "Sri Lanka", "Ireland", "Scotland"
-        ]), "Unknown")
+        # Find the actual team name
+        team = next((t for t in player.teams if t in team_codes), "Unknown")
 
         # Estimate stats based on batting_adj and t20_sr
-        # batting_adj > 0 means strong batter; bowling_adj < 0 means strong bowler
-        t20_sr = player.t20_sr or 120
+        t20_sr = float(player.t20_sr or 120)
         bat_adj = player.batting_adj or 0
+        bowl_adj = player.bowling_adj or 0
 
         result[player.name] = {
             "team": team,
-            "league": "T20WC",
-            "bat_innings": 2,  # Estimate: 2 innings
-            "runs": int(20 * t20_sr / 100),  # Estimate based on SR
+            "league": league_tag,
+            "bat_innings": 2,
+            "runs": int(20 * t20_sr / 100),
             "balls": 20,
             "outs": 1,
             "avg": int(20 * t20_sr / 100),
@@ -175,11 +178,38 @@ def _load_wt20wc_from_database() -> dict[str, dict]:
             "sixes": 1,
             "bowl_innings": 1,
             "bowl_balls": 24,
-            "wickets": 1 if player.bowling_adj < -5 else 0,
+            "wickets": 1 if bowl_adj <= -10 else 0,
             "economy": 8.0,
         }
 
     return result
+
+
+def _load_wt20wc_from_database() -> dict[str, dict]:
+    """Backwards-compatible wrapper for _load_from_database (WT20WC)."""
+    return _load_from_database("WT20WC", [
+        "Australia", "India", "Pakistan", "New Zealand",
+        "West Indies", "Bangladesh", "Netherlands", "South Africa",
+        "England", "Sri Lanka", "Ireland", "Scotland"
+    ])
+
+
+def _load_mlc_from_database() -> dict[str, dict]:
+    """Load MLC 2026 players from PLAYER_DATABASE."""
+    return _load_from_database("MLC2026", [
+        "MI New York", "Washington Freedom", "SF Unicorns",
+        "Texas Super Kings", "Seattle Orcas", "LA Knight Riders"
+    ])
+
+
+def _load_wblast_from_database() -> dict[str, dict]:
+    """Load WBlast 2026 players from PLAYER_DATABASE."""
+    return _load_from_database("WBLAST2026", [
+        # League One (L1)
+        "SUR_W", "LAN_W", "NTH_W", "YOR_W", "MID_W", "ESS_W", "VAT_W", "SOM_W", "DUR_W",
+        # Regional Cricket League (L2)
+        "BLZ_W", "NWL_W", "OXF_W", "DEV_W", "CHE_W", "EKB_W", "GLO_W", "HAM_W", "KEN_W",
+    ])
 
 
 def build(target_league: Optional[str] = None) -> dict[str, int]:
@@ -224,8 +254,8 @@ def build(target_league: Optional[str] = None) -> dict[str, int]:
         counts[league] = len(aggregated)
         print(f"[build_player_stats] {league}: {len(aggregated)} players → {out.name}")
 
-    # Special case: T20WC (no match logs yet, load from PLAYER_DATABASE)
-    if not target_league or target_league in ["T20WC", "WT20WC"]:
+    # Special case 1: WT20WC (no match logs yet, load from PLAYER_DATABASE)
+    if not target_league or target_league in ["T20WC", "WT20WC", "WT20WC2026"]:
         wt20wc_players = _load_wt20wc_from_database()
         if wt20wc_players:
             # Use t20wc_women.json as primary source (preferred by player_form.py)
@@ -241,6 +271,24 @@ def build(target_league: Optional[str] = None) -> dict[str, int]:
                     old_t20wc.unlink()
                 except Exception:
                     pass
+
+    # Special case 2: MLC (no match logs yet, load from PLAYER_DATABASE)
+    if not target_league or target_league in ["MLC", "MLC_2026"]:
+        mlc_players = _load_mlc_from_database()
+        if mlc_players:
+            out = _DB_DIR / "player_stats_mlc.json"
+            out.write_text(json.dumps(mlc_players, indent=2, ensure_ascii=False))
+            counts["MLC"] = len(mlc_players)
+            print(f"[build_player_stats] MLC: {len(mlc_players)} players → {out.name}")
+
+    # Special case 3: WBlast (no match logs yet, load from PLAYER_DATABASE)
+    if not target_league or target_league in ["WBlast", "WBLAST_2026"]:
+        wblast_players = _load_wblast_from_database()
+        if wblast_players:
+            out = _DB_DIR / "player_stats_wblast.json"
+            out.write_text(json.dumps(wblast_players, indent=2, ensure_ascii=False))
+            counts["WBlast"] = len(wblast_players)
+            print(f"[build_player_stats] WBlast: {len(wblast_players)} players → {out.name}")
 
     return counts
 

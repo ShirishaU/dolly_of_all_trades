@@ -177,8 +177,49 @@ def scan_player_flags(match: MatchData) -> tuple[int, float, List[str]]:
     total_prob = 0.0
     notes = []
 
-    # Absence adjustments first
-    for absent in match.absent_players:
+    # ── Auto-detect WT20WC absent players for WBlast matches (Jun 12–Jul 5) ──
+    # During the Women's T20 World Cup, county players playing in WBlast are automatically
+    # marked absent if they're part of the tournament squad. No manual entry needed.
+    auto_absent = []
+    if match.league in ("WBlast", "WBLAST_2026", "T20_BLAST_WOMEN"):
+        try:
+            from data.config import is_wt20wc_window, get_absent_players
+            match_date = match.context.get("match_date") if match.context else None
+            if match_date and is_wt20wc_window(match_date):
+                # Determine county code from either team (both same county)
+                # For WBlast, try to extract county from team name
+                for team in [match.batting_team, match.bowling_team]:
+                    county_code = None
+                    if "_W" in team or "Women" in team:
+                        # Try to map team name to county code (e.g., "Surrey Women" → "SUR_W")
+                        team_lower = team.lower().replace(" women", "").replace("women ", "")
+                        _COUNTY_MAP = {
+                            "surrey": "SUR_W", "lancashire": "LAN_W", "northamptonshire": "NTH_W",
+                            "yorkshire": "YOR_W", "midlands": "MID_W", "essex": "ESS_W",
+                            "vat": "VAT_W", "somerset": "SOM_W", "durham": "DUR_W",
+                            "blazers": "BLZ_W", "northwest": "NWL_W", "oxford": "OXF_W",
+                            "devon": "DEV_W", "cheshire": "CHE_W", "east": "EKB_W",
+                            "gloucestershire": "GLO_W", "hampshire": "HAM_W", "kent": "KEN_W",
+                        }
+                        for keyword, code in _COUNTY_MAP.items():
+                            if keyword in team_lower:
+                                county_code = code
+                                break
+
+                    if county_code:
+                        absent_list = get_absent_players(county_code)
+                        auto_absent.extend(absent_list)
+                        if absent_list:
+                            notes.append(f"AUTO-ABSENT (WT20WC Jun 12-Jul 5): {', '.join(absent_list)}")
+                        break
+        except ImportError:
+            pass  # config.py not available, skip auto-detection
+
+    # Combine auto-detected + manually-provided absences
+    all_absent = list(set(match.absent_players + auto_absent))
+
+    # Absence adjustments
+    for absent in all_absent:
         p = get_player(absent)
         if not p:
             continue
