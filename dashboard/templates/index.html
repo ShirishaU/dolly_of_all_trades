@@ -1809,6 +1809,12 @@ function openModal(matchData) {
     document.getElementById('wp-pct1').textContent = p1 + '%';
     document.getElementById('wp-pct2').textContent = p2 + '%';
 
+    // Update fair odds after pre-toss scenario averaging
+    const fair1_pretoss = (1 / _winProb1).toFixed(2);
+    const fair2_pretoss = (1 / (1-_winProb1)).toFixed(2);
+    document.getElementById('wt-fair1').textContent = fair1_pretoss;
+    document.getElementById('wt-fair2').textContent = fair2_pretoss;
+
     // Toss recommendation note
     const tossNote = avgChasePct >= 58
       ? `Chase-friendly venue — toss winner should field (chaser wins ~${avgChasePct}% here)`
