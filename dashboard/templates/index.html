@@ -2040,12 +2040,16 @@ function openModal(matchData) {
   switchTab('total');   // always open on Innings Total
 
   // ── Winner tab: populate team names & probabilities ───────────────────
+  // Recalculate fair odds from CURRENT _winProb1 (may have been updated by pre-toss averaging)
   const fair1 = (1 / _winProb1).toFixed(2);
   const fair2 = (1 / (1-_winProb1)).toFixed(2);
+  // Also recalculate p1/p2 to ensure they match fair odds
+  const p1_final = Math.round(_winProb1 * 100);
+  const p2_final = 100 - p1_final;
   document.getElementById('wt-name1').textContent = _team1;
   document.getElementById('wt-name2').textContent = _team2;
-  document.getElementById('wt-prob1').textContent = p1 + '%';
-  document.getElementById('wt-prob2').textContent = p2 + '%';
+  document.getElementById('wt-prob1').textContent = p1_final + '%';
+  document.getElementById('wt-prob2').textContent = p2_final + '%';
   document.getElementById('wt-fair1').textContent = fair1;
   document.getElementById('wt-fair2').textContent = fair2;
   document.getElementById('wt-odds1').value = '';

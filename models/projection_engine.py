@@ -1517,13 +1517,14 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         # For these leagues, when pre-toss probability is near 50% (both XI unknown),
         # apply team-strength calibration to reflect team quality differences.
         # E.g. NZ (1.14x) vs SL (0.78x) → 59.4% vs 40.6% instead of 50-50.
+        # Expanded window to 0.40–0.60 to catch matches that are close but not exactly 50-50.
         try:
             league_file_map = {
                 "WT20WC": "team_strength_wt20wc_2026.json",
                 "T20_BLAST": "team_strength_t20_blast_2026.json",
                 "MLC": "team_strength_mlc_2026.json",
             }
-            if match.league in league_file_map and 0.45 < batting_win_prob < 0.55:
+            if match.league in league_file_map and 0.40 < batting_win_prob < 0.60:
                 import json
                 from pathlib import Path
                 strength_file = Path(__file__).parent.parent / "data" / league_file_map[match.league]
