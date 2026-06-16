@@ -1,0 +1,22 @@
+{
+  "T20_BLAST": {
+    "Yorkshire": 1.12,
+    "Surrey": 1.10,
+    "Gloucestershire": 1.08,
+    "Hampshire": 1.06,
+    "Worcestershire": 1.05,
+    "Somerset": 1.04,
+    "Nottinghamshire": 1.03,
+    "Kent": 1.02,
+    "Warwickshire": 1.01,
+    "Durham": 1.00,
+    "Middlesex": 0.99,
+    "Lancashire": 0.98,
+    "Derbyshire": 0.97,
+    "Glamorgan": 0.96,
+    "Northamptonshire": 0.95,
+    "Essex": 0.94,
+    "Leicestershire": 0.93,
+    "Sussex": 0.92
+  }
+}

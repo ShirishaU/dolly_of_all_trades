@@ -1513,17 +1513,22 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         from learning.confidence_calibrator import apply_calibration
         batting_win_prob = apply_calibration(batting_win_prob, league=match.league)
 
-        # ── Team-strength multiplier (WT20WC international matches) ──────────────────
-        # For WT20WC, when pre-toss probability is near 50% (both XI unknown),
+        # ── Team-strength multiplier (WT20WC, T20_BLAST, MLC) ─────────────────────────
+        # For these leagues, when pre-toss probability is near 50% (both XI unknown),
         # apply team-strength calibration to reflect team quality differences.
         # E.g. NZ (1.14x) vs SL (0.78x) → 59.4% vs 40.6% instead of 50-50.
         try:
-            if match.league == "WT20WC" and 0.45 < batting_win_prob < 0.55:
+            league_file_map = {
+                "WT20WC": "team_strength_wt20wc_2026.json",
+                "T20_BLAST": "team_strength_t20_blast_2026.json",
+                "MLC": "team_strength_mlc_2026.json",
+            }
+            if match.league in league_file_map and 0.45 < batting_win_prob < 0.55:
                 import json
                 from pathlib import Path
-                strength_file = Path(__file__).parent.parent / "data" / "team_strength_wt20wc_2026.json"
+                strength_file = Path(__file__).parent.parent / "data" / league_file_map[match.league]
                 if strength_file.exists():
-                    strength_data = json.loads(strength_file.read_text()).get("WT20WC", {})
+                    strength_data = json.loads(strength_file.read_text()).get(match.league, {})
                     bat_mult = strength_data.get(match.batting_team, 1.0)
                     bowl_mult = strength_data.get(match.bowling_team, 1.0)
                     if bat_mult != 1.0 or bowl_mult != 1.0:
