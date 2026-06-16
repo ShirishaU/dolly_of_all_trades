@@ -1512,6 +1512,27 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     try:
         from learning.confidence_calibrator import apply_calibration
         batting_win_prob = apply_calibration(batting_win_prob, league=match.league)
+
+        # ── Team-strength multiplier (WT20WC international matches) ──────────────────
+        # For WT20WC, when pre-toss probability is near 50% (both XI unknown),
+        # apply team-strength calibration to reflect team quality differences.
+        # E.g. NZ (1.14x) vs SL (0.78x) → 59.4% vs 40.6% instead of 50-50.
+        try:
+            if match.league == "WT20WC" and 0.45 < batting_win_prob < 0.55:
+                import json
+                from pathlib import Path
+                strength_file = Path(__file__).parent.parent / "data" / "team_strength_wt20wc_2026.json"
+                if strength_file.exists():
+                    strength_data = json.loads(strength_file.read_text()).get("WT20WC", {})
+                    bat_mult = strength_data.get(match.batting_team, 1.0)
+                    bowl_mult = strength_data.get(match.bowling_team, 1.0)
+                    if bat_mult != 1.0 or bowl_mult != 1.0:
+                        strength_prob = bat_mult / (bat_mult + bowl_mult)
+                        adjustments.append(f"Team strength: {match.batting_team} {bat_mult:.2f}x vs {match.bowling_team} {bowl_mult:.2f}x")
+                        batting_win_prob = strength_prob
+        except Exception:
+            pass  # Fail silently — team strength is additive, not core
+
         # Hard pre-match cap at 85% — T20 cricket does not have genuine 90%+
         # pre-match situations. Two 94% calls (KKR vs GT, SRH vs RCB) were both
         # wrong. The calibrator 1.20× expansion is correct for 50-70% but
