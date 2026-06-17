@@ -2775,7 +2775,9 @@ function renderMatches(matches) {
           try {
             let d;
             if (typeof dt === 'number') {
-              d = new Date(dt);  // Milliseconds
+              d = new Date(dt);  // True number (milliseconds)
+            } else if (/^\d+$/.test(dt)) {
+              d = new Date(parseInt(dt));  // String of digits (milliseconds like "1781901000000")
             } else {
               d = new Date(dt);  // ISO string
             }
@@ -2815,9 +2817,11 @@ function renderMatches(matches) {
         }
         try {
           let d;
-          // Handle different date formats: number is already milliseconds, string is ISO
+          // Handle different date formats
           if (typeof dt === 'number') {
-            d = new Date(dt);  // Milliseconds (from Cricbuzz API)
+            d = new Date(dt);  // True number (milliseconds)
+          } else if (/^\d+$/.test(dt)) {
+            d = new Date(parseInt(dt));  // String of digits (milliseconds like "1781901000000")
           } else {
             d = new Date(dt);  // ISO string
           }
