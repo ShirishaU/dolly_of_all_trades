@@ -4520,6 +4520,16 @@ def _fetch_all_matches() -> list:
                 try:
                     match_id = m["matchId"]
 
+                    # Convert raw startDate (millisecond timestamp string) to ISO string if present
+                    if m.get("startDate") and not m.get("dateTimeGMT"):
+                        try:
+                            start_ts = int(m["startDate"]) / 1000  # Convert ms to seconds
+                            import datetime as _dt_convert
+                            dt_obj = _dt_convert.datetime.fromtimestamp(start_ts, tz=_dt_convert.timezone.utc)
+                            m["dateTimeGMT"] = dt_obj.isoformat()
+                        except Exception:
+                            pass
+
                     # Update slug now that slug cache is warm
                     if not m.get("slug"):
                         m["slug"] = _cb_slugs.get(match_id, "")
