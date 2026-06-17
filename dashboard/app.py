@@ -4328,7 +4328,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             "matchEnded":      match_ended,
             "ms":              ("live" if match_started and not match_ended
                                 else "result" if match_ended else "preview"),
-            "dateTimeGMT":     start_iso,
+            "dateTimeGMT":     start_iso or "",
             "liveScore":       live_score,
             "update_text":     score.get("update", "") if score else "",
             "tossWinner":      toss_winner,
