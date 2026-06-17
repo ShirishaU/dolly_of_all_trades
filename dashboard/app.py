@@ -2320,25 +2320,6 @@ def api_xi_auto(match_id: str):
         sc_data = _get_sc(mid)
         innings_list = sc_data.get("scoreCard", [])
         if not innings_list:
-            # Fallback: try squad page XI if scorecard not ready yet (pre-match)
-            try:
-                from data.xi_scraper import get_playing_xi as _get_squad_xi
-                # Dummy parameters for squad page fetch (we don't know batting/bowling teams yet)
-                squad_xi = _get_squad_xi(mid, "", "", "", is_live=False)
-                if squad_xi and len(squad_xi.get("batting_xi", [])) >= 4:
-                    bat_xi = [p.name for p in squad_xi.get("batting_xi", [])]
-                    bowl_xi = [p.name for p in squad_xi.get("bowling_xi", [])]
-                    if bat_xi and bowl_xi:
-                        return jsonify({
-                            "ok": True,
-                            "source": "squad_page",
-                            "team_a": "Team A", "players_a": bat_xi,
-                            "team_b": "Team B", "players_b": bowl_xi,
-                            "note": "From squad page — verify team names are correct",
-                        })
-            except Exception:
-                pass  # Squad page fetch failed, continue to error
-
             return jsonify({"ok": False, "reason": "no_scorecard_yet"})
 
         # Build team → player set from all innings
