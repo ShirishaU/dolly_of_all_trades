@@ -3353,66 +3353,83 @@ function updateModelStatus(state) {
 
   const ml = state.ml_model || {};
   const mlEl = document.getElementById('ms-ml');
-  if (ml.status === 'active') {
-    mlEl.textContent = `Active (R²=${ml.r2})`;
-    mlEl.className = 'model-value val-active';
-  } else {
-    mlEl.textContent = 'Waiting (need 500 trades)';
-    mlEl.className = 'model-value val-waiting';
+  if (mlEl) {
+    if (ml.status === 'active') {
+      mlEl.textContent = `Active (R²=${ml.r2})`;
+      mlEl.className = 'model-value val-active';
+    } else {
+      mlEl.textContent = 'Waiting (need 500 trades)';
+      mlEl.className = 'model-value val-waiting';
+    }
   }
   const featRow = document.getElementById('ms-features-row');
   const featEl  = document.getElementById('ms-top-feature');
-  if (ml.status === 'active' && ml.top_features && ml.top_features.length) {
-    const [fname, fval] = ml.top_features[0];
-    featEl.textContent = `${fname} (${(fval * 100).toFixed(0)}% importance)`;
-    featRow.style.display = '';
-  } else {
-    featRow.style.display = 'none';
+  if (featRow && featEl) {
+    if (ml.status === 'active' && ml.top_features && ml.top_features.length) {
+      const [fname, fval] = ml.top_features[0];
+      featEl.textContent = `${fname} (${(fval * 100).toFixed(0)}% importance)`;
+      featRow.style.display = '';
+    } else {
+      featRow.style.display = 'none';
+    }
   }
 
   const total = (state.stats || {}).total_trades || 0;
   const recalEl = document.getElementById('ms-recal');
-  if (total >= 10) {
-    recalEl.textContent = 'Active ✓';
-    recalEl.className = 'model-value val-active';
-  } else {
-    recalEl.textContent = `Waiting (${total}/10 trades)`;
-    recalEl.className = 'model-value val-waiting';
+  if (recalEl) {
+    if (total >= 10) {
+      recalEl.textContent = 'Active ✓';
+      recalEl.className = 'model-value val-active';
+    } else {
+      recalEl.textContent = `Waiting (${total}/10 trades)`;
+      recalEl.className = 'model-value val-waiting';
+    }
   }
 
-  document.getElementById('ms-patterns').textContent = state.active_patterns || 0;
+  const msPat = document.getElementById('ms-patterns');
+  if (msPat) msPat.textContent = state.active_patterns || 0;
 
   // Server statuses
   const cricketOn = state.cricket_server;
   const traderOn = !!state.last_updated && (Date.now() - new Date(state.last_updated).getTime()) < 120000;
 
-  document.getElementById('cricket-dot').className = 'status-dot ' + (cricketOn ? 'dot-green' : 'dot-red');
-  document.getElementById('cricket-status').textContent = cricketOn ? 'Cricket server live' : 'Cricket server offline';
-  document.getElementById('cricket-status').style.color = cricketOn ? 'var(--green)' : 'var(--red)';
+  const cricketDot = document.getElementById('cricket-dot');
+  const cricketStat = document.getElementById('cricket-status');
+  if (cricketDot) cricketDot.className = 'status-dot ' + (cricketOn ? 'dot-green' : 'dot-red');
+  if (cricketStat) {
+    cricketStat.textContent = cricketOn ? 'Cricket server live' : 'Cricket server offline';
+    cricketStat.style.color = cricketOn ? 'var(--green)' : 'var(--red)';
+  }
 
-  document.getElementById('trader-dot').className = 'status-dot ' + (traderOn ? 'dot-green' : 'dot-yellow');
-  document.getElementById('trader-status').textContent = traderOn ? 'Live trader active' : 'Live trader idle';
-  document.getElementById('trader-status').style.color = traderOn ? 'var(--green)' : 'var(--yellow)';
+  const traderDot = document.getElementById('trader-dot');
+  const traderStat = document.getElementById('trader-status');
+  if (traderDot) traderDot.className = 'status-dot ' + (traderOn ? 'dot-green' : 'dot-yellow');
+  if (traderStat) {
+    traderStat.textContent = traderOn ? 'Live trader active' : 'Live trader idle';
+    traderStat.style.color = traderOn ? 'var(--green)' : 'var(--yellow)';
+  }
 
   // ── Betfair status ────────────────────────────────────────────────────────
   const bf = state.betfair_status || {};
   const bfDot  = document.getElementById('bf-dot');
   const bfSpan = document.getElementById('bf-status');
-  if (bf.ok === true) {
-    bfDot.className       = 'status-dot dot-green';
-    bfSpan.textContent    = 'Betfair live';
-    bfSpan.style.color    = 'var(--green)';
-    bfSpan.title          = '';
-  } else if (bf.ok === false) {
-    bfDot.className       = 'status-dot dot-red';
-    bfSpan.textContent    = 'Betfair error';
-    bfSpan.style.color    = 'var(--red)';
-    bfSpan.title          = bf.error || 'No odds returned';
-  } else {
-    bfDot.className       = 'status-dot dot-yellow';
-    bfSpan.textContent    = 'Betfair...';
-    bfSpan.style.color    = 'var(--muted)';
-    bfSpan.title          = '';
+  if (bfDot && bfSpan) {
+    if (bf.ok === true) {
+      bfDot.className       = 'status-dot dot-green';
+      bfSpan.textContent    = 'Betfair live';
+      bfSpan.style.color    = 'var(--green)';
+      bfSpan.title          = '';
+    } else if (bf.ok === false) {
+      bfDot.className       = 'status-dot dot-red';
+      bfSpan.textContent    = 'Betfair error';
+      bfSpan.style.color    = 'var(--red)';
+      bfSpan.title          = bf.error || 'No odds returned';
+    } else {
+      bfDot.className       = 'status-dot dot-yellow';
+      bfSpan.textContent    = 'Betfair...';
+      bfSpan.style.color    = 'var(--muted)';
+      bfSpan.title          = '';
+    }
   }
 
 }
