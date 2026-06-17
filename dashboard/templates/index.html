@@ -2811,8 +2811,8 @@ function renderMatches(matches) {
       </div>
       ${(() => {
         const dt = m.dateTimeGMT || m.startTimeISO || m.match_date || m.start_time || m.startDate || m.matchStartDate || '';
+        console.log('Match:', m.title, 'DateTime:', dt);
         if (!dt) {
-          console.log('No datetime field for:', m.title);
           return `<div style="margin-top:6px;margin-bottom:10px;padding:4px 6px;font-size:10px;color:#555">[No datetime in API]</div>`;
         }
         try {
