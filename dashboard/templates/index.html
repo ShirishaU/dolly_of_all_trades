@@ -3347,7 +3347,8 @@ function updateModelStatus(state) {
   const lastUpdated = state.last_updated;
   if (lastUpdated) {
     const t = new Date(lastUpdated).toLocaleTimeString('en-GB');
-    document.getElementById('ms-poll').textContent = t;
+    const msPoll = document.getElementById('ms-poll');
+    if (msPoll) msPoll.textContent = t;
   }
 
   const ml = state.ml_model || {};
