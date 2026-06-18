@@ -1574,16 +1574,26 @@ def api_set_xi(match_id: str):
     from data.xi_store import set_xi as _set_xi, parse_xi_string, _clean_name
 
     def _parse(raw) -> tuple[list[str], str | None]:
-        """Returns (xi_11, impact_sub_name_or_None)."""
+        """Returns (xi_11, impact_sub_name_or_None). Requires exactly 11 players."""
         if isinstance(raw, list):
             names = [_clean_name(n) for n in raw if n]
-            if len(names) >= 12:
-                return names[:11], names[11]
-            return names[:11], None
-        return parse_xi_string(str(raw or ""))
+        else:
+            names, impact_sub = parse_xi_string(str(raw or ""))
+            if len(names) < 11:
+                raise ValueError(f"Need 11 players, got {len(names)}")
+            return names[:11], impact_sub
 
-    team_a_xi, team_a_impact = _parse(body.get("team_a_xi", ""))
-    team_b_xi, team_b_impact = _parse(body.get("team_b_xi", ""))
+        if len(names) < 11:
+            raise ValueError(f"Need 11 players, got {len(names)}")
+        if len(names) >= 12:
+            return names[:11], names[11]
+        return names[:11], None
+
+    try:
+        team_a_xi, team_a_impact = _parse(body.get("team_a_xi", ""))
+        team_b_xi, team_b_impact = _parse(body.get("team_b_xi", ""))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
 
     # Allow explicit impact sub fields to override auto-detected 12th name
     if body.get("team_a_impact"):
@@ -1591,8 +1601,8 @@ def api_set_xi(match_id: str):
     if body.get("team_b_impact"):
         team_b_impact = _clean_name(str(body["team_b_impact"]))
 
-    if not team_a_xi and not team_b_xi:
-        return jsonify({"error": "No player names found in team_a_xi / team_b_xi"}), 400
+    if len(team_a_xi) != 11 or len(team_b_xi) != 11:
+        return jsonify({"error": f"Both teams must have exactly 11 players. Got {len(team_a_xi)} and {len(team_b_xi)}"}), 400
 
     # Accept absent_players as comma-separated string or list
     absent_raw = body.get("absent_players") or []
@@ -2342,13 +2352,12 @@ def api_xi_auto(match_id: str):
         if len(team_list) < 2:
             return jsonify({"ok": False, "reason": "only_one_innings_started"})
 
-        # Need at least 4 players per team visible in scorecard.
-        # Manual button accepts ≥4 (user can see it's early and decide).
-        min_players = 4
-        if len(team_list[0]["players"]) < min_players or len(team_list[1]["players"]) < min_players:
+        # Require exactly 11 players per team (full playing XI)
+        required_players = 11
+        if len(team_list[0]["players"]) < required_players or len(team_list[1]["players"]) < required_players:
             return jsonify({
                 "ok": False,
-                "reason": f"innings_too_early ({len(team_list[0]['players'])}/{len(team_list[1]['players'])} players found — need {min_players} per team)",
+                "reason": f"innings_incomplete ({len(team_list[0]['players'])}/{len(team_list[1]['players'])} players found — need {required_players} per team)",
             })
 
         a, b = team_list[0], team_list[1]
