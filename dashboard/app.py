@@ -3124,9 +3124,14 @@ def _record_completed_match(match_id: str, m: dict):
     if not batting_team or not bowling_team or not venue_key or not league:
         return
 
+    # Use IST for date (not UTC) since all cricket matches are in IST
+    import pytz as _pytz
+    ist = _pytz.timezone('Asia/Kolkata')
+    date_ist = datetime.now(ist).strftime("%Y-%m-%d")
+
     record = {
         "match_id":      mid,
-        "date":          datetime.utcnow().strftime("%Y-%m-%d"),
+        "date":          date_ist,
         "league":        league,
         "venue_key":     venue_key,
         "venue_name":    m.get("venue", venue_key),
