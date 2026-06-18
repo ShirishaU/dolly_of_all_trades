@@ -3216,7 +3216,8 @@ function renderAllMatches(matches) {
     const count = document.getElementById('gc-' + g);
     count.textContent = groups[g].length;
     const grpEl = document.getElementById('group-' + g);
-    grpEl.style.display = groups[g].length ? '' : 'none';
+    // Always show completed group (so user can access date picker), even if empty
+    grpEl.style.display = g === 'completed' ? '' : (groups[g].length ? '' : 'none');
     if (!groups[g].length) return;
     body.innerHTML = groups[g].map(({ m, i }) => _buildMatchRow(m, i)).join('');
   });
