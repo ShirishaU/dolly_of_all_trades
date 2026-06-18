@@ -3669,6 +3669,44 @@ function loadHistoryDate(dateStr) {
     });
 }
 
+// Load completed matches from last 7 days (on page init)
+function loadLast7DaysCompleted() {
+  const todayIST = new Date(new Date().toLocaleString('en-US', {timeZone:'Asia/Kolkata'}));
+  const dates = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(todayIST);
+    d.setDate(d.getDate() - i);
+    dates.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
+  }
+
+  document.getElementById('hist-loading').style.display = '';
+  let allMatches = [];
+  let completed = 0;
+
+  Promise.all(dates.map(date =>
+    fetch(`/api/history?date=${date}`)
+      .then(r => r.json())
+      .then(data => { allMatches.push(...(data.matches || [])); completed++; })
+      .catch(() => { completed++; })
+  )).then(() => {
+    document.getElementById('hist-loading').style.display = 'none';
+    const body = document.getElementById('gb-completed');
+    const grpEl = document.getElementById('group-completed');
+
+    document.getElementById('gc-completed').textContent = allMatches.length;
+    grpEl.style.display = '';
+
+    if (!allMatches.length) {
+      body.innerHTML = `<div style="padding:12px;text-align:center;color:var(--muted);font-size:11px">No matches in last 7 days</div>`;
+      return;
+    }
+
+    const offset = 10000;
+    allMatches.forEach((m, i) => { _matchStore[offset + i] = m; });
+    body.innerHTML = allMatches.map((m, i) => _buildMatchRow(m, offset + i)).join('');
+  });
+}
+
 // Reset date picker when live data refreshes (only if not in history mode)
 function _maybeResetHistDate() {
   if (_histDateActive) return;   // stay in history mode
@@ -3718,6 +3756,7 @@ fetch('/api/state').then(r => r.json()).then(state => {
 }).catch(() => {});
 
 connect();
+loadLast7DaysCompleted();
 
 // ── Mobile tab switching ──────────────────────────────────────────────────
 function switchTab(tab) {
