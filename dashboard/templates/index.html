@@ -3111,9 +3111,16 @@ function _buildMatchRow(m, i) {
   const dtRaw = m.dateTimeGMT || m.startTime || '';
   if (dtRaw) {
     try {
-      // Ensure UTC parsing — append Z if no timezone suffix
-      const dtStr2 = /[Zz]|[+-]\d{2}:?\d{2}$/.test(dtRaw) ? dtRaw : dtRaw + 'Z';
-      const dt = new Date(dtStr2);
+      let dt;
+      if (typeof dtRaw === 'number') {
+        dt = new Date(dtRaw); // True number (milliseconds)
+      } else if (/^\d+$/.test(dtRaw)) {
+        dt = new Date(parseInt(dtRaw)); // String digits (milliseconds)
+      } else {
+        // ISO string or other format — ensure UTC parsing by appending Z if no timezone
+        const dtStr2 = /[Zz]|[+-]\d{2}:?\d{2}$/.test(dtRaw) ? dtRaw : dtRaw + 'Z';
+        dt = new Date(dtStr2);
+      }
       if (!isNaN(dt.getTime())) {
         const opts = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' };
         const fmtStr = dt.toLocaleString('en-IN', opts).replace(',', ' ·') + ' IST';
