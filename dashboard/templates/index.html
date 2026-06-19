@@ -3008,6 +3008,28 @@ function _classifyMatch(m) {
   if (m.ms === 'live') return 'live';
   if (ov === 'in progress' || ov === 'innings break') return 'live';
   if (m.matchStarted || m.isLive || m.liveScore) return 'live';
+
+  // Fallback: if match scheduled time has passed, treat as live even if API hasn't updated
+  const dtRaw = m.dateTimeGMT || m.startTime || m.matchStartDate || '';
+  if (dtRaw) {
+    let dt;
+    // Handle different timestamp formats
+    if (typeof dtRaw === 'number') {
+      dt = new Date(dtRaw); // milliseconds
+    } else if (/^\d{13}$/.test(String(dtRaw))) {
+      dt = new Date(parseInt(dtRaw)); // string milliseconds (13 digits)
+    } else if (/^\d{10}$/.test(String(dtRaw))) {
+      dt = new Date(parseInt(dtRaw) * 1000); // string seconds (10 digits)
+    } else if (/^20\d{2}-/.test(String(dtRaw))) {
+      dt = new Date(dtRaw); // ISO string
+    }
+    if (dt && !isNaN(dt)) {
+      const now = new Date();
+      // If match should have started (time >= scheduled time) treat as live
+      if (now >= dt) return 'live';
+    }
+  }
+
   return 'upcoming';
 }
 

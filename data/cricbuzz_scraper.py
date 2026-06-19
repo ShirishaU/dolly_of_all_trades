@@ -742,7 +742,17 @@ def get_home_matches() -> list:
 
             is_live     = state_lo in _LIVE_STATES   # toss / in progress / innings break
             is_complete = state_lo == "complete"
-            if is_live:
+
+            # Fallback: if Cricbuzz API hasn't updated state yet, check if match time has passed
+            if not is_live and not is_complete and epoch_ms:
+                from datetime import datetime, timezone as _tz
+                now_utc = datetime.now(_tz.utc).timestamp() * 1000
+                match_start_ms = int(epoch_ms)
+                # If current time >= match scheduled time, assume it should have started
+                if now_utc >= match_start_ms:
+                    is_live = True
+                    has_live = True
+            elif is_live:
                 has_live = True
 
             ms = "live" if is_live else ("result" if is_complete else "preview")
