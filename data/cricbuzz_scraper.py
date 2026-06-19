@@ -736,8 +736,34 @@ def get_home_matches() -> list:
             epoch_ms = mi.get("startDate", 0)
             date_gmt = ""
             if epoch_ms:
-                from datetime import datetime, timezone as _tz
+                from datetime import datetime, timezone as _tz, timedelta as _td
+                now_utc = datetime.now(_tz.utc)
                 dt = datetime.fromtimestamp(int(epoch_ms) / 1000, tz=_tz.utc)
+
+                # Validate timestamp: if status says "Today" but timestamp is >24h in future, it's likely wrong
+                # (Cricbuzz sometimes returns wrong dates)
+                if "today" in status.lower() and dt > now_utc + _td(hours=24):
+                    # Status says today but timestamp is way in future - likely a Cricbuzz data error
+                    # Try to extract time from status string, fallback to current day at match time
+                    import re
+                    time_match = re.search(r'(\d{1,2}):(\d{2})\s*(AM|PM|am|pm)?', status)
+                    if time_match:
+                        hour = int(time_match.group(1))
+                        minute = int(time_match.group(2))
+                        period = time_match.group(3) or ""
+                        # Convert to 24h format
+                        if period.upper() == "PM" and hour != 12:
+                            hour += 12
+                        elif period.upper() == "AM" and hour == 12:
+                            hour = 0
+                        # Create a datetime for today at this time (assume IST/local, convert to UTC)
+                        # Assume Indian time zone for most domestic leagues
+                        from datetime import timezone as _tz_offset
+                        ist = _tz_offset(_td(hours=5, minutes=30))
+                        today_ist = now_utc.astimezone(ist).replace(hour=hour, minute=minute, second=0, microsecond=0)
+                        epoch_ms = int(today_ist.timestamp() * 1000)
+                        dt = today_ist.astimezone(_tz.utc)
+
                 date_gmt = dt.strftime("%Y-%m-%dT%H:%M:%S")
 
             is_live     = state_lo in _LIVE_STATES   # toss / in progress / innings break
