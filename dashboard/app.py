@@ -74,7 +74,9 @@ def _is_live_match(m: dict) -> bool:
         return False
     _comm = (m.get("comm_state") or "").lower()
     _update = (m.get("update") or m.get("status") or "").lower()
-    return (
+
+    # Check explicit live states first
+    if (
         _comm in _LIVE_COMM_STATES
         or "rain" in _comm
         or "rain" in _update
@@ -86,7 +88,38 @@ def _is_live_match(m: dict) -> bool:
         or m.get("isLive")
         or bool(m.get("liveScore"))
         or m.get("overview", "") in ("in progress", "innings break")
-    )
+    ):
+        return True
+
+    # Fallback: if match scheduled time has passed, treat as live (API may be stale)
+    import time as _time
+    from datetime import datetime as _datetime, timezone as _tz
+    dt_raw = m.get("dateTimeGMT") or m.get("startTime") or m.get("matchStartDate") or ""
+    if dt_raw:
+        try:
+            # Parse different timestamp formats
+            if isinstance(dt_raw, (int, float)):
+                # Raw number (milliseconds)
+                dt_ms = int(dt_raw) if dt_raw < 1e11 else int(dt_raw / 1000)
+            elif isinstance(dt_raw, str):
+                if dt_raw.isdigit():
+                    # String digits - could be ms (13 digits) or seconds (10 digits)
+                    dt_ms = int(dt_raw) if len(dt_raw) == 13 else int(dt_raw) * 1000
+                else:
+                    # ISO string
+                    dt_obj = _datetime.fromisoformat(dt_raw.replace('Z', '+00:00'))
+                    dt_ms = int(dt_obj.timestamp() * 1000)
+            else:
+                return False
+
+            now_ms = int(_time.time() * 1000)
+            # If current time >= match scheduled time, it should be live
+            if now_ms >= dt_ms:
+                return True
+        except Exception:
+            pass
+
+    return False
 
 
 def no_cache(resp):
