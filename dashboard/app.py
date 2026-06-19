@@ -2462,12 +2462,12 @@ def api_xi_auto(match_id: str):
         if len(team_list) < 2:
             return jsonify({"ok": False, "reason": "only_one_innings_started"})
 
-        # Require exactly 11 players per team (full playing XI)
-        required_players = 11
-        if len(team_list[0]["players"]) < required_players or len(team_list[1]["players"]) < required_players:
+        # Accept partial XI (at least 8 per team) — user can manually add missing fielders
+        min_players = 8
+        if len(team_list[0]["players"]) < min_players or len(team_list[1]["players"]) < min_players:
             return jsonify({
                 "ok": False,
-                "reason": f"innings_incomplete ({len(team_list[0]['players'])}/{len(team_list[1]['players'])} players found — need {required_players} per team)",
+                "reason": f"innings_incomplete ({len(team_list[0]['players'])}/{len(team_list[1]['players'])} players found — need at least {min_players} per team)",
             })
 
         a, b = team_list[0], team_list[1]
