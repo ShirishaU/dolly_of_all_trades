@@ -725,6 +725,7 @@ if (!_urlMatchId && _matchTitle) {
     _urlMatchId = parts[parts.length - 1].trim();
   }
 }
+console.log('[URL Init] title:', _matchTitle, 'extracted _urlMatchId:', _urlMatchId);
 document.title = _matchTitle ? _matchTitle + ' — Dolly' : 'Match Analysis — Dolly';
 
 
@@ -742,6 +743,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ── Fetch + render ────────────────────────────────────────────────────────
 let _lastMid = _urlMatchId || null;
+console.log('[Init] _lastMid set to:', _lastMid, 'from _urlMatchId:', _urlMatchId);
 let _lastGoodTime = null;
 let _errCount = 0;
 
