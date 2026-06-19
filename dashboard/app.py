@@ -142,12 +142,13 @@ def api_state():
     state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
 
     # Write all T20 matches with predictions to output.json
-    output_path = os.path.join(DB_PATH, "output.json")
+    db_dir = Path(__file__).parent.parent / "database"
+    output_path = db_dir / "output.json"
     try:
         # Load convictions
         convictions_by_team = {}
-        conv_path = os.path.join(DB_PATH, "model_convictions.json")
-        if os.path.exists(conv_path):
+        conv_path = db_dir / "model_convictions.json"
+        if conv_path.exists():
             try:
                 with open(conv_path, "r") as f:
                     convictions = json.load(f)
@@ -179,8 +180,7 @@ def api_state():
             "backed_teams_2026": convictions_by_team
         }
 
-        with open(output_path, "w") as f:
-            json.dump(all_output, f, indent=2, default=str)
+        output_path.write_text(json.dumps(all_output, indent=2, default=str))
         app.logger.info(f"Wrote output.json: {len(t20_matches)} T20 matches ({sum(1 for m in t20_matches if 'prediction' in m)} with predictions) + {len(convictions_by_team)} backed teams")
     except Exception as e:
         app.logger.warning(f"Failed to write output.json: {e}")
