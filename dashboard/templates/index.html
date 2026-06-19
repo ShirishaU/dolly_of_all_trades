@@ -2698,6 +2698,25 @@ const srClass = sr => sr >= 170 ? 'sr-high' : sr >= 140 ? 'sr-med' : '';
 // ── Render matches ────────────────────────────────────────────────────────
 let _liveMatchStore = {};
 
+// Convert any timestamp to IST format
+function formatDateTimeIST(dt) {
+  let d;
+  if (typeof dt === 'number') {
+    d = new Date(dt);
+  } else if (/^\d+$/.test(dt)) {
+    d = new Date(parseInt(dt));
+  } else {
+    d = new Date(dt);
+  }
+  if (isNaN(d.getTime())) return null;
+
+  // Convert to IST (UTC+5:30)
+  const istTime = new Date(d.getTime() + (5.5 * 60 * 60 * 1000));
+  const dateStr = istTime.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'2-digit'});
+  const timeStr = istTime.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit', hour12:true});
+  return {dateStr, timeStr, istTime};
+}
+
 function renderMatches(matches) {
   const el = document.getElementById('matches-container');
   // Remove skeleton loaders on first real data
@@ -2785,9 +2804,9 @@ function renderMatches(matches) {
               console.log('Failed to parse:', dt);
               return `<div style="margin:6px 0 10px;padding:4px 6px;font-size:10px;color:#555">[Invalid: ${dt.substring(0,30)}]</div>`;
             }
-            const dateStr = d.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'2-digit'});
-            const timeStr = d.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit', hour12:true});
-            return `<div style="margin:6px 0 10px;padding:6px 8px;font-size:12px;color:#bbb;background:rgba(255,255,255,0.04);border-left:3px solid rgba(255,255,255,0.12);display:flex;gap:8px;align-items:center">📅 ${dateStr} · 🕐 ${timeStr}</div>`;
+            const istObj = formatDateTimeIST(d);
+            if (!istObj) return `<div style="margin:6px 0 10px;padding:4px 6px;font-size:10px;color:#555">[Date error]</div>`;
+            return `<div style="margin:6px 0 10px;padding:6px 8px;font-size:12px;color:#bbb;background:rgba(255,255,255,0.04);border-left:3px solid rgba(255,255,255,0.12);display:flex;gap:8px;align-items:center">📅 ${istObj.dateStr} · 🕐 ${istObj.timeStr} <span style="font-size:10px;color:#888;margin-left:4px;font-weight:500;">IST</span></div>`;
           } catch(e) { return `<div style="margin:6px 0 10px;padding:4px 6px;font-size:11px;color:#666">[Date error: ${e.message}]</div>`; }
         })()}
         <div style="margin:10px 0 8px;display:flex;flex-direction:column;align-items:flex-start;gap:3px">
@@ -2829,9 +2848,9 @@ function renderMatches(matches) {
             console.log('Failed to parse:', dt);
             return `<div style="margin-top:6px;margin-bottom:10px;padding:4px 6px;font-size:10px;color:#555">[Invalid: ${dt.substring(0,30)}]</div>`;
           }
-          const dateStr = d.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'2-digit'});
-          const timeStr = d.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit', hour12:true});
-          return `<div style="margin-top:6px;margin-bottom:10px;padding:6px 8px;font-size:12px;color:#bbb;background:rgba(255,255,255,0.04);border-left:3px solid rgba(255,255,255,0.12);display:flex;gap:8px;align-items:center">📅 ${dateStr} · 🕐 ${timeStr}</div>`;
+          const istObj = formatDateTimeIST(d);
+          if (!istObj) return `<div style="margin-top:6px;margin-bottom:10px;padding:4px 6px;font-size:10px;color:#555">[Date error]</div>`;
+          return `<div style="margin-top:6px;margin-bottom:10px;padding:6px 8px;font-size:12px;color:#bbb;background:rgba(255,255,255,0.04);border-left:3px solid rgba(255,255,255,0.12);display:flex;gap:8px;align-items:center">📅 ${istObj.dateStr} · 🕐 ${istObj.timeStr} <span style="font-size:10px;color:#888;margin-left:4px;font-weight:500;">IST</span></div>`;
         } catch(e) {
           return `<div style="margin-top:6px;margin-bottom:10px;padding:4px 6px;font-size:11px;color:#666">[Date parse error: ${e.message}]</div>`;
         }

@@ -691,9 +691,15 @@ def get_home_matches() -> list:
 
         resp_ts = data.get("responseLastUpdated", 0)
         # If Cricbuzz hasn't pushed new data since our last fetch, just reset TTL
+        # Always reprocess if there are live matches (they may have status changes)
+        # Otherwise return cached data if response hasn't changed
         if (_home_cache["data"] and _home_cache["last_updated"] == resp_ts and resp_ts):
-            _home_cache["ts"] = now
-            return _home_cache["data"]
+            # Check if any cached matches are live - if so, reprocess for status updates
+            has_live_cached = any(m.get("matchStarted") or "in progress" in (m.get("status") or "").lower()
+                                  for m in _home_cache.get("data", []))
+            if not has_live_cached:
+                _home_cache["ts"] = now
+                return _home_cache["data"]
 
         raw_matches = data.get("matches", [])
         result: list = []
@@ -742,7 +748,9 @@ def get_home_matches() -> list:
 
                 # Validate timestamp: if status says "Today" but timestamp is >24h in future, it's likely wrong
                 # (Cricbuzz sometimes returns wrong dates)
-                if "today" in status.lower() and dt > now_utc + _td(hours=24):
+                # Also correct if match is in progress but timestamp is in future
+                should_correct = ("today" in status.lower() and dt > now_utc + _td(hours=24)) or (state_lo == "in progress" and dt > now_utc)
+                if should_correct:
                     # Status says today but timestamp is way in future - likely a Cricbuzz data error
                     # Try to extract time from status string, fallback to current day at match time
                     import re
