@@ -3746,7 +3746,7 @@ function renderXIPanel(m) {
     }
   }
   // Fetch and display XI quality indicators (FIX #3)
-  fetchAndDisplayXIQuality(m.match_id);
+  fetchAndDisplayXIQuality(m.id || m.matchId);
 }
 
 async function fetchAndDisplayXIQuality(matchId) {
