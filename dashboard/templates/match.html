@@ -1040,7 +1040,11 @@ async function submitXIMatch() {
 
 async function fetchXIFromScorecard() {
   const matchId = _lastMid || '';
-  if (!matchId) return;
+  console.log('[fetchXIFromScorecard] Called with matchId:', matchId);
+  if (!matchId) {
+    console.log('[fetchXIFromScorecard] No matchId, returning');
+    return;
+  }
   const btn   = document.getElementById('xi-fetch-btn');
   const resEl = document.getElementById('xi-result');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Fetching from Cricbuzz…'; }
@@ -1048,8 +1052,11 @@ async function fetchXIFromScorecard() {
   try {
     // Force-clear any existing auto-detect block so this manual trigger always runs
     window._xiAutoAttempted = false;
+    console.log('[fetchXIFromScorecard] Fetching /api/xi-auto/' + matchId);
     const r = await fetch(`/api/xi-auto/${matchId}`, { method: 'POST' });
+    console.log('[fetchXIFromScorecard] Response status:', r.status);
     const d = await r.json();
+    console.log('[fetchXIFromScorecard] Response data:', d);
     if (d.ok) {
       const inpA = document.getElementById('xi-inp-a');
       const inpB = document.getElementById('xi-inp-b');
