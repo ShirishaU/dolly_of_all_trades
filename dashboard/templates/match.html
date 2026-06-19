@@ -1067,6 +1067,7 @@ async function fetchXIFromScorecard() {
     const d = await r.json();
     console.log('[fetchXIFromScorecard] Response data:', d);
     if (d.ok) {
+      console.log('[fetchXIFromScorecard] Success! d.ok=true, players:', d.players_a, d.players_b);
       const inpA = document.getElementById('xi-inp-a');
       const inpB = document.getElementById('xi-inp-b');
       // Fill textareas for review; api_xi_auto already wrote to xi_store.
@@ -1078,6 +1079,7 @@ async function fetchXIFromScorecard() {
         `Now click <b>Set XI &amp; Re-run Model</b> to apply to the model.</span>`;
       if (btn) { btn.disabled = false; btn.textContent = '📡 Fetch XI from Cricbuzz Scorecard'; }
     } else {
+      console.log('[fetchXIFromScorecard] Failed! d.ok=false, reason:', d.reason);
       // same_data = scorecard_auto XI exists with same or more players — no save needed
       const isSavedAlready = d.reason === 'manual_xi_exists' || d.reason === 'same_data';
       if (isSavedAlready && (d.players_a || d.players_b)) {
