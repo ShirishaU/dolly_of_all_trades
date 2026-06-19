@@ -140,6 +140,51 @@ def api_state():
     if not state.get("live_matches"):
         state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
     state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
+
+    # Write all T20 matches with predictions to output.json
+    output_path = os.path.join(DB_PATH, "output.json")
+    try:
+        # Load convictions
+        convictions_by_team = {}
+        conv_path = os.path.join(DB_PATH, "model_convictions.json")
+        if os.path.exists(conv_path):
+            try:
+                with open(conv_path, "r") as f:
+                    convictions = json.load(f)
+                    for match_id, data in convictions.items():
+                        team = data.get("team")
+                        if team:
+                            convictions_by_team[team] = {"match_id": match_id, **data}
+            except Exception:
+                pass
+
+        # Filter T20 matches and add predictions
+        t20_matches = []
+        for m in state["all_matches"]:
+            league = m.get("league", "").upper()
+            # Include T20 leagues we track
+            if any(x in league for x in ["T20", "IPL", "BLAST", "MLC", "PSL", "BBL", "CPL", "ILT20", "SA20", "HUNDRED"]):
+                match_with_pred = dict(m)
+                # Add prediction if we have conviction for either team
+                team1 = m.get("team1", "")
+                team2 = m.get("team2", "")
+                if team1 in convictions_by_team:
+                    match_with_pred["prediction"] = convictions_by_team[team1]
+                elif team2 in convictions_by_team:
+                    match_with_pred["prediction"] = convictions_by_team[team2]
+                t20_matches.append(match_with_pred)
+
+        all_output = {
+            "t20_matches": t20_matches,
+            "backed_teams_2026": convictions_by_team
+        }
+
+        with open(output_path, "w") as f:
+            json.dump(all_output, f, indent=2, default=str)
+        app.logger.info(f"Wrote output.json: {len(t20_matches)} T20 matches ({sum(1 for m in t20_matches if 'prediction' in m)} with predictions) + {len(convictions_by_team)} backed teams")
+    except Exception as e:
+        app.logger.warning(f"Failed to write output.json: {e}")
+
     return jsonify(state)
 
 
@@ -1417,6 +1462,8 @@ def api_toss_override(match_id):
         pass
 
     # Run projection for the actual toss scenario
+    # Only set toss_winner if we actually know it; don't default to bat_team
+    # (batting team != toss winner; they could differ if toss winner chose to bowl)
     md = MatchData(
         league=league, venue_key=venue_key,
         batting_team=bat_team, bowling_team=bowl_team,
@@ -1424,7 +1471,7 @@ def api_toss_override(match_id):
         absent_players=absent_players,
         is_night_game=_is_night,
         weather_cloud_cover=cloud_cover,
-        toss_winner=_actual_toss_winner or bat_team,
+        toss_winner=_actual_toss_winner,  # Empty string if unknown, don't default to bat_team
         batting_impact_sub=_bat_impact,
         bowling_impact_sub=_bowl_impact,
         context={"is_tied_match": _is_tied},
@@ -1478,6 +1525,7 @@ def api_toss_override(match_id):
         "absent_override": absent_players,
         "absent_players":  absent_players, # stored for Guard 6 (CONFIRM_BEFORE_MATCH gate)
         "computed_at":     datetime.now().isoformat(),
+        "conviction_version": CONVICTION_VERSION,  # mark this conviction as current version
     }
 
     _model_convictions[match_id] = new_conv
@@ -2602,7 +2650,7 @@ def api_match_data():
         return None
 
     def _inject_xi(match_dict):
-        """Inject real-time xi_set + xi_stored from xi_store (bypasses stale cache)."""
+        """Inject real-time xi_set + xi_stored + conviction + toss_winner."""
         mid = str(match_dict.get("id") or match_dict.get("match_id") or "")
         if not mid:
             return match_dict
@@ -2620,6 +2668,13 @@ def api_match_data():
                     "team_b_xi":     xi_stored.get("team_b_xi", []),
                     "team_b_impact": xi_stored.get("team_b_impact") or "",
                 }
+                # Include toss winner from xi_store if available
+                if xi_stored.get("toss_winner"):
+                    out["toss_winner"] = xi_stored.get("toss_winner")
+            # Inject conviction if available
+            conv = _model_convictions.get(mid)
+            if conv:
+                out["conviction"] = conv
             return out
         except Exception:
             return match_dict
