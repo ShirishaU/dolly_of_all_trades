@@ -4258,6 +4258,17 @@ _BLAST_ABBR: dict[str, str] = {
     "ets":    "Eagle Thane Strikers",
     "atmws":  "Aakash Tigers MWS",
     "mscmr":  "MSC Maratha Royals",
+    # Madhya Pradesh Premier League
+    "jrl":    "Jabalpur Royal Lions",
+    "gc":     "Gwalior Cheetahs",
+    "cg":     "Chambal Ghariyals",
+    "rne":    "Royal Nimar Eagles",
+    "bl":     "Bhopal Leopards",
+    "bkb":    "Bundelkhand Bulls",
+    "uf":     "Ujjain Falcons",
+    "mlss":   "Malwa Stallions",
+    "rj":     "Rewa Jaguars",
+    "ipp":    "Indore Pink Panthers",
 }
 
 
@@ -4283,9 +4294,11 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
         sl = slug.lower()
         is_blast   = "blast" in sl or "vitality" in sl
         is_t20mum  = "t20-mumbai" in sl or "mumbai-t20" in sl or "mca-t20" in sl
-        if not (is_blast or is_t20mum):
+        is_domestic_t20 = "madhya-pradesh" in sl or "maharaja" in sl or "syed-mushtaq" in sl
+        if not (is_blast or is_t20mum or is_domestic_t20):
             continue
-        if "women" not in sl:
+        # For T20 Blast/Mumbai, only include women; for domestic, include all
+        if (is_blast or is_t20mum) and "women" not in sl:
             continue
         tm = _re2.match(r'^([a-z]+)-vs-([a-z]+)-', sl)
         if not tm:
