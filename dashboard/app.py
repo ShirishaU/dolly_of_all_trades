@@ -4294,7 +4294,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
         sl = slug.lower()
         is_blast   = "blast" in sl or "vitality" in sl
         is_t20mum  = "t20-mumbai" in sl or "mumbai-t20" in sl or "mca-t20" in sl
-        is_domestic_t20 = "madhya-pradesh" in sl or "maharaja" in sl or "syed-mushtaq" in sl
+        is_domestic_t20 = "mppl" in sl or "maharaja" in sl or "syed-mushtaq" in sl or "madhya-pradesh" in sl
         if not (is_blast or is_t20mum or is_domestic_t20):
             continue
         # For T20 Blast/Mumbai, only include women; for domestic, include all
