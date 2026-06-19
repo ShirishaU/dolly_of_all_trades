@@ -717,7 +717,14 @@ const EDGE_THRESHOLDS = {
 // ── URL param ────────────────────────────────────────────────────────────
 const _urlParams = new URLSearchParams(location.search);
 const _matchTitle = _urlParams.get('title') || '';
-const _urlMatchId = _urlParams.get('match_id') || '';
+let _urlMatchId = _urlParams.get('match_id') || '';
+// If no match_id param, extract from title (format: "Team A vs Team B:matchId")
+if (!_urlMatchId && _matchTitle) {
+  const parts = _matchTitle.split(':');
+  if (parts.length > 1) {
+    _urlMatchId = parts[parts.length - 1].trim();
+  }
+}
 document.title = _matchTitle ? _matchTitle + ' — Dolly' : 'Match Analysis — Dolly';
 
 
