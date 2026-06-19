@@ -630,6 +630,8 @@ _MAJOR_SERIES_KW = (
     "t20i", "t20 international",
     # T20 Mumbai League (MCA domestic, Wankhede)
     "t20 mumbai", "mumbai t20", "mca t20",
+    # Madhya Pradesh Premier League (domestic Indian T20)
+    "madhya pradesh", "mppl",
 )
 
 _SERIES_LEAGUE_MAP = (
@@ -655,6 +657,9 @@ _SERIES_LEAGUE_MAP = (
     ("t20 mumbai",            "T20_MUMBAI"),
     ("mumbai t20",            "T20_MUMBAI"),
     ("mca t20",               "T20_MUMBAI"),
+    # Madhya Pradesh Premier League (domestic Indian T20)
+    ("madhya pradesh",        "MPPL"),
+    ("mppl",                  "MPPL"),
 )
 
 

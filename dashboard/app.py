@@ -5048,6 +5048,8 @@ def _attach_cricbuzz_scraper_meta(m: dict) -> dict:
         league = "BBL"
     elif "t20i" in slug:
         league = "T20I"
+    elif "mppl" in slug or "madhya-pradesh" in slug:
+        league = "MPPL"
 
     # Teams from slug: "mi-vs-csk-..." → ["MI", "CSK"]
     import re as _re
