@@ -93,10 +93,39 @@ def _is_live_match(m: dict) -> bool:
 
     # Fallback: if match scheduled time has passed, treat as live (API may be stale)
     import time as _time
-    from datetime import datetime as _datetime, timezone as _tz
+    import re as _re
+    from datetime import datetime as _datetime, timezone as _tz, timedelta as _td
+
     dt_raw = m.get("dateTimeGMT") or m.get("startTime") or m.get("matchStartDate") or ""
+    status_str = m.get("status") or m.get("shortStatus") or ""
+
     if dt_raw:
         try:
+            # First, handle Cricbuzz data error: timestamp way in future but status says "Today"
+            # This happens when Cricbuzz returns wrong date (e.g., June 21 instead of June 19)
+            if isinstance(dt_raw, str) and dt_raw.isdigit() and len(dt_raw) == 13:
+                tentative_ms = int(dt_raw)
+                tentative_dt = _datetime.fromtimestamp(tentative_ms / 1000, tz=_tz.utc)
+                now_utc = _datetime.now(_tz.utc)
+
+                # If status says "Today" but timestamp is >24h in future, it's likely a data error
+                if "today" in status_str.lower() and tentative_dt > now_utc + _td(hours=24):
+                    # Try to extract time from status (e.g., "Today, 3:00 PM LOCAL")
+                    time_match = _re.search(r'(\d{1,2}):(\d{2})\s*(AM|PM|am|pm)?', status_str)
+                    if time_match:
+                        hour = int(time_match.group(1))
+                        minute = int(time_match.group(2))
+                        period = time_match.group(3) or ""
+                        # Convert to 24h format
+                        if period.upper() == "PM" and hour != 12:
+                            hour += 12
+                        elif period.upper() == "AM" and hour == 12:
+                            hour = 0
+                        # Assume IST for Indian domestic leagues
+                        ist = _tz(_td(hours=5, minutes=30))
+                        today_ist = now_utc.astimezone(ist).replace(hour=hour, minute=minute, second=0, microsecond=0)
+                        dt_raw = int(today_ist.timestamp() * 1000)
+
             # Parse different timestamp formats
             if isinstance(dt_raw, (int, float)):
                 # Raw number (milliseconds)
