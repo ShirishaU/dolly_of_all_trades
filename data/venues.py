@@ -1068,6 +1068,11 @@ def get_venue(venue_key: str, league: str = "") -> Venue | None:
 
     if key in VENUE_DATABASE:
         return VENUE_DATABASE[key]
+
+    # ── Alias handling: Ageas Bowl = Rose Bowl Southampton ──
+    if "ageas" in key and league == "WT20WC":
+        return VENUE_DATABASE.get("rose_bowl_southampton")
+
     for k, v in VENUE_DATABASE.items():
         if key in k or k in key:
             return v
