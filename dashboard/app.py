@@ -5007,6 +5007,29 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             league_detected = "T20_BLAST"
             series_name = "Vitality Blast 2026"
 
+        # KPL/MPPL venue mapping based on team home grounds
+        _venue_info = ("", "", "")  # (venue, ground, city)
+        if _is_domestic_t20 and league_detected == "KPL":
+            _kpl_team_venues = {
+                # Team abbreviations mapped to their home venues
+                "kbb":                  ("M. Chinnaswamy Stadium Bangalore", "M. Chinnaswamy Stadium", "Bangalore"),  # Kalyani Bengaluru Blasters
+                "ccm":                  ("M. Chinnaswamy Stadium Bangalore", "M. Chinnaswamy Stadium", "Bangalore"),  # Coastal Kings Mangaluru
+                "mw":                   ("Srikantadatta Narasimha Raja Wadeyar Ground Mysore", "Srikantadatta Narasimha Raja Wadeyar Ground", "Mysore"),  # Mysore Warriors
+                "smy":                  ("Srikantadatta Narasimha Raja Wadeyar Ground Mysore", "Srikantadatta Narasimha Raja Wadeyar Ground", "Mysore"),  # Shivamogga Yodhas
+                "ht":                   ("KSCA Stadium Hubballi", "KSCA Stadium (Rajnagar)", "Hubballi"),  # Hubli Tigers
+                "gm":                   ("KSCA Stadium Hubballi", "KSCA Stadium (Rajnagar)", "Hubballi"),  # Gulbarga Mystics
+                "yodhas":               ("Srikantadatta Narasimha Raja Wadeyar Ground Mysore", "Srikantadatta Narasimha Raja Wadeyar Ground", "Mysore"),
+                "warriors":             ("Srikantadatta Narasimha Raja Wadeyar Ground Mysore", "Srikantadatta Narasimha Raja Wadeyar Ground", "Mysore"),
+            }
+            # Use abbreviation (t1/t2 are the short team names from slug)
+            for team_key, venue_tuple in _kpl_team_venues.items():
+                if team_key in t1.lower() or team_key in a1.lower():
+                    _venue_info = venue_tuple
+                    break
+                elif team_key in t2.lower() or team_key in a2.lower():
+                    _venue_info = venue_tuple
+                    break
+
         m = {
             "matchId":         mid,
             "id":              mid,
@@ -5030,9 +5053,9 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             "tossChoice":      toss_choice,
             "battingFirst":    batting_first,
             "batting_team":    score.get("batting_team", "") if score else "",
-            "venue":           "Wankhede Stadium Mumbai" if _is_t20mum else "",
-            "venueGround":     "Wankhede Stadium" if _is_t20mum else "",
-            "venueCity":       "Mumbai" if _is_t20mum else "",
+            "venue":           "Wankhede Stadium Mumbai" if _is_t20mum else _venue_info[0],
+            "venueGround":     "Wankhede Stadium" if _is_t20mum else _venue_info[1],
+            "venueCity":       "Mumbai" if _is_t20mum else _venue_info[2],
         }
 
         # Full live scorecard — batter/bowler/phase stats from miniscore
