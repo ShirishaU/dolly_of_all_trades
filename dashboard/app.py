@@ -6160,6 +6160,12 @@ def _attach_projection(m: dict) -> dict:
             home_hint = m.get("tossWinner", "") or team_a
             venue_key = _detect_home_venue(batting_team, bowling_team, home_hint)
 
+        # Fallback: if venue_key still unknown but we have actual venue data (KPL/MPPL), use it
+        if venue_key == "unknown":
+            actual_venue = m.get("venue", "").strip()
+            if actual_venue:
+                venue_key = actual_venue
+
         _dt_gmt_live = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
         is_night = True
         if _dt_gmt_live:
