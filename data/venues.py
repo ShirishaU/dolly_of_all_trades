@@ -1051,6 +1051,17 @@ VENUE_DATABASE: dict[str, Venue] = {
     # T20 Mumbai aliases — map common keys to the T20_MUMBAI-registered venue object
     "wankhede_mca":            T20_MUMBAI_VENUES["wankhede_t20m"],
     "mumbai_t20_wankhede":     T20_MUMBAI_VENUES["wankhede_t20m"],
+    # KPL aliases (Maharaja Trophy KSCA T20)
+    "mysore":                  KPL_VENUES["mysuru_wadeyar"],
+    "mysore_warriors":         KPL_VENUES["mysuru_wadeyar"],
+    "wadeyar":                 KPL_VENUES["mysuru_wadeyar"],
+    "srikantadatta":           KPL_VENUES["mysuru_wadeyar"],
+    "srikantadatta_narasimha": KPL_VENUES["mysuru_wadeyar"],
+    "mysuru":                  KPL_VENUES["mysuru_wadeyar"],
+    "bengaluru":               KPL_VENUES["chinnaswamy_bengaluru"],
+    "chinnaswamy":             KPL_VENUES["chinnaswamy_bengaluru"],
+    "hubballi":                KPL_VENUES["hubballi_ksca"],
+    "hubli":                   KPL_VENUES["hubballi_ksca"],
 }
 
 
