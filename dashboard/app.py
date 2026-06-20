@@ -4677,9 +4677,13 @@ def _is_tradeable_match(m: dict) -> bool:
     series = (m.get("seriesName") or "").lower()
     title  = (m.get("title")      or "").lower()
 
-    # Only include women's cricket
-    if "women" not in series and "women" not in title:
-        return False
+    # Include BOTH men's and women's cricket
+    # Filter out unrelated formats (keep T20 only)
+    if "t20" not in series and "t20" not in title:
+        # Special case: some leagues don't have 't20' in series name
+        # but are still T20 (e.g., Maharaja Trophy)
+        if not any(kw in series for kw in ["maharaja", "ksca"]):
+            return False
 
     # Keep any known major franchise league or ICC event
     if any(kw in series for kw in _MAJOR_SERIES_KW):
