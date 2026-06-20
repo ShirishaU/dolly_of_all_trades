@@ -4734,6 +4734,12 @@ def _fetch_all_matches() -> list:
                                 m["tossWinner"] = comm["toss_winner"]
                                 m["tossChoice"] = comm.get("toss_choice", "")
                                 _toss_detected[str(match_id)] = True
+                                # Save toss data to database so it persists across restarts
+                                try:
+                                    from database.db import update_toss_data
+                                    update_toss_data(str(match_id), comm["toss_winner"], comm.get("toss_choice", ""))
+                                except Exception:
+                                    pass
                     except Exception:
                         pass
 

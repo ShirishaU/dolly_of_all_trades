@@ -258,6 +258,7 @@ def outcome_exists(match_id: str) -> bool:
 def insert_outcome(record: dict):
     """Insert outcome. INSERT OR IGNORE on match_id — dedup is guaranteed by the schema.
     Also syncs the new entry to trades.db so the self-learning system updates in real time.
+    Now saves toss data (tossWinner, tossChoice) for persistent storage.
     """
     conn = get_conn()
     with _lock:
@@ -266,8 +267,8 @@ def insert_outcome(record: dict):
             (match_id, title, locked_team, locked_prob, calibrated_prob,
              entry_back, entry_lay, entry_implied_prob, entry_edge,
              market_prob, market_divergence, winner, correct, rain_affected,
-             result, logged_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+             result, logged_at, tossWinner, tossChoice)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """, (
             str(record.get("match_id", "")), record.get("title", ""), record.get("locked_team", ""),
             record.get("locked_prob"), record.get("calibrated_prob"),
@@ -277,6 +278,7 @@ def insert_outcome(record: dict):
             record.get("winner", ""), int(bool(record.get("correct", False))),
             int(bool(record.get("rain_affected", False))),
             record.get("result", ""), record.get("logged_at", ""),
+            record.get("tossWinner", ""), record.get("tossChoice", ""),
         ))
         conn.commit()
 
@@ -291,6 +293,18 @@ def insert_outcome(record: dict):
         run_calibration_report(save_correction=True)
     except Exception:
         pass   # Never let learning errors block the main outcome write
+
+
+def update_toss_data(match_id: str, toss_winner: str, toss_choice: str):
+    """Update toss data for a match. Saves to outcomes table so toss persists across restarts."""
+    conn = get_conn()
+    with _lock:
+        conn.execute("""
+            UPDATE outcomes
+            SET tossWinner = ?, tossChoice = ?
+            WHERE match_id = ?
+        """, (toss_winner, toss_choice, str(match_id)))
+        conn.commit()
 
 
 # ── Bootstrap ─────────────────────────────────────────────────────────────────
