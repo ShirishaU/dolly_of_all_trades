@@ -1066,12 +1066,17 @@ def get_venue(venue_key: str, league: str = "") -> Venue | None:
     if league == "T20_MUMBAI":
         return T20_MUMBAI_VENUES["wankhede_t20m"]
 
+    # ── WT20WC: league-specific overrides (before generic database lookup) ──
+    if league == "WT20WC":
+        if "ageas" in key:
+            return WT20WC_VENUES.get("rose_bowl_southampton")
+        if key == "the_oval":
+            return WT20WC_VENUES.get("the_oval")
+        if key in WT20WC_VENUES:
+            return WT20WC_VENUES[key]
+
     if key in VENUE_DATABASE:
         return VENUE_DATABASE[key]
-
-    # ── Alias handling: Ageas Bowl = Rose Bowl Southampton ──
-    if "ageas" in key and league == "WT20WC":
-        return VENUE_DATABASE.get("rose_bowl_southampton")
 
     for k, v in VENUE_DATABASE.items():
         if key in k or k in key:
