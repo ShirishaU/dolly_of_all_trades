@@ -4710,6 +4710,7 @@ def _fetch_all_matches() -> list:
                         if comm.get("win_prob_odds"):
                             m["cricbuzz_odds"] = comm["win_prob_odds"]
                         # Apply toss from matchHeader.tossResults within 30 min of start.
+                        # If rain delay detected, extend window to 6 hours (match may be delayed).
                         # Skip once toss is already known for this match.
                         if comm.get("toss_winner") and not m.get("tossWinner") and not _toss_detected.get(str(match_id)):
                             _dt_str = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
@@ -4720,7 +4721,13 @@ def _fetch_all_matches() -> list:
                                     _st = _dtt.datetime.fromisoformat(_dt_str.replace("Z", "+00:00"))
                                     if _st.tzinfo is None:
                                         _st = _st.replace(tzinfo=_dtt.timezone.utc)
-                                    _in_window = (_st - _dtt.datetime.now(_dtt.timezone.utc)).total_seconds() <= 1800
+                                    _secs_from_start = (_st - _dtt.datetime.now(_dtt.timezone.utc)).total_seconds()
+                                    # Check if rain delay indicated in status/update
+                                    _status_text = (m.get("status") or m.get("update_text") or "").lower()
+                                    _rain_delayed = "rain" in _status_text or "delayed" in _status_text
+                                    # Normal window: 30 min before/after. Rain delay: extend to 6 hours after start
+                                    _window_secs = 21600 if _rain_delayed else 1800
+                                    _in_window = _secs_from_start <= _window_secs
                                 except Exception:
                                     pass
                             if _in_window:
