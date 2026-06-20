@@ -632,6 +632,8 @@ _MAJOR_SERIES_KW = (
     "t20 mumbai", "mumbai t20", "mca t20",
     # Madhya Pradesh Premier League (domestic Indian T20)
     "madhya pradesh", "mppl",
+    # Karnataka Premier League (domestic Indian T20)
+    "karnataka premier", "kpl", "maharaja trophy",
 )
 
 _SERIES_LEAGUE_MAP = (
@@ -660,6 +662,10 @@ _SERIES_LEAGUE_MAP = (
     # Madhya Pradesh Premier League (domestic Indian T20)
     ("madhya pradesh",        "MPPL"),
     ("mppl",                  "MPPL"),
+    # Karnataka Premier League (domestic Indian T20)
+    ("karnataka premier",     "KPL"),
+    ("maharaja trophy",       "KPL"),
+    ("kpl",                   "KPL"),
 )
 
 

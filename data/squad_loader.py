@@ -10,6 +10,7 @@ Data sources:
   database/t20_blast_2026_squads.json  — 18 T20 Blast teams, player names + overseas stars
   database/ipl_2026_squads.json        — 10 IPL teams, player names + roles + captain
   database/ipl_squads.json             — IPL Cricbuzz API format (fallback)
+  database/kpl_squads.json             — 7 KPL teams (Karnataka Premier League)
 """
 import json
 import logging
@@ -74,10 +75,25 @@ def _load_ipl():
             logger.warning(f"IPL squad load ({fname}) failed: {e}")
 
 
+def _load_kpl():
+    path = _DB / "kpl_squads.json"
+    if not path.exists():
+        return
+    try:
+        raw = json.loads(path.read_text())
+        result: dict[str, list[str]] = {}
+        for team_name, players in raw.items():
+            result[_norm(team_name)] = players
+        _SQUADS["KPL"] = result
+    except Exception as e:
+        logger.warning(f"KPL squad load failed: {e}")
+
+
 def _ensure_loaded():
     if not _SQUADS:
         _load_t20_blast()
         _load_ipl()
+        _load_kpl()
 
 
 def _fuzzy_find(team: str, league_squads: dict[str, list[str]]) -> Optional[list[str]]:
