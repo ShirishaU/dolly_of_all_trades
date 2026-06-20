@@ -199,8 +199,8 @@ def api_state():
     # if < _FETCH_CACHE_TTL seconds old.  SSE stream keeps the cache warm so
     # home-page navigate-back is instant instead of blocking on a full re-fetch.
     state["all_matches"] = _fetch_all_matches()
-    if not state.get("live_matches"):
-        state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
+    # Always recalculate live_matches — don't cache, matches end and must be filtered out
+    state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
     state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
 
     # Write all T20 matches with predictions to output.json
@@ -2766,12 +2766,11 @@ def stream():
                 state["stats"] = _build_stats()
                 state["recent_trades"] = _recent_trades()
                 state["all_matches"] = _fetch_all_matches()
-                # Top panel: use trader's rich data if available, else derive from API
-                if not state.get("live_matches"):
-                    state["live_matches"] = [
-                        m for m in state["all_matches"]
-                        if _is_live_match(m)
-                    ]
+                # Always recalculate live_matches — don't cache, matches end and must be filtered out
+                state["live_matches"] = [
+                    m for m in state["all_matches"]
+                    if _is_live_match(m)
+                ]
                 # Generate entry alerts across all matches
                 state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
                 state["betfair_status"] = _betfair_status.copy()
