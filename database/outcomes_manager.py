@@ -129,3 +129,33 @@ def outcomes_exist_for_league(league: str) -> bool:
     """Check if a league has stored outcomes."""
     file_path = _get_league_file(league)
     return file_path.exists() and file_path.stat().st_size > 0
+
+
+def enrich_outcome_with_prediction(match_id: str, league: str, prediction_data: dict):
+    """
+    Enrich an existing outcome record with prediction data.
+    Used to add locked predictions to completed match outcomes.
+
+    Args:
+        match_id: Match ID
+        league: League name
+        prediction_data: Dict with keys like locked_team, locked_prob, etc.
+    """
+    if not league:
+        return
+
+    outcome = get_match_outcome(str(match_id), league)
+    if not outcome:
+        return
+
+    # Merge prediction data into outcome
+    outcome.update(prediction_data)
+
+    # Calculate correctness if we have locked team and winner
+    if outcome.get("locked_team") and outcome.get("winner"):
+        locked = outcome.get("locked_team", "").strip().lower()
+        actual = outcome.get("winner", "").strip().lower()
+        outcome["correct"] = locked == actual
+
+    # Save back
+    log_match_outcome(str(match_id), league, outcome)

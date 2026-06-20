@@ -918,6 +918,88 @@ WT20WC_VENUES = {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
+# THE_HUNDRED — England (same venues as T20_BLAST, just different tournament)
+# ─────────────────────────────────────────────────────────────────────────────
+THE_HUNDRED_VENUES = {k: Venue(**{**vars(v), "league": "THE_HUNDRED"}) for k, v in BLAST_VENUES.items()}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# MPL — Madhya Pradesh Premier League (Indian domestic T20)
+# IMPORTANT: MPL 2026 venues are Holkar & Daly College (Indore only).
+# Gwalior (2024–2025 venue) is included for historical context and backtesting only.
+# ─────────────────────────────────────────────────────────────────────────────
+MPPL_VENUES = {
+    "holkar_indore_mpl": Venue(
+        "holkar_indore_mpl", "Holkar Cricket Stadium", "Indore", "India", "MPPL",
+        avg_first_innings=160, avg_low=140, avg_high=190,
+        pitch_type="Flat", dew_factor="MEDIUM", swing_risk="LOW",
+        chase_win_pct=0.80,  # 8/9 T20 domestic wins batting 2nd (reference; no MPL history)
+        notes="⭐ MPL 2026 MAIN VENUE (Indore). No MPL match history yet — projections based on T20 domestic/T20I data. "
+              "Batsman's paradise: flat, short square boundaries (~56m), fast outfield. T20 domestic avg 160, 8/9 chase wins. "
+              "T20I avg 200 (high-scoring). CAUTION: Project with wider bands until 2026 MPL matches start. Capacity 30,000.",
+    ),
+    "daly_college_indore_mpl": Venue(
+        "daly_college_indore_mpl", "Daly College Ground", "Indore", "India", "MPPL",
+        avg_first_innings=165, avg_low=145, avg_high=185,
+        pitch_type="Variable", dew_factor="MEDIUM", swing_risk="MEDIUM",
+        chase_win_pct=0.50,  # No data — neutral assumption
+        notes="⭐ MPL 2026 SECONDARY VENUE (Indore). Zero structured pitch/scoring data. Historic school ground (est. 1910). "
+              "Matches here have restricted public ticket sales, limiting available information. "
+              "CAUTION: Entirely data-starved — treat projections as placeholder until 2026 MPL matches provide feedback.",
+    ),
+    "gwalior_scindia_historical": Venue(
+        "gwalior_scindia_historical", "Shrimant Madhavrao Scindia Stadium", "Gwalior", "India", "MPPL",
+        avg_first_innings=171, avg_low=155, avg_high=195,
+        pitch_type="Flat", dew_factor="MEDIUM", swing_risk="LOW",
+        chase_win_pct=0.57,  # 8 wins batting second vs fewer batting first (MPL 2024)
+        notes="🏛️ HISTORICAL REFERENCE ONLY — not used in MPL 2026 (venue moved to Indore). "
+              "Hosted MPL 2024–2025. Flat, batting-friendly (avg 171). Fast outfield. Multiple 200+ totals. "
+              "Chase advantage (57%) — useful for understanding league-level tendencies. Capacity 30–50k. "
+              "Use for backtest calibration, not live 2026 predictions.",
+    ),
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# KPL / Maharaja Trophy — Karnataka Premier League (Indian domestic T20)
+# Calibrated from T20 domestic records (202, 91, 63 matches respectively)
+# ─────────────────────────────────────────────────────────────────────────────
+KPL_VENUES = {
+    "chinnaswamy_bengaluru": Venue(
+        "chinnaswamy_bengaluru", "M. Chinnaswamy Stadium", "Bangalore", "India", "KPL",
+        avg_first_innings=168, avg_low=150, avg_high=190,
+        pitch_type="Flat", dew_factor="HIGH", swing_risk="LOW",
+        altitude_m=920, chase_win_pct=0.56,  # 113/202 matches (55.9%)
+        notes="KPL/Maharaja Trophy primary venue. Flat, batting-friendly (avg 168). Short boundaries. "
+              "Chase-dominant (56% chase wins). Record: 287/3 high, 82/10 low. Spinners struggle on flat surface.",
+    ),
+    "mysuru_wadeyar": Venue(
+        "mysuru_wadeyar", "Srikantadatta Narasimha Raja Wadeyar Ground", "Mysuru", "India", "KPL",
+        avg_first_innings=158, avg_low=140, avg_high=180,
+        pitch_type="Flat", dew_factor="MEDIUM", swing_risk="LOW",
+        chase_win_pct=0.55,  # 50/91 matches (54.9%)
+        notes="KPL/Maharaja Trophy second venue. High-scoring, balanced surface (avg 158). Record: 240/2 high, 62/6 low. "
+              "Helps both bat and ball; batters dominate middle overs. Slight chase advantage (55%).",
+    ),
+    "hubballi_ksca": Venue(
+        "hubballi_ksca", "KSCA Stadium (Rajnagar)", "Hubballi", "India", "KPL",
+        avg_first_innings=151, avg_low=135, avg_high=175,
+        pitch_type="Variable", dew_factor="MEDIUM", swing_risk="MEDIUM",
+        chase_win_pct=0.57,  # 36/63 matches (57.1%)
+        notes="KPL/Maharaja Trophy third venue. Most bowler-friendly (avg 151, fewest 190+ scores). "
+              "Balanced surface but lower-scoring overall. Record: 245/6 high, 48/6 low. "
+              "Clear chasing advantage (57%) — strongest chase edge of the three venues.",
+    ),
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# T20WC — Men's T20 World Cup (International venues)
+# STATUS: REMOVED UNTIL VERIFIED DATA AVAILABLE
+# Reason: No actual T20WC match scorecards available for calibration.
+# Current estimates would be unreliable for international-format predictions.
+# TODO: Gather T20WC 2024/2022 match data (first-innings scores, toss outcomes) and recalibrate.
+# ─────────────────────────────────────────────────────────────────────────────
+T20WC_VENUES = {}
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Master lookup — normalised venue name → Venue object
 # ─────────────────────────────────────────────────────────────────────────────
 VENUE_DATABASE: dict[str, Venue] = {
@@ -932,6 +1014,10 @@ VENUE_DATABASE: dict[str, Venue] = {
     **LPL_VENUES,
     **STATE_VENUES,
     **T20_MUMBAI_VENUES,
+    **THE_HUNDRED_VENUES,
+    **MPPL_VENUES,
+    **KPL_VENUES,
+    **T20WC_VENUES,
     **WTB_VENUES,
     **WT20WC_VENUES,
     # ── Legacy / alternate key aliases ──────────────────────────────────────

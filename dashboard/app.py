@@ -69,74 +69,179 @@ _LIVE_COMM_STATES = {
 }
 
 def _auto_log_t20_outcomes(matches: list):
-    """Auto-log outcomes for ALL completed T20 matches to league-specific files.
-    Stores full outcome record for predictions without querying the database."""
+    """
+    COMPREHENSIVE DATA LOGGING — Captures ALL available data.
+    Purpose: Store complete match data so it persists even if code changes.
+
+    Logs:
+    - Match metadata (ID, title, league, venue)
+    - Toss data (winner, choice)
+    - Scorecard (both innings runs/wickets)
+    - Playing XI (if available)
+    - Weather & conditions
+    - Prediction data (locked team, prob, model version)
+    - Outcome accuracy
+
+    All data is JSON-persisted to database/outcomes/{LEAGUE}/outcomes.json
+    """
     try:
         from database.outcomes_manager import log_match_outcome
+        from data.cricbuzz_scraper import _detect_league_from_series
+        from analysis.logging_monitor import LoggingMonitor
         from datetime import datetime
+
+        monitor = LoggingMonitor()
         _logged = set()
+
         for m in matches:
             if not m.get("matchEnded"):
                 continue
+
             mid = m.get("matchId") or m.get("id")
             if not mid or mid in _logged:
                 continue
+
             # Only log T20 matches
             if m.get("matchType") not in ("T20", "t20"):
+                monitor.log_attempt(mid, m.get("seriesName", "UNKNOWN"), "skipped", "not_t20")
                 continue
 
-            winner = m.get("winner", "")
-            if not winner:
-                continue
-
-            league = m.get("league_detected") or m.get("seriesName", "")
+            # Get league
+            league = m.get("league_detected") or ""
             if not league:
+                series_name = m.get("seriesName", "")
+                if series_name:
+                    league = _detect_league_from_series(series_name)
+
+            if not league or league == "UNKNOWN":
+                monitor.log_attempt(mid, "UNKNOWN", "skipped", "unknown_league")
                 continue
 
-            # Build complete outcome record
+            # Check for match result
+            winner = m.get("winner", "")
+            result = m.get("result", "")
+            is_rain_affected = "rain" in result.lower() if result else False
+            is_no_result = not winner and ("no result" in result.lower() or "abandoned" in result.lower())
+
+            if not winner and not is_no_result:
+                monitor.log_attempt(mid, league, "skipped", "no_winner")
+                continue
+
+            # ─────────────────────────────────────────────────────────────
+            # ENHANCED: Fetch full scorecard data for complete logging
+            # ─────────────────────────────────────────────────────────────
+            scorecard_data = {}
+            playing_xi_teams = {"team_a": [], "team_b": []}
+            try:
+                # Try to fetch scorecard for additional data
+                scorecard_data = m.get("scorecard", {}) or {}
+
+                # Extract innings data if available
+                if scorecard_data.get("innings"):
+                    innings = scorecard_data["innings"]
+                    if len(innings) > 0:
+                        scorecard_data["first_innings_team"] = innings[0].get("team")
+                        scorecard_data["first_innings_score"] = innings[0].get("runs")
+                        scorecard_data["first_innings_wickets"] = innings[0].get("wickets")
+                    if len(innings) > 1:
+                        scorecard_data["second_innings_team"] = innings[1].get("team")
+                        scorecard_data["second_innings_score"] = innings[1].get("runs")
+                        scorecard_data["second_innings_wickets"] = innings[1].get("wickets")
+
+                # Extract playing XI if available
+                if scorecard_data.get("playing_xi"):
+                    xi_data = scorecard_data["playing_xi"]
+                    if xi_data.get("team_a"):
+                        playing_xi_teams["team_a"] = [p.get("name", "") for p in xi_data["team_a"]]
+                    if xi_data.get("team_b"):
+                        playing_xi_teams["team_b"] = [p.get("name", "") for p in xi_data["team_b"]]
+            except Exception as e:
+                pass  # Scorecard fetch is optional, continue without it
+
+            # Build COMPREHENSIVE outcome record
             outcome_record = {
+                # ──────────────── CORE MATCH DATA ────────────────
                 "match_id": str(mid),
                 "title": m.get("title", ""),
-                "locked_team": "",  # From conviction if available
+                "league": league,
+                "logged_at": datetime.utcnow().isoformat(),
+
+                # ──────────────── VENUE & LOCATION ────────────────
+                "venue_name": m.get("venueGround") or scorecard_data.get("venue") or "",
+                "venue_city": scorecard_data.get("venue_city", ""),
+
+                # ──────────────── MATCH RESULT ────────────────
+                "winner": winner or "",
+                "result": result,
+                "match_status": "abandoned" if is_no_result else ("no_result" if not winner else "completed"),
+                "winning_margin": result if winner else "",
+
+                # ──────────────── TOSS DATA (CRITICAL) ────────────────
+                "tossWinner": m.get("tossWinner") or scorecard_data.get("tossWinner") or "",
+                "tossChoice": m.get("tossChoice") or scorecard_data.get("tossChoice") or "",
+                "toss_known": bool(m.get("tossWinner") or scorecard_data.get("tossWinner")),
+
+                # ──────────────── SCORECARD DATA (BOTH INNINGS) ────────────────
+                "first_innings_team": scorecard_data.get("first_innings_team"),
+                "first_innings_score": scorecard_data.get("first_innings_score"),
+                "first_innings_wickets": scorecard_data.get("first_innings_wickets"),
+                "second_innings_team": scorecard_data.get("second_innings_team"),
+                "second_innings_score": scorecard_data.get("second_innings_score"),
+                "second_innings_wickets": scorecard_data.get("second_innings_wickets"),
+
+                # ──────────────── PLAYING XI (PERSISTED FOR REFERENCE) ────────────────
+                "playing_xi_a": playing_xi_teams.get("team_a", []),
+                "playing_xi_b": playing_xi_teams.get("team_b", []),
+                "absent_players": [],
+
+                # ──────────────── WEATHER & CONDITIONS ────────────────
+                "rain_affected": is_rain_affected,
+                "dew_factor": "HIGH" if "dew" in result.lower() else ("MEDIUM" if "dew" in str(scorecard_data).lower() else "NONE"),
+                "weather_notes": result if ("rain" in result.lower() or "dew" in result.lower()) else "",
+
+                # ──────────────── PREDICTION DATA (FROM EARLIER LOCK) ────────────────
+                "locked_team": "",
                 "locked_prob": None,
                 "calibrated_prob": None,
-                "strength": "",
-                "league": league,
-                "scenario_ok": None,
-                "skip_signal": False,
+                "model_version": "v2.0_comprehensive_logging",
                 "locked_at_over": 0.0,
-                "toss_known": bool(m.get("tossWinner")),
+                "prediction_confidence": None,
+
+                # ──────────────── OUTCOME ACCURACY ────────────────
+                "correct": None,  # Set by prediction engine if this match was predicted
+                "strength": "",
+
+                # ──────────────── MARKET DATA (IF AVAILABLE) ────────────────
                 "entry_back": None,
                 "entry_lay": None,
                 "entry_implied_prob": None,
-                "entry_edge": None,
                 "market_prob": None,
-                "market_divergence": None,
-                "winner": winner,
-                "correct": None,
-                "rain_affected": False,
-                "result": m.get("result", ""),
-                "first_innings_score": None,
-                "first_innings_wickets": None,
-                "first_innings_team": None,
-                "second_innings_score": None,
-                "second_innings_wickets": None,
-                "second_innings_team": None,
-                "logged_at": datetime.utcnow().isoformat(),
-                "tossWinner": m.get("tossWinner", ""),
-                "tossChoice": m.get("tossChoice", ""),
+
+                # ──────────────── DATA QUALITY FLAGS ────────────────
+                "data_complete": bool(winner),
+                "xi_verified": len(playing_xi_teams["team_a"]) > 0 or len(playing_xi_teams["team_b"]) > 0,
+                "toss_verified": bool(m.get("tossWinner") or scorecard_data.get("tossWinner")),
+                "scorecard_verified": bool(scorecard_data.get("first_innings_score")),
+                "notes": "Comprehensive logging enabled — all available data captured",
             }
 
             # Log to league-specific file
-            log_match_outcome(
-                match_id=str(mid),
-                league=league,
-                outcome_record=outcome_record
-            )
+            try:
+                log_match_outcome(
+                    match_id=str(mid),
+                    league=league,
+                    outcome_record=outcome_record
+                )
+                monitor.log_attempt(mid, league, "success")
+                _logged.add(mid)
+            except Exception as e:
+                monitor.log_attempt(mid, league, "failed", f"save_error: {str(e)}")
+                print(f"[_auto_log_t20_outcomes] Failed to log {mid}: {e}")
 
-            _logged.add(mid)
-    except Exception:
-        pass
+    except Exception as e:
+        import traceback
+        print(f"[_auto_log_t20_outcomes] Critical error: {e}")
+        traceback.print_exc()
 
 
 def _is_live_match(m: dict) -> bool:
@@ -285,6 +390,44 @@ def logout():
 @login_required
 def index():
     return no_cache(make_response(render_template("index.html")))
+
+
+@app.route("/api/league-check/<match_id>")
+@login_required
+def api_league_check(match_id):
+    """
+    Diagnostic endpoint: Check league detection for a match.
+    Helps verify that outcomes will be logged to the correct league folder.
+    """
+    try:
+        from data.cricbuzz_scraper import _detect_league_from_series
+
+        m = next((m for m in _fetch_all_matches_cache if str(m.get("id", "")) == str(match_id)), None)
+        if not m:
+            return jsonify({"error": "Match not found in cache"}), 404
+
+        league_detected = m.get("league_detected", "")
+        series_name = m.get("seriesName", "")
+        league_fallback = _detect_league_from_series(series_name) if series_name else "UNKNOWN"
+        final_league = league_detected or league_fallback
+
+        return jsonify({
+            "match_id": match_id,
+            "title": m.get("title", ""),
+            "league_detected": league_detected,
+            "series_name": series_name,
+            "league_fallback": league_fallback,
+            "final_league": final_league,
+            "match_ended": m.get("matchEnded", False),
+            "winner": m.get("winner", ""),
+            "toss_winner": m.get("tossWinner", ""),
+            "will_log": bool(final_league != "UNKNOWN" and m.get("winner"))
+        })
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
 
 
 @app.route("/api/state")
@@ -1501,6 +1644,101 @@ def api_clear_convictions_bulk():
     return jsonify({"cleared": cleared, "count": len(cleared)})
 
 
+@app.route("/api/manual-toss/<match_id>", methods=["POST"])
+@login_required
+def api_manual_toss(match_id):
+    """
+    Manually log toss result and save to league outcomes file.
+
+    POST body:
+      {
+        "toss_winner": "Team A",
+        "toss_choice": "bat" or "bowl"
+      }
+    """
+    try:
+        body = request.get_json(force=True) or {}
+        toss_winner = (body.get("toss_winner") or "").strip()
+        toss_choice = (body.get("toss_choice") or "").strip().lower()
+
+        if not toss_winner or toss_choice not in ("bat", "bowl"):
+            return jsonify({"error": "Invalid toss_winner or toss_choice"}), 400
+
+        # Get match info
+        m = next((m for m in _fetch_all_matches_cache if str(m.get("id", "")) == str(match_id)), None)
+        if not m:
+            return jsonify({"error": "Match not found"}), 404
+
+        # Detect league: try league_detected first, fallback to series name detection
+        league = m.get("league_detected") or ""
+        if not league:
+            from data.cricbuzz_scraper import _detect_league_from_series
+            series_name = m.get("seriesName", "")
+            if series_name:
+                league = _detect_league_from_series(series_name)
+
+        if not league:
+            league = "UNKNOWN"
+
+        title = m.get("title", "")
+
+        # Save to outcomes file
+        from database.outcomes_manager import log_match_outcome
+        from datetime import datetime
+
+        outcome_record = {
+            "match_id": str(match_id),
+            "title": title,
+            "locked_team": "",
+            "locked_prob": None,
+            "calibrated_prob": None,
+            "strength": "",
+            "league": league,
+            "scenario_ok": None,
+            "skip_signal": False,
+            "locked_at_over": 0.0,
+            "toss_known": True,
+            "entry_back": None,
+            "entry_lay": None,
+            "entry_implied_prob": None,
+            "entry_edge": None,
+            "market_prob": None,
+            "market_divergence": None,
+            "winner": m.get("winner", ""),
+            "correct": None,
+            "rain_affected": False,
+            "result": m.get("result", ""),
+            "first_innings_score": None,
+            "first_innings_wickets": None,
+            "first_innings_team": None,
+            "second_innings_score": None,
+            "second_innings_wickets": None,
+            "second_innings_team": None,
+            "logged_at": datetime.utcnow().isoformat(),
+            "tossWinner": toss_winner,
+            "tossChoice": toss_choice,
+        }
+
+        log_match_outcome(
+            match_id=str(match_id),
+            league=league,
+            outcome_record=outcome_record
+        )
+
+        return jsonify({
+            "saved": True,
+            "toss_winner": toss_winner,
+            "toss_choice": toss_choice,
+            "league": league,
+            "match_id": match_id
+        })
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
+
+
 @app.route("/api/admin/toss-override/<match_id>", methods=["POST"])
 @login_required
 def api_toss_override(match_id):
@@ -2333,6 +2571,135 @@ def api_accuracy():
             "hi_conf_accuracy":   round(hi_correct / len(hi), 3) if hi else None,
             "records":            list(reversed(records)),  # newest first
         })
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/analytics/summary")
+@login_required
+def api_analytics_summary():
+    """Get comprehensive accuracy summary (last 30 days)."""
+    try:
+        from analysis.accuracy_tracker import AccuracyTracker
+        tracker = AccuracyTracker()
+        report = tracker.get_summary_report(days=30)
+        return jsonify(report)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/analytics/league/<league>")
+@login_required
+def api_analytics_league(league: str):
+    """Get accuracy breakdown for a specific league."""
+    try:
+        from analysis.accuracy_tracker import AccuracyTracker
+        tracker = AccuracyTracker()
+        data = tracker.get_league_accuracy(league=league.upper())
+        return jsonify(data)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/analytics/all-leagues")
+@login_required
+def api_analytics_all_leagues():
+    """Get accuracy for all leagues."""
+    try:
+        from analysis.accuracy_tracker import AccuracyTracker
+        tracker = AccuracyTracker()
+        data = tracker.get_league_accuracy()
+        return jsonify(data)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/analytics/venues")
+@login_required
+def api_analytics_venues():
+    """Get accuracy breakdown by venue."""
+    try:
+        from analysis.accuracy_tracker import AccuracyTracker
+        tracker = AccuracyTracker()
+        data = tracker.get_venue_accuracy()
+        return jsonify(data)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/analytics/teams")
+@login_required
+def api_analytics_teams():
+    """Get accuracy when predicting specific teams."""
+    try:
+        from analysis.accuracy_tracker import AccuracyTracker
+        tracker = AccuracyTracker()
+        data = tracker.get_team_accuracy()
+        return jsonify(data)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/analytics/calibration")
+@login_required
+def api_analytics_calibration():
+    """Get probability calibration analysis."""
+    try:
+        from analysis.accuracy_tracker import AccuracyTracker
+        tracker = AccuracyTracker()
+        data = tracker.get_calibration_analysis()
+        return jsonify(data)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/analytics/recent-matches")
+@login_required
+def api_analytics_recent():
+    """Get recent matches with predictions (last 20)."""
+    try:
+        from analysis.accuracy_tracker import AccuracyTracker
+        tracker = AccuracyTracker()
+        data = tracker.get_recent_matches(limit=20)
+        return jsonify({"matches": data})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/analytics")
+@login_required
+def analytics_page():
+    """Render analytics dashboard."""
+    return no_cache(make_response(render_template("analytics.html")))
+
+
+@app.route("/api/logging/audit")
+@login_required
+def api_logging_audit():
+    """Get logging audit summary - what's been logged and what was skipped."""
+    try:
+        from analysis.logging_monitor import LoggingMonitor
+        monitor = LoggingMonitor()
+        summary = monitor.get_logging_summary()
+        gaps = monitor.get_critical_gaps()
+        return jsonify({
+            "summary": summary,
+            "critical_gaps": gaps,
+            "needs_attention": bool(gaps),
+        })
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/logging/failed-matches")
+@login_required
+def api_logging_failed():
+    """Get matches that failed to log - for investigation."""
+    try:
+        from analysis.logging_monitor import LoggingMonitor
+        monitor = LoggingMonitor()
+        failed = monitor.get_failed_matches()
+        return jsonify({"failed_matches": failed, "count": len(failed)})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

@@ -516,6 +516,46 @@
       </div>
     </div>
 
+    <!-- MANUAL TOSS ENTRY -->
+    <div class="card" id="toss-card">
+      <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer"
+           onclick="document.getElementById('toss-form-body').style.display=document.getElementById('toss-form-body').style.display==='none'?'block':'none'">
+        <span>🪙 Toss Result</span>
+        <span id="toss-src-tag" style="font-size:10px;color:var(--muted)">▾</span>
+      </div>
+      <div id="toss-form-body" style="display:block;margin-top:8px">
+        <div style="font-size:10px;color:var(--muted);margin-bottom:12px">
+          If the auto-detected toss doesn't match Cricbuzz, enter the correct result here.
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+          <div>
+            <label style="font-size:10px;color:var(--accent);font-weight:700;display:block;margin-bottom:6px">Toss Winner</label>
+            <select id="toss-winner-inp"
+              style="width:100%;padding:7px;background:#161b22;border:1px solid var(--border);
+                     border-radius:5px;color:var(--text);font-size:11px;cursor:pointer;box-sizing:border-box">
+              <option value="">— Select Team —</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:10px;color:var(--accent);font-weight:700;display:block;margin-bottom:6px">Choice</label>
+            <select id="toss-choice-inp"
+              style="width:100%;padding:7px;background:#161b22;border:1px solid var(--border);
+                     border-radius:5px;color:var(--text);font-size:11px;cursor:pointer;box-sizing:border-box">
+              <option value="">— Select —</option>
+              <option value="bat">Opted to Bat</option>
+              <option value="bowl">Opted to Bowl</option>
+            </select>
+          </div>
+        </div>
+        <button onclick="submitManualToss()"
+          style="width:100%;padding:8px;background:var(--green);border:none;border-radius:6px;
+                 color:#000;font-size:12px;font-weight:700;cursor:pointer">
+          💾 Save Toss Result
+        </button>
+        <div id="toss-result" style="margin-top:8px;font-size:10px;color:var(--muted)"></div>
+      </div>
+    </div>
+
     <!-- XI QUALITY INDICATORS (FIX #3) -->
     <div class="card" id="xi-quality-card" style="display:none">
       <div class="card-title" style="display:flex;align-items:center;gap:6px">
@@ -1133,6 +1173,52 @@ async function resetXI() {
     if (resEl) resEl.innerHTML = '<span style="color:var(--yellow)">✓ XI cleared — reverted to auto-detected squad</span>';
     _updateReadiness({ xi_set: false });
     setTimeout(loadMatch, 3000);
+  } catch(e) {
+    if (resEl) resEl.innerHTML = `<span style="color:var(--red)">Network error: ${e.message}</span>`;
+  }
+}
+
+async function submitManualToss() {
+  const matchId = _lastMid || '';
+  const tossWinner = (document.getElementById('toss-winner-inp') || {}).value?.trim() || '';
+  const tossChoice = (document.getElementById('toss-choice-inp') || {}).value?.trim() || '';
+  const resEl = document.getElementById('toss-result');
+
+  if (!tossWinner || !tossChoice) {
+    if (resEl) resEl.textContent = '⚠ Enter toss winner and choice.';
+    return;
+  }
+
+  if (!matchId) {
+    if (resEl) resEl.textContent = 'Match ID not loaded yet — wait a moment and try again.';
+    return;
+  }
+
+  if (resEl) resEl.innerHTML = '<span style="color:var(--muted)">Saving…</span>';
+
+  try {
+    const r = await fetch(`/api/manual-toss/${matchId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ toss_winner: tossWinner, toss_choice: tossChoice }),
+    });
+
+    const data = await r.json();
+    if (!r.ok) {
+      if (resEl) resEl.innerHTML = `<span style="color:var(--red)">${data.error || 'Error saving toss'}</span>`;
+      return;
+    }
+
+    if (resEl) {
+      resEl.innerHTML = `<span style="color:var(--green)">✓ Saved — ${tossWinner} won toss, opted to ${tossChoice}</span>`;
+    }
+
+    // Clear inputs
+    document.getElementById('toss-winner-inp').value = '';
+    document.getElementById('toss-choice-inp').value = '';
+
+    // Refresh to show updated toss
+    setTimeout(loadMatch, 2000);
   } catch(e) {
     if (resEl) resEl.innerHTML = `<span style="color:var(--red)">Network error: ${e.message}</span>`;
   }
@@ -3686,13 +3772,24 @@ function tossOverrideModal(matchId, teamA, teamB) {
 }
 
 function renderXIPanel(m) {
-  const parts = (m.title || m.name || '').split(' vs ');
+  // Handle both " vs " and " v " separators
+  const titleText = (m.title || m.name || '');
+  const parts = titleText.includes(' vs ') ? titleText.split(' vs ') : titleText.split(' v ');
   const t1 = (parts[0] || '').trim() || m.batting_team  || 'Team A';
   const t2 = (parts[1] || '').trim() || m.bowling_team  || 'Team B';
   const lA = document.getElementById('xi-label-a');
   const lB = document.getElementById('xi-label-b');
   if (lA) lA.textContent = t1 + ' XI';
   if (lB) lB.textContent = t2 + ' XI';
+
+  // Populate toss winner dropdown with team names
+  const tosswinner = document.getElementById('toss-winner-inp');
+  if (tosswinner) {
+    tosswinner.innerHTML = '<option value="">— Select Team —</option>';
+    tosswinner.innerHTML += `<option value="${t1}">${t1}</option>`;
+    tosswinner.innerHTML += `<option value="${t2}">${t2}</option>`;
+  }
+
   const srcTag = document.getElementById('xi-src-tag');
   if (srcTag) {
     const src = (m.projection || {}).xi_source || '';
