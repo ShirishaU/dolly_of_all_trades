@@ -1121,12 +1121,14 @@ def get_toss_from_commentary(match_id: str) -> dict:
 
 
 def get_match_slugs(html_list_page: str) -> dict:
-    """Parse match list page and return {match_id: slug} mapping."""
+    """Parse match list page and return {match_id: slug} mapping.
+    When multiple slugs exist for same match ID, prefer the longer one (more keywords)."""
     slugs = {}
     # Match both live (/live-cricket-scores/) and upcoming (/cricket-scores/)
     pattern = r'href="/(?:live-cricket-scores|cricket-scores)/(\d+)/([^"]+)"'
     for mid, slug in re.findall(pattern, html_list_page):
-        if mid not in slugs:
+        # Keep the longer slug (has more keywords like "maharaja-trophy")
+        if mid not in slugs or len(slug) > len(slugs[mid]):
             slugs[mid] = slug
     return slugs
 

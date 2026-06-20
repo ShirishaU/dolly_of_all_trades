@@ -27,6 +27,8 @@ CRICBUZZ_LEAGUE_IDS = {
     "MLC": "1781901000000",      # Major League Cricket 2026
     "WTB": "1781900000000",      # Women's T20 Blast (to be verified)
     "WT20WC": "1781902000000",   # Women's T20 World Cup (to be verified)
+    "KPL": "1785100000000",      # Maharaja Trophy KSCA T20 2026
+    "MPPL": "1785200000000",     # Madhya Pradesh Premier League 2026
 }
 
 # Leagues we trade — mapped from Cricbuzz series name keywords

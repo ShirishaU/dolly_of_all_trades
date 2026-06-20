@@ -5474,12 +5474,12 @@ def _fetch_all_matches() -> list:
             except Exception:
                 pass
 
-            # ── Supplement: MLC / WT20WC / WTB from direct Cricbuzz API ─────
-            # /api/home may not have all MLC/WT20WC/WTB matches; use direct API
+            # ── Supplement: MLC / WT20WC / WTB / KPL / MPPL from direct Cricbuzz API ─────
+            # /api/home may not have all these matches; use direct API
             try:
                 from data.cricket_client import get_upcoming_matches_from_cricbuzz, CRICBUZZ_LEAGUE_IDS
                 for league, league_id in CRICBUZZ_LEAGUE_IDS.items():
-                    if league not in ("MLC", "WT20WC", "WTB"):
+                    if league not in ("MLC", "WT20WC", "WTB", "KPL", "MPPL"):
                         continue
                     api_matches = get_upcoming_matches_from_cricbuzz(league_id)
                     for api_m in api_matches:

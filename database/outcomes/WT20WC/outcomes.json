@@ -1,0 +1,27 @@
+{
+  "121879": {
+    "match_id": "121879",
+    "title": "Australia Women vs Netherlands Women",
+    "tossWinner": "Netherlands Women",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "logged_at": "2026-06-20T15:41:20.073028",
+    "league": "WT20WC"
+  },
+  "121890": {
+    "match_id": "121890",
+    "title": "Bangladesh Women vs Pakistan Women",
+    "tossWinner": "Bangladesh Women",
+    "tossChoice": "bat",
+    "toss_known": true,
+    "logged_at": "2026-06-20T15:58:34.763435",
+    "league": "WT20WC",
+    "locked_team": "Pakistan Women",
+    "locked_prob": 0.55,
+    "calibrated_prob": 0.54,
+    "model_version": "v2.0_venue_adjusted",
+    "locked_at_over": 0.0,
+    "prediction_confidence": "medium",
+    "strength": "SLIGHT"
+  }
+}
