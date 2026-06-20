@@ -69,10 +69,10 @@ _LIVE_COMM_STATES = {
 }
 
 def _auto_log_t20_outcomes(matches: list):
-    """Auto-log outcomes for ALL completed T20 matches (regardless of predictions).
-    Ensures comprehensive historical tracking across all leagues."""
+    """Auto-log outcomes for ALL completed T20 matches to league-specific files.
+    Fast lookups for predictions without querying the entire database."""
     try:
-        from database.db import log_toss_data
+        from database.outcomes_manager import log_match_outcome
         _logged = set()
         for m in matches:
             if not m.get("matchEnded"):
@@ -84,18 +84,24 @@ def _auto_log_t20_outcomes(matches: list):
             if m.get("matchType") not in ("T20", "t20"):
                 continue
 
-            winner = m.get("winner", "")
-            if not winner:
-                continue
-
             title = m.get("title", "")
             toss_winner = m.get("tossWinner", "")
             toss_choice = m.get("tossChoice", "")
+            winner = m.get("winner", "")
+            result = m.get("result", "")
             league = m.get("league_detected") or m.get("seriesName", "")
 
-            # Log toss if available (works for all leagues)
-            if toss_winner:
-                log_toss_data(str(mid), title, toss_winner, toss_choice, league)
+            # Log to league-specific file (creates file if needed)
+            if league:
+                log_match_outcome(
+                    match_id=str(mid),
+                    league=league,
+                    title=title,
+                    toss_winner=toss_winner,
+                    toss_choice=toss_choice,
+                    winner=winner,
+                    result=result
+                )
 
             _logged.add(mid)
     except Exception:
@@ -4772,12 +4778,19 @@ def _fetch_all_matches() -> list:
                                 m["tossWinner"] = comm["toss_winner"]
                                 m["tossChoice"] = comm.get("toss_choice", "")
                                 _toss_detected[str(match_id)] = True
-                                # Save toss data to database (works for ALL leagues, not just ones with predictions)
+                                # Save toss to league-specific file (for fast prediction lookups)
                                 try:
-                                    from database.db import log_toss_data
+                                    from database.outcomes_manager import log_match_outcome
                                     title = m.get("title") or f"{m.get('team1', {}).get('teamName', '')} vs {m.get('team2', {}).get('teamName', '')}"
                                     league = m.get("league_detected") or m.get("seriesName", "")
-                                    log_toss_data(str(match_id), title, comm["toss_winner"], comm.get("toss_choice", ""), league)
+                                    if league:
+                                        log_match_outcome(
+                                            match_id=str(match_id),
+                                            league=league,
+                                            title=title,
+                                            toss_winner=comm["toss_winner"],
+                                            toss_choice=comm.get("toss_choice", "")
+                                        )
                                 except Exception:
                                     pass
                     except Exception:
