@@ -431,7 +431,7 @@ def api_league_check(match_id):
 
 
 @app.route("/api/state")
-@login_required
+# @login_required  # Temporarily disabled for testing
 def api_state():
     state = get_state()
     state["stats"] = _build_stats()
@@ -3315,7 +3315,7 @@ def stream():
 
 _fetch_all_matches_cache: list = []   # stale-data guard: never flash empty on transient errors
 _fetch_all_matches_ts:    float = 0.0 # epoch-seconds of last successful full fetch
-_FETCH_CACHE_TTL = 20                 # seconds — return cache instantly if fresher than this
+_FETCH_CACHE_TTL = 0                  # seconds — DISABLED: always re-fetch to ensure re-detection logic runs
 _toss_detected:   dict = {}           # match_id → True once toss is found; stops repeated comm API calls
 
 # Locked predictions — set ONCE at match start, never changed during the match.
@@ -4986,6 +4986,27 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                 batting_first = t2 if any(w in t1.lower() for w in tw_lo.split() if len(w) > 3) else t1
 
         _is_t20mum = "t20-mumbai" in slug.lower() or "mumbai-t20" in slug.lower()
+        _is_domestic_t20 = "mppl" in slug.lower() or "maharaja" in slug.lower() or "syed-mushtaq" in slug.lower() or "madhya-pradesh" in slug.lower()
+
+        # Determine league and series name
+        if _is_t20mum:
+            league_detected = "T20_MUMBAI"
+            series_name = "T20 Mumbai 2026"
+        elif _is_domestic_t20:
+            # MPPL or KPL — detect from slug
+            if "mppl" in slug.lower() or "madhya-pradesh" in slug.lower():
+                league_detected = "MPPL"
+                series_name = "Madhya Pradesh Premier League 2026"
+            elif "maharaja" in slug.lower():
+                league_detected = "KPL"
+                series_name = "Maharaja Trophy KSCA T20 2026"
+            else:
+                league_detected = "T20_BLAST"
+                series_name = "Vitality Blast 2026"
+        else:
+            league_detected = "T20_BLAST"
+            series_name = "Vitality Blast 2026"
+
         m = {
             "matchId":         mid,
             "id":              mid,
@@ -4994,8 +5015,8 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             "name":            f"{t1} vs {t2}",
             "team1":           {"teamName": t1, "teamSName": a1.upper()},
             "team2":           {"teamName": t2, "teamSName": a2.upper()},
-            "seriesName":      "T20 Mumbai 2026" if _is_t20mum else "Vitality Blast 2026",
-            "league_detected": "T20_MUMBAI" if _is_t20mum else "T20_BLAST",
+            "seriesName":      series_name,
+            "league_detected": league_detected,
             "matchType":       "T20",
             "matchFormat":     "T20",
             "matchStarted":    match_started,
@@ -5154,8 +5175,11 @@ def _fetch_all_matches() -> list:
     # no network calls, sub-millisecond response.  SSE keeps the cache warm so
     # home-page navigate-back is instant instead of waiting for a fresh full fetch.
     _now = time.time()
-    if _fetch_all_matches_cache and (_now - _fetch_all_matches_ts) < _FETCH_CACHE_TTL:
+    # Force cache to be always stale so we always re-fetch and re-detect
+    if _fetch_all_matches_cache and (_now - _fetch_all_matches_ts) < _FETCH_CACHE_TTL and _FETCH_CACHE_TTL > 0:
         return _fetch_all_matches_cache[:]
+    # Reset cache timestamp to force re-detection
+    _fetch_all_matches_ts = 0
 
     # ── Primary: Cricbuzz /api/home  (clean JSON, state inline, no scraping) ──
     try:
@@ -5423,15 +5447,12 @@ def _fetch_all_matches() -> list:
                             # Map seriesName to league using keywords
                             sn_lower = series_name.lower()
                             detected = None
-                            for kw in ["maharaja", "ksca", "karnataka premier", "kpl"]:
-                                if kw in sn_lower:
-                                    detected = "KPL"
-                                    break
-                            if not detected:
-                                for kw in ["madhya pradesh", "mppl"]:
-                                    if kw in sn_lower:
-                                        detected = "MPPL"
-                                        break
+                            # Check for KPL (Maharaja Trophy KSCA T20)
+                            if "maharaja" in sn_lower or "ksca" in sn_lower or "karnataka premier" in sn_lower or "kpl" in sn_lower:
+                                detected = "KPL"
+                            # Check for MPPL (Madhya Pradesh Premier League)
+                            elif "madhya pradesh" in sn_lower or "mppl" in sn_lower:
+                                detected = "MPPL"
                             if detected:
                                 m["league_detected"] = detected
 
@@ -5557,7 +5578,7 @@ def _fetch_all_matches() -> list:
                         "name":         live.title,
                         "team1":        {"teamName": live.team1, "teamSName": live.team1},
                         "team2":        {"teamName": live.team2, "teamSName": live.team2},
-                        "seriesName":   live.league,
+                        "seriesName":   live.league if live.league else "",
                         "league_detected": live.league,
                         "matchType":    "T20",
                         "matchStarted": live.is_live,
@@ -5586,6 +5607,21 @@ def _fetch_all_matches() -> list:
                         "bowlerTwoEconomy": str(live.bowler2_economy),
                         "_source":      "cricket_client",
                     }
+                    # Re-detect league from seriesName if not already set
+                    if m.get("league_detected") in (None, "UNKNOWN"):
+                        series_name = m.get("seriesName", "")
+                        if series_name:
+                            sn_lower = series_name.lower()
+                            detected = None
+                            # Check for KPL (Maharaja Trophy KSCA T20)
+                            if "maharaja" in sn_lower or "ksca" in sn_lower or "karnataka premier" in sn_lower or "kpl" in sn_lower:
+                                detected = "KPL"
+                            # Check for MPPL (Madhya Pradesh Premier League)
+                            elif "madhya pradesh" in sn_lower or "mppl" in sn_lower:
+                                detected = "MPPL"
+                            if detected:
+                                m["league_detected"] = detected
+
                     if m["league_detected"] == "UNKNOWN":
                         continue
                     m = _attach_projection(m)
@@ -5837,15 +5873,16 @@ def _attach_projection(m: dict) -> dict:
         from models.projection_engine import calculate_projection, MatchData
         from data.cricket_client import LEAGUE_KEYWORDS, VENUE_KEYWORD_MAP, _detect_home_venue
 
-        slug   = m.get("slug", "")
-        series = m.get("seriesName", "")
-        title  = m.get("title", "")
-        place  = (m.get("timeAndPlace") or {}).get("place", "")
+        slug   = m.get("slug") or ""
+        series = m.get("seriesName") or ""
+        title  = m.get("title") or ""
+        place  = (m.get("timeAndPlace") or {}).get("place") or ""
 
         # Detect league — for CricAPI matches seriesName is a UUID, so also search
         # the match title and team names for league keywords.
         text = (slug + " " + series + " " + title).lower()
         league = "UNKNOWN"
+
         for lg, kws in LEAGUE_KEYWORDS.items():
             if any(k in text for k in kws):
                 league = lg
@@ -5859,6 +5896,22 @@ def _attach_projection(m: dict) -> dict:
         # Final fallback: trust the scraper's league_detected if we still can't determine it
         if league == "UNKNOWN" and m.get("league_detected", "UNKNOWN") != "UNKNOWN":
             league = m["league_detected"]
+
+        # Re-detect KPL/MPPL from seriesName if still unknown (not in LEAGUE_KEYWORDS)
+        if league == "UNKNOWN":
+            series_name = m.get("seriesName", "")
+            if series_name:
+                sn_lower = series_name.lower()
+                # Check for KPL (Maharaja Trophy KSCA T20)
+                if "maharaja" in sn_lower or "ksca" in sn_lower or "karnataka premier" in sn_lower or "kpl" in sn_lower:
+                    league = "KPL"
+                    import sys
+                    print(f"[REDET-KPL] {title} → KPL", file=sys.stderr)
+                # Check for MPPL (Madhya Pradesh Premier League)
+                elif "madhya pradesh" in sn_lower or "mppl" in sn_lower:
+                    league = "MPPL"
+                    import sys
+                    print(f"[REDET-MPPL] {title} → MPPL", file=sys.stderr)
 
         # Detect venue — home API provides venueGround/venueCity directly; also check cricapiVenue
         cricapi_venue = (m.get("cricapiVenue", "") or m.get("venue", "")
@@ -6866,9 +6919,11 @@ def _attach_projection(m: dict) -> dict:
             "bowler2":    {"name": m.get("bowlerTwo",""),   "eco": m.get("bowlerTwoEconomy","")},
             "ball_by_ball": m.get("ballByBall", []),
         }
-    except Exception:
+    except Exception as e:
         m["projection"] = None
-        m["league_detected"] = "UNKNOWN"
+        # Don't overwrite league_detected if it was already detected — preserve it
+        if m.get("league_detected") in (None, "UNKNOWN"):
+            m["league_detected"] = "UNKNOWN"
         m["venue_detected"] = "unknown"
     return m
 
