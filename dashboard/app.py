@@ -5415,9 +5415,29 @@ def _fetch_all_matches() -> list:
                         if si.get("summary"):
                             m["liveScore"] = si["summary"]
 
-                    # home API already set league_detected — skip if unknown
+                    # Re-detect league from seriesName if not already set
                     if m.get("league_detected", "UNKNOWN") == "UNKNOWN":
-                        continue
+                        # Try to infer league from seriesName as fallback
+                        series_name = m.get("seriesName", "")
+                        if series_name:
+                            # Map seriesName to league using keywords
+                            sn_lower = series_name.lower()
+                            detected = None
+                            for kw in ["maharaja", "ksca", "karnataka premier", "kpl"]:
+                                if kw in sn_lower:
+                                    detected = "KPL"
+                                    break
+                            if not detected:
+                                for kw in ["madhya pradesh", "mppl"]:
+                                    if kw in sn_lower:
+                                        detected = "MPPL"
+                                        break
+                            if detected:
+                                m["league_detected"] = detected
+
+                        # Skip only if still unknown
+                        if m.get("league_detected", "UNKNOWN") == "UNKNOWN":
+                            continue
 
                     pre_proj.append(m)   # ready for projection
                 except Exception:
