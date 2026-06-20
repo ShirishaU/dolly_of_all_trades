@@ -5416,7 +5416,7 @@ def _fetch_all_matches() -> list:
                             m["liveScore"] = si["summary"]
 
                     # Re-detect league from seriesName if not already set
-                    if m.get("league_detected", "UNKNOWN") == "UNKNOWN":
+                    if m.get("league_detected") in (None, "UNKNOWN"):
                         # Try to infer league from seriesName as fallback
                         series_name = m.get("seriesName", "")
                         if series_name:
@@ -5436,7 +5436,7 @@ def _fetch_all_matches() -> list:
                                 m["league_detected"] = detected
 
                         # Skip only if still unknown
-                        if m.get("league_detected", "UNKNOWN") == "UNKNOWN":
+                        if m.get("league_detected") in (None, "UNKNOWN"):
                             continue
 
                     pre_proj.append(m)   # ready for projection
