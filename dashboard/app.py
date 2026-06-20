@@ -72,6 +72,33 @@ def _is_live_match(m: dict) -> bool:
     """True if the match is currently in progress (handles stale API states)."""
     if m.get("matchEnded"):
         return False
+
+    # Guard: Don't show matches scheduled for the future, even if API says matchStarted
+    import time as _time
+    from datetime import datetime as _datetime, timezone as _tz, timedelta as _td
+
+    dt_raw = m.get("dateTimeGMT") or m.get("startTime") or m.get("matchStartDate") or ""
+    if dt_raw:
+        try:
+            if isinstance(dt_raw, (int, float)):
+                dt_ms = int(dt_raw) if dt_raw < 1e11 else int(dt_raw / 1000)
+            elif isinstance(dt_raw, str):
+                if dt_raw.isdigit():
+                    dt_ms = int(dt_raw) if len(dt_raw) == 13 else int(dt_raw) * 1000
+                else:
+                    dt_obj = _datetime.fromisoformat(dt_raw.replace('Z', '+00:00'))
+                    dt_ms = int(dt_obj.timestamp() * 1000)
+            else:
+                dt_ms = None
+
+            if dt_ms:
+                now_ms = int(_time.time() * 1000)
+                # Don't classify future-scheduled matches as live
+                if now_ms < dt_ms:
+                    return False
+        except Exception:
+            pass
+
     _comm = (m.get("comm_state") or "").lower()
     _update = (m.get("update") or m.get("status") or "").lower()
 
