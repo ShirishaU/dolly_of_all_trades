@@ -4734,10 +4734,12 @@ def _fetch_all_matches() -> list:
                                 m["tossWinner"] = comm["toss_winner"]
                                 m["tossChoice"] = comm.get("toss_choice", "")
                                 _toss_detected[str(match_id)] = True
-                                # Save toss data to database so it persists across restarts
+                                # Save toss data to database (works for ALL leagues, not just ones with predictions)
                                 try:
-                                    from database.db import update_toss_data
-                                    update_toss_data(str(match_id), comm["toss_winner"], comm.get("toss_choice", ""))
+                                    from database.db import log_toss_data
+                                    title = m.get("title") or f"{m.get('team1', {}).get('teamName', '')} vs {m.get('team2', {}).get('teamName', '')}"
+                                    league = m.get("league_detected") or m.get("seriesName", "")
+                                    log_toss_data(str(match_id), title, comm["toss_winner"], comm.get("toss_choice", ""), league)
                                 except Exception:
                                     pass
                     except Exception:

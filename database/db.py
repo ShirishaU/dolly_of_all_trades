@@ -295,6 +295,32 @@ def insert_outcome(record: dict):
         pass   # Never let learning errors block the main outcome write
 
 
+def log_toss_data(match_id: str, title: str, toss_winner: str, toss_choice: str, league: str = ""):
+    """Log toss data for ANY match (including domestic leagues without predictions).
+    Creates a minimal outcomes record if one doesn't exist, ensuring toss persists across restarts.
+    """
+    conn = get_conn()
+    with _lock:
+        match_id_str = str(match_id)
+        # Check if outcome already exists
+        existing = conn.execute("SELECT 1 FROM outcomes WHERE match_id = ?", (match_id_str,)).fetchone()
+        if existing:
+            # Update existing
+            conn.execute("""
+                UPDATE outcomes
+                SET tossWinner = ?, tossChoice = ?
+                WHERE match_id = ?
+            """, (toss_winner, toss_choice, match_id_str))
+        else:
+            # Create minimal record (toss-only, no prediction)
+            conn.execute("""
+                INSERT OR IGNORE INTO outcomes
+                (match_id, title, tossWinner, tossChoice, logged_at)
+                VALUES (?, ?, ?, ?, datetime('now'))
+            """, (match_id_str, title, toss_winner, toss_choice))
+        conn.commit()
+
+
 def update_toss_data(match_id: str, toss_winner: str, toss_choice: str):
     """Update toss data for a match. Saves to outcomes table so toss persists across restarts."""
     conn = get_conn()
