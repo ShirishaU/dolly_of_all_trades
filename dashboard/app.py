@@ -517,6 +517,48 @@ _T20_MUMBAI_KEYWORDS = {
     "north mumbai panthers","arcs andheri","bandra blasters",
     "eagle thane","aakash tigers","maratha royals",
 }
+# KPL (Maharaja Trophy KSCA T20)
+_KPL_KEYWORDS = {
+    "maharaja","ksca","coastal kings","kalyani bengaluru","hubli tigers",
+    "mysore warriors","gulbarga mystics","shivamogga yodhas",
+}
+# MLC (Major League Cricket)
+_MLC_KEYWORDS = {
+    "texas super kings","mi new york","washington freedom","san francisco unicorns",
+    "los angeles knight riders","seattle orcas","major league cricket",
+}
+# PSL (Pakistan Super League)
+_PSL_KEYWORDS = {
+    "islamabad","karachi kings","lahore qalandars","multan","peshawar",
+    "quetta gladiators","pakistan super league",
+}
+# BBL (Big Bash League)
+_BBL_KEYWORDS = {
+    "adelaide strikers","brisbane heat","hobart hurricanes","melbourne renegades",
+    "melbourne stars","perth scorchers","sydney sixers","sydney thunder",
+    "big bash league",
+}
+# CPL (Caribbean Premier League)
+_CPL_KEYWORDS = {
+    "barbados","guyana amazon warriors","jamaica tallawahs","st lucia zouks",
+    "trinbago knight riders","antigua","caribbean premier league",
+}
+# ILT20 (International League T20)
+_ILT20_KEYWORDS = {
+    "abu dhabi knight riders","dubai capitals","sharjah warriors","team abu dhabi",
+    "international league t20",
+}
+# SA20 (South Africa T20)
+_SA20_KEYWORDS = {
+    "pretoria capitals","paarl royals","stellenbosch tigers","cape town blitz",
+    "durban strikers","johannesburg super kings","sa20","south africa t20",
+}
+# MPPL (Madhya Pradesh Premier League)
+_MPPL_KEYWORDS = {
+    "jabalpur royal lions","gwalior cheetahs","bundelkhand bulls","ujjain falcons",
+    "malwa stallions","rewa jaguars","bhopal leopards","royal nimar eagles",
+    "indore pink panthers","chambal ghariyals","madhya pradesh",
+}
 
 
 def _is_night_game(m: dict) -> bool:
@@ -540,13 +582,13 @@ def _is_night_game(m: dict) -> bool:
 
 
 def _infer_league(match_id: str, title: str) -> str:
-    """Return league string: IPL | T20_BLAST | T20_MUMBAI | OTHER.
+    """Detect league: IPL | T20_BLAST | T20_MUMBAI | KPL | MLC | PSL | BBL | CPL | ILT20 | SA20 | MPPL | OTHER.
 
     Priority: conviction record → title keyword heuristic.
     """
     conv = _model_convictions.get(str(match_id), {})
     league = conv.get("league", "")
-    if league in ("IPL", "T20_BLAST", "T20_MUMBAI"):
+    if league in ("IPL", "T20_BLAST", "T20_MUMBAI", "KPL", "MLC", "PSL", "BBL", "CPL", "ILT20", "SA20", "MPPL"):
         return league
 
     tl = title.lower()
@@ -556,6 +598,22 @@ def _infer_league(match_id: str, title: str) -> str:
         return "T20_MUMBAI"
     if any(k in tl for k in _BLAST_KEYWORDS):
         return "T20_BLAST"
+    if any(k in tl for k in _KPL_KEYWORDS):
+        return "KPL"
+    if any(k in tl for k in _MLC_KEYWORDS):
+        return "MLC"
+    if any(k in tl for k in _PSL_KEYWORDS):
+        return "PSL"
+    if any(k in tl for k in _BBL_KEYWORDS):
+        return "BBL"
+    if any(k in tl for k in _CPL_KEYWORDS):
+        return "CPL"
+    if any(k in tl for k in _ILT20_KEYWORDS):
+        return "ILT20"
+    if any(k in tl for k in _SA20_KEYWORDS):
+        return "SA20"
+    if any(k in tl for k in _MPPL_KEYWORDS):
+        return "MPPL"
     return "OTHER"
 
 
@@ -591,8 +649,8 @@ def api_outcomes_by_date():
             conv   = _model_convictions.get(str(mid), {})
             league = _infer_league(mid, conv.get("team_a", "") + " vs " + conv.get("team_b", ""))
 
-            # IPL + T20 Blast + T20 Mumbai men's only
-            if league not in ("IPL", "T20_BLAST", "T20_MUMBAI"):
+            # Include major T20 leagues
+            if league not in ("IPL", "T20_BLAST", "T20_MUMBAI", "MLC", "PSL", "BBL", "CPL", "ILT20", "SA20", "KPL"):
                 continue
 
             # Build title from conviction or outcome record
