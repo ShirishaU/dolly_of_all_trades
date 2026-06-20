@@ -23,11 +23,10 @@ def migrate_outcomes_from_db():
     cursor = conn.cursor()
 
     try:
-        # Get outcomes and join with historical_matches for league info
+        # Get all outcome data and league info
         cursor.execute("""
             SELECT
-                o.match_id, o.title, o.winner, o.result,
-                o.tossWinner, o.tossChoice,
+                o.*,
                 h.league
             FROM outcomes o
             LEFT JOIN historical_matches h ON o.match_id = h.match_id
@@ -40,26 +39,51 @@ def migrate_outcomes_from_db():
 
         for row in rows:
             match_id = row["match_id"]
-            title = row["title"] if row["title"] else ""
             league = row["league"] if row["league"] else "UNKNOWN"
-            toss_winner = row["tossWinner"] if row["tossWinner"] else ""
-            toss_choice = row["tossChoice"] if row["tossChoice"] else ""
-            winner = row["winner"] if row["winner"] else ""
-            result = row["result"] if row["result"] else ""
 
             if league == "UNKNOWN":
                 skipped += 1
                 continue
 
+            # Convert row to full outcome record
+            outcome_record = {
+                "match_id": row["match_id"],
+                "title": row["title"] or "",
+                "locked_team": row["locked_team"] or "",
+                "locked_prob": row["locked_prob"],
+                "calibrated_prob": row["calibrated_prob"],
+                "strength": "",  # Not in outcomes table
+                "league": league,
+                "scenario_ok": None,  # Not in outcomes table
+                "skip_signal": False,  # Not in outcomes table
+                "locked_at_over": 0.0,  # Not in outcomes table
+                "toss_known": bool(row["tossWinner"]),
+                "entry_back": row["entry_back"],
+                "entry_lay": row["entry_lay"],
+                "entry_implied_prob": row["entry_implied_prob"],
+                "entry_edge": row["entry_edge"],
+                "market_prob": row["market_prob"],
+                "market_divergence": row["market_divergence"],
+                "winner": row["winner"] or "",
+                "correct": bool(row["correct"]),
+                "rain_affected": bool(row["rain_affected"]),
+                "result": row["result"] or "",
+                "first_innings_score": None,  # Not in outcomes table
+                "first_innings_wickets": None,  # Not in outcomes table
+                "first_innings_team": None,  # Not in outcomes table
+                "second_innings_score": None,  # Not in outcomes table
+                "second_innings_wickets": None,  # Not in outcomes table
+                "second_innings_team": None,  # Not in outcomes table
+                "logged_at": row["logged_at"] or "",
+                "tossWinner": row["tossWinner"] or "",
+                "tossChoice": row["tossChoice"] or "",
+            }
+
             # Migrate to league file
             log_match_outcome(
                 match_id=match_id,
                 league=league,
-                title=title,
-                toss_winner=toss_winner,
-                toss_choice=toss_choice,
-                winner=winner,
-                result=result
+                outcome_record=outcome_record
             )
             migrated += 1
             print(f"  ✓ {match_id}: {league}")

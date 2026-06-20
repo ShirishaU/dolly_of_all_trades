@@ -45,19 +45,21 @@ def _save_league_outcomes(league: str, outcomes: Dict):
             print(f"[outcomes_manager] Failed to save {league} outcomes: {e}")
 
 
-def log_match_outcome(match_id: str, league: str, title: str, toss_winner: str = "",
-                      toss_choice: str = "", winner: str = "", result: str = ""):
+def log_match_outcome(match_id: str, league: str, outcome_record: dict):
     """
-    Log a match outcome to the league-specific file.
+    Log a complete match outcome record to the league-specific file.
 
     Args:
         match_id: Match ID (string)
         league: League name (e.g., "IPL", "T20_BLAST", "MPPL")
-        title: Match title/description
-        toss_winner: Team that won the toss
-        toss_choice: "bat" or "bowl"
-        winner: Winning team
-        result: Match result text
+        outcome_record: Complete outcome dict with all fields:
+            - match_id, title, locked_team, locked_prob, calibrated_prob
+            - strength, scenario_ok, skip_signal, locked_at_over, toss_known
+            - entry_back, entry_lay, entry_implied_prob, entry_edge
+            - market_prob, market_divergence, winner, correct, rain_affected
+            - result, first_innings_score, first_innings_wickets, first_innings_team
+            - second_innings_score, second_innings_wickets, second_innings_team
+            - logged_at, and any additional fields
     """
     if not league:
         return
@@ -65,15 +67,11 @@ def log_match_outcome(match_id: str, league: str, title: str, toss_winner: str =
     league_outcomes = _load_league_outcomes(league)
     match_id_str = str(match_id)
 
-    league_outcomes[match_id_str] = {
-        "match_id": match_id_str,
-        "title": title,
-        "toss_winner": toss_winner,
-        "toss_choice": toss_choice,
-        "winner": winner,
-        "result": result,
-        "updated_at": __import__('datetime').datetime.utcnow().isoformat()
-    }
+    # Merge with existing if it exists, otherwise create new
+    if match_id_str in league_outcomes:
+        league_outcomes[match_id_str].update(outcome_record)
+    else:
+        league_outcomes[match_id_str] = outcome_record
 
     _save_league_outcomes(league, league_outcomes)
 

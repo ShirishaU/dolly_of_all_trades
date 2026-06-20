@@ -70,9 +70,10 @@ _LIVE_COMM_STATES = {
 
 def _auto_log_t20_outcomes(matches: list):
     """Auto-log outcomes for ALL completed T20 matches to league-specific files.
-    Fast lookups for predictions without querying the entire database."""
+    Stores full outcome record for predictions without querying the database."""
     try:
         from database.outcomes_manager import log_match_outcome
+        from datetime import datetime
         _logged = set()
         for m in matches:
             if not m.get("matchEnded"):
@@ -84,24 +85,54 @@ def _auto_log_t20_outcomes(matches: list):
             if m.get("matchType") not in ("T20", "t20"):
                 continue
 
-            title = m.get("title", "")
-            toss_winner = m.get("tossWinner", "")
-            toss_choice = m.get("tossChoice", "")
             winner = m.get("winner", "")
-            result = m.get("result", "")
-            league = m.get("league_detected") or m.get("seriesName", "")
+            if not winner:
+                continue
 
-            # Log to league-specific file (creates file if needed)
-            if league:
-                log_match_outcome(
-                    match_id=str(mid),
-                    league=league,
-                    title=title,
-                    toss_winner=toss_winner,
-                    toss_choice=toss_choice,
-                    winner=winner,
-                    result=result
-                )
+            league = m.get("league_detected") or m.get("seriesName", "")
+            if not league:
+                continue
+
+            # Build complete outcome record
+            outcome_record = {
+                "match_id": str(mid),
+                "title": m.get("title", ""),
+                "locked_team": "",  # From conviction if available
+                "locked_prob": None,
+                "calibrated_prob": None,
+                "strength": "",
+                "league": league,
+                "scenario_ok": None,
+                "skip_signal": False,
+                "locked_at_over": 0.0,
+                "toss_known": bool(m.get("tossWinner")),
+                "entry_back": None,
+                "entry_lay": None,
+                "entry_implied_prob": None,
+                "entry_edge": None,
+                "market_prob": None,
+                "market_divergence": None,
+                "winner": winner,
+                "correct": None,
+                "rain_affected": False,
+                "result": m.get("result", ""),
+                "first_innings_score": None,
+                "first_innings_wickets": None,
+                "first_innings_team": None,
+                "second_innings_score": None,
+                "second_innings_wickets": None,
+                "second_innings_team": None,
+                "logged_at": datetime.utcnow().isoformat(),
+                "tossWinner": m.get("tossWinner", ""),
+                "tossChoice": m.get("tossChoice", ""),
+            }
+
+            # Log to league-specific file
+            log_match_outcome(
+                match_id=str(mid),
+                league=league,
+                outcome_record=outcome_record
+            )
 
             _logged.add(mid)
     except Exception:
@@ -4778,18 +4809,27 @@ def _fetch_all_matches() -> list:
                                 m["tossWinner"] = comm["toss_winner"]
                                 m["tossChoice"] = comm.get("toss_choice", "")
                                 _toss_detected[str(match_id)] = True
-                                # Save toss to league-specific file (for fast prediction lookups)
+                                # Save toss to league file (for fast prediction lookups)
                                 try:
                                     from database.outcomes_manager import log_match_outcome
+                                    from datetime import datetime
                                     title = m.get("title") or f"{m.get('team1', {}).get('teamName', '')} vs {m.get('team2', {}).get('teamName', '')}"
                                     league = m.get("league_detected") or m.get("seriesName", "")
                                     if league:
+                                        # Update or create outcome record with toss data
+                                        outcome_record = {
+                                            "match_id": str(match_id),
+                                            "title": title,
+                                            "tossWinner": comm["toss_winner"],
+                                            "tossChoice": comm.get("toss_choice", ""),
+                                            "toss_known": True,
+                                            "logged_at": datetime.utcnow().isoformat(),
+                                            "league": league,
+                                        }
                                         log_match_outcome(
                                             match_id=str(match_id),
                                             league=league,
-                                            title=title,
-                                            toss_winner=comm["toss_winner"],
-                                            toss_choice=comm.get("toss_choice", "")
+                                            outcome_record=outcome_record
                                         )
                                 except Exception:
                                     pass
