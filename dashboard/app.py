@@ -68,6 +68,40 @@ _LIVE_COMM_STATES = {
     "delayed", "interrupted", "bad light", "drinks", "lunch", "tea",
 }
 
+def _auto_log_t20_outcomes(matches: list):
+    """Auto-log outcomes for ALL completed T20 matches (regardless of predictions).
+    Ensures comprehensive historical tracking across all leagues."""
+    try:
+        from database.db import log_toss_data
+        _logged = set()
+        for m in matches:
+            if not m.get("matchEnded"):
+                continue
+            mid = m.get("matchId") or m.get("id")
+            if not mid or mid in _logged:
+                continue
+            # Only log T20 matches
+            if m.get("matchType") not in ("T20", "t20"):
+                continue
+
+            winner = m.get("winner", "")
+            if not winner:
+                continue
+
+            title = m.get("title", "")
+            toss_winner = m.get("tossWinner", "")
+            toss_choice = m.get("tossChoice", "")
+            league = m.get("league_detected") or m.get("seriesName", "")
+
+            # Log toss if available (works for all leagues)
+            if toss_winner:
+                log_toss_data(str(mid), title, toss_winner, toss_choice, league)
+
+            _logged.add(mid)
+    except Exception:
+        pass
+
+
 def _is_live_match(m: dict) -> bool:
     """True if the match is currently in progress (handles stale API states)."""
     if m.get("matchEnded"):
@@ -229,6 +263,8 @@ def api_state():
     # Always recalculate live_matches — don't cache, matches end and must be filtered out
     state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
     state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
+    # Auto-log all completed T20 matches to outcomes (all leagues, not just those with predictions)
+    _auto_log_t20_outcomes(state["all_matches"])
 
     # Write all T20 matches with predictions to output.json
     db_dir = Path(__file__).parent.parent / "database"
@@ -2800,6 +2836,8 @@ def stream():
                 ]
                 # Generate entry alerts across all matches
                 state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
+                # Auto-log all completed T20 matches to outcomes (all leagues)
+                _auto_log_t20_outcomes(state["all_matches"])
                 state["betfair_status"] = _betfair_status.copy()
                 data = json.dumps(state, default=str)
                 yield f"data: {data}\n\n"
