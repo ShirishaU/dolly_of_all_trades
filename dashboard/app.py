@@ -3863,7 +3863,14 @@ def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
         entry["locked_prob"] = match_data.get("locked_prob")
         entry["calibrated_prob"] = match_data.get("calibrated_prob")
 
-    # Note: XI data not available from miniscore API, only from match detail page
+    # Add XI players if available
+    for team_num in [1, 2]:
+        xi_key = f"team{team_num}_xi"
+        xi_count_key = f"team{team_num}_xi_count"
+        if match_data.get(xi_key):
+            entry[xi_key] = match_data[xi_key]
+        if match_data.get(xi_count_key):
+            entry[xi_count_key] = match_data[xi_count_key]
 
     # Add result data if available
     if result:
@@ -7250,7 +7257,7 @@ def _bg_check_locked_matches():
     def _check():
         """Check ALL matches in outcomes for completion and log data."""
         try:
-            from data.cricbuzz_scraper import get_miniscore
+            from data.cricbuzz_scraper import get_miniscore, parse_xi_from_commentary
 
             # Load all outcomes to monitor
             outcomes_file = Path(__file__).parent.parent / "database" / "outcomes.json"
@@ -7311,14 +7318,39 @@ def _bg_check_locked_matches():
                     if live_score:
                         match_data["live_score"] = live_score
 
+                    # Capture XI from commentary (more reliable than miniscore)
+                    try:
+                        xi_data = parse_xi_from_commentary(mid)
+                        if xi_data:
+                            if xi_data.get("team_a") and xi_data.get("xi_a"):
+                                match_data["team1_xi"] = xi_data["xi_a"]
+                                match_data["team1_xi_count"] = len(xi_data["xi_a"])
+                            if xi_data.get("team_b") and xi_data.get("xi_b"):
+                                match_data["team2_xi"] = xi_data["xi_b"]
+                                match_data["team2_xi_count"] = len(xi_data["xi_b"])
+                    except Exception:
+                        pass
+
                     # Update match in outcomes.json with enriched data
-                    if match_data.get("toss_winner") or match_data.get("live_score"):
+                    has_new_data = (
+                        match_data.get("toss_winner") or
+                        match_data.get("live_score") or
+                        match_data.get("team1_xi") or
+                        match_data.get("team2_xi")
+                    )
+                    if has_new_data:
                         if match_data.get("toss_winner"):
                             match["tossWinner"] = match_data["toss_winner"]
                             match["tossChoice"] = match_data.get("toss_choice", "")
                             match["toss_known"] = True
                         if match_data.get("live_score"):
                             match["live_score"] = match_data["live_score"]
+                        if match_data.get("team1_xi"):
+                            match["team1_xi"] = match_data["team1_xi"]
+                            match["team1_xi_count"] = match_data.get("team1_xi_count")
+                        if match_data.get("team2_xi"):
+                            match["team2_xi"] = match_data["team2_xi"]
+                            match["team2_xi_count"] = match_data.get("team2_xi_count")
                         updated = True
 
                     # Log comprehensive data to league-specific files
