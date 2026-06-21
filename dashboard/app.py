@@ -7258,16 +7258,36 @@ def _bg_check_locked_matches():
     import threading as _thr
 
     def _check():
+        """Check ALL matches in outcomes for completion and log data."""
         try:
-            if not Path("database/locked_predictions.json").exists():
+            # Load all outcomes to monitor
+            outcomes_file = Path(__file__).parent.parent / "database" / "outcomes.json"
+            if not outcomes_file.exists():
                 return
 
-            with open("database/locked_predictions.json") as f:
-                locked = json.load(f)
+            with open(outcomes_file) as f:
+                all_outcomes = json.load(f)
 
-            for match_id_str in locked:
+            # Also load locked predictions for enhanced data
+            locked = {}
+            locked_file = Path(__file__).parent.parent / "database" / "locked_predictions.json"
+            if locked_file.exists():
+                with open(locked_file) as f:
+                    locked = json.load(f)
+
+            # Monitor ALL matches, not just locked predictions
+            processed = 0
+            for match in all_outcomes:
                 try:
-                    mid = int(match_id_str)
+                    mid = int(match.get("match_id", 0))
+                    if mid <= 0:
+                        continue
+
+                    # Check if already completed
+                    if match.get("result"):
+                        continue  # Skip if result already logged
+
+                    # Fetch miniscore for this match
                     miniscore = get_miniscore(mid)
                     if not miniscore:
                         continue
@@ -7275,45 +7295,46 @@ def _bg_check_locked_matches():
                     result = miniscore.get("result", "")
                     status = miniscore.get("status", "").lower()
 
-                    # Build comprehensive match data from locked prediction + miniscore
-                    locked_pred = locked.get(match_id_str, {})
+                    # Build comprehensive match data
+                    locked_pred = locked.get(str(mid), {})
                     match_data = {
                         "match_id": mid,
-                        "league": locked_pred.get("league", ""),
-                        "locked_team": locked_pred.get("team"),
-                        "locked_prob": locked_pred.get("prob"),
-                        "calibrated_prob": locked_pred.get("calibrated_prob"),
+                        "league_detected": match.get("league", locked_pred.get("league", "UNKNOWN")),
+                        "locked_team": locked_pred.get("team") or match.get("locked_team"),
+                        "locked_prob": locked_pred.get("prob") or match.get("locked_prob"),
+                        "calibrated_prob": locked_pred.get("calibrated_prob") or match.get("calibrated_prob"),
                         "toss_winner": miniscore.get("tossWinner", ""),
                         "toss_choice": miniscore.get("tossChoice", ""),
                         "match_title": miniscore.get("matchTitle", ""),
                     }
 
-                    # Capture XI data from miniscore if available
+                    # Capture XI data from miniscore
                     xi_data = miniscore.get("squads", {})
                     if xi_data:
-                        # Extract team A XI
                         team_a_xi = xi_data.get("team_a", [])
                         if team_a_xi:
                             match_data["team1_xi"] = team_a_xi
                             match_data["team1_xi_count"] = len(team_a_xi)
 
-                        # Extract team B XI
                         team_b_xi = xi_data.get("team_b", [])
                         if team_b_xi:
                             match_data["team2_xi"] = team_b_xi
                             match_data["team2_xi_count"] = len(team_b_xi)
 
-                    # Log comprehensive data whether completed or not
+                    # Capture scores
                     score = miniscore.get("score", [])
                     if len(score) >= 2:
                         match_data["team1_score"] = score[0].get("score", "")
                         match_data["team2_score"] = score[1].get("score", "")
 
+                    # Log comprehensive data
                     _log_match_to_outcomes(str(mid), match_data, result if result else None)
 
-                    # Also log to historical if completed
-                    if result and ("complete" in status or "ended" in status or "finished" in status):
+                    # If completed, log to historical
+                    if result and ("complete" in status or "ended" in status or "finished" in status or "match over" in status):
                         _record_completed_match(str(mid), match_data)
+                        processed += 1
+
                 except Exception:
                     pass
         except Exception:
