@@ -4866,7 +4866,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
 
     # ── Pass 3: decide which matches need a miniscore check ───────────────
     # Fetch for: (a) matches within 2 h of start (upcoming), (b) matches up to
-    # 24 h in the past (completed yesterday still show on dashboard), and
+    # 7 days in the past (completed matches still show on dashboard), and
     # (c) any match that already has a locked prediction (always show real result).
     now_utc = _dt.datetime.now(_dt.timezone.utc)
     needs_mini: set = set()
@@ -4882,7 +4882,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                 if start.tzinfo is None:
                     start = start.replace(tzinfo=_dt.timezone.utc)
                 secs = (start - now_utc).total_seconds()
-                if -86400 <= secs <= 86400:   # -24 h to +24 h — show today's upcoming matches
+                if -604800 <= secs <= 86400:   # -7 days to +24 h — show last 7 days of matches
                     needs_mini.add(mid)
             except Exception:
                 needs_mini.add(mid)   # parse error → check anyway
