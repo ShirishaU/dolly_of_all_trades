@@ -2424,6 +2424,14 @@
     "tossChoice": "bowl",
     "toss_known": true,
     "logged_at": "2026-06-21T06:25:33.292441",
-    "league": "MLC"
+    "league": "MLC",
+    "result": "MI New York won by 5 runs",
+    "team1": "MI New York",
+    "team1_score": "180/7",
+    "team1_overs": "20",
+    "team2": "Washington Freedom",
+    "team2_score": "175/5",
+    "team2_overs": "20",
+    "match_status": "completed"
   }
 }
