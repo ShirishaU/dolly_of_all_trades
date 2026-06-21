@@ -6,7 +6,16 @@
     "tossChoice": "bowl",
     "toss_known": true,
     "logged_at": "2026-06-20T15:41:20.073028",
-    "league": "WT20WC"
+    "league": "WT20WC",
+    "result": "Australia Women won by 98 runs",
+    "team1": "Australia Women",
+    "team1_score": "219/6",
+    "team1_overs": "20",
+    "team2": "Netherlands Women",
+    "team2_score": "121/3",
+    "team2_overs": "20",
+    "venue": "The Rose Bowl, Southampton",
+    "match_status": "completed"
   },
   "121890": {
     "match_id": "121890",
@@ -22,6 +31,15 @@
     "model_version": "v2.0_venue_adjusted",
     "locked_at_over": 0.0,
     "prediction_confidence": "medium",
-    "strength": "SLIGHT"
+    "strength": "SLIGHT",
+    "result": "Bangladesh Women won by 23 runs",
+    "team1": "Bangladesh Women",
+    "team1_score": "123/6",
+    "team1_overs": "20",
+    "team2": "Pakistan Women",
+    "team2_score": "100/8",
+    "team2_overs": "20",
+    "venue": "The Rose Bowl, Southampton",
+    "match_status": "completed"
   }
 }
