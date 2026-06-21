@@ -2448,7 +2448,6 @@
     "locked_prob": 0.501,
     "calibrated_prob": 0.511,
     "strength": "SLIGHT",
-    "toss_known": true,
     "tossWinner": "",
     "tossChoice": "",
     "team_a_xi_count": 9,
