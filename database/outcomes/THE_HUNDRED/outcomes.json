@@ -3941,7 +3941,9 @@
     "locked_team": "Southern Brave",
     "locked_prob": 0.523,
     "calibrated_prob": 0.587,
-    "strength": "TOSS-PENDING"
+    "strength": "TOSS-PENDING",
+    "result": "Match starts at Aug 01, 18:00 GMT",
+    "match_status": "completed"
   },
   "144794": {
     "match_id": "144794",
@@ -3951,7 +3953,9 @@
     "locked_prob": 0.531,
     "calibrated_prob": 0.599,
     "strength": "TOSS-PENDING",
-    "team_a_xi_count": 23
+    "team_a_xi_count": 23,
+    "result": "Match starts at Jul 31, 17:30 GMT",
+    "match_status": "completed"
   },
   "144758": {
     "match_id": "144758",
@@ -3962,7 +3966,9 @@
     "calibrated_prob": 0.565,
     "strength": "TOSS-PENDING",
     "team_a_xi_count": 22,
-    "team_b_xi_count": 23
+    "team_b_xi_count": 23,
+    "result": "Match starts at Jul 28, 17:30 GMT",
+    "match_status": "completed"
   },
   "144780": {
     "match_id": "144780",
@@ -3971,7 +3977,9 @@
     "locked_team": "MI London",
     "locked_prob": 0.5,
     "calibrated_prob": 0.554,
-    "strength": "TOSS-PENDING"
+    "strength": "TOSS-PENDING",
+    "result": "Match starts at Jul 29, 17:30 GMT",
+    "match_status": "completed"
   },
   "144805": {
     "match_id": "144805",
@@ -3981,6 +3989,8 @@
     "locked_prob": 0.525,
     "calibrated_prob": 0.59,
     "strength": "TOSS-PENDING",
-    "team_b_xi_count": 20
+    "team_b_xi_count": 20,
+    "result": "Match starts at Aug 01, 13:30 GMT",
+    "match_status": "completed"
   }
 }

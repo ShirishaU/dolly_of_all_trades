@@ -7245,7 +7245,6 @@ def jsonify(data):
 # Background worker: periodically check locked matches for completion
 def _bg_check_locked_matches():
     """Background worker: check locked predictions and log completed matches."""
-    import schedule as _sched
     import threading as _thr
 
     def _check():
@@ -7346,10 +7345,12 @@ def _bg_check_locked_matches():
             pass
 
     def _run_scheduler():
-        _sched.every(1).minutes.do(_check)
         while True:
-            _sched.run_pending()
-            time.sleep(10)
+            try:
+                _check()
+            except Exception:
+                pass
+            time.sleep(60)  # Check every 60 seconds
 
     _thr.Thread(target=_run_scheduler, daemon=True).start()
 

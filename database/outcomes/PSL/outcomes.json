@@ -4555,7 +4555,9 @@
     "locked_prob": 0.51,
     "calibrated_prob": 0.569,
     "strength": "TOSS-PENDING",
-    "team_a_xi_count": 4
+    "team_a_xi_count": 4,
+    "result": "Match starts at Jul 28, 23:00 GMT",
+    "match_status": "completed"
   },
   "153915": {
     "match_id": "153915",
@@ -4564,6 +4566,8 @@
     "locked_team": "Lahore Qalandars",
     "locked_prob": 0.548,
     "calibrated_prob": 0.624,
-    "strength": "SLIGHT"
+    "strength": "SLIGHT",
+    "result": "Match starts at Jul 29, 14:00 GMT",
+    "match_status": "completed"
   }
 }

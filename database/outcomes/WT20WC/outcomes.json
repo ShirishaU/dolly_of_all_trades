@@ -58,7 +58,9 @@
     "calibrated_prob": 0.614,
     "strength": "SLIGHT",
     "team_a_xi_count": 4,
-    "team_b_xi_count": 2
+    "team_b_xi_count": 2,
+    "result": "Match starts at Jun 21, 13:30 GMT",
+    "match_status": "completed"
   },
   "121901": {
     "match_id": "121901",
@@ -68,7 +70,13 @@
     "locked_prob": 0.587,
     "calibrated_prob": 0.544,
     "strength": "MODERATE",
-    "team_a_xi_count": 1
+    "team_a_xi_count": 1,
+    "tossWinner": "Scotland Women",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "result": "England Women won by 38 runs",
+    "match_status": "completed",
+    "live_score": "SCOW: 162/7 (19.6 ov)"
   },
   "121873": {
     "match_id": "121873",
@@ -79,7 +87,13 @@
     "calibrated_prob": 0.563,
     "strength": "MODERATE",
     "team_a_xi_count": 4,
-    "team_b_xi_count": 1
+    "team_b_xi_count": 1,
+    "tossWinner": "Ireland Women",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "result": "New Zealand Women won by 4 runs",
+    "match_status": "completed",
+    "live_score": "IREW: 136/4 (19.6 ov)"
   },
   "121857": {
     "match_id": "121857",
@@ -90,20 +104,38 @@
     "calibrated_prob": 0.528,
     "strength": "SLIGHT",
     "team_a_xi_count": 3,
-    "team_b_xi_count": 2
+    "team_b_xi_count": 2,
+    "tossWinner": "Pakistan Women",
+    "tossChoice": "bat",
+    "toss_known": true,
+    "result": "South Africa Women won by 2 wkts",
+    "match_status": "completed",
+    "live_score": "RSAW: 127/8 (16.5 ov)"
   },
   "121868": {
     "match_id": "121868",
     "league": "WT20WC",
     "logged_at": "2026-06-21T10:27:52.000000",
     "locked_team": "West Indies Women",
-    "locked_prob": 0.55,
+    "locked_prob": 0.547,
     "calibrated_prob": 0.543,
     "strength": "SLIGHT",
-    "toss_known": false,
-    "tossWinner": "",
-    "tossChoice": "",
+    "toss_known": true,
+    "tossWinner": "Scotland Women",
+    "tossChoice": "bowl",
     "team_a_xi_count": 3,
-    "toss_pending": false
+    "toss_pending": false,
+    "result": "West Indies Women won by 7 runs",
+    "match_status": "completed",
+    "live_score": "SCOW: 146/10 (19.6 ov)"
+  },
+  "121912": {
+    "match_id": "121912",
+    "title": "Sri Lanka Women vs West Indies Women",
+    "tossWinner": "West Indies Women",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "logged_at": "2026-06-21T11:31:00.890819",
+    "league": "WT20WC"
   }
 }

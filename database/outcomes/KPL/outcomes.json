@@ -53,7 +53,9 @@
     "calibrated_prob": 0.561,
     "strength": "SLIGHT",
     "team_a_xi_count": 23,
-    "team_b_xi_count": 4
+    "team_b_xi_count": 4,
+    "result": "Match starts at Jun 25, 09:00 GMT",
+    "match_status": "completed"
   },
   "160953": {
     "match_id": "160953",
@@ -63,21 +65,26 @@
     "locked_prob": 0.516,
     "calibrated_prob": 0.577,
     "strength": "SLIGHT",
-    "team_a_xi_count": 4
+    "team_a_xi_count": 4,
+    "result": "Match starts at Jun 25, 13:30 GMT",
+    "match_status": "completed"
   },
   "160845": {
     "match_id": "160845",
     "league": "KPL",
     "logged_at": "2026-06-21T10:27:52.000000",
     "locked_team": "MW",
-    "locked_prob": 0.595,
+    "locked_prob": 0.68,
     "calibrated_prob": 0.693,
     "strength": "MODERATE",
-    "toss_known": false,
-    "tossWinner": "",
-    "tossChoice": "",
+    "toss_known": true,
+    "tossWinner": "Mysore Warriors",
+    "tossChoice": "bowl",
     "team_a_xi_count": 5,
     "team_b_xi_count": 2,
-    "toss_pending": false
+    "toss_pending": false,
+    "result": "Shivamogga Yodhas won by 90 runs",
+    "match_status": "completed",
+    "live_score": "MW: 100/10 (14.5 ov)"
   }
 }

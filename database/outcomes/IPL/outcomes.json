@@ -4062,7 +4062,7 @@
     "winner": "Delhi Capitals",
     "correct": true,
     "rain_affected": false,
-    "result": "",
+    "result": "Delhi Capitals won by 5 wkts",
     "logged_at": "2026-05-17T18:18:12.182701",
     "first_innings_team": "Rajasthan Royals",
     "first_innings_score": 193,
@@ -4070,7 +4070,12 @@
     "second_innings_team": "Delhi Capitals",
     "second_innings_score": 197,
     "venue_key": "feroz_shah_kotla",
-    "league": "IPL"
+    "league": "IPL",
+    "tossWinner": "Delhi Capitals",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "match_status": "completed",
+    "live_score": "DC: 197/5 (19.2 ov)"
   },
   "152196": {
     "match_id": "152196",

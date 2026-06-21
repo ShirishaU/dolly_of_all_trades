@@ -1398,10 +1398,14 @@
     "locked_prob": 0.501,
     "calibrated_prob": 0.511,
     "strength": "SLIGHT",
-    "tossWinner": "",
-    "tossChoice": "",
+    "tossWinner": "Texas Super Kings",
+    "tossChoice": "bowl",
     "team_a_xi_count": 9,
-    "team_b_xi_count": 11
+    "team_b_xi_count": 11,
+    "toss_known": true,
+    "result": "Texas Super Kings won by 6 wkts",
+    "match_status": "completed",
+    "live_score": "TSK: 221/4 (18.3 ov)"
   },
   "150690": {
     "match_id": "150690",
@@ -1411,7 +1415,9 @@
     "locked_prob": 0.501,
     "calibrated_prob": 0.555,
     "strength": "TOSS-PENDING",
-    "team_b_xi_count": 23
+    "team_b_xi_count": 23,
+    "result": "Match starts at Jun 25, 01:30 GMT",
+    "match_status": "completed"
   },
   "150674": {
     "match_id": "150674",
@@ -1421,6 +1427,8 @@
     "locked_prob": 0.526,
     "calibrated_prob": 0.547,
     "strength": "TOSS-PENDING",
-    "team_b_xi_count": 11
+    "team_b_xi_count": 11,
+    "result": "Match starts at Jun 22, 20:30 GMT",
+    "match_status": "completed"
   }
 }

@@ -24257,7 +24257,7 @@
     "winner": "Delhi Capitals",
     "correct": true,
     "rain_affected": false,
-    "result": "",
+    "result": "Delhi Capitals won by 5 wkts",
     "logged_at": "2026-05-17T18:18:12.182701",
     "first_innings_team": "Rajasthan Royals",
     "first_innings_score": 193,
@@ -24265,7 +24265,12 @@
     "second_innings_team": "Delhi Capitals",
     "second_innings_score": 197,
     "venue_key": "feroz_shah_kotla",
-    "league": "IPL"
+    "league": "IPL",
+    "tossWinner": "Delhi Capitals",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "live_score": "DC: 197/5 (19.2 ov)",
+    "match_status": "completed"
   },
   {
     "match_id": "152196",
@@ -49979,12 +49984,15 @@
     "locked_prob": 0.595,
     "calibrated_prob": 0.693,
     "strength": "MODERATE",
-    "toss_known": false,
-    "tossWinner": "",
-    "tossChoice": "",
+    "toss_known": true,
+    "tossWinner": "Mysore Warriors",
+    "tossChoice": "bowl",
     "team_a_xi_count": 5,
     "team_b_xi_count": 2,
-    "toss_pending": false
+    "toss_pending": false,
+    "live_score": "MW: 100/10 (14.5 ov)",
+    "result": "Shivamogga Yodhas won by 90 runs",
+    "match_status": "completed"
   },
   {
     "match_id": "150641",
@@ -50035,10 +50043,14 @@
     "locked_prob": 0.501,
     "calibrated_prob": 0.511,
     "strength": "SLIGHT",
-    "tossWinner": "",
-    "tossChoice": "",
+    "tossWinner": "Texas Super Kings",
+    "tossChoice": "bowl",
     "team_a_xi_count": 9,
-    "team_b_xi_count": 11
+    "team_b_xi_count": 11,
+    "toss_known": true,
+    "live_score": "TSK: 221/4 (18.3 ov)",
+    "result": "Texas Super Kings won by 6 wkts",
+    "match_status": "completed"
   },
   {
     "match_id": "150690",
@@ -50236,12 +50248,15 @@
     "locked_prob": 0.533,
     "calibrated_prob": 0.526,
     "strength": "SLIGHT",
-    "toss_known": false,
-    "tossWinner": "",
-    "tossChoice": "",
+    "toss_known": true,
+    "tossWinner": "Gloucestershire Women",
+    "tossChoice": "bat",
     "team_a_xi_count": 3,
     "team_b_xi_count": 1,
-    "toss_pending": false
+    "toss_pending": false,
+    "live_score": "SXW: 90/3 (13.2 ov)",
+    "result": "Sussex Women won by 7 wkts",
+    "match_status": "completed"
   },
   {
     "match_id": "160700",
@@ -50251,12 +50266,15 @@
     "locked_prob": 0.589,
     "calibrated_prob": 0.683,
     "strength": "MODERATE",
-    "toss_known": false,
-    "tossWinner": "",
-    "tossChoice": "",
+    "toss_known": true,
+    "tossWinner": "Chambal Ghariyals",
+    "tossChoice": "bowl",
     "team_a_xi_count": 2,
     "team_b_xi_count": 7,
-    "toss_pending": false
+    "toss_pending": false,
+    "live_score": "CG: 208/5 (19.2 ov)",
+    "result": "Chambal Ghariyals won by 5 wkts",
+    "match_status": "completed"
   },
   {
     "match_id": "157873",
@@ -50266,11 +50284,14 @@
     "locked_prob": 0.546,
     "calibrated_prob": 0.564,
     "strength": "SLIGHT",
-    "toss_known": false,
-    "tossWinner": "",
-    "tossChoice": "",
+    "toss_known": true,
+    "tossWinner": "Middlesex Women",
+    "tossChoice": "bat",
     "team_b_xi_count": 1,
-    "toss_pending": false
+    "toss_pending": false,
+    "live_score": "WSW: 114/1 (13.6 ov)",
+    "result": "Worcestershire Women won by 9 wkts",
+    "match_status": "completed"
   },
   {
     "match_id": "157895",
@@ -50280,12 +50301,15 @@
     "locked_prob": 0.585,
     "calibrated_prob": 0.596,
     "strength": "MODERATE",
-    "toss_known": false,
-    "tossWinner": "",
-    "tossChoice": "",
+    "toss_known": true,
+    "tossWinner": "Northamptonshire Women",
+    "tossChoice": "bowl",
     "team_a_xi_count": 2,
     "team_b_xi_count": 1,
-    "toss_pending": false
+    "toss_pending": false,
+    "live_score": "NTW: 78/4 (13.2 ov)",
+    "result": "Northamptonshire Women won by 6 wkts",
+    "match_status": "completed"
   },
   {
     "match_id": "157862",
@@ -50295,11 +50319,14 @@
     "locked_prob": 0.553,
     "calibrated_prob": 0.57,
     "strength": "MODERATE",
-    "toss_known": false,
-    "tossWinner": "",
-    "tossChoice": "",
+    "toss_known": true,
+    "tossWinner": "Kent Women",
+    "tossChoice": "bat",
     "team_b_xi_count": 2,
-    "toss_pending": false
+    "toss_pending": false,
+    "live_score": "LSW: 110/7 (19.6 ov)",
+    "result": "Kent Women won by 51 runs",
+    "match_status": "completed"
   },
   {
     "match_id": "144816",
@@ -50358,9 +50385,13 @@
     "locked_prob": 0.5,
     "calibrated_prob": 0.526,
     "strength": "SLIGHT",
-    "tossWinner": "",
-    "tossChoice": "",
-    "team_b_xi_count": 2
+    "tossWinner": "Netherlands Women",
+    "tossChoice": "bat",
+    "team_b_xi_count": 2,
+    "toss_known": true,
+    "live_score": "BANW: 141/4 (19.1 ov)",
+    "result": "Bangladesh Women won by 6 wkts",
+    "match_status": "completed"
   },
   {
     "match_id": "160788",
@@ -50541,7 +50572,13 @@
     "locked_prob": 0.587,
     "calibrated_prob": 0.544,
     "strength": "MODERATE",
-    "team_a_xi_count": 1
+    "team_a_xi_count": 1,
+    "tossWinner": "Scotland Women",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "live_score": "SCOW: 162/7 (19.6 ov)",
+    "result": "England Women won by 38 runs",
+    "match_status": "completed"
   },
   {
     "match_id": "121873",
@@ -50552,7 +50589,13 @@
     "calibrated_prob": 0.563,
     "strength": "MODERATE",
     "team_a_xi_count": 4,
-    "team_b_xi_count": 1
+    "team_b_xi_count": 1,
+    "tossWinner": "Ireland Women",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "live_score": "IREW: 136/4 (19.6 ov)",
+    "result": "New Zealand Women won by 4 runs",
+    "match_status": "completed"
   },
   {
     "match_id": "121857",
@@ -50563,7 +50606,13 @@
     "calibrated_prob": 0.528,
     "strength": "SLIGHT",
     "team_a_xi_count": 3,
-    "team_b_xi_count": 2
+    "team_b_xi_count": 2,
+    "tossWinner": "Pakistan Women",
+    "tossChoice": "bat",
+    "toss_known": true,
+    "live_score": "RSAW: 127/8 (16.5 ov)",
+    "result": "South Africa Women won by 2 wkts",
+    "match_status": "completed"
   },
   {
     "match_id": "121868",
@@ -50573,10 +50622,13 @@
     "locked_prob": 0.55,
     "calibrated_prob": 0.543,
     "strength": "SLIGHT",
-    "toss_known": false,
-    "tossWinner": "",
-    "tossChoice": "",
+    "toss_known": true,
+    "tossWinner": "Scotland Women",
+    "tossChoice": "bowl",
     "team_a_xi_count": 3,
-    "toss_pending": false
+    "toss_pending": false,
+    "live_score": "SCOW: 146/10 (19.6 ov)",
+    "result": "West Indies Women won by 7 runs",
+    "match_status": "completed"
   }
 ]

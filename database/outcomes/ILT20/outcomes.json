@@ -3007,6 +3007,8 @@
     "locked_team": "Desert Vipers",
     "locked_prob": 0.53,
     "calibrated_prob": 0.597,
-    "strength": "TOSS-PENDING"
+    "strength": "TOSS-PENDING",
+    "result": "Match starts at Jul 29, 23:00 GMT",
+    "match_status": "completed"
   }
 }

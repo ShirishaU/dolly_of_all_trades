@@ -5673,6 +5673,8 @@
     "locked_prob": 0.503,
     "calibrated_prob": 0.558,
     "strength": "TOSS-PENDING",
-    "team_a_xi_count": 4
+    "team_a_xi_count": 4,
+    "result": "Match starts at Jul 31, 23:00 GMT",
+    "match_status": "completed"
   }
 }

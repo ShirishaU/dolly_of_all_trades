@@ -7,9 +7,13 @@
     "locked_prob": 0.5,
     "calibrated_prob": 0.526,
     "strength": "SLIGHT",
-    "tossWinner": "",
-    "tossChoice": "",
-    "team_b_xi_count": 2
+    "tossWinner": "Netherlands Women",
+    "tossChoice": "bat",
+    "team_b_xi_count": 2,
+    "toss_known": true,
+    "result": "Bangladesh Women won by 6 wkts",
+    "match_status": "completed",
+    "live_score": "BANW: 141/4 (19.1 ov)"
   },
   "160788": {
     "match_id": "160788",
@@ -20,7 +24,9 @@
     "calibrated_prob": 0.547,
     "strength": "MODERATE",
     "team_a_xi_count": 22,
-    "team_b_xi_count": 1
+    "team_b_xi_count": 1,
+    "result": "Match starts at Jun 24, 09:30 GMT",
+    "match_status": "completed"
   },
   "160920": {
     "match_id": "160920",
@@ -31,7 +37,9 @@
     "calibrated_prob": 0.509,
     "strength": "SLIGHT",
     "team_a_xi_count": 23,
-    "team_b_xi_count": 21
+    "team_b_xi_count": 21,
+    "result": "Match starts at Jun 24, 09:00 GMT",
+    "match_status": "completed"
   },
   "160733": {
     "match_id": "160733",
@@ -41,7 +49,9 @@
     "locked_prob": 0.514,
     "calibrated_prob": 0.537,
     "strength": "SLIGHT",
-    "team_b_xi_count": 20
+    "team_b_xi_count": 20,
+    "result": "Match starts at Jun 21, 14:00 GMT",
+    "match_status": "completed"
   },
   "160878": {
     "match_id": "160878",
@@ -50,7 +60,9 @@
     "locked_team": "Mysore Warriors",
     "locked_prob": 0.5,
     "calibrated_prob": 0.526,
-    "strength": "SLIGHT"
+    "strength": "SLIGHT",
+    "result": "Match starts at Jun 22, 09:00 GMT",
+    "match_status": "completed"
   },
   "160766": {
     "match_id": "160766",
@@ -59,7 +71,9 @@
     "locked_team": "Indore Pink Panthers",
     "locked_prob": 0.5,
     "calibrated_prob": 0.526,
-    "strength": "SLIGHT"
+    "strength": "SLIGHT",
+    "result": "Match starts at Jun 23, 09:30 GMT",
+    "match_status": "completed"
   },
   "160799": {
     "match_id": "160799",
@@ -69,7 +83,9 @@
     "locked_prob": 0.594,
     "calibrated_prob": 0.546,
     "strength": "MODERATE",
-    "team_b_xi_count": 10
+    "team_b_xi_count": 10,
+    "result": "Match starts at Jun 24, 14:00 GMT",
+    "match_status": "completed"
   },
   "160755": {
     "match_id": "160755",
@@ -78,7 +94,9 @@
     "locked_team": "Malwa Stallions",
     "locked_prob": 0.5,
     "calibrated_prob": 0.526,
-    "strength": "SLIGHT"
+    "strength": "SLIGHT",
+    "result": "Match starts at Jun 22, 14:00 GMT",
+    "match_status": "completed"
   },
   "160931": {
     "match_id": "160931",
@@ -89,7 +107,9 @@
     "calibrated_prob": 0.514,
     "strength": "SLIGHT",
     "team_a_xi_count": 4,
-    "team_b_xi_count": 1
+    "team_b_xi_count": 1,
+    "result": "Match starts at Jun 24, 13:30 GMT",
+    "match_status": "completed"
   },
   "157127": {
     "match_id": "157127",
@@ -100,7 +120,9 @@
     "calibrated_prob": 0.576,
     "strength": "TOSS-PENDING",
     "team_a_xi_count": 23,
-    "team_b_xi_count": 20
+    "team_b_xi_count": 20,
+    "result": "Match starts at Jul 30, 14:00 GMT",
+    "match_status": "completed"
   },
   "157105": {
     "match_id": "157105",
@@ -110,7 +132,9 @@
     "locked_prob": 0.514,
     "calibrated_prob": 0.574,
     "strength": "TOSS-PENDING",
-    "team_b_xi_count": 20
+    "team_b_xi_count": 20,
+    "result": "Match starts at Jul 29, 09:30 GMT",
+    "match_status": "completed"
   },
   "157138": {
     "match_id": "157138",
@@ -119,6 +143,8 @@
     "locked_team": "Colombo Strikers",
     "locked_prob": 0.5,
     "calibrated_prob": 0.554,
-    "strength": "TOSS-PENDING"
+    "strength": "TOSS-PENDING",
+    "result": "Match starts at Aug 01, 14:00 GMT",
+    "match_status": "completed"
   }
 }
