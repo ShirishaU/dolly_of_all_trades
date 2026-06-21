@@ -2406,7 +2406,16 @@
     "tossChoice": "bowl",
     "toss_known": true,
     "logged_at": "2026-06-20T12:35:04.058053",
-    "league": "MLC"
+    "league": "MLC",
+    "result": "Seattle Orcas won by 5 wkts",
+    "team1": "Washington Freedom",
+    "team1_score": "216",
+    "team1_overs": "20",
+    "team2": "Seattle Orcas",
+    "team2_score": "219/5",
+    "team2_overs": "17.4",
+    "venue": "Grand Prairie Stadium, Dallas",
+    "match_status": "completed"
   },
   "150663": {
     "match_id": "150663",
