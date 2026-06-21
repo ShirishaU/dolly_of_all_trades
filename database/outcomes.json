@@ -51057,7 +51057,8 @@
     "tossWinner": "",
     "tossChoice": "",
     "team_a_xi_count": 5,
-    "team_b_xi_count": 2
+    "team_b_xi_count": 2,
+    "toss_pending": false
   },
   {
     "match_id": "150641",
@@ -51954,7 +51955,8 @@
     "tossWinner": "",
     "tossChoice": "",
     "team_a_xi_count": 3,
-    "team_b_xi_count": 1
+    "team_b_xi_count": 1,
+    "toss_pending": false
   },
   {
     "match_id": "160700",
@@ -51968,7 +51970,8 @@
     "tossWinner": "",
     "tossChoice": "",
     "team_a_xi_count": 2,
-    "team_b_xi_count": 7
+    "team_b_xi_count": 7,
+    "toss_pending": false
   },
   {
     "match_id": "157873",
@@ -51981,7 +51984,8 @@
     "toss_known": true,
     "tossWinner": "",
     "tossChoice": "",
-    "team_b_xi_count": 1
+    "team_b_xi_count": 1,
+    "toss_pending": false
   },
   {
     "match_id": "157895",
@@ -51995,7 +51999,8 @@
     "tossWinner": "",
     "tossChoice": "",
     "team_a_xi_count": 2,
-    "team_b_xi_count": 1
+    "team_b_xi_count": 1,
+    "toss_pending": false
   },
   {
     "match_id": "157862",
@@ -52008,7 +52013,8 @@
     "toss_known": true,
     "tossWinner": "",
     "tossChoice": "",
-    "team_b_xi_count": 2
+    "team_b_xi_count": 2,
+    "toss_pending": false
   },
   {
     "match_id": "144816",
@@ -52318,6 +52324,7 @@
     "toss_known": true,
     "tossWinner": "",
     "tossChoice": "",
-    "team_a_xi_count": 3
+    "team_a_xi_count": 3,
+    "toss_pending": false
   }
 ]

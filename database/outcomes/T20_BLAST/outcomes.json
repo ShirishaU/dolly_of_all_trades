@@ -16085,7 +16085,8 @@
     "tossWinner": "",
     "tossChoice": "",
     "team_a_xi_count": 3,
-    "team_b_xi_count": 1
+    "team_b_xi_count": 1,
+    "toss_pending": false
   },
   "160700": {
     "match_id": "160700",
@@ -16099,7 +16100,8 @@
     "tossWinner": "",
     "tossChoice": "",
     "team_a_xi_count": 2,
-    "team_b_xi_count": 7
+    "team_b_xi_count": 7,
+    "toss_pending": false
   },
   "157873": {
     "match_id": "157873",
@@ -16112,7 +16114,8 @@
     "toss_known": true,
     "tossWinner": "",
     "tossChoice": "",
-    "team_b_xi_count": 1
+    "team_b_xi_count": 1,
+    "toss_pending": false
   },
   "157895": {
     "match_id": "157895",
@@ -16126,7 +16129,8 @@
     "tossWinner": "",
     "tossChoice": "",
     "team_a_xi_count": 2,
-    "team_b_xi_count": 1
+    "team_b_xi_count": 1,
+    "toss_pending": false
   },
   "157862": {
     "match_id": "157862",
@@ -16139,7 +16143,8 @@
     "toss_known": true,
     "tossWinner": "",
     "tossChoice": "",
-    "team_b_xi_count": 2
+    "team_b_xi_count": 2,
+    "toss_pending": false
   },
   "145951_leics": {
     "match_id": "145951_leics",

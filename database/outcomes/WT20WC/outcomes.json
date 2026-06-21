@@ -103,6 +103,7 @@
     "toss_known": true,
     "tossWinner": "",
     "tossChoice": "",
-    "team_a_xi_count": 3
+    "team_a_xi_count": 3,
+    "toss_pending": false
   }
 }

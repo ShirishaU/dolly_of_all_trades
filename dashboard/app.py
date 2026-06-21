@@ -3866,8 +3866,11 @@ def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
     # Add XI players if available
     for team_num in [1, 2]:
         xi_key = f"team{team_num}_xi"
+        xi_count_key = f"team{team_num}_xi_count"
         if match_data.get(xi_key):
             entry[xi_key] = match_data[xi_key]
+        if match_data.get(xi_count_key):
+            entry[xi_count_key] = match_data[xi_count_key]
 
     # Add result data if available
     if result:
@@ -7284,6 +7287,21 @@ def _bg_check_locked_matches():
                         "toss_choice": miniscore.get("tossChoice", ""),
                         "match_title": miniscore.get("matchTitle", ""),
                     }
+
+                    # Capture XI data from miniscore if available
+                    xi_data = miniscore.get("squads", {})
+                    if xi_data:
+                        # Extract team A XI
+                        team_a_xi = xi_data.get("team_a", [])
+                        if team_a_xi:
+                            match_data["team1_xi"] = team_a_xi
+                            match_data["team1_xi_count"] = len(team_a_xi)
+
+                        # Extract team B XI
+                        team_b_xi = xi_data.get("team_b", [])
+                        if team_b_xi:
+                            match_data["team2_xi"] = team_b_xi
+                            match_data["team2_xi_count"] = len(team_b_xi)
 
                     # Log comprehensive data whether completed or not
                     score = miniscore.get("score", [])
