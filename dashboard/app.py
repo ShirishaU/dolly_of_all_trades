@@ -7169,10 +7169,64 @@ def jsonify(data):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Background worker: periodically check locked matches for completion
+def _bg_check_locked_matches():
+    """Background worker: check locked predictions and log completed matches."""
+    import schedule as _sched
+    import threading as _thr
+
+    def _check():
+        try:
+            if not Path("database/locked_predictions.json").exists():
+                return
+
+            with open("database/locked_predictions.json") as f:
+                locked = json.load(f)
+
+            for match_id_str in locked:
+                try:
+                    mid = int(match_id_str)
+                    miniscore = get_miniscore(mid)
+                    if not miniscore:
+                        continue
+
+                    result = miniscore.get("result", "")
+                    status = miniscore.get("status", "").lower()
+
+                    # Only log if match is completed
+                    if result and ("complete" in status or "ended" in status or "finished" in status):
+                        m = {
+                            "match_id": mid,
+                            "venue": miniscore.get("venue", ""),
+                            "result": result,
+                        }
+                        score = miniscore.get("score", [])
+                        if len(score) >= 2:
+                            m["team1_score"] = score[0].get("score", "")
+                            m["team2_score"] = score[1].get("score", "")
+
+                        _record_completed_match(str(mid), m)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+    def _run_scheduler():
+        _sched.every(1).minutes.do(_check)
+        while True:
+            _sched.run_pending()
+            time.sleep(10)
+
+    _thr.Thread(target=_run_scheduler, daemon=True).start()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     import os as _os
     port = int(_os.environ.get("PORT", 5050))   # Railway/Render/Heroku inject PORT
     print(f"\n  Dolly of All Trades Dashboard")
     print(f"  Open: http://localhost:{port}\n")
     dev = _os.environ.get("FLASK_ENV", "development") != "production"
+    # Start background worker for locked match completion tracking
+    _bg_check_locked_matches()
     app.run(host="0.0.0.0", port=port, debug=False, use_reloader=dev, threaded=True)
