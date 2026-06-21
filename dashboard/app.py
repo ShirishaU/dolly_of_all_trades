@@ -7286,6 +7286,10 @@ def _bg_check_locked_matches():
                     if match.get("result"):
                         continue  # Skip if result already logged
 
+                    # Skip if we already have XI for both teams
+                    if match.get("team1_xi") and match.get("team2_xi"):
+                        continue  # Already captured XI for this match
+
                     # Fetch miniscore for this match
                     miniscore = get_miniscore(mid)
                     if not miniscore:
@@ -7382,7 +7386,7 @@ def _bg_check_locked_matches():
                 _check()
             except Exception:
                 pass
-            time.sleep(60)  # Check every 60 seconds
+            time.sleep(10)  # Check every 10 seconds to catch XI before first ball
 
     _thr.Thread(target=_run_scheduler, daemon=True).start()
 
