@@ -3821,6 +3821,70 @@ def _record_completed_match(match_id: str, m: dict):
 
 _load_recorded_matches()
 
+
+def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
+    """
+    Log comprehensive match data to league-specific outcomes JSON.
+    Captures: locked prediction, toss, XI players, results, scores.
+    """
+    mid = str(match_id)
+    league = match_data.get("league_detected") or match_data.get("league", "UNKNOWN")
+    outcomes_file = Path(__file__).parent.parent / "database" / "outcomes" / league / "outcomes.json"
+    outcomes_file.parent.mkdir(parents=True, exist_ok=True)
+
+    # Load existing outcomes
+    outcomes = {}
+    if outcomes_file.exists():
+        try:
+            outcomes = json.loads(outcomes_file.read_text())
+        except Exception:
+            outcomes = {}
+
+    # Create/update entry with all available data
+    if mid not in outcomes:
+        outcomes[mid] = {
+            "match_id": mid,
+            "title": match_data.get("match_title", ""),
+            "league": league,
+            "logged_at": datetime.now(datetime.timezone.utc).isoformat(),
+        }
+
+    entry = outcomes[mid]
+
+    # Add toss data if available
+    if match_data.get("toss_winner"):
+        entry["tossWinner"] = match_data["toss_winner"]
+        entry["tossChoice"] = match_data.get("toss_choice", "")
+        entry["toss_known"] = True
+
+    # Add locked prediction if available
+    if match_data.get("locked_team"):
+        entry["locked_team"] = match_data["locked_team"]
+        entry["locked_prob"] = match_data.get("locked_prob")
+        entry["calibrated_prob"] = match_data.get("calibrated_prob")
+
+    # Add XI players if available
+    for team_num in [1, 2]:
+        xi_key = f"team{team_num}_xi"
+        if match_data.get(xi_key):
+            entry[xi_key] = match_data[xi_key]
+
+    # Add result data if available
+    if result:
+        entry["result"] = result
+        entry["match_status"] = "completed"
+    if match_data.get("team1_score"):
+        entry["team1_score"] = match_data["team1_score"]
+    if match_data.get("team2_score"):
+        entry["team2_score"] = match_data["team2_score"]
+
+    # Save outcomes
+    try:
+        outcomes_file.write_text(json.dumps(outcomes, indent=2))
+    except Exception:
+        pass
+
+
 # ── Model conviction — computed ONCE pre-match, never changes ──────────────
 # Structural pick based on venue + team strength + both toss scenarios averaged.
 # match_id → {"team": str, "prob": float, "strength": str, "reasons": list,
@@ -6700,6 +6764,21 @@ def _attach_projection(m: dict) -> dict:
             # Always attempt to record match data for self-learning (independent of winner)
             _record_completed_match(match_id, m)
 
+            # Log comprehensive match data to outcomes (toss, locked prediction, XI, results)
+            match_data = {
+                "match_id": match_id,
+                "league_detected": league,
+                "match_title": f"{bat} vs {bowl}",
+                "locked_team": locked_team,
+                "locked_prob": locked_prob,
+                "toss_winner": toss_winner,
+                "toss_choice": toss_choice,
+                "team1_score": m.get("team1_score"),
+                "team2_score": m.get("team2_score"),
+            }
+            result = m.get("result", "")
+            _log_match_to_outcomes(match_id, match_data, result if result else None)
+
         # current_prob = live probability for the locked team (updates each tick)
         # used for monitoring trend and comeback analysis, NOT for changing the call
         # BUG 1: locked_team is None when conviction is suppressed (toss_pending, no lock yet).
@@ -7193,19 +7272,30 @@ def _bg_check_locked_matches():
                     result = miniscore.get("result", "")
                     status = miniscore.get("status", "").lower()
 
-                    # Only log if match is completed
-                    if result and ("complete" in status or "ended" in status or "finished" in status):
-                        m = {
-                            "match_id": mid,
-                            "venue": miniscore.get("venue", ""),
-                            "result": result,
-                        }
-                        score = miniscore.get("score", [])
-                        if len(score) >= 2:
-                            m["team1_score"] = score[0].get("score", "")
-                            m["team2_score"] = score[1].get("score", "")
+                    # Build comprehensive match data from locked prediction + miniscore
+                    locked_pred = locked.get(match_id_str, {})
+                    match_data = {
+                        "match_id": mid,
+                        "league": locked_pred.get("league", ""),
+                        "locked_team": locked_pred.get("team"),
+                        "locked_prob": locked_pred.get("prob"),
+                        "calibrated_prob": locked_pred.get("calibrated_prob"),
+                        "toss_winner": miniscore.get("tossWinner", ""),
+                        "toss_choice": miniscore.get("tossChoice", ""),
+                        "match_title": miniscore.get("matchTitle", ""),
+                    }
 
-                        _record_completed_match(str(mid), m)
+                    # Log comprehensive data whether completed or not
+                    score = miniscore.get("score", [])
+                    if len(score) >= 2:
+                        match_data["team1_score"] = score[0].get("score", "")
+                        match_data["team2_score"] = score[1].get("score", "")
+
+                    _log_match_to_outcomes(str(mid), match_data, result if result else None)
+
+                    # Also log to historical if completed
+                    if result and ("complete" in status or "ended" in status or "finished" in status):
+                        _record_completed_match(str(mid), match_data)
                 except Exception:
                     pass
         except Exception:
