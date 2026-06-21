@@ -7251,6 +7251,8 @@ def _bg_check_locked_matches():
     def _check():
         """Check ALL matches in outcomes for completion and log data."""
         try:
+            from data.cricbuzz_scraper import get_miniscore
+
             # Load all outcomes to monitor
             outcomes_file = Path(__file__).parent.parent / "database" / "outcomes.json"
             if not outcomes_file.exists():
