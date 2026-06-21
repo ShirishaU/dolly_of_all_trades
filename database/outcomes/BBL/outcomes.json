@@ -7646,5 +7646,15 @@
     "logged_at": "2026-06-04T10:23:34.405261",
     "tossWinner": "",
     "tossChoice": ""
+  },
+  "153926": {
+    "match_id": "153926",
+    "league": "BBL",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "Perth Scorchers XI",
+    "locked_prob": 0.503,
+    "calibrated_prob": 0.558,
+    "strength": "TOSS-PENDING",
+    "team_a_xi_count": 4
   }
 }

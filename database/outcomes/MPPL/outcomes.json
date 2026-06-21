@@ -42,5 +42,14 @@
     "toss_verified": true,
     "scorecard_verified": false,
     "notes": "Comprehensive logging enabled \u2014 all available data captured"
+  },
+  "160821": {
+    "match_id": "160821",
+    "league": "MPPL",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "TBC",
+    "locked_prob": 0.5,
+    "calibrated_prob": 0.554,
+    "strength": "SLIGHT"
   }
 }

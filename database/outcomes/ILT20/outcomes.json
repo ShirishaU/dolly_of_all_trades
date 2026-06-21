@@ -4254,5 +4254,14 @@
     "logged_at": "2026-06-04T09:47:51.315264",
     "tossWinner": "",
     "tossChoice": ""
+  },
+  "153893": {
+    "match_id": "153893",
+    "league": "ILT20",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "Desert Vipers",
+    "locked_prob": 0.53,
+    "calibrated_prob": 0.597,
+    "strength": "TOSS-PENDING"
   }
 }

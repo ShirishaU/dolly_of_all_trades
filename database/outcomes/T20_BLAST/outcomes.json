@@ -20862,5 +20862,73 @@
     "logged_at": "2026-06-04T10:44:33.930206",
     "tossWinner": "",
     "tossChoice": ""
+  },
+  "157884": {
+    "match_id": "157884",
+    "league": "T20_BLAST",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "SXW",
+    "locked_prob": 0.533,
+    "calibrated_prob": 0.526,
+    "strength": "SLIGHT",
+    "toss_known": true,
+    "tossWinner": "",
+    "tossChoice": "",
+    "team_a_xi_count": 3,
+    "team_b_xi_count": 1
+  },
+  "160700": {
+    "match_id": "160700",
+    "league": "T20_BLAST",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "Chambal Ghariyals",
+    "locked_prob": 0.589,
+    "calibrated_prob": 0.683,
+    "strength": "MODERATE",
+    "toss_known": true,
+    "tossWinner": "",
+    "tossChoice": "",
+    "team_a_xi_count": 2,
+    "team_b_xi_count": 7
+  },
+  "157873": {
+    "match_id": "157873",
+    "league": "T20_BLAST",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "WSW",
+    "locked_prob": 0.546,
+    "calibrated_prob": 0.564,
+    "strength": "SLIGHT",
+    "toss_known": true,
+    "tossWinner": "",
+    "tossChoice": "",
+    "team_b_xi_count": 1
+  },
+  "157895": {
+    "match_id": "157895",
+    "league": "T20_BLAST",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "DBW",
+    "locked_prob": 0.585,
+    "calibrated_prob": 0.596,
+    "strength": "MODERATE",
+    "toss_known": true,
+    "tossWinner": "",
+    "tossChoice": "",
+    "team_a_xi_count": 2,
+    "team_b_xi_count": 1
+  },
+  "157862": {
+    "match_id": "157862",
+    "league": "T20_BLAST",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "LSW",
+    "locked_prob": 0.553,
+    "calibrated_prob": 0.57,
+    "strength": "MODERATE",
+    "toss_known": true,
+    "tossWinner": "",
+    "tossChoice": "",
+    "team_b_xi_count": 2
   }
 }

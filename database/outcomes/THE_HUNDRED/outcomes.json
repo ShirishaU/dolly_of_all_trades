@@ -5150,5 +5150,54 @@
     "logged_at": "2026-06-04T10:32:39.183265",
     "tossWinner": "",
     "tossChoice": ""
+  },
+  "144816": {
+    "match_id": "144816",
+    "league": "THE_HUNDRED",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "Southern Brave",
+    "locked_prob": 0.523,
+    "calibrated_prob": 0.587,
+    "strength": "TOSS-PENDING"
+  },
+  "144794": {
+    "match_id": "144794",
+    "league": "THE_HUNDRED",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "Trent Rockets",
+    "locked_prob": 0.531,
+    "calibrated_prob": 0.599,
+    "strength": "TOSS-PENDING",
+    "team_a_xi_count": 23
+  },
+  "144758": {
+    "match_id": "144758",
+    "league": "THE_HUNDRED",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "Sunrisers Leeds",
+    "locked_prob": 0.508,
+    "calibrated_prob": 0.565,
+    "strength": "TOSS-PENDING",
+    "team_a_xi_count": 22,
+    "team_b_xi_count": 23
+  },
+  "144780": {
+    "match_id": "144780",
+    "league": "THE_HUNDRED",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "MI London",
+    "locked_prob": 0.5,
+    "calibrated_prob": 0.554,
+    "strength": "TOSS-PENDING"
+  },
+  "144805": {
+    "match_id": "144805",
+    "league": "THE_HUNDRED",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "Birmingham Phoenix",
+    "locked_prob": 0.525,
+    "calibrated_prob": 0.59,
+    "strength": "TOSS-PENDING",
+    "team_b_xi_count": 20
   }
 }

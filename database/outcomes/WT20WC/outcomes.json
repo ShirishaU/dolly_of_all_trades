@@ -15,7 +15,12 @@
     "team2_score": "121/3",
     "team2_overs": "20",
     "venue": "The Rose Bowl, Southampton",
-    "match_status": "completed"
+    "match_status": "completed",
+    "locked_team": "Australia Women",
+    "locked_prob": 0.584,
+    "calibrated_prob": 0.676,
+    "strength": "MODERATE",
+    "team_a_xi_count": 4
   },
   "121890": {
     "match_id": "121890",
@@ -26,8 +31,8 @@
     "logged_at": "2026-06-20T16:31:51.753401",
     "league": "WT20WC",
     "locked_team": "Pakistan Women",
-    "locked_prob": 0.55,
-    "calibrated_prob": 0.54,
+    "locked_prob": 0.533,
+    "calibrated_prob": 0.602,
     "model_version": "v2.0_venue_adjusted",
     "locked_at_over": 0.0,
     "prediction_confidence": "medium",
@@ -40,6 +45,64 @@
     "team2_score": "100/8",
     "team2_overs": "20",
     "venue": "The Rose Bowl, Southampton",
-    "match_status": "completed"
+    "match_status": "completed",
+    "team_a_xi_count": 5,
+    "team_b_xi_count": 2
+  },
+  "121923": {
+    "match_id": "121923",
+    "league": "WT20WC",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "India Women",
+    "locked_prob": 0.541,
+    "calibrated_prob": 0.614,
+    "strength": "SLIGHT",
+    "team_a_xi_count": 4,
+    "team_b_xi_count": 2
+  },
+  "121901": {
+    "match_id": "121901",
+    "league": "WT20WC",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "England Women",
+    "locked_prob": 0.587,
+    "calibrated_prob": 0.544,
+    "strength": "MODERATE",
+    "team_a_xi_count": 1
+  },
+  "121873": {
+    "match_id": "121873",
+    "league": "WT20WC",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "New Zealand Women",
+    "locked_prob": 0.583,
+    "calibrated_prob": 0.563,
+    "strength": "MODERATE",
+    "team_a_xi_count": 4,
+    "team_b_xi_count": 1
+  },
+  "121857": {
+    "match_id": "121857",
+    "league": "WT20WC",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "South Africa Women",
+    "locked_prob": 0.545,
+    "calibrated_prob": 0.528,
+    "strength": "SLIGHT",
+    "team_a_xi_count": 3,
+    "team_b_xi_count": 2
+  },
+  "121868": {
+    "match_id": "121868",
+    "league": "WT20WC",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "West Indies Women",
+    "locked_prob": 0.55,
+    "calibrated_prob": 0.543,
+    "strength": "SLIGHT",
+    "toss_known": true,
+    "tossWinner": "",
+    "tossChoice": "",
+    "team_a_xi_count": 3
   }
 }

@@ -2432,6 +2432,46 @@
     "team2": "Washington Freedom",
     "team2_score": "175/5",
     "team2_overs": "20",
-    "match_status": "completed"
+    "match_status": "completed",
+    "locked_team": "Washington Freedom",
+    "locked_prob": 0.507,
+    "calibrated_prob": 0.564,
+    "strength": "SLIGHT",
+    "team_a_xi_count": 10,
+    "team_b_xi_count": 11
+  },
+  "150623": {
+    "match_id": "150623",
+    "league": "MLC",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "Texas Super Kings",
+    "locked_prob": 0.501,
+    "calibrated_prob": 0.511,
+    "strength": "SLIGHT",
+    "toss_known": true,
+    "tossWinner": "",
+    "tossChoice": "",
+    "team_a_xi_count": 9,
+    "team_b_xi_count": 11
+  },
+  "150690": {
+    "match_id": "150690",
+    "league": "MLC",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "San Francisco Unicorns",
+    "locked_prob": 0.501,
+    "calibrated_prob": 0.555,
+    "strength": "TOSS-PENDING",
+    "team_b_xi_count": 23
+  },
+  "150674": {
+    "match_id": "150674",
+    "league": "MLC",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "Seattle Orcas",
+    "locked_prob": 0.526,
+    "calibrated_prob": 0.547,
+    "strength": "TOSS-PENDING",
+    "team_b_xi_count": 11
   }
 }

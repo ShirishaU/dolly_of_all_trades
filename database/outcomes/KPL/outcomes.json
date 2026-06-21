@@ -25,14 +25,14 @@
     "rain_affected": false,
     "dew_factor": "NONE",
     "weather_notes": "",
-    "locked_team": "",
-    "locked_prob": null,
-    "calibrated_prob": null,
+    "locked_team": "KBB",
+    "locked_prob": 0.635,
+    "calibrated_prob": 0.751,
     "model_version": "v2.0_comprehensive_logging",
     "locked_at_over": 0.0,
     "prediction_confidence": null,
     "correct": null,
-    "strength": "",
+    "strength": "MODERATE",
     "entry_back": null,
     "entry_lay": null,
     "entry_implied_prob": null,
@@ -41,6 +41,42 @@
     "xi_verified": false,
     "toss_verified": true,
     "scorecard_verified": false,
-    "notes": "Comprehensive logging enabled \u2014 all available data captured"
+    "notes": "Comprehensive logging enabled \u2014 all available data captured",
+    "team_b_xi_count": 3
+  },
+  "160942": {
+    "match_id": "160942",
+    "league": "KPL",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "Coastal Kings Mangaluru",
+    "locked_prob": 0.505,
+    "calibrated_prob": 0.561,
+    "strength": "SLIGHT",
+    "team_a_xi_count": 23,
+    "team_b_xi_count": 4
+  },
+  "160953": {
+    "match_id": "160953",
+    "league": "KPL",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "Gulbarga Mystics",
+    "locked_prob": 0.516,
+    "calibrated_prob": 0.577,
+    "strength": "SLIGHT",
+    "team_a_xi_count": 4
+  },
+  "160845": {
+    "match_id": "160845",
+    "league": "KPL",
+    "logged_at": "2026-06-21T10:27:52.000000",
+    "locked_team": "MW",
+    "locked_prob": 0.595,
+    "calibrated_prob": 0.693,
+    "strength": "MODERATE",
+    "toss_known": true,
+    "tossWinner": "",
+    "tossChoice": "",
+    "team_a_xi_count": 5,
+    "team_b_xi_count": 2
   }
 }
