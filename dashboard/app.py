@@ -7276,7 +7276,7 @@ def _bg_check_locked_matches():
                     locked = json.load(f)
 
             # Monitor ALL matches, not just locked predictions
-            processed = 0
+            updated = False
             for match in all_outcomes:
                 try:
                     mid = int(match.get("match_id", 0))
@@ -7327,16 +7327,44 @@ def _bg_check_locked_matches():
                         match_data["team1_score"] = score[0].get("score", "")
                         match_data["team2_score"] = score[1].get("score", "")
 
-                    # Log comprehensive data
+                    # Update match in outcomes.json with enriched data
+                    if match_data.get("toss_winner") or match_data.get("team1_xi") or match_data.get("team1_score"):
+                        if match_data.get("toss_winner"):
+                            match["tossWinner"] = match_data["toss_winner"]
+                            match["tossChoice"] = match_data.get("toss_choice", "")
+                            match["toss_known"] = True
+                        if match_data.get("team1_xi"):
+                            match["team1_xi"] = match_data["team1_xi"]
+                            match["team1_xi_count"] = match_data.get("team1_xi_count")
+                        if match_data.get("team2_xi"):
+                            match["team2_xi"] = match_data["team2_xi"]
+                            match["team2_xi_count"] = match_data.get("team2_xi_count")
+                        if match_data.get("team1_score"):
+                            match["team1_score"] = match_data["team1_score"]
+                        if match_data.get("team2_score"):
+                            match["team2_score"] = match_data["team2_score"]
+                        updated = True
+
+                    # Log comprehensive data to league-specific files
                     _log_match_to_outcomes(str(mid), match_data, result if result else None)
 
                     # If completed, log to historical
                     if result and ("complete" in status or "ended" in status or "finished" in status or "match over" in status):
+                        match["result"] = result
+                        match["match_status"] = "completed"
+                        updated = True
                         _record_completed_match(str(mid), match_data)
-                        processed += 1
 
                 except Exception:
                     pass
+
+            # Save updated outcomes.json after processing all matches
+            if updated:
+                try:
+                    outcomes_file.write_text(json.dumps(all_outcomes, indent=2))
+                except Exception:
+                    pass
+
         except Exception:
             pass
 
