@@ -5,12 +5,11 @@
     "locked_team": "Australia Women",
     "locked_prob": 0.52,
     "calibrated_prob": null,
-    "strength": "",
+    "strength": "SLIGHT",
     "league": "T20WC",
     "scenario_ok": null,
     "skip_signal": false,
     "locked_at_over": 0.0,
-    "toss_known": false,
     "entry_back": null,
     "entry_lay": null,
     "entry_implied_prob": null,
@@ -27,8 +26,6 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-13T19:36:38.511728",
-    "tossWinner": "",
-    "tossChoice": ""
+    "logged_at": "2026-06-13T19:36:38.511728"
   }
 }

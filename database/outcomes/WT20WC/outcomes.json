@@ -100,7 +100,7 @@
     "locked_prob": 0.55,
     "calibrated_prob": 0.543,
     "strength": "SLIGHT",
-    "toss_known": true,
+    "toss_known": false,
     "tossWinner": "",
     "tossChoice": "",
     "team_a_xi_count": 3,

@@ -1889,6 +1889,25 @@
     "venue_key": "gaddafi",
     "league": "PSL"
   },
+  "149392": {
+    "match_id": "149392",
+    "title": "Peshawar Zalmi vs Hyderabad Kingsmen \u2014 PSL 2026 Match 15",
+    "locked_team": "Peshawar Zalmi",
+    "locked_prob": 0.683,
+    "winner": "Peshawar Zalmi",
+    "correct": true,
+    "rain_affected": false,
+    "result": "Peshawar Zalmi won by 4 wickets (chased, 146/6 vs 145, last ball thriller)",
+    "first_innings_team": "Hyderabad Kingsmen",
+    "first_innings_score": 145,
+    "first_innings_wickets": 10,
+    "second_innings_team": "Peshawar Zalmi",
+    "second_innings_score": 146,
+    "second_innings_wickets": 6,
+    "venue_key": "karachi_nsc",
+    "logged_at": "2026-05-08T18:19:17.107769",
+    "league": "PSL"
+  },
   "1527595": {
     "match_id": "1527595",
     "title": "Hyderabad Kingsmen vs Peshawar Zalmi",
@@ -4546,24 +4565,5 @@
     "locked_prob": 0.548,
     "calibrated_prob": 0.624,
     "strength": "SLIGHT"
-  },
-  "149392": {
-    "match_id": "149392",
-    "title": "Peshawar Zalmi vs Hyderabad Kingsmen \u2014 PSL 2026 Match 15",
-    "locked_team": "Peshawar Zalmi",
-    "locked_prob": 0.683,
-    "winner": "Peshawar Zalmi",
-    "correct": true,
-    "rain_affected": false,
-    "result": "Peshawar Zalmi won by 4 wickets (chased, 146/6 vs 145, last ball thriller)",
-    "first_innings_team": "Hyderabad Kingsmen",
-    "first_innings_score": 145,
-    "first_innings_wickets": 10,
-    "second_innings_team": "Peshawar Zalmi",
-    "second_innings_score": 146,
-    "second_innings_wickets": 6,
-    "venue_key": "karachi_nsc",
-    "logged_at": "2026-05-08T18:19:17.107769",
-    "league": "PSL"
   }
 }
