@@ -954,7 +954,11 @@ def get_schedule_upcoming() -> list:
                     match_list = schedule.get("matchScheduleList", [])
 
                     for series_group in match_list:
-                        series_name = series_group.get("seriesName", "")
+                        series_name = series_group.get("seriesName", "") or ""
+
+                        # Skip series that aren't major leagues (allow empty for schedule API)
+                        if series_name and not _is_major_series(series_name):
+                            continue
 
                         # Parse each match in this series
                         for match in series_group.get("matchInfo", []):
@@ -968,13 +972,16 @@ def get_schedule_upcoming() -> list:
                                     continue
 
                                 # Filter to 2-day window
-                                start_date_str = match.get("startDate", "")
-                                if start_date_str:
+                                start_date_raw = match.get("startDate", "")
+                                if start_date_raw:
                                     try:
-                                        # Parse ISO datetime
-                                        match_dt = _dt.fromisoformat(start_date_str.replace("Z", "+00:00"))
-                                        if match_dt.tzinfo:
-                                            match_dt = match_dt.replace(tzinfo=None)
+                                        # Handle Unix timestamp in milliseconds (as string or number)
+                                        ts_num = float(start_date_raw)
+                                        # Convert milliseconds to seconds
+                                        if ts_num > 100000000000:  # Likely milliseconds (> year 1973 in seconds)
+                                            ts_num = ts_num / 1000
+                                        match_dt = _dt.utcfromtimestamp(ts_num)
+
                                         # Only include if within 2 days
                                         if match_dt > two_days_later:
                                             continue
@@ -1000,7 +1007,7 @@ def get_schedule_upcoming() -> list:
                                     "shortStatus": "Upcoming",
                                     "matchStarted": False,
                                     "matchEnded": False,
-                                    "dateTimeGMT": start_date_str,
+                                    "dateTimeGMT": start_date_raw,
                                     "league_detected": league_name,
                                     "is_women": "women" in series_name.lower(),
                                     "venue": match.get("venueInfo", {}).get("ground", ""),
