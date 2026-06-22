@@ -480,9 +480,11 @@ def api_state():
     from pathlib import Path as _Path
     db_dir = _Path(__file__).parent.parent / "database"
     outcomes_path = db_dir / "outcomes.json"
+    locked_preds_path = db_dir / "locked_predictions.json"
 
     _t1 = _time_cricbuzz.time()
     outcomes_by_id = {}
+    upcoming_match_ids = set()  # Matches we're tracking
     try:
         with open(outcomes_path) as f:
             all_outcomes = json.load(f)
@@ -494,6 +496,16 @@ def api_state():
     except Exception as e:
         app.logger.error(f"[API] Failed to load outcomes.json: {e}")
         outcomes_by_id = {}
+
+    # Load locked_predictions to identify upcoming matches
+    try:
+        with open(locked_preds_path) as f:
+            locked_preds = json.load(f)
+            upcoming_match_ids = set(locked_preds.keys())
+        app.logger.info(f"[API] Loaded locked_predictions.json ({len(upcoming_match_ids)} upcoming matches)")
+    except Exception as e:
+        app.logger.warning(f"[API] No locked_predictions.json: {e}")
+        upcoming_match_ids = set()
 
     # Build all_matches from BOTH sources:
     # 1. Cricbuzz (for status: live/upcoming/completed)
@@ -528,15 +540,12 @@ def api_state():
 
     # Second: add outcomes.json matches NOT in Cricbuzz (future matches not yet live)
     outcomes_only = 0
-    from datetime import datetime as _dt
-    now_ts = _dt.utcnow().timestamp()
 
     for match_id_str, outcomes_data in outcomes_by_id.items():
         match_id = str(match_id_str)
         if match_id not in cb_ids:
-            # Skip completed matches — only include upcoming/scheduled
-            if outcomes_data.get("logged_at") or outcomes_data.get("result"):
-                # Has logged_at or result = completed match
+            # Only include upcoming matches we're tracking (in locked_predictions)
+            if match_id not in upcoming_match_ids:
                 continue
 
             # Build a minimal match object from outcomes
