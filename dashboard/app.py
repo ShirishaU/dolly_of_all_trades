@@ -3391,7 +3391,20 @@ def api_match_data():
                 pass
 
     # Cache miss (server just started) — do a full fetch
-    matches = _fetch_all_matches()
+    # Note: Use same fetch logic as /api/state to include both home + schedule matches
+    from data.cricbuzz_scraper import get_home_matches, get_schedule_upcoming
+    home_matches = get_home_matches() or []
+    schedule_matches = get_schedule_upcoming() or []
+
+    # Combine with deduplication
+    seen_ids = set()
+    matches = []
+    for m in home_matches + schedule_matches:
+        match_id = str(m.get("matchId", m.get("id", "")))
+        if match_id and match_id not in seen_ids:
+            matches.append(m)
+            seen_ids.add(match_id)
+
     hit = _search(matches)
     if hit:
         try:
