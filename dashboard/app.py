@@ -550,6 +550,7 @@ def api_state():
 
     # Step 2: Load outcomes.json for enrichment (toss, scores, predictions)
     outcomes_by_id = {}
+    all_outcomes = []
     try:
         with open(outcomes_path) as f:
             all_outcomes = json.load(f)
@@ -561,6 +562,17 @@ def api_state():
     except Exception as e:
         app.logger.error(f"[API] Failed to load outcomes.json: {e}")
         outcomes_by_id = {}
+        all_outcomes = []
+
+    # Load locked predictions to identify recently-played matches
+    locked_predictions = {}
+    locked_file = db_dir / "locked_predictions.json"
+    try:
+        if locked_file.exists():
+            with open(locked_file) as f:
+                locked_predictions = json.load(f)
+    except Exception:
+        pass
 
     # Step 3: Build state["all_matches"] from Cricbuzz, enriched with outcomes
     state["all_matches"] = []
@@ -626,7 +638,7 @@ def api_state():
     app.logger.info(f"[API] Filtered to {len(state['all_matches'])} matches (2-day window)")
 
     # Add ONLY recently completed matches from outcomes.json that aren't in Cricbuzz feeds
-    # Filter: must have locked predictions (recent) or result + no date (assume recent if result exists)
+    # Only include matches that appear in locked_predictions (indicates they were played recently)
     try:
         seen_ids = {str(m.get("match_id", m.get("matchId", ""))) for m in state["all_matches"]}
         added_outcomes = 0
@@ -636,27 +648,13 @@ def api_state():
             if match_id in seen_ids:
                 continue  # Already in state
 
-            # Only include if has result (completed match)
+            # Only include if:
+            # 1. Has result (completed match), AND
+            # 2. Appears in locked_predictions (indicates recently played)
             if not outcome_match.get("result"):
                 continue
-
-            # Filter by date if available
-            date_str = outcome_match.get("dateTimeGMT", "")
-            if date_str:
-                try:
-                    match_dt = _dt.fromisoformat(date_str.replace("Z", "+00:00"))
-                    if match_dt.tzinfo:
-                        match_dt = match_dt.replace(tzinfo=None)
-                    # Only include if within 2-day window
-                    if not (two_days_ago <= match_dt <= two_days_later):
-                        continue
-                except Exception:
-                    continue  # Skip if can't parse date
-            else:
-                # No date - only include if has locked prediction (indicates recent/active match)
-                # Skip matches with no locked predictions and no dates (old/historical)
-                if not outcome_match.get("locked_team"):
-                    continue
+            if match_id not in locked_predictions:
+                continue  # Not in locked predictions = old/historical match
 
             # Build match object from outcomes data
             match_obj = {
@@ -681,7 +679,7 @@ def api_state():
             state["all_matches"].append(match_obj)
             added_outcomes += 1
 
-        app.logger.info(f"[API] Added {added_outcomes} recent completed matches from outcomes.json")
+        app.logger.info(f"[API] Added {added_outcomes} recent completed matches (from locked predictions)")
     except Exception as e:
         app.logger.error(f"[API] Error adding outcomes matches: {e}")
 
