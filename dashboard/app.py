@@ -3395,7 +3395,7 @@ def stream():
 
 _fetch_all_matches_cache: list = []   # stale-data guard: never flash empty on transient errors
 _fetch_all_matches_ts:    float = 0.0 # epoch-seconds of last successful full fetch
-_FETCH_CACHE_TTL = 0                  # seconds — DISABLED: always re-fetch to ensure re-detection logic runs
+_FETCH_CACHE_TTL = 30                 # seconds — Cache for 30s to avoid 54-second /api/state calls
 _toss_detected:   dict = {}           # match_id → True once toss is found; stops repeated comm API calls
 
 # Locked predictions — set ONCE at match start, never changed during the match.
