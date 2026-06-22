@@ -46701,5 +46701,15 @@
     "live_score": "SCOW: 146/10 (19.6 ov)",
     "result": "West Indies Women won by 7 runs",
     "match_status": "completed"
+  },
+  {
+    "match_id": 160889,
+    "league": "KPL",
+    "title": "Gulbarga Mystics vs Coastal Kings Mangaluru",
+    "venue": "Srikantadatta Narasimha Raja Wadeyar Ground, Mysore",
+    "logged_at": "2026-06-22T20:22:44.283855",
+    "toss_known": false,
+    "locked_team": null,
+    "locked_prob": null
   }
 ]
