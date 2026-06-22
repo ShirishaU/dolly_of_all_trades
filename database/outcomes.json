@@ -46708,8 +46708,11 @@
     "title": "Gulbarga Mystics vs Coastal Kings Mangaluru",
     "venue": "Srikantadatta Narasimha Raja Wadeyar Ground, Mysore",
     "logged_at": "2026-06-22T20:22:44.283855",
-    "toss_known": false,
+    "toss_known": true,
     "locked_team": null,
-    "locked_prob": null
+    "locked_prob": null,
+    "tossWinner": "Coastal Kings Mangaluru",
+    "tossChoice": "bowl",
+    "live_score": "GBM: 120/6 (14.3 ov)"
   }
 ]
