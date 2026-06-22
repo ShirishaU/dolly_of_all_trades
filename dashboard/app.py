@@ -656,6 +656,23 @@ def api_state():
             if match_id not in locked_predictions:
                 continue  # Not in locked predictions = old/historical match
 
+            # CRITICAL: Only include completed matches with dates in last 2 days
+            # Exclude old matches without dates (can't verify age)
+            date_str = outcome_match.get("dateTimeGMT", "")
+            if not date_str:
+                continue  # Skip matches without date info - likely old historical data
+
+            # Parse date and check if within 2-day window
+            try:
+                match_dt = _dt.fromisoformat(date_str.replace("Z", "+00:00"))
+                if match_dt.tzinfo:
+                    match_dt = match_dt.replace(tzinfo=None)
+                # Only include if within last 2 days
+                if not (two_days_ago <= match_dt <= two_days_later):
+                    continue
+            except Exception:
+                continue  # Skip if can't parse date
+
             # Build title from result if missing (extract team names from result text)
             title = outcome_match.get("title", "").strip()
             if not title and outcome_match.get("result"):
