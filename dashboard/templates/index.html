@@ -1769,7 +1769,17 @@ function openModal(matchData) {
 
     overviewTx.innerHTML = lines.join('<br>');
   })();
-  const parts  = title.split(' vs ');
+  // Parse title supporting multiple formats: "Team1 vs Team2", "Team1 - Team2", "Team1 v Team2"
+  let parts = [];
+  if (title.includes(' vs ')) {
+    parts = title.split(' vs ');
+  } else if (title.includes(' v ')) {
+    parts = title.split(' v ');
+  } else if (title.includes(' - ')) {
+    parts = title.split(' - ');
+  } else {
+    parts = [title, ''];
+  }
   _team1       = parts[0]?.trim() || 'Team 1';
   _team2       = parts[1]?.trim() || 'Team 2';
   _winProb1    = proj.win_prob ?? 0.5;
