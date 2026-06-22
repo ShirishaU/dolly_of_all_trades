@@ -528,18 +528,38 @@ def api_state():
 
     # Second: add outcomes.json matches NOT in Cricbuzz (future matches not yet live)
     outcomes_only = 0
+    from datetime import datetime as _dt
+    now_ts = _dt.utcnow().timestamp()
+
     for match_id_str, outcomes_data in outcomes_by_id.items():
         match_id = str(match_id_str)
         if match_id not in cb_ids:
+            # Skip completed matches — only include upcoming/scheduled
+            if outcomes_data.get("logged_at") or outcomes_data.get("result"):
+                # Has logged_at or result = completed match
+                continue
+
             # Build a minimal match object from outcomes
             # These are future/scheduled matches not yet in Cricbuzz live data
             try:
-                t1 = outcomes_data.get("team1", "Team 1")
-                t2 = outcomes_data.get("team2", "Team 2")
+                # Extract teams from title ("Team1 vs Team2")
+                title = outcomes_data.get("title", "Team 1 vs Team 2")
+                # Try to split on various separators
+                for sep in (" vs ", " v ", " - "):
+                    if sep in title:
+                        parts = title.split(sep, 1)
+                        t1 = parts[0].strip()
+                        t2 = parts[1].strip() if len(parts) > 1 else "Team 2"
+                        break
+                else:
+                    # Fallback to first/second innings teams if available
+                    t1 = outcomes_data.get("first_innings_team", "Team 1")
+                    t2 = outcomes_data.get("second_innings_team", "Team 2")
+
                 match_obj = {
                     "matchId": match_id,
                     "match_id": match_id,
-                    "title": f"{t1} vs {t2}",
+                    "title": title,
                     "team1": {"teamName": t1, "teamSName": t1[:3]},
                     "team2": {"teamName": t2, "teamSName": t2[:3]},
                     "state": "Preview",  # Not in Cricbuzz yet, so it's upcoming
@@ -550,7 +570,7 @@ def api_state():
                     "dateTimeGMT": outcomes_data.get("dateTimeGMT", ""),
                     "venue": outcomes_data.get("venue", ""),
                     "league_detected": outcomes_data.get("league", "UNKNOWN"),
-                    "is_women": "women" in str(t1 + t2).lower(),
+                    "is_women": "women" in title.lower(),
                     "_source": "outcomes_json",
                     # Add enrichment from outcomes
                     "tossWinner": outcomes_data.get("tossWinner"),
