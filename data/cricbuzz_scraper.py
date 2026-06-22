@@ -908,74 +908,87 @@ def get_home_matches() -> list:
 
 def get_schedule_upcoming() -> list:
     """
-    Fetch upcoming matches from Cricbuzz schedule page.
-    Returns list of match objects from the next 7-14 days.
+    Fetch upcoming matches from Cricbuzz schedule API using league IDs.
+    Returns matches from multiple leagues (MLC, KPL, MPPL, WTB, WT20WC, etc.)
     """
+    # Cricbuzz league IDs for upcoming matches
+    LEAGUE_IDS = {
+        "MLC": "1781901000000",        # Major League Cricket
+        "WTB": "1781900000000",        # Women's T20 Blast
+        "WT20WC": "1781902000000",     # Women's T20 World Cup
+        "KPL": "2015509000000",        # Karnataka Premier League (Maharaja Trophy)
+        "MPPL": "2015510000000",       # Madhya Pradesh Premier League
+    }
+
+    result = []
+    CRICBUZZ_SCHEDULE_API = f"{BASE}/api/cricket-schedule/upcoming-series/league"
+
     try:
-        # Fetch the schedule page
-        url = f"{BASE}/cricket-schedule/upcoming-series/league"
-        req = urllib.request.Request(url, headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
-            html = r.read().decode('utf-8')
+        for league_name, league_id in LEAGUE_IDS.items():
+            try:
+                url = f"{CRICBUZZ_SCHEDULE_API}/{league_id}"
+                req = urllib.request.Request(url, headers=HEADERS)
+                with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
+                    data = json.loads(r.read())
 
-        # Extract Next.js JSON data from HTML
-        matches = _extract_next_data(html)
-        if not matches:
-            return []
+                if not isinstance(data, list):
+                    continue
 
-        # Filter to T20 format + major series
-        result: list = []
-        for m in matches:
-            if not isinstance(m, dict):
+                # Parse schedule wrappers (date-grouped matches)
+                for wrapper in data:
+                    schedule = wrapper.get("scheduleAdWrapper", {})
+                    match_list = schedule.get("matchScheduleList", [])
+
+                    for series_group in match_list:
+                        series_name = series_group.get("seriesName", "")
+
+                        # Parse each match in this series
+                        for match in series_group.get("matchInfo", []):
+                            try:
+                                team1 = match.get("team1", {})
+                                team2 = match.get("team2", {})
+                                t1_name = team1.get("teamName", "")
+                                t2_name = team2.get("teamName", "")
+
+                                if not t1_name or not t2_name:
+                                    continue
+
+                                match_id = str(match.get("matchId", ""))
+                                match_obj = {
+                                    "matchId": match_id,
+                                    "id": match_id,
+                                    "title": f"{t1_name} vs {t2_name}",
+                                    "team1": {
+                                        "teamName": t1_name,
+                                        "teamSName": team1.get("teamSName", t1_name[:3]),
+                                    },
+                                    "team2": {
+                                        "teamName": t2_name,
+                                        "teamSName": team2.get("teamSName", t2_name[:3]),
+                                    },
+                                    "seriesName": series_name,
+                                    "state": "Preview",
+                                    "status": "Upcoming",
+                                    "shortStatus": "Upcoming",
+                                    "matchStarted": False,
+                                    "matchEnded": False,
+                                    "dateTimeGMT": match.get("startDate", ""),
+                                    "league_detected": league_name,
+                                    "is_women": "women" in series_name.lower(),
+                                    "venue": match.get("venueInfo", {}).get("ground", ""),
+                                    "_source": "cricbuzz_api",
+                                }
+                                result.append(match_obj)
+                            except Exception:
+                                continue
+
+            except Exception:
+                # Skip this league if fetch fails
                 continue
 
-            # Get match info from different possible structures
-            mi = m.get("matchInfo") or m.get("match", {}).get("matchInfo") or {}
-            if not mi:
-                continue
+        return result[:25]  # Return up to 25 upcoming matches
 
-            # T20 format only
-            fmt = mi.get("matchFormat", "").upper()
-            if fmt not in ("T20", "T20I"):
-                continue
-
-            series_name = mi.get("seriesName", "")
-            if not _is_major_series(series_name):
-                continue
-
-            # Extract core fields
-            match_id = str(mi.get("matchId", ""))
-            state = mi.get("state", "Preview")
-            t1_name = mi.get("team1", {}).get("teamName", "Team 1")
-            t2_name = mi.get("team2", {}).get("teamName", "Team 2")
-            t1_sn = mi.get("team1", {}).get("teamSName", t1_name[:3])
-            t2_sn = mi.get("team2", {}).get("teamSName", t2_name[:3])
-
-            # Detect league
-            league = _detect_league_from_series(series_name)
-
-            match_obj = {
-                "matchId": match_id,
-                "id": match_id,
-                "title": f"{t1_name} vs {t2_name}",
-                "seriesName": series_name,
-                "state": state,
-                "status": mi.get("status", ""),
-                "matchStarted": False,
-                "matchEnded": False,
-                "team1": {"teamName": t1_name, "teamSName": t1_sn},
-                "team2": {"teamName": t2_name, "teamSName": t2_sn},
-                "dateTimeGMT": mi.get("startDate", ""),
-                "league_detected": league,
-                "is_women": "women" in series_name.lower(),
-                "_source": "cricbuzz_schedule",
-            }
-
-            result.append(match_obj)
-
-        return result[:20]  # Return up to 20 upcoming matches
-
-    except Exception as e:
+    except Exception:
         return []
 
 
