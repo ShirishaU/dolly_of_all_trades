@@ -4052,6 +4052,8 @@ def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
     Log comprehensive match data to league-specific outcomes JSON.
     Captures: locked prediction, toss, XI players, results, scores.
     """
+    from datetime import datetime as _datetime_cls, timezone as _tz
+
     mid = str(match_id)
     league = match_data.get("league_detected") or match_data.get("league", "UNKNOWN")
     outcomes_file = Path(__file__).parent.parent / "database" / "outcomes" / league / "outcomes.json"
@@ -4071,7 +4073,7 @@ def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
             "match_id": mid,
             "title": match_data.get("match_title", ""),
             "league": league,
-            "logged_at": datetime.now(datetime.timezone.utc).isoformat(),
+            "logged_at": _datetime_cls.now(_tz.utc).isoformat(),
         }
 
     entry = outcomes[mid]
