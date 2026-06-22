@@ -598,7 +598,10 @@
 
     <!-- WIN PROBABILITY -->
     <div class="card" id="win-card">
-      <div class="card-title">Win Probability</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div class="card-title">Win Probability</div>
+        <button id="refresh-wp-btn" style="padding:4px 8px;font-size:11px;background:#30363d;border:1px solid #444;border-radius:4px;color:#e2e8f0;cursor:pointer">🔄 Refresh</button>
+      </div>
       <div style="font-size:10px;color:var(--muted);margin-bottom:8px">Each team's chance of winning right now. Green bar = your locked team. Updates live as the match progresses.</div>
       <div class="wp-row">
         <div class="wp-team">
@@ -3772,6 +3775,28 @@ function tossOverrideModal(matchId, teamA, teamB) {
       btn.textContent = 'Recompute Pick';
     }
   });
+
+  // Refresh button for WIN PROBABILITY section
+  const refreshBtn = document.getElementById('refresh-wp-btn');
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', () => {
+      refreshBtn.textContent = '⏳ Loading...';
+      refreshBtn.disabled = true;
+      loadMatch().then(() => {
+        refreshBtn.textContent = '✅ Refreshed';
+        setTimeout(() => {
+          refreshBtn.textContent = '🔄 Refresh';
+          refreshBtn.disabled = false;
+        }, 2000);
+      }).catch(err => {
+        refreshBtn.textContent = '❌ Failed';
+        setTimeout(() => {
+          refreshBtn.textContent = '🔄 Refresh';
+          refreshBtn.disabled = false;
+        }, 2000);
+      });
+    });
+  }
 }
 
 function renderXIPanel(m) {

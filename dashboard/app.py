@@ -3321,6 +3321,11 @@ def api_match_data():
                 result["projection"]["win_prob"] = round(display_prob, 3)
                 result["projection"]["locked_prob"] = locked_prob
                 result["projection"]["locked_team"] = result.get("locked_team")
+
+                # Log for debugging
+                import logging
+                log = logging.getLogger(__name__)
+                log.info(f"[API] {result.get('match_id')} {result.get('title')}: locked_prob={locked_prob}, win_prob={win_prob} → display_prob={round(display_prob, 3)}")
                 return jsonify(result)
             except Exception as e:
                 import logging
@@ -3343,6 +3348,11 @@ def api_match_data():
             result["projection"]["win_prob"] = round(display_prob, 3)
             result["projection"]["locked_prob"] = locked_prob
             result["projection"]["locked_team"] = result.get("locked_team")
+
+            # Log for debugging
+            import logging
+            log = logging.getLogger(__name__)
+            log.info(f"[API] {result.get('match_id')} {result.get('title')}: locked_prob={locked_prob}, win_prob={win_prob} → display_prob={round(display_prob, 3)}")
             return jsonify(result)
         except Exception as e:
             import logging
