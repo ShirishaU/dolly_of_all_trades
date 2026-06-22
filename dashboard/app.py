@@ -3383,25 +3383,24 @@ def stream():
     def event_stream():
         while True:
             try:
+                # OPTIMIZATION: Only send live scores, not full state rebuild
+                # This avoids slow _fetch_all_matches() every 2 seconds
+                # Just send live match updates and stats
                 state = get_state()
+                # Only update live matches and recent activity
                 state["stats"] = _build_stats()
                 state["recent_trades"] = _recent_trades()
-                state["all_matches"] = _fetch_all_matches()
-                # Always recalculate live_matches — don't cache, matches end and must be filtered out
-                state["live_matches"] = [
-                    m for m in state["all_matches"]
-                    if _is_live_match(m)
-                ]
-                # Generate entry alerts across all matches
-                state["entry_alerts"] = _generate_all_alerts(state["all_matches"])
-                # Auto-log all completed T20 matches to outcomes (all leagues)
-                _auto_log_t20_outcomes(state["all_matches"])
+                # Use cached matches, don't re-fetch all 2000+
+                state["all_matches"] = _fetch_all_matches_cache[:]  # Use cache, not fresh fetch
+                state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
+                # Only generate alerts for live matches
+                state["entry_alerts"] = _generate_all_alerts(state["live_matches"])
                 state["betfair_status"] = _betfair_status.copy()
                 data = json.dumps(state, default=str)
                 yield f"data: {data}\n\n"
             except Exception as e:
                 yield f"data: {json.dumps({'error': str(e)})}\n\n"
-            time.sleep(2)
+            time.sleep(5)  # Increased from 2s to 5s - less frequent updates
 
     return Response(event_stream(), mimetype="text/event-stream",
                     headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
