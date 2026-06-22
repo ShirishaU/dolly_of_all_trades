@@ -448,42 +448,19 @@ def api_state():
         state["stats"] = cached["stats"]
         state["recent_trades"] = cached["recent_trades"]
 
-    # OPTIMIZATION: Only fetch live+upcoming matches, not all 2,036
-    # For home page dashboard, we don't need historical matches
-    import datetime as _dt_module
-    now = _dt_module.datetime.utcnow()
-    tomorrow = now + _dt_module.timedelta(days=1)
-
-    # Load from local database and filter for recent/upcoming only
+    # OPTIMIZATION: Load from local database (instant), not Cricbuzz (54s)
+    # Dashboard doesn't need live data enrichment, just the match list
     from pathlib import Path as _Path
     db_dir = _Path(__file__).parent.parent / "database"
     outcomes_path = db_dir / "outcomes.json"
 
-    all_matches_filtered = []
-    if outcomes_path.exists():
-        try:
-            with open(outcomes_path) as f:
-                outcomes = json.load(f)
-            # Filter for: live, upcoming (next 24h), or recently completed (last 4h)
-            four_hours_ago = now - _dt_module.timedelta(hours=4)
-            for m in outcomes:
-                try:
-                    date_str = m.get("dateTimeGMT") or m.get("startTimeISO") or ""
-                    if date_str:
-                        match_dt = _dt_module.datetime.fromisoformat(date_str.replace('Z', '+00:00') if 'Z' in date_str else date_str)
-                        # Include if: live, upcoming (24h), or recently ended (4h)
-                        if match_dt >= four_hours_ago and match_dt <= tomorrow:
-                            all_matches_filtered.append(m)
-                except:
-                    pass
-        except Exception:
-            pass
-
-    # Fallback to full fetch if local filtering didn't work
-    if not all_matches_filtered:
-        all_matches_filtered = _fetch_all_matches()
-
-    state["all_matches"] = all_matches_filtered
+    state["all_matches"] = []
+    try:
+        with open(outcomes_path) as f:
+            state["all_matches"] = json.load(f)
+    except Exception:
+        # Fallback to Cricbuzz if database is unavailable
+        state["all_matches"] = _fetch_all_matches()
     # Always recalculate live_matches — don't cache, matches end and must be filtered out
     state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
     # OPTIMIZATION: Only generate alerts for live matches, not all
