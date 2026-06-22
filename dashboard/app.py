@@ -626,15 +626,30 @@ def api_state():
     app.logger.info(f"[API] Filtered to {len(state['all_matches'])} matches (2-day window)")
 
     # Add completed matches from outcomes.json that have results but aren't in Cricbuzz feeds
-    # This ensures completed domestic league matches show in the dashboard
+    # This ensures completed domestic league matches show in the dashboard (only recent ones)
     try:
         seen_ids = {str(m.get("match_id", m.get("matchId", ""))) for m in state["all_matches"]}
+        added_outcomes = 0
+
         for outcome_match in all_outcomes:
             match_id = str(outcome_match.get("match_id", ""))
             if match_id in seen_ids:
                 continue  # Already in state
             # Include if match is completed (has result)
             if outcome_match.get("result"):
+                # Apply 2-day date filter to outcomes matches too
+                date_str = outcome_match.get("dateTimeGMT", "")
+                if date_str:
+                    try:
+                        match_dt = _dt.fromisoformat(date_str.replace("Z", "+00:00"))
+                        if match_dt.tzinfo:
+                            match_dt = match_dt.replace(tzinfo=None)
+                        # Only include if within 2-day window
+                        if not (two_days_ago <= match_dt <= two_days_later):
+                            continue
+                    except Exception:
+                        pass  # Include if can't parse date
+
                 # Build match object from outcomes data
                 match_obj = {
                     "match_id": match_id,
@@ -656,8 +671,9 @@ def api_state():
                     "_source": "outcomes_db"
                 }
                 state["all_matches"].append(match_obj)
+                added_outcomes += 1
 
-        app.logger.info(f"[API] Added {len(state['all_matches']) - len(filtered_matches)} completed matches from outcomes.json")
+        app.logger.info(f"[API] Added {added_outcomes} completed matches from outcomes.json")
     except Exception as e:
         app.logger.error(f"[API] Error adding outcomes matches: {e}")
 
