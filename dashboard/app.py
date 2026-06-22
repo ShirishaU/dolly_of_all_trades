@@ -2922,60 +2922,65 @@ def api_xi_quality(match_id: str):
         "data_confidence": 0.95  # Fraction of XI matched at stage 1-2
     }
     """
-    from data.xi_scraper import _match_player_with_stage
-    from data.xi_store import get_xi as _get_xi
+    try:
+        from data.xi_scraper import _match_player_with_stage
+        from data.xi_store import get_xi as _get_xi
 
-    mid = str(match_id)
-    stored = _get_xi(mid)
+        mid = str(match_id)
+        stored = _get_xi(mid)
 
-    if not stored:
-        return jsonify({"error": "No XI found for match"}), 404
+        if not stored:
+            return jsonify({"team_a_xi": [], "team_b_xi": [], "data_confidence": 0.0}), 200
 
-    def assess_xi(raw_names: list) -> tuple[list, float]:
-        """Assess XI quality and return detailed player info + confidence score."""
-        if not raw_names:
-            return [], 1.0
+        def assess_xi(raw_names: list) -> tuple[list, float]:
+            """Assess XI quality and return detailed player info + confidence score."""
+            if not raw_names:
+                return [], 1.0
 
-        results = []
-        high_conf_count = 0
+            results = []
+            high_conf_count = 0
 
-        for name in raw_names:
-            player, stage = _match_player_with_stage(name)
-            is_fuzzy = stage >= 3
-            if stage >= 1:
-                if stage <= 2:
-                    high_conf_count += 1
+            for name in raw_names:
+                player, stage = _match_player_with_stage(name)
+                is_fuzzy = stage >= 3
+                if stage >= 1:
+                    if stage <= 2:
+                        high_conf_count += 1
 
-            confidence_map = {
-                0: "unmached",
-                1: "high",
-                2: "high",
-                3: "medium",
-                4: "low",
-            }
+                confidence_map = {
+                    0: "unmached",
+                    1: "high",
+                    2: "high",
+                    3: "medium",
+                    4: "low",
+                }
 
-            results.append({
-                "name": name if not player else player.name,
-                "stage": stage,
-                "is_fuzzy": is_fuzzy,
-                "confidence": confidence_map.get(stage, "unknown"),
-            })
+                results.append({
+                    "name": name if not player else player.name,
+                    "stage": stage,
+                    "is_fuzzy": is_fuzzy,
+                    "confidence": confidence_map.get(stage, "unknown"),
+                })
 
-        # Data confidence = fraction of players matched at stages 1-2
-        data_confidence = high_conf_count / len(raw_names) if raw_names else 1.0
-        return results, data_confidence
+            # Data confidence = fraction of players matched at stages 1-2
+            data_confidence = high_conf_count / len(raw_names) if raw_names else 1.0
+            return results, data_confidence
 
-    team_a_xi, a_conf = assess_xi(stored.get("team_a_xi", []))
-    team_b_xi, b_conf = assess_xi(stored.get("team_b_xi", []))
+        team_a_xi, a_conf = assess_xi(stored.get("team_a_xi", []))
+        team_b_xi, b_conf = assess_xi(stored.get("team_b_xi", []))
 
-    # Overall data confidence is the lower of the two
-    overall_conf = min(a_conf, b_conf) if team_a_xi and team_b_xi else 1.0
+        # Overall data confidence is the lower of the two
+        overall_conf = min(a_conf, b_conf) if team_a_xi and team_b_xi else 1.0
 
-    return jsonify({
-        "team_a_xi": team_a_xi,
-        "team_b_xi": team_b_xi,
-        "data_confidence": round(overall_conf, 2),
-    })
+        return jsonify({
+            "team_a_xi": team_a_xi,
+            "team_b_xi": team_b_xi,
+            "data_confidence": round(overall_conf, 2),
+        })
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).error(f"api_xi_quality({match_id}) failed: {e}")
+        return jsonify({"team_a_xi": [], "team_b_xi": [], "data_confidence": 0.0})
 
 
 @app.route("/api/xi-auto/<match_id>", methods=["POST"])
