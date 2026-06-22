@@ -3264,16 +3264,17 @@ def api_outcomes_pending_review():
 @login_required
 def api_match_data():
     from flask import request as req
-    title = req.args.get("title", "").strip().lower()
+    title_param = req.args.get("title", "").strip()  # Keep original case
+    title_search = title_param.lower()  # Use lowercase for searching
 
     def _search(matches):
         for m in matches:
             t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
-            if t == title:
+            if t == title_search:
                 return m
         for m in matches:
             t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
-            if title in t or t in title:
+            if title_search in t or t in title_search:
                 return m
         return None
 
@@ -3312,13 +3313,19 @@ def api_match_data():
     if cached:
         hit = _search(cached)
         if hit:
-            return jsonify(_inject_xi(hit))
+            result = _inject_xi(hit)
+            # Ensure title matches the URL parameter (preserves case)
+            result["title"] = title_param or result.get("title", "")
+            return jsonify(result)
 
     # Cache miss (server just started) — do a full fetch
     matches = _fetch_all_matches()
     hit = _search(matches)
     if hit:
-        return jsonify(_inject_xi(hit))
+        result = _inject_xi(hit)
+        # Ensure title matches the URL parameter (preserves case)
+        result["title"] = title_param or result.get("title", "")
+        return jsonify(result)
     return jsonify({"error": "not found"}), 404
 
 
