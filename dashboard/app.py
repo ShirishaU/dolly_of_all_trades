@@ -498,6 +498,7 @@ def api_state():
         outcomes_by_id = {}
 
     # Load locked_predictions to identify upcoming matches
+    locked_preds = {}
     try:
         with open(locked_preds_path) as f:
             locked_preds = json.load(f)
@@ -506,6 +507,7 @@ def api_state():
     except Exception as e:
         app.logger.warning(f"[API] No locked_predictions.json: {e}")
         upcoming_match_ids = set()
+        locked_preds = {}
 
     # Build all_matches from BOTH sources:
     # 1. Cricbuzz (for status: live/upcoming/completed)
@@ -544,26 +546,33 @@ def api_state():
     for match_id_str, outcomes_data in outcomes_by_id.items():
         match_id = str(match_id_str)
         if match_id not in cb_ids:
-            # Only include upcoming matches we're tracking (in locked_predictions)
+            # Only include UPCOMING matches from locked_predictions
+            # Skip those where locked_at_over > 0 (already completed)
             if match_id not in upcoming_match_ids:
+                continue
+            locked_pred = locked_preds.get(match_id, {})
+            if locked_pred.get("locked_at_over", 0) > 0:
+                # Already locked during match = completed, skip
                 continue
 
             # Build a minimal match object from outcomes
             # These are future/scheduled matches not yet in Cricbuzz live data
             try:
                 # Extract teams from title ("Team1 vs Team2")
-                title = outcomes_data.get("title", "Team 1 vs Team 2")
-                # Try to split on various separators
+                title = outcomes_data.get("title", "")
+                if not title or title == "Team 1 vs Team 2":
+                    # No valid title, skip this match
+                    continue
+
+                # Parse teams from title
+                t1 = "Team 1"
+                t2 = "Team 2"
                 for sep in (" vs ", " v ", " - "):
                     if sep in title:
                         parts = title.split(sep, 1)
                         t1 = parts[0].strip()
                         t2 = parts[1].strip() if len(parts) > 1 else "Team 2"
                         break
-                else:
-                    # Fallback to first/second innings teams if available
-                    t1 = outcomes_data.get("first_innings_team", "Team 1")
-                    t2 = outcomes_data.get("second_innings_team", "Team 2")
 
                 match_obj = {
                     "matchId": match_id,
@@ -581,11 +590,12 @@ def api_state():
                     "league_detected": outcomes_data.get("league", "UNKNOWN"),
                     "is_women": "women" in title.lower(),
                     "_source": "outcomes_json",
-                    # Add enrichment from outcomes
+                    # Add locked prediction team if available
+                    "locked_team": locked_pred.get("team") or outcomes_data.get("locked_team"),
+                    "locked_prob": locked_pred.get("prob") or outcomes_data.get("locked_prob"),
+                    # Add other enrichment from outcomes
                     "tossWinner": outcomes_data.get("tossWinner"),
                     "tossChoice": outcomes_data.get("tossChoice"),
-                    "locked_team": outcomes_data.get("locked_team"),
-                    "locked_prob": outcomes_data.get("locked_prob"),
                     "result": outcomes_data.get("result"),
                     "venue_key": outcomes_data.get("venue_key"),
                     "league": outcomes_data.get("league"),
