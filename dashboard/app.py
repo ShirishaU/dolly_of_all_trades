@@ -3311,9 +3311,6 @@ def api_match_data():
         if hit:
             try:
                 result = dict(_inject_xi(hit))
-                # Ensure title matches the URL parameter (preserves case)
-                if title_param:
-                    result["title"] = title_param
                 # Ensure projection has correct win_prob using display_prob logic
                 if not result.get("projection"):
                     result["projection"] = {}
@@ -3336,9 +3333,6 @@ def api_match_data():
     if hit:
         try:
             result = dict(_inject_xi(hit))
-            # Ensure title matches the URL parameter (preserves case)
-            if title_param:
-                result["title"] = title_param
             # Ensure projection has correct win_prob using display_prob logic
             if not result.get("projection"):
                 result["projection"] = {}
