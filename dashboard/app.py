@@ -2300,6 +2300,14 @@ def api_set_xi(match_id: str):
     })
 
 
+# Global error handlers to return JSON instead of HTML
+@app.errorhandler(500)
+def handle_500_error(e):
+    import logging
+    logging.getLogger(__name__).error(f"500 Internal Server Error: {e}")
+    return jsonify({"ok": False, "error": "Internal server error"}), 500
+
+
 @app.route("/api/chat-predict", methods=["POST"])
 @login_required
 def api_chat_predict():
