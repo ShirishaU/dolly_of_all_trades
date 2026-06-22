@@ -3313,19 +3313,31 @@ def api_match_data():
     if cached:
         hit = _search(cached)
         if hit:
-            result = _inject_xi(hit)
-            # Ensure title matches the URL parameter (preserves case)
-            result["title"] = title_param or result.get("title", "")
-            return jsonify(result)
+            try:
+                result = dict(_inject_xi(hit))
+                # Ensure title matches the URL parameter (preserves case)
+                if title_param:
+                    result["title"] = title_param
+                return jsonify(result)
+            except Exception as e:
+                import logging
+                logging.getLogger(__name__).error(f"Error in api_match_data (cache): {e}")
+                pass
 
     # Cache miss (server just started) — do a full fetch
     matches = _fetch_all_matches()
     hit = _search(matches)
     if hit:
-        result = _inject_xi(hit)
-        # Ensure title matches the URL parameter (preserves case)
-        result["title"] = title_param or result.get("title", "")
-        return jsonify(result)
+        try:
+            result = dict(_inject_xi(hit))
+            # Ensure title matches the URL parameter (preserves case)
+            if title_param:
+                result["title"] = title_param
+            return jsonify(result)
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).error(f"Error in api_match_data (full fetch): {e}")
+            pass
     return jsonify({"error": "not found"}), 404
 
 
