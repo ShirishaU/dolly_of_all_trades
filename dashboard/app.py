@@ -930,10 +930,38 @@ def api_fetch_match(match_id):
     try:
         match_id_str = str(match_id).strip()
 
-        # First, check if match is in cache
+        # First, check if match is in cache (fastest path)
         for m in _fetch_all_matches_cache:
             if str(m.get("id") or m.get("matchId") or "") == match_id_str:
                 return jsonify({"ok": True, "match": m})
+
+        # OPTIMIZATION: Check local outcomes database for fast retrieval
+        # Avoids slow Cricbuzz API calls for matches we've already seen
+        try:
+            import json as _json
+            from pathlib import Path as _Path
+            outcomes_file = _Path(__file__).parent.parent / "database" / "outcomes.json"
+            if outcomes_file.exists():
+                with open(outcomes_file) as f:
+                    outcomes = _json.load(f)
+                    for m in outcomes:
+                        if str(m.get("match_id")) == match_id_str:
+                            # Build minimal response from database
+                            return jsonify({
+                                "ok": True,
+                                "match": {
+                                    "matchId": match_id_str,
+                                    "id": match_id_str,
+                                    "title": m.get("title", ""),
+                                    "tossWinner": m.get("tossWinner", ""),
+                                    "tossChoice": m.get("tossChoice", ""),
+                                    "result": m.get("result", ""),
+                                    "league_detected": m.get("league", "UNKNOWN"),
+                                    "ms": "result" if m.get("result") else "live",
+                                }
+                            })
+        except Exception:
+            pass  # Fall through to Cricbuzz API
 
         # If not in cache, fetch from Cricbuzz and construct full match dict
         from data.cricbuzz_scraper import get_live_score, get_miniscore, get_toss_from_commentary
