@@ -3297,6 +3297,8 @@ function renderAllMatches(matches) {
     grpEl.style.display = g === 'completed' ? '' : (groups[g].length ? '' : 'none');
     if (!groups[g].length) return;
     body.innerHTML = groups[g].map(({ m, i }) => _buildMatchRow(m, i)).join('');
+    // Remove 'hidden' class so matches actually display
+    body.classList.remove('hidden');
   });
 }
 
