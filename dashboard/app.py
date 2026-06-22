@@ -656,12 +656,26 @@ def api_state():
             if match_id not in locked_predictions:
                 continue  # Not in locked predictions = old/historical match
 
+            # Build title from result if missing (extract team names from result text)
+            title = outcome_match.get("title", "").strip()
+            if not title and outcome_match.get("result"):
+                # Try to extract team names from result: "Team A won by..."
+                result = outcome_match.get("result", "")
+                if " won by " in result:
+                    winner = result.split(" won by ")[0].strip()
+                    # Extract second team name from locked_team if different
+                    locked = outcome_match.get("locked_team", "")
+                    if locked and locked != winner:
+                        title = f"{winner} vs {locked}"
+                    else:
+                        title = f"{winner} vs opponent"
+
             # Build match object from outcomes data
             match_obj = {
                 "match_id": match_id,
                 "matchId": match_id,
                 "id": match_id,
-                "title": outcome_match.get("title", ""),
+                "title": title or f"Match {match_id}",
                 "state": "Complete",
                 "status": "Complete",
                 "matchEnded": True,
