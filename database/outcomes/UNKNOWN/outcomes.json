@@ -65,12 +65,12 @@
     "locked_prob": 0.5,
     "calibrated_prob": 0.526,
     "strength": "SLIGHT",
-    "result": "Hubli Tigers opt to bowl",
+    "result": "Hubli Tigers won by 7 wkts",
     "match_status": "completed",
     "tossWinner": "Hubli Tigers",
     "tossChoice": "bowl",
     "toss_known": true,
-    "live_score": "MW: 102/2 (11.1 ov)"
+    "live_score": "HT: 162/3 (17.3 ov)"
   },
   "160766": {
     "match_id": "160766",

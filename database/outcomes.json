@@ -50448,7 +50448,9 @@
     "tossWinner": "Hubli Tigers",
     "tossChoice": "bowl",
     "toss_known": true,
-    "live_score": "MW: 102/2 (11.1 ov)"
+    "live_score": "HT: 162/3 (17.3 ov)",
+    "result": "Hubli Tigers won by 7 wkts",
+    "match_status": "completed"
   },
   {
     "match_id": "160766",

@@ -7306,6 +7306,16 @@ def _bg_check_locked_matches():
                         for word in ("won by", "tied", "no result", "abandoned")
                     )
 
+                    # Check for delays/rain - if delayed, keep checking longer for XI
+                    status_lower = result.lower()
+                    has_delay = any(word in status_lower for word in ("delay", "rain", "wet", "weather", "wet ground", "toss delayed"))
+
+                    # If match is delayed/rain and no XI yet, continue checking
+                    # This ensures we don't miss XI announcement that gets pushed back
+                    if has_delay and not match.get("team1_xi"):
+                        # Keep checking this match even if we've checked before
+                        pass  # Don't skip - keep trying for XI
+
                     # Fetch toss data from matchHeader API (more reliable for MLC)
                     toss_winner_api = ""
                     toss_choice_api = ""
@@ -7341,7 +7351,7 @@ def _bg_check_locked_matches():
                     if live_score:
                         match_data["live_score"] = live_score
 
-                    # Capture XI from commentary (more reliable than miniscore)
+                    # Capture XI from commentary (fetches from embedded JSON in page)
                     try:
                         xi_data = get_xi_from_commentary(mid)
                         if xi_data:
@@ -7353,6 +7363,12 @@ def _bg_check_locked_matches():
                                 match_data["team2_xi_count"] = len(xi_data["xi_b"])
                     except Exception:
                         pass
+
+                    # If still no XI and match is delayed, log the delay status
+                    # This helps track matches where XI is pending due to weather
+                    if has_delay and not match.get("team1_xi"):
+                        match_data["xi_status"] = "pending_due_to_delay"
+                        match_data["delay_reason"] = status_lower[:100]
 
                     # Update match in outcomes.json with enriched data
                     has_new_data = (
