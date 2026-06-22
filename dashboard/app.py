@@ -448,8 +448,33 @@ def api_state():
         state["stats"] = cached["stats"]
         state["recent_trades"] = cached["recent_trades"]
 
-    # OPTIMIZATION: Load from local database (instant), not Cricbuzz (54s)
-    # Dashboard doesn't need live data enrichment, just the match list
+    # OPTIMIZATION: Cricbuzz for schedule (cached 5min) + outcomes.json for enrichment
+    # Get upcoming/live match IDs from Cricbuzz (cached)
+    import time as _time_cricbuzz
+    _cb_cache_key = "_cricbuzz_schedule_cache"
+    _cb_time_key = "_cricbuzz_schedule_time"
+
+    cricbuzz_matches = []
+    cb_cache_ttl = 300  # 5 minutes
+    _now_cb = _time_cricbuzz.time()
+
+    # Return from cache if fresh
+    if hasattr(api_state, _cb_cache_key) and (_now_cb - getattr(api_state, _cb_time_key, 0)) < cb_cache_ttl:
+        cricbuzz_matches = getattr(api_state, _cb_cache_key)
+    else:
+        # Fetch from Cricbuzz and cache
+        try:
+            from data.cricbuzz_scraper import get_home_matches
+            cricbuzz_matches = get_home_matches() or []
+            setattr(api_state, _cb_cache_key, cricbuzz_matches)
+            setattr(api_state, _cb_time_key, _now_cb)
+        except Exception:
+            cricbuzz_matches = []
+
+    # Get match IDs from Cricbuzz
+    cb_match_ids = {str(m.get("matchId", "")) for m in (cricbuzz_matches or []) if m.get("matchId")}
+
+    # Load outcomes.json and search backwards for matches (recent at bottom)
     from pathlib import Path as _Path
     db_dir = _Path(__file__).parent.parent / "database"
     outcomes_path = db_dir / "outcomes.json"
@@ -457,10 +482,19 @@ def api_state():
     state["all_matches"] = []
     try:
         with open(outcomes_path) as f:
-            state["all_matches"] = json.load(f)
+            all_outcomes = json.load(f)
+
+        # Search backwards (recent matches at bottom) — only return those in Cricbuzz schedule
+        matched_matches = {}
+        for m in reversed(all_outcomes):
+            match_id = str(m.get("match_id", ""))
+            if match_id in cb_match_ids and match_id not in matched_matches:
+                matched_matches[match_id] = m
+
+        state["all_matches"] = list(matched_matches.values())
     except Exception:
-        # Fallback to Cricbuzz if database is unavailable
-        state["all_matches"] = _fetch_all_matches()
+        state["all_matches"] = []
+
     # Always recalculate live_matches — don't cache, matches end and must be filtered out
     state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
     # OPTIMIZATION: Only generate alerts for live matches, not all
