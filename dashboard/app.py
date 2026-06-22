@@ -497,16 +497,24 @@ def api_state():
 
     # Enrich Cricbuzz matches with outcomes.json data
     # Cricbuzz is source of truth for status (live/upcoming/completed)
-    # outcomes.json enriches with toss, scores, predictions
+    # outcomes.json enriches with toss, scores, predictions (but DON'T overwrite status)
     _t2 = _time_cricbuzz.time()
     state["all_matches"] = []
     matched = 0
     for cb_match in (cricbuzz_matches or []):
         match_id = str(cb_match.get("matchId", ""))
         if match_id and match_id in outcomes_by_id:
-            # Merge: Cricbuzz status + outcomes enrichment
-            enriched = dict(cb_match)  # Start with Cricbuzz (has status)
-            enriched.update(outcomes_by_id[match_id])  # Add enrichment from outcomes
+            # Merge: Cricbuzz status STAYS, add enrichment from outcomes
+            enriched = dict(cb_match)  # Start with Cricbuzz (has status fields)
+            outcomes_data = outcomes_by_id[match_id]
+
+            # Add enrichment fields from outcomes, but don't overwrite Cricbuzz status fields
+            enrichment_fields = ['tossWinner', 'tossChoice', 'team1_xi', 'team2_xi',
+                                'locked_team', 'locked_prob', 'result', 'venue_key', 'league']
+            for field in enrichment_fields:
+                if field in outcomes_data and field not in enriched:
+                    enriched[field] = outcomes_data[field]
+
             enriched["match_id"] = match_id  # Ensure match_id is set
             state["all_matches"].append(enriched)
             matched += 1
