@@ -7706,4 +7706,5 @@ if __name__ == "__main__":
     dev = _os.environ.get("FLASK_ENV", "development") != "production"
     # Start background worker for locked match completion tracking
     _bg_check_locked_matches()
-    app.run(host="0.0.0.0", port=port, debug=False, use_reloader=dev, threaded=True)
+    # Disable reloader to prevent killing background worker thread
+    app.run(host="0.0.0.0", port=port, debug=False, use_reloader=False, threaded=True)
