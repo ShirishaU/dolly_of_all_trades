@@ -3752,7 +3752,7 @@ function loadHistoryDate(dateStr) {
 function loadLast7DaysCompleted() {
   const todayIST = new Date(new Date().toLocaleString('en-US', {timeZone:'Asia/Kolkata'}));
   const dates = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 2; i++) {  // Changed from 7 to 2 days
     const d = new Date(todayIST);
     d.setDate(d.getDate() - i);
     dates.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
@@ -3848,9 +3848,8 @@ fetch('/api/state').then(r => r.json()).then(state => {
 });
 
 connect();
-// OPTIMIZATION: Don't auto-load last 7 days (7 slow API calls)
-// Users can manually select date in completed section if needed
-// loadLast7DaysCompleted();
+// OPTIMIZATION: Load last 2 days (2 API calls) instead of 7
+loadLast7DaysCompleted();
 
 // ── Mobile tab switching ──────────────────────────────────────────────────
 function switchTab(tab) {
