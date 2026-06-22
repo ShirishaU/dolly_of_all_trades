@@ -3593,6 +3593,30 @@ def api_match_data():
             import logging
             logging.getLogger(__name__).error(f"Error in api_match_data (full fetch): {e}")
             pass
+
+    # If not found in Cricbuzz feeds, search outcomes.json for completed matches
+    try:
+        outcomes_path = Path(__file__).parent.parent / "database" / "outcomes.json"
+        if outcomes_path.exists():
+            with open(outcomes_path) as f:
+                all_outcomes = json.load(f)
+            hit = _search(all_outcomes)
+            if hit:
+                result = dict(_inject_xi(hit))
+                # Ensure projection has correct win_prob using display_prob logic
+                if not result.get("projection"):
+                    result["projection"] = {}
+                locked_prob = result.get("locked_prob", 0.5)
+                win_prob = result["projection"].get("win_prob", 0.5)
+                # Apply display_prob logic: use locked_prob if win_prob is neutral (0.5)
+                display_prob = win_prob if (win_prob != 0.5 or not locked_prob) else locked_prob
+                result["projection"]["win_prob"] = round(display_prob, 3)
+                result["projection"]["locked_prob"] = locked_prob
+                result["projection"]["locked_team"] = result.get("locked_team")
+                return jsonify(result)
+    except Exception:
+        pass
+
     return jsonify({"error": "not found"}), 404
 
 
