@@ -59,8 +59,12 @@
     "strength": "SLIGHT",
     "team_a_xi_count": 4,
     "team_b_xi_count": 2,
-    "result": "Match starts at Jun 21, 13:30 GMT",
-    "match_status": "completed"
+    "result": "South Africa Women won by 6 wkts",
+    "match_status": "completed",
+    "tossWinner": "India Women",
+    "tossChoice": "bat",
+    "toss_known": true,
+    "live_score": "RSAW: 161/4 (19.1 ov)"
   },
   "121901": {
     "match_id": "121901",
@@ -135,7 +139,7 @@
     "tossWinner": "West Indies Women",
     "tossChoice": "bowl",
     "toss_known": true,
-    "logged_at": "2026-06-21T11:31:00.890819",
+    "logged_at": "2026-06-21T11:51:21.463948",
     "league": "WT20WC"
   }
 }

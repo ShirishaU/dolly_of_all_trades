@@ -7257,7 +7257,7 @@ def _bg_check_locked_matches():
     def _check():
         """Check ALL matches in outcomes for completion and log data."""
         try:
-            from data.cricbuzz_scraper import get_miniscore, parse_xi_from_commentary
+            from data.cricbuzz_scraper import get_miniscore, get_xi_from_commentary
 
             # Load all outcomes to monitor
             outcomes_file = Path(__file__).parent.parent / "database" / "outcomes.json"
@@ -7324,7 +7324,7 @@ def _bg_check_locked_matches():
 
                     # Capture XI from commentary (more reliable than miniscore)
                     try:
-                        xi_data = parse_xi_from_commentary(mid)
+                        xi_data = get_xi_from_commentary(mid)
                         if xi_data:
                             if xi_data.get("team_a") and xi_data.get("xi_a"):
                                 match_data["team1_xi"] = xi_data["xi_a"]

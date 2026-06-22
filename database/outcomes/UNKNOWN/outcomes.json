@@ -50,8 +50,12 @@
     "calibrated_prob": 0.537,
     "strength": "SLIGHT",
     "team_b_xi_count": 20,
-    "result": "Match starts at Jun 21, 14:00 GMT",
-    "match_status": "completed"
+    "result": "Ujjain Falcons won by 4 wkts",
+    "match_status": "completed",
+    "tossWinner": "Bundelkhand Bulls",
+    "tossChoice": "bat",
+    "toss_known": true,
+    "live_score": "UFS: 166/6 (19.1 ov)"
   },
   "160878": {
     "match_id": "160878",
@@ -61,8 +65,12 @@
     "locked_prob": 0.5,
     "calibrated_prob": 0.526,
     "strength": "SLIGHT",
-    "result": "Match starts at Jun 22, 09:00 GMT",
-    "match_status": "completed"
+    "result": "Hubli Tigers opt to bowl",
+    "match_status": "completed",
+    "tossWinner": "Hubli Tigers",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "live_score": "MW: 77/1 (8.6 ov)"
   },
   "160766": {
     "match_id": "160766",

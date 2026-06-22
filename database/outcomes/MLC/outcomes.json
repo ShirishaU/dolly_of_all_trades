@@ -1428,7 +1428,11 @@
     "calibrated_prob": 0.547,
     "strength": "TOSS-PENDING",
     "team_b_xi_count": 11,
-    "result": "Match starts at Jun 22, 20:30 GMT",
-    "match_status": "completed"
+    "result": "Los Angeles Knight Riders won by 81 runs",
+    "match_status": "completed",
+    "tossWinner": "Seattle Orcas",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "live_score": "SOR: 115/10 (15.3 ov)"
   }
 }

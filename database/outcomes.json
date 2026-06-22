@@ -50070,7 +50070,13 @@
     "locked_prob": 0.526,
     "calibrated_prob": 0.547,
     "strength": "TOSS-PENDING",
-    "team_b_xi_count": 11
+    "team_b_xi_count": 11,
+    "tossWinner": "Seattle Orcas",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "live_score": "SOR: 115/10 (15.3 ov)",
+    "result": "Los Angeles Knight Riders won by 81 runs",
+    "match_status": "completed"
   },
   {
     "match_id": "160711",
@@ -50423,7 +50429,13 @@
     "locked_prob": 0.514,
     "calibrated_prob": 0.537,
     "strength": "SLIGHT",
-    "team_b_xi_count": 20
+    "team_b_xi_count": 20,
+    "tossWinner": "Bundelkhand Bulls",
+    "tossChoice": "bat",
+    "toss_known": true,
+    "live_score": "UFS: 166/6 (19.1 ov)",
+    "result": "Ujjain Falcons won by 4 wkts",
+    "match_status": "completed"
   },
   {
     "match_id": "160878",
@@ -50432,7 +50444,11 @@
     "locked_team": "Mysore Warriors",
     "locked_prob": 0.5,
     "calibrated_prob": 0.526,
-    "strength": "SLIGHT"
+    "strength": "SLIGHT",
+    "tossWinner": "Hubli Tigers",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "live_score": "MW: 77/1 (8.6 ov)"
   },
   {
     "match_id": "160766",
@@ -50562,7 +50578,13 @@
     "calibrated_prob": 0.614,
     "strength": "SLIGHT",
     "team_a_xi_count": 4,
-    "team_b_xi_count": 2
+    "team_b_xi_count": 2,
+    "tossWinner": "India Women",
+    "tossChoice": "bat",
+    "toss_known": true,
+    "live_score": "RSAW: 161/4 (19.1 ov)",
+    "result": "South Africa Women won by 6 wkts",
+    "match_status": "completed"
   },
   {
     "match_id": "121901",
