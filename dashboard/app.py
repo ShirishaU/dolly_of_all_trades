@@ -448,55 +448,63 @@ def api_state():
         state["stats"] = cached["stats"]
         state["recent_trades"] = cached["recent_trades"]
 
-    # SIMPLE APPROACH: Load outcomes.json directly (instant) + filter by date
-    # Show: upcoming matches (next 7 days) + recent completed matches
+    # Fetch from Cricbuzz (has live/upcoming matches) + enrich with outcomes.json
     from pathlib import Path as _Path
-    from datetime import datetime as _dt, timedelta as _td
 
     db_dir = _Path(__file__).parent.parent / "database"
     outcomes_path = db_dir / "outcomes.json"
 
-    state["all_matches"] = []
-    now = _dt.utcnow()
-    seven_days_later = now + _td(days=7)
+    # Step 1: Fetch live/upcoming matches from Cricbuzz
+    cricbuzz_matches = []
+    try:
+        from data.cricbuzz_scraper import get_home_matches
+        cricbuzz_matches = get_home_matches() or []
+        app.logger.info(f"[API] Got {len(cricbuzz_matches)} matches from Cricbuzz")
+    except Exception as e:
+        app.logger.error(f"[API] Cricbuzz fetch failed: {e}")
+        cricbuzz_matches = []
 
+    # Step 2: Load outcomes.json for enrichment (toss, scores, predictions)
+    outcomes_by_id = {}
     try:
         with open(outcomes_path) as f:
             all_outcomes = json.load(f)
-
-        # Filter: keep upcoming matches (next 7 days) and recent completed (last 2 days)
-        for m in all_outcomes:
-            try:
-                # Try to parse match date
-                match_date_str = m.get("dateTimeGMT", "")
-                if match_date_str:
-                    # Handle ISO format
-                    if "T" in match_date_str:
-                        match_date = _dt.fromisoformat(match_date_str.replace("Z", "+00:00"))
-                    else:
-                        match_date = _dt.fromisoformat(match_date_str)
-
-                    # Include if upcoming (within next 7 days)
-                    if now <= match_date <= seven_days_later:
-                        state["all_matches"].append(m)
-                        continue
-
-                    # Include if recently completed (within last 2 days)
-                    if (now - _td(days=2)) <= match_date < now:
-                        state["all_matches"].append(m)
-                        continue
-                else:
-                    # No date info — include if has locked prediction or result
-                    if m.get("locked_team") or m.get("result"):
-                        state["all_matches"].append(m)
-            except Exception:
-                # Skip matches with bad date format
-                pass
-
-        app.logger.info(f"[API] Loaded {len(state['all_matches'])} matches (upcoming 7d + completed 2d)")
+            for m in all_outcomes:
+                match_id = str(m.get("match_id", ""))
+                if match_id:
+                    outcomes_by_id[match_id] = m
+        app.logger.info(f"[API] Indexed {len(outcomes_by_id)} matches from outcomes.json")
     except Exception as e:
         app.logger.error(f"[API] Failed to load outcomes.json: {e}")
-        state["all_matches"] = []
+        outcomes_by_id = {}
+
+    # Step 3: Build state["all_matches"] from Cricbuzz, enriched with outcomes
+    state["all_matches"] = []
+    enriched_count = 0
+
+    for cb_match in (cricbuzz_matches or []):
+        match_id = str(cb_match.get("matchId", ""))
+        if not match_id:
+            continue
+
+        # Start with Cricbuzz (has live status)
+        match_obj = dict(cb_match)
+        match_obj["match_id"] = match_id
+
+        # Enrich with outcomes.json data if available
+        if match_id in outcomes_by_id:
+            outcomes_data = outcomes_by_id[match_id]
+            # Add enrichment without overwriting Cricbuzz status
+            enrichment_fields = ["tossWinner", "tossChoice", "team1_xi", "team2_xi",
+                                 "locked_team", "locked_prob", "result", "venue_key", "league"]
+            for field in enrichment_fields:
+                if field in outcomes_data and field not in match_obj:
+                    match_obj[field] = outcomes_data[field]
+            enriched_count += 1
+
+        state["all_matches"].append(match_obj)
+
+    app.logger.info(f"[API] Built {len(state['all_matches'])} matches ({enriched_count} enriched from outcomes)")
 
     # Always recalculate live_matches — don't cache, matches end and must be filtered out
     state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
