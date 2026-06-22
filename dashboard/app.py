@@ -3314,6 +3314,18 @@ def api_match_data():
                 # Ensure title matches the URL parameter (preserves case)
                 if title_param:
                     result["title"] = title_param
+                # Ensure projection has locked_prob for win probability display
+                if not result.get("projection"):
+                    result["projection"] = {}
+                if "locked_prob" not in result["projection"]:
+                    locked_prob = result.get("locked_prob", 0.5)
+                    win_prob = result["projection"].get("win_prob", 0.5) if result.get("projection") else 0.5
+                    display_prob = win_prob if (win_prob != 0.5 or not locked_prob) else locked_prob
+                    if not result.get("projection"):
+                        result["projection"] = {}
+                    result["projection"]["win_prob"] = round(display_prob, 3)
+                    result["projection"]["locked_prob"] = locked_prob
+                    result["projection"]["locked_team"] = result.get("locked_team")
                 return jsonify(result)
             except Exception as e:
                 import logging
@@ -3329,6 +3341,18 @@ def api_match_data():
             # Ensure title matches the URL parameter (preserves case)
             if title_param:
                 result["title"] = title_param
+            # Ensure projection has locked_prob for win probability display
+            if not result.get("projection"):
+                result["projection"] = {}
+            if "locked_prob" not in result["projection"]:
+                locked_prob = result.get("locked_prob", 0.5)
+                win_prob = result["projection"].get("win_prob", 0.5) if result.get("projection") else 0.5
+                display_prob = win_prob if (win_prob != 0.5 or not locked_prob) else locked_prob
+                if not result.get("projection"):
+                    result["projection"] = {}
+                result["projection"]["win_prob"] = round(display_prob, 3)
+                result["projection"]["locked_prob"] = locked_prob
+                result["projection"]["locked_team"] = result.get("locked_team")
             return jsonify(result)
         except Exception as e:
             import logging
