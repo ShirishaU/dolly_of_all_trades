@@ -1504,9 +1504,17 @@ function renderWinProb(m) {
 
   // wp-t1 = locked team name (not necessarily the title team1)
   document.getElementById('wp-t1').textContent = lockedTeam + ' 🔒';
-  // wp-t2 = opponent — use fuzzy match so "Leicestershire Foxes" matches "Leicestershire"
-  const _lockedWords = _teamWords(lockedTeam.toLowerCase());
-  const _t1MatchesLocked = _lockedWords.some(w => t1.toLowerCase().includes(w));
+  // wp-t2 = opponent — use fuzzy match for both abbreviations and full names
+  const lockedLower = lockedTeam.toLowerCase();
+  const _lockedWords = _teamWords(lockedLower);
+
+  // Check if t1 matches locked team (by significant words OR by abbreviation)
+  const t1Lower = t1.toLowerCase();
+  const t2Lower = t2.toLowerCase();
+  const wordMatch = _lockedWords.length > 0 && _lockedWords.some(w => t1Lower.includes(w));
+  const abbrMatch = lockedLower.length <= 4 && (t1Lower.includes(lockedLower) || lockedLower.includes(t1Lower.substring(0, 1)));
+
+  const _t1MatchesLocked = wordMatch || abbrMatch;
   const opponentTeam = _t1MatchesLocked ? t2 : t1;
   document.getElementById('wp-t2').textContent = opponentTeam;
 
