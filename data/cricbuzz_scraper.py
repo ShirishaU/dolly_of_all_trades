@@ -906,11 +906,24 @@ def get_home_matches() -> list:
         return _home_cache.get("data") or []
 
 
+_schedule_cache: dict = {"data": [], "ts": 0.0}
+_SCHEDULE_TTL = 300  # 5 minutes cache TTL
+
 def get_schedule_upcoming() -> list:
     """
     Fetch upcoming matches from Cricbuzz schedule API using league IDs.
+    Cached for 5 minutes. Filters to 2-day window (next 2 days).
     Returns matches from multiple leagues (MLC, KPL, MPPL, WTB, WT20WC, etc.)
     """
+    from datetime import datetime as _dt, timedelta as _td
+
+    now = _dt.utcnow()
+    now_ts = time.time()
+
+    # Check cache first
+    if _schedule_cache["data"] and (now_ts - _schedule_cache["ts"]) < _SCHEDULE_TTL:
+        return _schedule_cache["data"]
+
     # Cricbuzz league IDs for upcoming matches
     LEAGUE_IDS = {
         "MLC": "1781901000000",        # Major League Cricket
@@ -922,6 +935,7 @@ def get_schedule_upcoming() -> list:
 
     result = []
     CRICBUZZ_SCHEDULE_API = f"{BASE}/api/cricket-schedule/upcoming-series/league"
+    two_days_later = now + _td(days=2)
 
     try:
         for league_name, league_id in LEAGUE_IDS.items():
@@ -953,6 +967,20 @@ def get_schedule_upcoming() -> list:
                                 if not t1_name or not t2_name:
                                     continue
 
+                                # Filter to 2-day window
+                                start_date_str = match.get("startDate", "")
+                                if start_date_str:
+                                    try:
+                                        # Parse ISO datetime
+                                        match_dt = _dt.fromisoformat(start_date_str.replace("Z", "+00:00"))
+                                        if match_dt.tzinfo:
+                                            match_dt = match_dt.replace(tzinfo=None)
+                                        # Only include if within 2 days
+                                        if match_dt > two_days_later:
+                                            continue
+                                    except Exception:
+                                        pass  # Include if can't parse date
+
                                 match_id = str(match.get("matchId", ""))
                                 match_obj = {
                                     "matchId": match_id,
@@ -972,7 +1000,7 @@ def get_schedule_upcoming() -> list:
                                     "shortStatus": "Upcoming",
                                     "matchStarted": False,
                                     "matchEnded": False,
-                                    "dateTimeGMT": match.get("startDate", ""),
+                                    "dateTimeGMT": start_date_str,
                                     "league_detected": league_name,
                                     "is_women": "women" in series_name.lower(),
                                     "venue": match.get("venueInfo", {}).get("ground", ""),
@@ -986,10 +1014,12 @@ def get_schedule_upcoming() -> list:
                 # Skip this league if fetch fails
                 continue
 
-        return result[:25]  # Return up to 25 upcoming matches
+        # Cache the results
+        _schedule_cache.update({"data": result, "ts": now_ts})
+        return result
 
     except Exception:
-        return []
+        return _schedule_cache.get("data", [])
 
 
 # ── Match commentary/state API ────────────────────────────────────────────

@@ -519,6 +519,41 @@ def api_state():
 
     app.logger.info(f"[API] Built {len(state['all_matches'])} matches ({enriched_count} enriched from outcomes)")
 
+    # Filter to 2-day window: upcoming matches (next 2 days) + recent completed (last 2 days)
+    from datetime import datetime as _dt, timedelta as _td
+    now = _dt.utcnow()
+    two_days_ago = now - _td(days=2)
+    two_days_later = now + _td(days=2)
+
+    filtered_matches = []
+    for m in state["all_matches"]:
+        # Always include live matches
+        if _is_live_match(m):
+            filtered_matches.append(m)
+            continue
+
+        # For non-live matches, check if within 2-day window
+        date_str = m.get("dateTimeGMT", "")
+        if date_str:
+            try:
+                # Parse ISO datetime
+                match_dt = _dt.fromisoformat(date_str.replace("Z", "+00:00"))
+                if match_dt.tzinfo:
+                    match_dt = match_dt.replace(tzinfo=None)
+                # Include if within 2-day window (past 2 days or next 2 days)
+                if two_days_ago <= match_dt <= two_days_later:
+                    filtered_matches.append(m)
+            except Exception:
+                # If can't parse date, include it anyway
+                filtered_matches.append(m)
+        else:
+            # No date info, include if has meaningful status
+            if m.get("locked_team") or m.get("matchEnded"):
+                filtered_matches.append(m)
+
+    state["all_matches"] = filtered_matches
+    app.logger.info(f"[API] Filtered to {len(state['all_matches'])} matches (2-day window)")
+
     # Always recalculate live_matches — don't cache, matches end and must be filtered out
     state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
     # OPTIMIZATION: Only generate alerts for live matches, not all
