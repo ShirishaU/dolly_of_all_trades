@@ -1354,9 +1354,12 @@ function renderStatus(m) {
 // ── Win probability ───────────────────────────────────────────────────────
 function renderWinProb(m) {
   const proj  = m.projection || {};
-  const parts = (m.title || m.name || '').split(' vs ');
-  const t1    = (parts[0] || '').trim();
-  const t2    = (parts[1] || '').trim();
+  // Try multiple separators: " vs ", " v ", " - "
+  let parts = (m.title || m.name || '').split(' vs ');
+  if (parts.length === 1) parts = (m.title || m.name || '').split(' v ');
+  if (parts.length === 1) parts = (m.title || m.name || '').split(' - ');
+  const t1    = (parts[0] || '').trim() || 'Team 1';
+  const t2    = (parts[1] || '').trim() || 'Team 2';
   const sc    = m.scorecard || {};
 
   document.getElementById('wp-t1').textContent = t1;
