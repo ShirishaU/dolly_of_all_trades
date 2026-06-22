@@ -5288,7 +5288,11 @@ def _fetch_all_matches() -> list:
                                             _slug_cache as _cb_slugs)
         import re as _re
 
-        refresh_slug_cache()   # populates slug cache for XI scraping
+        # OPTIMIZATION: Cache slug refresh (only refresh every 60 seconds)
+        _slug_cache_refresh_ts = getattr(_fetch_all_matches, '_slug_cache_refresh_ts', 0)
+        if (_now - _slug_cache_refresh_ts) > 60:
+            refresh_slug_cache()   # populates slug cache for XI scraping
+            _fetch_all_matches._slug_cache_refresh_ts = _now
 
         raw = get_home_matches()
         # Always run — raw may be empty when no major series is live (e.g. IPL off-season),
