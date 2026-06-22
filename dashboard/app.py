@@ -457,18 +457,23 @@ def api_state():
     cricbuzz_matches = []
     cb_cache_ttl = 300  # 5 minutes
     _now_cb = _time_cricbuzz.time()
+    _t0 = _now_cb
 
     # Return from cache if fresh
     if hasattr(api_state, _cb_cache_key) and (_now_cb - getattr(api_state, _cb_time_key, 0)) < cb_cache_ttl:
         cricbuzz_matches = getattr(api_state, _cb_cache_key)
+        app.logger.info(f"[API] Using cached Cricbuzz schedule ({len(cricbuzz_matches)} matches)")
     else:
         # Fetch from Cricbuzz and cache
         try:
             from data.cricbuzz_scraper import get_home_matches
+            app.logger.info(f"[API] Fetching Cricbuzz schedule...")
             cricbuzz_matches = get_home_matches() or []
             setattr(api_state, _cb_cache_key, cricbuzz_matches)
             setattr(api_state, _cb_time_key, _now_cb)
-        except Exception:
+            app.logger.info(f"[API] Cricbuzz fetch took {_now_cb - _t0:.2f}s, got {len(cricbuzz_matches)} matches")
+        except Exception as e:
+            app.logger.error(f"[API] Cricbuzz fetch failed: {e}")
             cricbuzz_matches = []
 
     # Load outcomes.json for enrichment (toss, scores, predictions)
@@ -476,6 +481,7 @@ def api_state():
     db_dir = _Path(__file__).parent.parent / "database"
     outcomes_path = db_dir / "outcomes.json"
 
+    _t1 = _time_cricbuzz.time()
     outcomes_by_id = {}
     try:
         with open(outcomes_path) as f:
@@ -484,13 +490,17 @@ def api_state():
                 match_id = str(m.get("match_id", ""))
                 if match_id:
                     outcomes_by_id[match_id] = m
-    except Exception:
+        app.logger.info(f"[API] Loaded outcomes.json in {_time_cricbuzz.time() - _t1:.2f}s ({len(outcomes_by_id)} matches indexed)")
+    except Exception as e:
+        app.logger.error(f"[API] Failed to load outcomes.json: {e}")
         outcomes_by_id = {}
 
     # Enrich Cricbuzz matches with outcomes.json data
     # Cricbuzz is source of truth for status (live/upcoming/completed)
     # outcomes.json enriches with toss, scores, predictions
+    _t2 = _time_cricbuzz.time()
     state["all_matches"] = []
+    matched = 0
     for cb_match in (cricbuzz_matches or []):
         match_id = str(cb_match.get("matchId", ""))
         if match_id and match_id in outcomes_by_id:
@@ -499,6 +509,8 @@ def api_state():
             enriched.update(outcomes_by_id[match_id])  # Add enrichment from outcomes
             enriched["match_id"] = match_id  # Ensure match_id is set
             state["all_matches"].append(enriched)
+            matched += 1
+    app.logger.info(f"[API] Enrichment took {_time_cricbuzz.time() - _t2:.2f}s (matched {matched}/{len(cricbuzz_matches)} matches)")
 
     # Always recalculate live_matches — don't cache, matches end and must be filtered out
     state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
