@@ -46720,5 +46720,14 @@
     "matchDesc": "GBM vs CKM",
     "result": "Coastal Kings Mangaluru won by 8 wkts",
     "match_status": "completed"
+  },
+  {
+    "match_id": "160889",
+    "league": "KPL",
+    "title": "Gulbarga Mystics vs Coastal Kings Mangaluru",
+    "result": "Coastal Kings Mangaluru won by 8 wkts",
+    "match_status": "completed",
+    "tossWinner": "Coastal Kings Mangaluru",
+    "toss_known": true
   }
 ]
