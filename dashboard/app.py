@@ -2844,59 +2844,64 @@ def api_conviction_split(match_id: str):
         "combined_confidence": 0.68  # Geometric mean for display
     }
     """
-    from data.xi_scraper import _match_player_with_stage
-    from data.xi_store import get_xi as _get_xi
-    from models.accuracy_improvements import BacktestingFramework
-
-    mid = str(match_id)
-
-    # ── Data Confidence: XI completeness ──
-    stored_xi = _get_xi(mid)
-    data_conf = 1.0
-    if stored_xi:
-        team_a_xi = stored_xi.get("team_a_xi", [])
-        team_b_xi = stored_xi.get("team_b_xi", [])
-        all_players = team_a_xi + team_b_xi
-
-        if all_players:
-            high_conf_count = 0
-            for name in all_players:
-                _, stage = _match_player_with_stage(name)
-                if stage <= 2:  # Exact or full-name match
-                    high_conf_count += 1
-
-            data_conf = high_conf_count / len(all_players)
-
-        # Penalize for XI size < 11 per team
-        if len(team_a_xi) < 11:
-            data_conf *= (len(team_a_xi) / 11.0)
-        if len(team_b_xi) < 11:
-            data_conf *= (len(team_b_xi) / 11.0)
-
-    # ── Model Confidence: Historical accuracy ──
     try:
-        bt = BacktestingFramework()
-        metrics = bt.calculate_metrics(league_filter=None, days_back=90)
+        from data.xi_scraper import _match_player_with_stage
+        from data.xi_store import get_xi as _get_xi
+        from models.accuracy_improvements import BacktestingFramework
 
-        if metrics.get("count", 0) > 0:
-            # Convert RMSE to confidence score
-            # Higher RMSE = lower confidence
-            # RMSE of 20 runs = 0.5 confidence, RMSE of 10 runs = 0.8 confidence
-            rmse = metrics.get("rmse", 20)
-            model_conf = max(0.1, 1.0 - (rmse / 50.0))  # 50 runs is baseline
-        else:
-            model_conf = 0.5  # No data, neutral confidence
-    except Exception:
-        model_conf = 0.5
+        mid = str(match_id)
 
-    # Combined confidence: geometric mean (harmonic weighting)
-    combined = (data_conf * model_conf) ** 0.5 if (data_conf * model_conf) > 0 else 0.0
+        # ── Data Confidence: XI completeness ──
+        stored_xi = _get_xi(mid)
+        data_conf = 1.0
+        if stored_xi:
+            team_a_xi = stored_xi.get("team_a_xi", [])
+            team_b_xi = stored_xi.get("team_b_xi", [])
+            all_players = team_a_xi + team_b_xi
 
-    return jsonify({
-        "data_confidence": round(data_conf, 2),
-        "model_confidence": round(model_conf, 2),
-        "combined_confidence": round(combined, 2),
-    })
+            if all_players:
+                high_conf_count = 0
+                for name in all_players:
+                    _, stage = _match_player_with_stage(name)
+                    if stage <= 2:  # Exact or full-name match
+                        high_conf_count += 1
+
+                data_conf = high_conf_count / len(all_players)
+
+            # Penalize for XI size < 11 per team
+            if len(team_a_xi) < 11:
+                data_conf *= (len(team_a_xi) / 11.0)
+            if len(team_b_xi) < 11:
+                data_conf *= (len(team_b_xi) / 11.0)
+
+        # ── Model Confidence: Historical accuracy ──
+        try:
+            bt = BacktestingFramework()
+            metrics = bt.calculate_metrics(league_filter=None, days_back=90)
+
+            if metrics.get("count", 0) > 0:
+                # Convert RMSE to confidence score
+                # Higher RMSE = lower confidence
+                # RMSE of 20 runs = 0.5 confidence, RMSE of 10 runs = 0.8 confidence
+                rmse = metrics.get("rmse", 20)
+                model_conf = max(0.1, 1.0 - (rmse / 50.0))  # 50 runs is baseline
+            else:
+                model_conf = 0.5  # No data, neutral confidence
+        except Exception:
+            model_conf = 0.5
+
+        # Combined confidence: geometric mean (harmonic weighting)
+        combined = (data_conf * model_conf) ** 0.5 if (data_conf * model_conf) > 0 else 0.0
+
+        return jsonify({
+            "data_confidence": round(data_conf, 2),
+            "model_confidence": round(model_conf, 2),
+            "combined_confidence": round(combined, 2),
+        })
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).error(f"api_conviction_split({match_id}) failed: {e}")
+        return jsonify({"data_confidence": 0.5, "model_confidence": 0.5, "combined_confidence": 0.5})
 
 
 @app.route("/api/xi-quality/<match_id>")
