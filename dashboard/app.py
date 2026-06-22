@@ -87,14 +87,21 @@ def _auto_log_new_schedule_matches(matches: list):
 
         # Add new upcoming matches that aren't already in outcomes.json
         added = 0
+        skipped = 0
         for m in matches:
             match_id = str(m.get("matchId") or m.get("id") or "")
-            if not match_id or match_id in existing_ids:
+            if not match_id:
+                skipped += 1
+                continue
+
+            if match_id in existing_ids:
+                skipped += 1
                 continue
 
             # Only add if it has proper data (not placeholder)
             title = m.get("title", "")
             if "TBC" in title or not title:
+                skipped += 1
                 continue
 
             # Create outcome entry for this upcoming match
@@ -125,7 +132,8 @@ def _auto_log_new_schedule_matches(matches: list):
         if added > 0:
             with open(outcomes_file, "w") as f:
                 json.dump(all_outcomes, f, indent=2)
-            app.logger.info(f"[API] Auto-logged {added} new schedule matches to outcomes.json")
+
+        app.logger.info(f"[API] Schedule auto-log: {added} added, {skipped} skipped/existing")
 
     except Exception as e:
         app.logger.error(f"[API] Error auto-logging schedule matches: {e}")
