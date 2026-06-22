@@ -3205,6 +3205,8 @@ function _buildMatchRow(m, i) {
           dateHtml = `<div style="font-size:10px;color:var(--muted);margin-top:2px">✅ ${fmtStr}</div>`;
         } else if (cls === 'upcoming') {
           dateHtml = `<div style="font-size:10px;color:var(--accent);margin-top:2px;font-weight:600">📅 ${fmtStr}</div>`;
+        } else if (cls === 'live') {
+          dateHtml = `<div style="font-size:10px;color:var(--green);margin-top:2px;font-weight:600">🔴 ${fmtStr}</div>`;
         }
       }
     } catch(e) {}
