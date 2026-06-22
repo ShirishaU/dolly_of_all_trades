@@ -7257,7 +7257,9 @@ def _bg_check_locked_matches():
     def _check():
         """Check ALL matches in outcomes for completion and log data."""
         try:
-            from data.cricbuzz_scraper import get_miniscore, get_xi_from_commentary
+            from data.cricbuzz_scraper import get_miniscore, get_xi_from_commentary, BASE, HEADERS, _ssl_ctx, TIMEOUT
+            import urllib.request as _urllib_request
+            import json as _json
 
             # Load all outcomes to monitor
             outcomes_file = Path(__file__).parent.parent / "database" / "outcomes.json"
@@ -7304,6 +7306,22 @@ def _bg_check_locked_matches():
                         for word in ("won by", "tied", "no result", "abandoned")
                     )
 
+                    # Fetch toss data from matchHeader API (more reliable for MLC)
+                    toss_winner_api = ""
+                    toss_choice_api = ""
+                    try:
+                        url = f"{BASE}/api/mcenter/comm/{mid}"
+                        req = _urllib_request.Request(url, headers=HEADERS)
+                        with _urllib_request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
+                            api_data = _json.loads(r.read())
+                            toss_results = api_data.get("matchHeader", {}).get("tossResults", {})
+                            toss_winner_api = toss_results.get("tossWinnerName", "")
+                            # Convert "Batting" / "Bowling" to "bat" / "bowl"
+                            decision = toss_results.get("decision", "").lower()
+                            toss_choice_api = "bat" if decision == "batting" else ("bowl" if decision == "bowling" else decision)
+                    except Exception:
+                        pass
+
                     # Build comprehensive match data
                     locked_pred = locked.get(str(mid), {})
                     match_data = {
@@ -7312,8 +7330,9 @@ def _bg_check_locked_matches():
                         "locked_team": locked_pred.get("team") or match.get("locked_team"),
                         "locked_prob": locked_pred.get("prob") or match.get("locked_prob"),
                         "calibrated_prob": locked_pred.get("calibrated_prob") or match.get("calibrated_prob"),
-                        "toss_winner": miniscore.get("tossWinner", ""),
-                        "toss_choice": miniscore.get("tossChoice", ""),
+                        # Use API toss data (works for MLC), fallback to miniscore
+                        "toss_winner": toss_winner_api or miniscore.get("tossWinner", ""),
+                        "toss_choice": toss_choice_api or miniscore.get("tossChoice", ""),
                         "match_title": miniscore.get("matchTitle", ""),
                     }
 
