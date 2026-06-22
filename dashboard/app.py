@@ -495,18 +495,21 @@ def api_state():
         app.logger.error(f"[API] Failed to load outcomes.json: {e}")
         outcomes_by_id = {}
 
-    # Use Cricbuzz matches as source of truth (has status: live/upcoming/completed)
-    # Optionally enrich with outcomes.json data (toss, scores, predictions)
-    # If a match is in outcomes, add enrichment; if not, still include it from Cricbuzz
+    # Build all_matches from BOTH sources:
+    # 1. Cricbuzz (for status: live/upcoming/completed)
+    # 2. outcomes.json (for complete schedule, especially future matches)
     _t2 = _time_cricbuzz.time()
     state["all_matches"] = []
     matched = 0
+    cb_ids = set()
 
+    # First: add all Cricbuzz matches (real-time status)
     for cb_match in (cricbuzz_matches or []):
         match_id = str(cb_match.get("matchId", ""))
         if not match_id:
             continue
 
+        cb_ids.add(match_id)
         # Start with Cricbuzz (has status fields like matchStarted, matchEnded, state)
         enriched = dict(cb_match)
 
@@ -523,7 +526,47 @@ def api_state():
         enriched["match_id"] = match_id
         state["all_matches"].append(enriched)
 
-    app.logger.info(f"[API] Built {len(state['all_matches'])} matches ({matched} enriched from outcomes)")
+    # Second: add outcomes.json matches NOT in Cricbuzz (future matches not yet live)
+    outcomes_only = 0
+    for match_id_str, outcomes_data in outcomes_by_id.items():
+        match_id = str(match_id_str)
+        if match_id not in cb_ids:
+            # Build a minimal match object from outcomes
+            # These are future/scheduled matches not yet in Cricbuzz live data
+            try:
+                t1 = outcomes_data.get("team1", "Team 1")
+                t2 = outcomes_data.get("team2", "Team 2")
+                match_obj = {
+                    "matchId": match_id,
+                    "match_id": match_id,
+                    "title": f"{t1} vs {t2}",
+                    "team1": {"teamName": t1, "teamSName": t1[:3]},
+                    "team2": {"teamName": t2, "teamSName": t2[:3]},
+                    "state": "Preview",  # Not in Cricbuzz yet, so it's upcoming
+                    "status": "Upcoming match",
+                    "shortStatus": "Upcoming",
+                    "matchStarted": False,
+                    "matchEnded": False,
+                    "dateTimeGMT": outcomes_data.get("dateTimeGMT", ""),
+                    "venue": outcomes_data.get("venue", ""),
+                    "league_detected": outcomes_data.get("league", "UNKNOWN"),
+                    "is_women": "women" in str(t1 + t2).lower(),
+                    "_source": "outcomes_json",
+                    # Add enrichment from outcomes
+                    "tossWinner": outcomes_data.get("tossWinner"),
+                    "tossChoice": outcomes_data.get("tossChoice"),
+                    "locked_team": outcomes_data.get("locked_team"),
+                    "locked_prob": outcomes_data.get("locked_prob"),
+                    "result": outcomes_data.get("result"),
+                    "venue_key": outcomes_data.get("venue_key"),
+                    "league": outcomes_data.get("league"),
+                }
+                state["all_matches"].append(match_obj)
+                outcomes_only += 1
+            except Exception as e:
+                app.logger.warning(f"[API] Failed to build match from outcomes {match_id}: {e}")
+
+    app.logger.info(f"[API] Built {len(state['all_matches'])} matches ({matched} enriched from outcomes, +{outcomes_only} from outcomes only)")
 
     # Always recalculate live_matches — don't cache, matches end and must be filtered out
     state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
