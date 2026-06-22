@@ -906,6 +906,79 @@ def get_home_matches() -> list:
         return _home_cache.get("data") or []
 
 
+def get_schedule_upcoming() -> list:
+    """
+    Fetch upcoming matches from Cricbuzz schedule page.
+    Returns list of match objects from the next 7-14 days.
+    """
+    try:
+        # Fetch the schedule page
+        url = f"{BASE}/cricket-schedule/upcoming-series/league"
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
+            html = r.read().decode('utf-8')
+
+        # Extract Next.js JSON data from HTML
+        matches = _extract_next_data(html)
+        if not matches:
+            return []
+
+        # Filter to T20 format + major series
+        result: list = []
+        for m in matches:
+            if not isinstance(m, dict):
+                continue
+
+            # Get match info from different possible structures
+            mi = m.get("matchInfo") or m.get("match", {}).get("matchInfo") or {}
+            if not mi:
+                continue
+
+            # T20 format only
+            fmt = mi.get("matchFormat", "").upper()
+            if fmt not in ("T20", "T20I"):
+                continue
+
+            series_name = mi.get("seriesName", "")
+            if not _is_major_series(series_name):
+                continue
+
+            # Extract core fields
+            match_id = str(mi.get("matchId", ""))
+            state = mi.get("state", "Preview")
+            t1_name = mi.get("team1", {}).get("teamName", "Team 1")
+            t2_name = mi.get("team2", {}).get("teamName", "Team 2")
+            t1_sn = mi.get("team1", {}).get("teamSName", t1_name[:3])
+            t2_sn = mi.get("team2", {}).get("teamSName", t2_name[:3])
+
+            # Detect league
+            league = _detect_league_from_series(series_name)
+
+            match_obj = {
+                "matchId": match_id,
+                "id": match_id,
+                "title": f"{t1_name} vs {t2_name}",
+                "seriesName": series_name,
+                "state": state,
+                "status": mi.get("status", ""),
+                "matchStarted": False,
+                "matchEnded": False,
+                "team1": {"teamName": t1_name, "teamSName": t1_sn},
+                "team2": {"teamName": t2_name, "teamSName": t2_sn},
+                "dateTimeGMT": mi.get("startDate", ""),
+                "league_detected": league,
+                "is_women": "women" in series_name.lower(),
+                "_source": "cricbuzz_schedule",
+            }
+
+            result.append(match_obj)
+
+        return result[:20]  # Return up to 20 upcoming matches
+
+    except Exception as e:
+        return []
+
+
 # ── Match commentary/state API ────────────────────────────────────────────
 # GET /api/mcenter/comm/{matchId}  — returns state, status, winProbability.odds, commentary
 # "state" values observed: "Preview", "Toss", "In Progress", "Innings Break", "Complete"

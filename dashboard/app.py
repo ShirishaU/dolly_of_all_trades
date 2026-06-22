@@ -448,18 +448,31 @@ def api_state():
         state["stats"] = cached["stats"]
         state["recent_trades"] = cached["recent_trades"]
 
-    # Fetch from Cricbuzz (has live/upcoming matches) + enrich with outcomes.json
+    # Fetch from Cricbuzz (both current + upcoming) + enrich with outcomes.json
     from pathlib import Path as _Path
 
     db_dir = _Path(__file__).parent.parent / "database"
     outcomes_path = db_dir / "outcomes.json"
 
-    # Step 1: Fetch live/upcoming matches from Cricbuzz
+    # Step 1: Fetch from Cricbuzz (current/live + upcoming)
     cricbuzz_matches = []
     try:
-        from data.cricbuzz_scraper import get_home_matches
-        cricbuzz_matches = get_home_matches() or []
-        app.logger.info(f"[API] Got {len(cricbuzz_matches)} matches from Cricbuzz")
+        from data.cricbuzz_scraper import get_home_matches, get_schedule_upcoming
+        home_matches = get_home_matches() or []
+        schedule_matches = get_schedule_upcoming() or []
+
+        # Combine: home matches (current/live) + schedule (upcoming future)
+        # Avoid duplicates by match ID
+        seen_ids = set()
+        cricbuzz_matches = []
+
+        for m in home_matches + schedule_matches:
+            match_id = str(m.get("matchId", m.get("id", "")))
+            if match_id and match_id not in seen_ids:
+                cricbuzz_matches.append(m)
+                seen_ids.add(match_id)
+
+        app.logger.info(f"[API] Got {len(home_matches)} home + {len(schedule_matches)} schedule = {len(cricbuzz_matches)} total Cricbuzz matches")
     except Exception as e:
         app.logger.error(f"[API] Cricbuzz fetch failed: {e}")
         cricbuzz_matches = []
