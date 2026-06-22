@@ -7276,8 +7276,17 @@ def _bg_check_locked_matches():
                 with open(locked_file) as f:
                     locked = json.load(f)
 
-            # Monitor ALL matches, not just locked predictions
+            # Monitor only LIVE/UPCOMING matches (not ancient completed ones)
+            # This dramatically reduces API calls and speeds up background worker
             updated = False
+            from datetime import datetime, timedelta
+            now = datetime.utcnow()
+            cutoff_date = (now - timedelta(days=30)).isoformat()  # Only check matches from last 30 days
+
+            # Limit to prevent overwhelming the API
+            checks_this_cycle = 0
+            max_checks_per_cycle = 50  # Max 50 API calls per check cycle
+
             for match in all_outcomes:
                 try:
                     mid = int(match.get("match_id", 0))
@@ -7292,7 +7301,17 @@ def _bg_check_locked_matches():
                     if match.get("team1_xi") and match.get("team2_xi"):
                         continue  # Already captured XI for this match
 
-                    # Fetch miniscore for this match
+                    # OPTIMIZATION: Skip very old matches (>30 days old)
+                    # These are unlikely to be live/upcoming, reduces API calls
+                    logged_at = match.get("logged_at", cutoff_date)
+                    if logged_at < cutoff_date:
+                        continue  # Skip ancient matches
+
+                    # Fetch miniscore for this match (with API call limit)
+                    checks_this_cycle += 1
+                    if checks_this_cycle > max_checks_per_cycle:
+                        break  # Stop checking if we've hit the limit
+
                     miniscore = get_miniscore(mid)
                     if not miniscore:
                         continue

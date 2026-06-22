@@ -107,7 +107,35 @@
     "match_status": "completed",
     "tossWinner": "Malwa Stallions",
     "tossChoice": "bat",
-    "toss_known": true
+    "toss_known": true,
+    "team1_xi": [
+      "Prithviraj Singh Tomar",
+      "Akshat Raghuwanshi",
+      "Mohd Arham Aquil",
+      "Anant Verma",
+      "Sagar Solanki",
+      "Prabhanshu Shukla",
+      "Radhakrishna Dwivedi",
+      "Atharv Mahajan",
+      "Ashwin Das",
+      "Ramveer Gujjar",
+      "Jaydev Singh"
+    ],
+    "team1_xi_count": 11,
+    "team2_xi": [
+      "Saksham Purohit",
+      "Ansh Yadav",
+      "Akhil Nigote Yadav",
+      "Ashutosh Sharma",
+      "Parth Sahani",
+      "Rishabh Chauhan",
+      "Prashant Kasde",
+      "Aryan Deshmukh",
+      "Aditya Mishra",
+      "Sachin Vishwakarma",
+      "Ishan Choudhary"
+    ],
+    "team2_xi_count": 11
   },
   "160931": {
     "match_id": "160931",

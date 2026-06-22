@@ -52,7 +52,7 @@
   "121923": {
     "match_id": "121923",
     "league": "WT20WC",
-    "logged_at": "2026-06-21T10:27:52.000000",
+    "logged_at": "2026-06-22T13:53:33.104290",
     "locked_team": "India Women",
     "locked_prob": 0.541,
     "calibrated_prob": 0.614,
@@ -64,7 +64,8 @@
     "toss_known": true,
     "live_score": "RSAW: 161/4 (19.1 ov)",
     "result": "South Africa Women won by 6 wkts",
-    "match_status": "completed"
+    "match_status": "completed",
+    "title": "India Women vs South Africa Women"
   },
   "121901": {
     "match_id": "121901",

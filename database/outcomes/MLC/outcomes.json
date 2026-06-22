@@ -1434,5 +1434,14 @@
     "tossChoice": "bowl",
     "toss_known": true,
     "live_score": "SOR: 115/10 (15.3 ov)"
+  },
+  "150679": {
+    "match_id": "150679",
+    "title": "Texas Super Kings vs MI New York",
+    "tossWinner": "MI New York",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "logged_at": "2026-06-22T13:53:33.102645",
+    "league": "MLC"
   }
 }

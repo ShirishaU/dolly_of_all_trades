@@ -86,5 +86,14 @@
     "result": "Shivamogga Yodhas won by 90 runs",
     "match_status": "completed",
     "live_score": "MW: 100/10 (14.5 ov)"
+  },
+  "160878": {
+    "match_id": "160878",
+    "title": "Mysore Warriors vs Hubli Tigers",
+    "tossWinner": "Hubli Tigers",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "logged_at": "2026-06-22T13:53:33.105174",
+    "league": "KPL"
   }
 }
