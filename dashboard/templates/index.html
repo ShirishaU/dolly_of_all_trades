@@ -1092,9 +1092,35 @@
     body { overflow-x: hidden; }
     .modal { overflow-x: hidden; }
   }
+
+  /* ── LOADING SPINNER ── */
+  .loader-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(7, 9, 15, 0.95); backdrop-filter: blur(8px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 9999; opacity: 1; transition: opacity 0.3s;
+  }
+  .loader-overlay.hidden { opacity: 0; pointer-events: none; }
+  .loader-spinner {
+    width: 50px; height: 50px; border: 3px solid rgba(79, 142, 247, 0.2);
+    border-top: 3px solid #4f8ef7; border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loader-text {
+    margin-top: 20px; color: var(--muted); font-size: 12px;
+    animation: blink 1.5s ease-in-out infinite;
+  }
+  @keyframes blink { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
 </style>
 </head>
 <body>
+
+<!-- Loading Overlay -->
+<div id="loader-overlay" class="loader-overlay">
+  <div class="loader-spinner"></div>
+  <div class="loader-text">Loading dashboard...</div>
+</div>
 
 <!-- Floating alert pill — always visible when alerts are active -->
 <div id="alert-fab" onclick="document.getElementById('alert-banner').scrollIntoView({behavior:'smooth'});window.scrollTo(0,0)"
@@ -3804,7 +3830,20 @@ fetch('/api/state').then(r => r.json()).then(state => {
   updateModelStatus(state);
   _lastAlerts = state.entry_alerts || [];
   renderEntryAlerts(_lastAlerts);
-}).catch(() => {});
+  // Hide loader when data is loaded
+  const loaderOverlay = document.getElementById('loader-overlay');
+  if (loaderOverlay) {
+    loaderOverlay.classList.add('hidden');
+    setTimeout(() => loaderOverlay.style.display = 'none', 300);
+  }
+}).catch(() => {
+  // Hide loader even on error
+  const loaderOverlay = document.getElementById('loader-overlay');
+  if (loaderOverlay) {
+    loaderOverlay.classList.add('hidden');
+    setTimeout(() => loaderOverlay.style.display = 'none', 300);
+  }
+});
 
 connect();
 loadLast7DaysCompleted();
