@@ -3848,7 +3848,9 @@ fetch('/api/state').then(r => r.json()).then(state => {
 });
 
 connect();
-loadLast7DaysCompleted();
+// OPTIMIZATION: Don't auto-load last 7 days (7 slow API calls)
+// Users can manually select date in completed section if needed
+// loadLast7DaysCompleted();
 
 // ── Mobile tab switching ──────────────────────────────────────────────────
 function switchTab(tab) {
