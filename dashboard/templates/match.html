@@ -415,6 +415,12 @@
     <div id="summary-text" style="font-size:12px;color:var(--text);line-height:1.8"></div>
   </div>
 
+  <!-- MATCH RESULT — full width, shown only if match is completed -->
+  <div id="result-card" style="display:none; grid-column:1/-1; background:rgba(34,197,94,.1); border:1px solid rgba(34,197,94,.3); border-radius:10px; padding:16px 20px; margin-bottom:8px">
+    <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#22c55e;margin-bottom:8px">✅ Match Result</div>
+    <div id="result-text" style="font-size:14px;color:var(--text);font-weight:600"></div>
+  </div>
+
   <!-- LEFT COLUMN: Signals & model output -->
   <div class="col-left">
 
@@ -3807,6 +3813,20 @@ function tossOverrideModal(matchId, teamA, teamB) {
   }
 }
 
+function renderResult(m) {
+  const card = document.getElementById('result-card');
+  const el   = document.getElementById('result-text');
+
+  // Only show if match has ended and has a result
+  if (!m.matchEnded || !m.result) {
+    card.style.display = 'none';
+    return;
+  }
+
+  el.textContent = m.result;
+  card.style.display = 'block';
+}
+
 function renderXIPanel(m) {
   // Handle both " vs " and " v " separators
   const titleText = (m.title || m.name || '');
@@ -3970,7 +3990,7 @@ async function fetchConvictionSplit(matchId) {
 
 function renderAll(m) {
   const fns = [
-    renderNav, renderStatus, renderSummary, renderMatchAlerts,
+    renderNav, renderStatus, renderSummary, renderResult, renderMatchAlerts,
     renderConviction, renderWinProb, renderProjection, renderScorecard,
     renderBBB, renderBreakdown, renderModelIntelligence,
     renderExchangeOdds, renderLBOdds, renderBetting, renderXIPanel
