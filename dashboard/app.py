@@ -495,30 +495,35 @@ def api_state():
         app.logger.error(f"[API] Failed to load outcomes.json: {e}")
         outcomes_by_id = {}
 
-    # Enrich Cricbuzz matches with outcomes.json data
-    # Cricbuzz is source of truth for status (live/upcoming/completed)
-    # outcomes.json enriches with toss, scores, predictions (but DON'T overwrite status)
+    # Use Cricbuzz matches as source of truth (has status: live/upcoming/completed)
+    # Optionally enrich with outcomes.json data (toss, scores, predictions)
+    # If a match is in outcomes, add enrichment; if not, still include it from Cricbuzz
     _t2 = _time_cricbuzz.time()
     state["all_matches"] = []
     matched = 0
+
     for cb_match in (cricbuzz_matches or []):
         match_id = str(cb_match.get("matchId", ""))
-        if match_id and match_id in outcomes_by_id:
-            # Merge: Cricbuzz status STAYS, add enrichment from outcomes
-            enriched = dict(cb_match)  # Start with Cricbuzz (has status fields)
-            outcomes_data = outcomes_by_id[match_id]
+        if not match_id:
+            continue
 
-            # Add enrichment fields from outcomes, but don't overwrite Cricbuzz status fields
+        # Start with Cricbuzz (has status fields like matchStarted, matchEnded, state)
+        enriched = dict(cb_match)
+
+        # If available in outcomes, add enrichment fields (but don't overwrite Cricbuzz status)
+        if match_id in outcomes_by_id:
+            outcomes_data = outcomes_by_id[match_id]
             enrichment_fields = ['tossWinner', 'tossChoice', 'team1_xi', 'team2_xi',
                                 'locked_team', 'locked_prob', 'result', 'venue_key', 'league']
             for field in enrichment_fields:
                 if field in outcomes_data and field not in enriched:
                     enriched[field] = outcomes_data[field]
-
-            enriched["match_id"] = match_id  # Ensure match_id is set
-            state["all_matches"].append(enriched)
             matched += 1
-    app.logger.info(f"[API] Enrichment took {_time_cricbuzz.time() - _t2:.2f}s (matched {matched}/{len(cricbuzz_matches)} matches)")
+
+        enriched["match_id"] = match_id
+        state["all_matches"].append(enriched)
+
+    app.logger.info(f"[API] Built {len(state['all_matches'])} matches ({matched} enriched from outcomes)")
 
     # Always recalculate live_matches — don't cache, matches end and must be filtered out
     state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
