@@ -471,29 +471,34 @@ def api_state():
         except Exception:
             cricbuzz_matches = []
 
-    # Get match IDs from Cricbuzz
-    cb_match_ids = {str(m.get("matchId", "")) for m in (cricbuzz_matches or []) if m.get("matchId")}
-
-    # Load outcomes.json and search backwards for matches (recent at bottom)
+    # Load outcomes.json for enrichment (toss, scores, predictions)
     from pathlib import Path as _Path
     db_dir = _Path(__file__).parent.parent / "database"
     outcomes_path = db_dir / "outcomes.json"
 
-    state["all_matches"] = []
+    outcomes_by_id = {}
     try:
         with open(outcomes_path) as f:
             all_outcomes = json.load(f)
-
-        # Search backwards (recent matches at bottom) — only return those in Cricbuzz schedule
-        matched_matches = {}
-        for m in reversed(all_outcomes):
-            match_id = str(m.get("match_id", ""))
-            if match_id in cb_match_ids and match_id not in matched_matches:
-                matched_matches[match_id] = m
-
-        state["all_matches"] = list(matched_matches.values())
+            for m in all_outcomes:
+                match_id = str(m.get("match_id", ""))
+                if match_id:
+                    outcomes_by_id[match_id] = m
     except Exception:
-        state["all_matches"] = []
+        outcomes_by_id = {}
+
+    # Enrich Cricbuzz matches with outcomes.json data
+    # Cricbuzz is source of truth for status (live/upcoming/completed)
+    # outcomes.json enriches with toss, scores, predictions
+    state["all_matches"] = []
+    for cb_match in (cricbuzz_matches or []):
+        match_id = str(cb_match.get("matchId", ""))
+        if match_id and match_id in outcomes_by_id:
+            # Merge: Cricbuzz status + outcomes enrichment
+            enriched = dict(cb_match)  # Start with Cricbuzz (has status)
+            enriched.update(outcomes_by_id[match_id])  # Add enrichment from outcomes
+            enriched["match_id"] = match_id  # Ensure match_id is set
+            state["all_matches"].append(enriched)
 
     # Always recalculate live_matches — don't cache, matches end and must be filtered out
     state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
