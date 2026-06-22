@@ -7619,12 +7619,20 @@ def _bg_check_locked_matches():
                         match_data["xi_status"] = "pending_due_to_delay"
                         match_data["delay_reason"] = status_lower[:100]
 
+                    # CRITICAL FIX: Log result IMMEDIATELY if match is completed
+                    # Don't wait for other data (toss, XI, etc.)
+                    if match_completed and result:
+                        match["result"] = result
+                        match["match_status"] = "completed"
+                        updated = True
+
                     # Update match in outcomes.json with enriched data
                     has_new_data = (
                         match_data.get("toss_winner") or
                         match_data.get("live_score") or
                         match_data.get("team1_xi") or
-                        match_data.get("team2_xi")
+                        match_data.get("team2_xi") or
+                        match_completed  # Add result as new data
                     )
                     if has_new_data:
                         if match_data.get("toss_winner"):
@@ -7639,30 +7647,42 @@ def _bg_check_locked_matches():
                         if match_data.get("team2_xi"):
                             match["team2_xi"] = match_data["team2_xi"]
                             match["team2_xi_count"] = match_data.get("team2_xi_count")
-                        updated = True
 
                     # Log comprehensive data to league-specific files
                     _log_match_to_outcomes(str(mid), match_data, result if result else None)
 
-                    # If completed, log to historical
+                    # Record completed match if applicable
                     if match_completed and result:
-                        match["result"] = result
-                        match["match_status"] = "completed"
-                        updated = True
                         _record_completed_match(str(mid), match_data)
 
-                except Exception:
-                    pass
+                except Exception as e:
+                    import traceback
+                    app.logger.error(f"[BG] Error processing match {mid}: {e}\n{traceback.format_exc()}")
 
             # Save updated outcomes.json after processing all matches
             if updated:
                 try:
-                    outcomes_file.write_text(json.dumps(all_outcomes, indent=2))
-                except Exception:
-                    pass
+                    # Write to temp file first, then atomic move to prevent corruption
+                    import tempfile as _tempfile
+                    temp_fd, temp_path = _tempfile.mkstemp(dir=outcomes_file.parent, text=True)
+                    try:
+                        import os as _os
+                        _os.write(temp_fd, json.dumps(all_outcomes, indent=2).encode())
+                        _os.close(temp_fd)
+                        # Atomic move (replace original)
+                        import shutil as _shutil
+                        _shutil.move(temp_path, str(outcomes_file))
+                        app.logger.info(f"[BG] Saved outcomes.json with updates")
+                    except Exception as e:
+                        _os.close(temp_fd)
+                        raise e
+                except Exception as e:
+                    app.logger.error(f"[BG] Failed to save outcomes.json: {e}")
 
-        except Exception:
-            pass
+        except Exception as e:
+            app.logger.error(f"[BG] Critical background worker error: {e}")
+            import traceback
+            app.logger.error(traceback.format_exc())
 
     def _run_scheduler():
         while True:
