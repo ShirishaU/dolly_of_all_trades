@@ -482,7 +482,7 @@ def api_state():
         for m in state["all_matches"]:
             league = m.get("league", "").upper()
             # Include T20 leagues we track
-            if any(x in league for x in ["T20", "IPL", "BLAST", "MLC", "PSL", "BBL", "CPL", "ILT20", "SA20", "HUNDRED"]):
+            if any(x in league for x in ["T20", "IPL", "BLAST", "MLC", "PSL", "BBL", "CPL", "ILT20", "SA20"]):
                 match_with_pred = dict(m)
                 # Add prediction if we have conviction for either team
                 team1 = m.get("team1", "")
@@ -4044,7 +4044,7 @@ def _get_dead_rubber_flags(league: str, team_a: str, team_b: str) -> dict:
     T20 Blast: 3 groups × top-2 + 2 best 3rd-place = 8 QF spots.
     """
     # Number of knockout spots per league (once filled, qualified teams become dead rubbers too)
-    KNOCKOUT_SPOTS = {"T20_BLAST": 8, "THE_HUNDRED": 4}
+    KNOCKOUT_SPOTS = {"T20_BLAST": 8}
 
     standings = _load_standings()
     league_data = standings.get(league, {})
@@ -4795,7 +4795,6 @@ _MAJOR_SERIES_KW = (
     "international league t20", "ilt20",
     "sa20",
     "t20 blast", "vitality t20",
-    "the hundred",
     "major league cricket", "mlc",
     "super smash",
     "t20 world cup", "icc men",
@@ -5754,8 +5753,6 @@ def _attach_cricbuzz_scraper_meta(m: dict) -> dict:
         league = "PSL"
     elif "t20-blast" in slug or "vitality-blast" in slug:
         league = "T20_BLAST"
-    elif "the-hundred" in slug:
-        league = "THE_HUNDRED"
     elif "caribbean-premier" in slug or "-cpl-" in slug:
         league = "CPL"
     elif "international-league-t20" in slug or "ilt20" in slug:
