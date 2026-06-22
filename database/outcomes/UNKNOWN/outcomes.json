@@ -103,8 +103,11 @@
     "locked_prob": 0.5,
     "calibrated_prob": 0.526,
     "strength": "SLIGHT",
-    "result": "Match starts at Jun 22, 14:00 GMT",
-    "match_status": "completed"
+    "result": "Malwa Stallions opt to bat",
+    "match_status": "completed",
+    "tossWinner": "Malwa Stallions",
+    "tossChoice": "bat",
+    "toss_known": true
   },
   "160931": {
     "match_id": "160931",
