@@ -516,52 +516,8 @@ def api_state():
     state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
     # OPTIMIZATION: Only generate alerts for live matches, not all
     state["entry_alerts"] = _generate_all_alerts(state["live_matches"])
-    # OPTIMIZATION: Auto-log moved to background worker, not in request path
-    # _auto_log_t20_outcomes(state["all_matches"])
-
-    # Write all T20 matches with predictions to output.json
-    db_dir = Path(__file__).parent.parent / "database"
-    output_path = db_dir / "output.json"
-    try:
-        # Load convictions
-        convictions_by_team = {}
-        conv_path = db_dir / "model_convictions.json"
-        if conv_path.exists():
-            try:
-                with open(conv_path, "r") as f:
-                    convictions = json.load(f)
-                    for match_id, data in convictions.items():
-                        team = data.get("team")
-                        if team:
-                            convictions_by_team[team] = {"match_id": match_id, **data}
-            except Exception:
-                pass
-
-        # Filter T20 matches and add predictions
-        t20_matches = []
-        for m in state["all_matches"]:
-            league = m.get("league", "").upper()
-            # Include T20 leagues we track
-            if any(x in league for x in ["T20", "IPL", "BLAST", "MLC", "PSL", "BBL", "CPL", "ILT20", "SA20"]):
-                match_with_pred = dict(m)
-                # Add prediction if we have conviction for either team
-                team1 = m.get("team1", "")
-                team2 = m.get("team2", "")
-                if team1 in convictions_by_team:
-                    match_with_pred["prediction"] = convictions_by_team[team1]
-                elif team2 in convictions_by_team:
-                    match_with_pred["prediction"] = convictions_by_team[team2]
-                t20_matches.append(match_with_pred)
-
-        all_output = {
-            "t20_matches": t20_matches,
-            "backed_teams_2026": convictions_by_team
-        }
-
-        output_path.write_text(json.dumps(all_output, indent=2, default=str))
-        app.logger.info(f"Wrote output.json: {len(t20_matches)} T20 matches ({sum(1 for m in t20_matches if 'prediction' in m)} with predictions) + {len(convictions_by_team)} backed teams")
-    except Exception as e:
-        app.logger.warning(f"Failed to write output.json: {e}")
+    # OPTIMIZATION: output.json writing moved to background worker, not in request path
+    # This was blocking /api/state for 30-45 seconds, now it's instant
 
     return jsonify(state)
 
