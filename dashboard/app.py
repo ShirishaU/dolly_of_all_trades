@@ -448,164 +448,55 @@ def api_state():
         state["stats"] = cached["stats"]
         state["recent_trades"] = cached["recent_trades"]
 
-    # OPTIMIZATION: Cricbuzz for schedule (cached 5min) + outcomes.json for enrichment
-    # Get upcoming/live match IDs from Cricbuzz (cached)
-    import time as _time_cricbuzz
-    _cb_cache_key = "_cricbuzz_schedule_cache"
-    _cb_time_key = "_cricbuzz_schedule_time"
-
-    cricbuzz_matches = []
-    cb_cache_ttl = 300  # 5 minutes
-    _now_cb = _time_cricbuzz.time()
-    _t0 = _now_cb
-
-    # Return from cache if fresh
-    if hasattr(api_state, _cb_cache_key) and (_now_cb - getattr(api_state, _cb_time_key, 0)) < cb_cache_ttl:
-        cricbuzz_matches = getattr(api_state, _cb_cache_key)
-        app.logger.info(f"[API] Using cached Cricbuzz schedule ({len(cricbuzz_matches)} matches)")
-    else:
-        # Fetch from Cricbuzz and cache
-        try:
-            from data.cricbuzz_scraper import get_home_matches
-            app.logger.info(f"[API] Fetching Cricbuzz schedule...")
-            cricbuzz_matches = get_home_matches() or []
-            setattr(api_state, _cb_cache_key, cricbuzz_matches)
-            setattr(api_state, _cb_time_key, _now_cb)
-            app.logger.info(f"[API] Cricbuzz fetch took {_now_cb - _t0:.2f}s, got {len(cricbuzz_matches)} matches")
-        except Exception as e:
-            app.logger.error(f"[API] Cricbuzz fetch failed: {e}")
-            cricbuzz_matches = []
-
-    # Load outcomes.json for enrichment (toss, scores, predictions)
+    # SIMPLE APPROACH: Load outcomes.json directly (instant) + filter by date
+    # Show: upcoming matches (next 7 days) + recent completed matches
     from pathlib import Path as _Path
+    from datetime import datetime as _dt, timedelta as _td
+
     db_dir = _Path(__file__).parent.parent / "database"
     outcomes_path = db_dir / "outcomes.json"
-    locked_preds_path = db_dir / "locked_predictions.json"
 
-    _t1 = _time_cricbuzz.time()
-    outcomes_by_id = {}
-    upcoming_match_ids = set()  # Matches we're tracking
+    state["all_matches"] = []
+    now = _dt.utcnow()
+    seven_days_later = now + _td(days=7)
+
     try:
         with open(outcomes_path) as f:
             all_outcomes = json.load(f)
-            for m in all_outcomes:
-                match_id = str(m.get("match_id", ""))
-                if match_id:
-                    outcomes_by_id[match_id] = m
-        app.logger.info(f"[API] Loaded outcomes.json in {_time_cricbuzz.time() - _t1:.2f}s ({len(outcomes_by_id)} matches indexed)")
+
+        # Filter: keep upcoming matches (next 7 days) and recent completed (last 2 days)
+        for m in all_outcomes:
+            try:
+                # Try to parse match date
+                match_date_str = m.get("dateTimeGMT", "")
+                if match_date_str:
+                    # Handle ISO format
+                    if "T" in match_date_str:
+                        match_date = _dt.fromisoformat(match_date_str.replace("Z", "+00:00"))
+                    else:
+                        match_date = _dt.fromisoformat(match_date_str)
+
+                    # Include if upcoming (within next 7 days)
+                    if now <= match_date <= seven_days_later:
+                        state["all_matches"].append(m)
+                        continue
+
+                    # Include if recently completed (within last 2 days)
+                    if (now - _td(days=2)) <= match_date < now:
+                        state["all_matches"].append(m)
+                        continue
+                else:
+                    # No date info — include if has locked prediction or result
+                    if m.get("locked_team") or m.get("result"):
+                        state["all_matches"].append(m)
+            except Exception:
+                # Skip matches with bad date format
+                pass
+
+        app.logger.info(f"[API] Loaded {len(state['all_matches'])} matches (upcoming 7d + completed 2d)")
     except Exception as e:
         app.logger.error(f"[API] Failed to load outcomes.json: {e}")
-        outcomes_by_id = {}
-
-    # Load locked_predictions to identify upcoming matches
-    locked_preds = {}
-    try:
-        with open(locked_preds_path) as f:
-            locked_preds = json.load(f)
-            upcoming_match_ids = set(locked_preds.keys())
-        app.logger.info(f"[API] Loaded locked_predictions.json ({len(upcoming_match_ids)} upcoming matches)")
-    except Exception as e:
-        app.logger.warning(f"[API] No locked_predictions.json: {e}")
-        upcoming_match_ids = set()
-        locked_preds = {}
-
-    # Build all_matches from BOTH sources:
-    # 1. Cricbuzz (for status: live/upcoming/completed)
-    # 2. outcomes.json (for complete schedule, especially future matches)
-    _t2 = _time_cricbuzz.time()
-    state["all_matches"] = []
-    matched = 0
-    cb_ids = set()
-
-    # First: add all Cricbuzz matches (real-time status)
-    for cb_match in (cricbuzz_matches or []):
-        match_id = str(cb_match.get("matchId", ""))
-        if not match_id:
-            continue
-
-        cb_ids.add(match_id)
-        # Start with Cricbuzz (has status fields like matchStarted, matchEnded, state)
-        enriched = dict(cb_match)
-
-        # If available in outcomes, add enrichment fields (but don't overwrite Cricbuzz status)
-        if match_id in outcomes_by_id:
-            outcomes_data = outcomes_by_id[match_id]
-            enrichment_fields = ['tossWinner', 'tossChoice', 'team1_xi', 'team2_xi',
-                                'locked_team', 'locked_prob', 'result', 'venue_key', 'league']
-            for field in enrichment_fields:
-                if field in outcomes_data and field not in enriched:
-                    enriched[field] = outcomes_data[field]
-            matched += 1
-
-        enriched["match_id"] = match_id
-        state["all_matches"].append(enriched)
-
-    # Second: add outcomes.json matches NOT in Cricbuzz (future matches not yet live)
-    outcomes_only = 0
-
-    for match_id_str, outcomes_data in outcomes_by_id.items():
-        match_id = str(match_id_str)
-        if match_id not in cb_ids:
-            # Only include UPCOMING matches from locked_predictions
-            # Skip those where locked_at_over > 0 (already completed)
-            if match_id not in upcoming_match_ids:
-                continue
-            locked_pred = locked_preds.get(match_id, {})
-            if locked_pred.get("locked_at_over", 0) > 0:
-                # Already locked during match = completed, skip
-                continue
-
-            # Build a minimal match object from outcomes
-            # These are future/scheduled matches not yet in Cricbuzz live data
-            try:
-                # Extract teams from title ("Team1 vs Team2")
-                title = outcomes_data.get("title", "")
-                if not title or title == "Team 1 vs Team 2":
-                    # No valid title, skip this match
-                    continue
-
-                # Parse teams from title
-                t1 = "Team 1"
-                t2 = "Team 2"
-                for sep in (" vs ", " v ", " - "):
-                    if sep in title:
-                        parts = title.split(sep, 1)
-                        t1 = parts[0].strip()
-                        t2 = parts[1].strip() if len(parts) > 1 else "Team 2"
-                        break
-
-                match_obj = {
-                    "matchId": match_id,
-                    "match_id": match_id,
-                    "title": title,
-                    "team1": {"teamName": t1, "teamSName": t1[:3]},
-                    "team2": {"teamName": t2, "teamSName": t2[:3]},
-                    "state": "Preview",  # Not in Cricbuzz yet, so it's upcoming
-                    "status": "Upcoming match",
-                    "shortStatus": "Upcoming",
-                    "matchStarted": False,
-                    "matchEnded": False,
-                    "dateTimeGMT": outcomes_data.get("dateTimeGMT", ""),
-                    "venue": outcomes_data.get("venue", ""),
-                    "league_detected": outcomes_data.get("league", "UNKNOWN"),
-                    "is_women": "women" in title.lower(),
-                    "_source": "outcomes_json",
-                    # Add locked prediction team if available
-                    "locked_team": locked_pred.get("team") or outcomes_data.get("locked_team"),
-                    "locked_prob": locked_pred.get("prob") or outcomes_data.get("locked_prob"),
-                    # Add other enrichment from outcomes
-                    "tossWinner": outcomes_data.get("tossWinner"),
-                    "tossChoice": outcomes_data.get("tossChoice"),
-                    "result": outcomes_data.get("result"),
-                    "venue_key": outcomes_data.get("venue_key"),
-                    "league": outcomes_data.get("league"),
-                }
-                state["all_matches"].append(match_obj)
-                outcomes_only += 1
-            except Exception as e:
-                app.logger.warning(f"[API] Failed to build match from outcomes {match_id}: {e}")
-
-    app.logger.info(f"[API] Built {len(state['all_matches'])} matches ({matched} enriched from outcomes, +{outcomes_only} from outcomes only)")
+        state["all_matches"] = []
 
     # Always recalculate live_matches — don't cache, matches end and must be filtered out
     state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
