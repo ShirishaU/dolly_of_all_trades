@@ -625,6 +625,42 @@ def api_state():
     state["all_matches"] = filtered_matches
     app.logger.info(f"[API] Filtered to {len(state['all_matches'])} matches (2-day window)")
 
+    # Add completed matches from outcomes.json that have results but aren't in Cricbuzz feeds
+    # This ensures completed domestic league matches show in the dashboard
+    try:
+        seen_ids = {str(m.get("match_id", m.get("matchId", ""))) for m in state["all_matches"]}
+        for outcome_match in all_outcomes:
+            match_id = str(outcome_match.get("match_id", ""))
+            if match_id in seen_ids:
+                continue  # Already in state
+            # Include if match is completed (has result)
+            if outcome_match.get("result"):
+                # Build match object from outcomes data
+                match_obj = {
+                    "match_id": match_id,
+                    "matchId": match_id,
+                    "id": match_id,
+                    "title": outcome_match.get("title", ""),
+                    "state": "Complete",
+                    "status": "Complete",
+                    "matchEnded": True,
+                    "result": outcome_match.get("result", ""),
+                    "tossWinner": outcome_match.get("tossWinner", ""),
+                    "tossChoice": outcome_match.get("tossChoice", ""),
+                    "team1_xi": outcome_match.get("team1_xi", []),
+                    "team2_xi": outcome_match.get("team2_xi", []),
+                    "locked_team": outcome_match.get("locked_team", ""),
+                    "locked_prob": outcome_match.get("locked_prob", 0.5),
+                    "league": outcome_match.get("league", "UNKNOWN"),
+                    "dateTimeGMT": outcome_match.get("dateTimeGMT", ""),
+                    "_source": "outcomes_db"
+                }
+                state["all_matches"].append(match_obj)
+
+        app.logger.info(f"[API] Added {len(state['all_matches']) - len(filtered_matches)} completed matches from outcomes.json")
+    except Exception as e:
+        app.logger.error(f"[API] Error adding outcomes matches: {e}")
+
     # Auto-log new upcoming matches from schedule to outcomes.json
     # This allows the background worker to monitor them and log results when they complete
     _auto_log_new_schedule_matches(schedule_matches or [])
