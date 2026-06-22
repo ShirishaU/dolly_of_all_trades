@@ -68,6 +68,69 @@ _LIVE_COMM_STATES = {
     "delayed", "interrupted", "bad light", "drinks", "lunch", "tea",
 }
 
+def _auto_log_new_schedule_matches(matches: list):
+    """
+    Auto-log upcoming schedule matches to outcomes.json so background worker can monitor them.
+    This ensures matches don't get lost when Cricbuzz removes them from live/schedule feeds.
+    """
+    try:
+        from pathlib import Path as _Path
+        outcomes_file = _Path(__file__).parent.parent / "database" / "outcomes.json"
+
+        # Load existing outcomes
+        existing_ids = set()
+        all_outcomes = []
+        if outcomes_file.exists():
+            with open(outcomes_file) as f:
+                all_outcomes = json.load(f)
+                existing_ids = {str(m.get("match_id", "")) for m in all_outcomes}
+
+        # Add new upcoming matches that aren't already in outcomes.json
+        added = 0
+        for m in matches:
+            match_id = str(m.get("matchId") or m.get("id") or "")
+            if not match_id or match_id in existing_ids:
+                continue
+
+            # Only add if it has proper data (not placeholder)
+            title = m.get("title", "")
+            if "TBC" in title or not title:
+                continue
+
+            # Create outcome entry for this upcoming match
+            outcome_entry = {
+                "match_id": match_id,
+                "title": title,
+                "league": m.get("league_detected", "UNKNOWN"),
+                "seriesName": m.get("seriesName", ""),
+                "dateTimeGMT": m.get("dateTimeGMT", ""),
+                "team1": m.get("team1", {}).get("teamName", ""),
+                "team2": m.get("team2", {}).get("teamName", ""),
+                "venue": m.get("venue", ""),
+                "state": "Preview",  # Will be updated by background worker when match goes live
+                "tossWinner": "",
+                "tossChoice": "",
+                "team1_xi": [],
+                "team2_xi": [],
+                "locked_team": "",
+                "locked_prob": 0.5,
+                "result": "",
+                "_source": "schedule_api"
+            }
+            all_outcomes.append(outcome_entry)
+            existing_ids.add(match_id)
+            added += 1
+
+        # Write back to outcomes.json if any new matches were added
+        if added > 0:
+            with open(outcomes_file, "w") as f:
+                json.dump(all_outcomes, f, indent=2)
+            app.logger.info(f"[API] Auto-logged {added} new schedule matches to outcomes.json")
+
+    except Exception as e:
+        app.logger.error(f"[API] Error auto-logging schedule matches: {e}")
+
+
 def _auto_log_t20_outcomes(matches: list):
     """
     COMPREHENSIVE DATA LOGGING — Captures ALL available data.
@@ -553,6 +616,10 @@ def api_state():
 
     state["all_matches"] = filtered_matches
     app.logger.info(f"[API] Filtered to {len(state['all_matches'])} matches (2-day window)")
+
+    # Auto-log new upcoming matches from schedule to outcomes.json
+    # This allows the background worker to monitor them and log results when they complete
+    _auto_log_new_schedule_matches(schedule_matches or [])
 
     # Always recalculate live_matches — don't cache, matches end and must be filtered out
     state["live_matches"] = [m for m in state["all_matches"] if _is_live_match(m)]
