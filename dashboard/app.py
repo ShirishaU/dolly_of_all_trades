@@ -625,8 +625,8 @@ def api_state():
     state["all_matches"] = filtered_matches
     app.logger.info(f"[API] Filtered to {len(state['all_matches'])} matches (2-day window)")
 
-    # Add completed matches from outcomes.json that have results but aren't in Cricbuzz feeds
-    # This ensures completed domestic league matches show in the dashboard (only recent ones)
+    # Add ONLY recently completed matches from outcomes.json that aren't in Cricbuzz feeds
+    # Filter: must have locked predictions (recent) or result + no date (assume recent if result exists)
     try:
         seen_ids = {str(m.get("match_id", m.get("matchId", ""))) for m in state["all_matches"]}
         added_outcomes = 0
@@ -635,45 +635,53 @@ def api_state():
             match_id = str(outcome_match.get("match_id", ""))
             if match_id in seen_ids:
                 continue  # Already in state
-            # Include if match is completed (has result)
-            if outcome_match.get("result"):
-                # Apply 2-day date filter to outcomes matches too
-                date_str = outcome_match.get("dateTimeGMT", "")
-                if date_str:
-                    try:
-                        match_dt = _dt.fromisoformat(date_str.replace("Z", "+00:00"))
-                        if match_dt.tzinfo:
-                            match_dt = match_dt.replace(tzinfo=None)
-                        # Only include if within 2-day window
-                        if not (two_days_ago <= match_dt <= two_days_later):
-                            continue
-                    except Exception:
-                        pass  # Include if can't parse date
 
-                # Build match object from outcomes data
-                match_obj = {
-                    "match_id": match_id,
-                    "matchId": match_id,
-                    "id": match_id,
-                    "title": outcome_match.get("title", ""),
-                    "state": "Complete",
-                    "status": "Complete",
-                    "matchEnded": True,
-                    "result": outcome_match.get("result", ""),
-                    "tossWinner": outcome_match.get("tossWinner", ""),
-                    "tossChoice": outcome_match.get("tossChoice", ""),
-                    "team1_xi": outcome_match.get("team1_xi", []),
-                    "team2_xi": outcome_match.get("team2_xi", []),
-                    "locked_team": outcome_match.get("locked_team", ""),
-                    "locked_prob": outcome_match.get("locked_prob", 0.5),
-                    "league": outcome_match.get("league", "UNKNOWN"),
-                    "dateTimeGMT": outcome_match.get("dateTimeGMT", ""),
-                    "_source": "outcomes_db"
-                }
-                state["all_matches"].append(match_obj)
-                added_outcomes += 1
+            # Only include if has result (completed match)
+            if not outcome_match.get("result"):
+                continue
 
-        app.logger.info(f"[API] Added {added_outcomes} completed matches from outcomes.json")
+            # Filter by date if available
+            date_str = outcome_match.get("dateTimeGMT", "")
+            if date_str:
+                try:
+                    match_dt = _dt.fromisoformat(date_str.replace("Z", "+00:00"))
+                    if match_dt.tzinfo:
+                        match_dt = match_dt.replace(tzinfo=None)
+                    # Only include if within 2-day window
+                    if not (two_days_ago <= match_dt <= two_days_later):
+                        continue
+                except Exception:
+                    continue  # Skip if can't parse date
+            else:
+                # No date - only include if has locked prediction (indicates recent/active match)
+                # Skip matches with no locked predictions and no dates (old/historical)
+                if not outcome_match.get("locked_team"):
+                    continue
+
+            # Build match object from outcomes data
+            match_obj = {
+                "match_id": match_id,
+                "matchId": match_id,
+                "id": match_id,
+                "title": outcome_match.get("title", ""),
+                "state": "Complete",
+                "status": "Complete",
+                "matchEnded": True,
+                "result": outcome_match.get("result", ""),
+                "tossWinner": outcome_match.get("tossWinner", ""),
+                "tossChoice": outcome_match.get("tossChoice", ""),
+                "team1_xi": outcome_match.get("team1_xi", []),
+                "team2_xi": outcome_match.get("team2_xi", []),
+                "locked_team": outcome_match.get("locked_team", ""),
+                "locked_prob": outcome_match.get("locked_prob", 0.5),
+                "league": outcome_match.get("league", "UNKNOWN"),
+                "dateTimeGMT": outcome_match.get("dateTimeGMT", ""),
+                "_source": "outcomes_db"
+            }
+            state["all_matches"].append(match_obj)
+            added_outcomes += 1
+
+        app.logger.info(f"[API] Added {added_outcomes} recent completed matches from outcomes.json")
     except Exception as e:
         app.logger.error(f"[API] Error adding outcomes matches: {e}")
 
