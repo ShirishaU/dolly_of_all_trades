@@ -6925,12 +6925,16 @@ def _attach_projection(m: dict) -> dict:
             except Exception:
                 m["_fix_risk"] = {}
 
+        # If win_prob is exactly 0.5 (neutral) and we have a locked_prob, use locked_prob instead
+        # This prevents "50-50" display when model hasn't calculated real probability with XI data
+        display_prob = win_prob if (win_prob != 0.5 or not locked_prob) else locked_prob
+
         m["projection"] = {
             "low":              proj.low,
             "mid":              proj.midpoint,
             "high":             proj.high,
             "confidence":       round(proj.confidence, 3),
-            "win_prob":         round(win_prob, 3),   # raw model (batting_team perspective)
+            "win_prob":         round(display_prob, 3),   # model prob or locked prob if neutral
             # ── Locked call — set once at match start, NEVER changes ──────
             "locked_team":      locked_team,
             "locked_prob":      locked_prob,          # original probability — frozen
