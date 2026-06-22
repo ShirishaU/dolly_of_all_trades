@@ -46528,7 +46528,8 @@
     "team2_xi_count": 11,
     "title": "Malwa Stallions vs Rewa Jaguars",
     "result": "Malwa Stallions won by 52 runs",
-    "match_status": "completed"
+    "match_status": "completed",
+    "dateTimeGMT": "2026-06-22T19:29:58.967517Z"
   },
   {
     "match_id": "160931",
@@ -46728,6 +46729,7 @@
     "result": "Coastal Kings Mangaluru won by 8 wkts",
     "match_status": "completed",
     "tossWinner": "Coastal Kings Mangaluru",
-    "toss_known": true
+    "toss_known": true,
+    "dateTimeGMT": "2026-06-22T19:29:58.967517Z"
   }
 ]
