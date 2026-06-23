@@ -3665,6 +3665,18 @@ def api_match_data():
         if hit:
             try:
                 result = dict(_inject_xi(hit))
+
+                # Ensure scorecard has toss and live_score fields for frontend
+                if not result.get("scorecard"):
+                    result["scorecard"] = {}
+                sc = result["scorecard"]
+                if not sc.get("toss_winner"):
+                    sc["toss_winner"] = result.get("tossWinner", "")
+                if not sc.get("toss_choice"):
+                    sc["toss_choice"] = result.get("tossChoice", "")
+                if not sc.get("live_score"):
+                    sc["live_score"] = result.get("liveScore", result.get("live_score", ""))
+
                 # Ensure projection has correct win_prob using display_prob logic
                 if not result.get("projection"):
                     result["projection"] = {}
@@ -3707,6 +3719,18 @@ def api_match_data():
             # UNIVERSAL ENRICHMENT: Restore stored XI + toss data
             hit = _enrich_match_with_stored_data(hit)
             result = dict(_inject_xi(hit))
+
+            # Ensure scorecard has toss and live_score fields for frontend
+            if not result.get("scorecard"):
+                result["scorecard"] = {}
+            sc = result["scorecard"]
+            if not sc.get("toss_winner"):
+                sc["toss_winner"] = result.get("tossWinner", "")
+            if not sc.get("toss_choice"):
+                sc["toss_choice"] = result.get("tossChoice", "")
+            if not sc.get("live_score"):
+                sc["live_score"] = result.get("liveScore", result.get("live_score", ""))
+
             # Ensure projection has correct win_prob using display_prob logic
             if not result.get("projection"):
                 result["projection"] = {}
@@ -3740,17 +3764,27 @@ def api_match_data():
                 hit = _enrich_match_with_stored_data(hit)
                 result = dict(_inject_xi(hit))
 
-                # Build scorecard object if not present (for outcomes.json matches)
-                # This ensures frontend can display toss info properly
+                # Build/enhance scorecard object for frontend display
+                # Frontend expects snake_case fields in scorecard for toss, live_score, score, wickets
                 if not result.get("scorecard"):
-                    result["scorecard"] = {
-                        "toss_winner": result.get("tossWinner", ""),
-                        "toss_choice": result.get("tossChoice", ""),
-                        "update": result.get("update", ""),
-                        "score": 0,
-                        "wickets": 0,
-                        "over": 0,
-                    }
+                    result["scorecard"] = {}
+
+                # Ensure scorecard has all required fields for frontend
+                sc = result["scorecard"]
+                if not sc.get("toss_winner"):
+                    sc["toss_winner"] = result.get("tossWinner", "")
+                if not sc.get("toss_choice"):
+                    sc["toss_choice"] = result.get("tossChoice", "")
+                if not sc.get("update"):
+                    sc["update"] = result.get("update", "")
+                if not sc.get("live_score"):
+                    sc["live_score"] = result.get("liveScore", result.get("live_score", ""))
+                if not sc.get("score"):
+                    sc["score"] = 0
+                if not sc.get("wickets"):
+                    sc["wickets"] = 0
+                if not sc.get("over"):
+                    sc["over"] = 0
 
                 # Ensure projection has correct win_prob using display_prob logic
                 if not result.get("projection"):
