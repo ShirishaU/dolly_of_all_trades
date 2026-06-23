@@ -3677,8 +3677,14 @@ def api_match_data():
 
     # Serve from SSE cache first — it's always warm and avoids a slow re-fetch
     cached = _fetch_all_matches_cache[:]
+    with open("/tmp/conviction_debug.log", "a") as f:
+        f.write(f"[api_match_data] Checking cache: cached={bool(cached)}, len={len(cached) if cached else 0}\n")
+        f.flush()
     if cached:
         hit = _search(cached)
+        with open("/tmp/conviction_debug.log", "a") as f:
+            f.write(f"[api_match_data] Cache search: hit={bool(hit)}\n")
+            f.flush()
         if hit:
             try:
                 result = dict(_inject_xi(hit))
@@ -3688,6 +3694,13 @@ def api_match_data():
                     if result.get("conviction"):
                         f.write(f"[api_match_data] Conviction in result: {result['conviction'].get('team')} @ {result['conviction'].get('calibrated_prob')}\n")
                     f.flush()
+            except Exception as e:
+                with open("/tmp/conviction_debug.log", "a") as f:
+                    f.write(f"[api_match_data] Exception in cache path: {e}\n")
+                    import traceback
+                    f.write(f"{traceback.format_exc()}\n")
+                    f.flush()
+                raise
 
                 # Ensure scorecard has toss and live_score fields for frontend
                 if not result.get("scorecard"):
