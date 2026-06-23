@@ -80,7 +80,7 @@
     "locked_prob": 0.5,
     "calibrated_prob": 0.526,
     "strength": "SLIGHT",
-    "result": "Gwalior Cheetahs opt to bowl",
+    "result": "Innings Break",
     "match_status": "completed",
     "tossWinner": "Gwalior Cheetahs",
     "tossChoice": "bowl",
@@ -113,7 +113,7 @@
       "Mangesh Yadav"
     ],
     "team2_xi_count": 11,
-    "live_score": "IPP: 179/3 (17.2 ov)"
+    "live_score": "IPP: 221/3 (19.6 ov)"
   },
   "160799": {
     "match_id": "160799",

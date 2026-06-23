@@ -315,6 +315,53 @@ def _auto_log_t20_outcomes(matches: list):
         traceback.print_exc()
 
 
+def _enrich_match_with_stored_data(match: dict) -> dict:
+    """
+    UNIVERSAL enrichment: Add stored XI + toss data to ANY match.
+    Applied to Cricbuzz responses to restore user-entered data.
+
+    This ensures XI and toss NEVER disappear from match objects,
+    even when Cricbuzz API doesn't return them.
+    """
+    mid = str(match.get("id") or match.get("match_id") or match.get("matchId") or "")
+    if not mid:
+        return match
+
+    m = dict(match)  # Don't modify original
+
+    # Load XI from manual_xi.json (user-entered XI persists)
+    try:
+        from data.xi_store import get_xi as _gxi_enrich
+        xi_stored = _gxi_enrich(mid)
+        if xi_stored:
+            m["xi_set"] = True
+            # Restore toss_winner from stored XI if not in Cricbuzz response
+            if not m.get("tossWinner") and xi_stored.get("toss_winner"):
+                m["tossWinner"] = xi_stored.get("toss_winner")
+    except Exception:
+        pass
+
+    # Load toss from outcomes.json (saves toss even if Cricbuzz doesn't return it)
+    if not m.get("tossWinner"):
+        try:
+            from pathlib import Path
+            outcomes_path = Path(__file__).parent.parent / "database" / "outcomes.json"
+            if outcomes_path.exists():
+                with open(outcomes_path) as f:
+                    outcomes = json.load(f)
+                for o in outcomes:
+                    if str(o.get("match_id")) == mid:
+                        if o.get("tossWinner"):
+                            m["tossWinner"] = o.get("tossWinner")
+                        if o.get("tossChoice"):
+                            m["tossChoice"] = o.get("tossChoice")
+                        break
+        except Exception:
+            pass
+
+    return m
+
+
 def _is_live_match(m: dict) -> bool:
     """True if the match is currently in progress (handles stale API states)."""
     if m.get("matchEnded"):
@@ -586,6 +633,10 @@ def api_state():
         # Start with Cricbuzz (has live status)
         match_obj = dict(cb_match)
         match_obj["match_id"] = match_id
+
+        # UNIVERSAL ENRICHMENT: Restore stored XI + toss from manual_xi.json + outcomes.json
+        # This ensures they NEVER disappear even when Cricbuzz doesn't return them
+        match_obj = _enrich_match_with_stored_data(match_obj)
 
         # Enrich with outcomes.json data if available
         if match_id in outcomes_by_id:
@@ -3614,6 +3665,8 @@ def api_match_data():
     hit = _search(matches)
     if hit:
         try:
+            # UNIVERSAL ENRICHMENT: Restore stored XI + toss data
+            hit = _enrich_match_with_stored_data(hit)
             result = dict(_inject_xi(hit))
             # Ensure projection has correct win_prob using display_prob logic
             if not result.get("projection"):
