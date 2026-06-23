@@ -1007,7 +1007,9 @@ async function loadMatch() {
         match_identified: true,
         xi_set:           xiSet,
         toss_known:       !!(proj.toss_known || m.tossWinner),
-        locked:           !!(proj.locked_team),
+        // For completed matches: a pre-toss conviction counts as "locked"
+      // (match ended before post-toss re-lock could run — prediction still existed)
+      locked:           !!(proj.locked_team) || (!!(cv.team || cv.prob) && !!m.matchEnded),
         conviction:       !!(cv.team || cv.prob),
         pick_team:        pickTeam,
         pick_prob:        pickProb,
@@ -1040,7 +1042,7 @@ async function loadMatch() {
       match_identified: true,
       xi_set:           xiSet,
       toss_known:       !!(proj.toss_known || m.tossWinner),
-      locked:           !!(proj.locked_team),
+      locked:           !!(proj.locked_team) || (!!(cv.team || cv.prob) && !!m.matchEnded),
       conviction:       !!(cv.team || cv.prob),
       pick_team:        pickTeam,
       pick_prob:        pickProb,
