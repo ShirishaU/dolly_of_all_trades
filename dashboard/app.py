@@ -8320,27 +8320,26 @@ def _bg_update_player_ratings():
         _time3.sleep(30)  # let server finish starting
         while True:
             try:
-                app.logger.info("[BG-ratings] Starting daily scorecard backfill…")
+                app.logger.warning("[BG-ratings] Starting daily scorecard backfill…")
                 from data.scorecard_logger import backfill_from_outcomes
                 stats = backfill_from_outcomes(delay_secs=1.0, verbose=False)
-                app.logger.info(f"[BG-ratings] Backfill done: +{stats.get('added',0)} new, {stats.get('failed',0)} failed")
+                app.logger.warning(f"[BG-ratings] Backfill done: +{stats.get('added',0)} new, {stats.get('failed',0)} failed")
 
-                app.logger.info("[BG-ratings] Rebuilding dynamic player ratings…")
+                app.logger.warning("[BG-ratings] Rebuilding dynamic player ratings…")
                 import importlib, data.build_dynamic_ratings as _bdr
                 importlib.reload(_bdr)
-                # Reset accumulators and re-run
                 _bdr.BatLog.clear()
                 _bdr.BowlLog.clear()
                 _bdr.main()
 
-                # Clear the in-memory cache so get_player() picks up new ratings
+                # Clear in-memory cache so get_player() uses new ratings immediately
                 import data.players as _dp
                 _dp._DYN_LOADED = False
                 _dp._DYN_PLAYERS = {}
-                app.logger.info("[BG-ratings] Player ratings updated and cache cleared")
+                app.logger.warning("[BG-ratings] Player ratings updated and cache cleared ✓")
             except Exception as _e:
                 import traceback as _tb3
-                app.logger.error(f"[BG-ratings] Update failed: {_e}\n{_tb3.format_exc()}")
+                app.logger.warning(f"[BG-ratings] Update failed: {_e}\n{_tb3.format_exc()}")
 
             _time3.sleep(86400)  # run once every 24 hours
 
