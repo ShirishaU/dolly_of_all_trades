@@ -867,7 +867,18 @@ def get_home_matches() -> list:
 
             # Build liveScore string for frontend (format: "Team1: 123/4 (15.2) | Team2: 45/2 (8.0)")
             live_score_str = ""
-            if scorecard_inline and (t1i1 or t2i1):
+
+            # For LIVE matches, fetch from miniscore API (has real-time score)
+            if is_live and match_id:
+                try:
+                    ms = get_miniscore(match_id)
+                    if ms and ms.get("liveScore"):
+                        live_score_str = ms["liveScore"]
+                except Exception:
+                    pass  # Fallback to scorecard_inline if miniscore fails
+
+            # Fallback: Build from scorecard_inline if no miniscore
+            if not live_score_str and scorecard_inline and (t1i1 or t2i1):
                 parts = []
                 if t1i1:
                     parts.append(f"{t1_sn}: {t1i1.get('runs',0)}/{t1i1.get('wickets',0)} ({t1i1.get('overs',0)})")
