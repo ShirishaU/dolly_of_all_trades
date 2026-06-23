@@ -3612,10 +3612,6 @@ def api_match_data():
     title_param = req.args.get("title", "").strip()  # Keep original case
     title_search = title_param.lower()  # Use lowercase for searching
 
-    with open("/tmp/conviction_debug.log", "a") as f:
-        f.write(f"[api_match_data] CALLED with title={title_param}\n")
-        f.flush()
-
     def _search(matches):
         for m in matches:
             t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
@@ -3655,14 +3651,6 @@ def api_match_data():
                     out["toss_winner"] = xi_stored.get("toss_winner")
             # Inject conviction if available
             conv = _model_convictions.get(mid)
-            with open("/tmp/conviction_debug.log", "a") as f:
-                f.write(f"[_inject_xi] {mid}: dict_size={len(_model_convictions)}, has_conviction={bool(conv)}\n")
-                if conv:
-                    f.write(f"[_inject_xi] {mid}: conviction={conv.get('team')} @ {conv.get('calibrated_prob')}\n")
-                else:
-                    f.write(f"[_inject_xi] {mid}: NO CONVICTION FOUND. Keys: {list(_model_convictions.keys())[:10]}\n")
-                f.flush()
-
             if conv:
                 out["conviction"] = conv
             # Inject locked prediction if available
@@ -3677,30 +3665,11 @@ def api_match_data():
 
     # Serve from SSE cache first — it's always warm and avoids a slow re-fetch
     cached = _fetch_all_matches_cache[:]
-    with open("/tmp/conviction_debug.log", "a") as f:
-        f.write(f"[api_match_data] Checking cache: cached={bool(cached)}, len={len(cached) if cached else 0}\n")
-        f.flush()
     if cached:
         hit = _search(cached)
-        with open("/tmp/conviction_debug.log", "a") as f:
-            f.write(f"[api_match_data] Cache search: hit={bool(hit)}\n")
-            f.flush()
         if hit:
             try:
                 result = dict(_inject_xi(hit))
-
-                with open("/tmp/conviction_debug.log", "a") as f:
-                    f.write(f"[api_match_data] Cache path: hit found, has_conviction={bool(result.get('conviction'))}\n")
-                    if result.get("conviction"):
-                        f.write(f"[api_match_data] Conviction in result: {result['conviction'].get('team')} @ {result['conviction'].get('calibrated_prob')}\n")
-                    f.flush()
-            except Exception as e:
-                with open("/tmp/conviction_debug.log", "a") as f:
-                    f.write(f"[api_match_data] Exception in cache path: {e}\n")
-                    import traceback
-                    f.write(f"{traceback.format_exc()}\n")
-                    f.flush()
-                raise
 
                 # Ensure scorecard has toss and live_score fields for frontend
                 if not result.get("scorecard"):
@@ -3804,10 +3773,6 @@ def api_match_data():
             result["projection"]["win_prob"] = round(display_prob, 3)
             result["projection"]["locked_prob"] = locked_prob
             result["projection"]["locked_team"] = result.get("locked_team")
-
-            with open("/tmp/conviction_debug.log", "a") as f:
-                f.write(f"[API full-fetch] {result.get('match_id')}: win_prob={win_prob}, display_prob={round(display_prob, 3)}\n")
-                f.flush()
 
             return jsonify(result)
         except Exception as e:
