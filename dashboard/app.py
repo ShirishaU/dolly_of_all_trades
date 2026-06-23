@@ -7856,11 +7856,50 @@ def _bg_check_locked_matches():
                     except Exception:
                         pass
 
-                    # Fallback: Try scraping XI from scorecard if commentary parsing fails
+                    # Fallback 1: Try scraping XI from scorecard if commentary parsing fails
                     if not xi_data:
                         try:
                             from data.xi_scraper import scrape_xi_from_cricbuzz
                             xi_data = scrape_xi_from_cricbuzz(str(mid))
+                        except Exception:
+                            pass
+
+                    # Fallback 2: Extract XI directly from scorecard API if above methods fail
+                    # This works for live matches where scorecard data is available
+                    if not xi_data:
+                        try:
+                            from data.cricbuzz_scorecard import get_scorecard
+                            sc_data = get_scorecard(str(mid))
+                            scorecard = sc_data.get("scoreCard", [])
+                            if scorecard:
+                                inn = scorecard[0]
+                                bat_details = inn.get("batTeamDetails", {})
+                                bowl_details = inn.get("bowlTeamDetails", {})
+
+                                bat_team = bat_details.get("batTeamName", "")
+                                bowl_team = bowl_details.get("bowlTeamName", "")
+
+                                # Extract players from batting side
+                                bat_players = []
+                                for p in bat_details.get("batsmenData", {}).values():
+                                    if p.get("batName"):
+                                        bat_players.append(p["batName"])
+
+                                # Extract players from bowling side
+                                bowl_players = []
+                                for p in bowl_details.get("bowlersData", {}).values():
+                                    if p.get("bowlName"):
+                                        bowl_players.append(p["bowlName"])
+
+                                # Only return if we have at least 6 players from each team
+                                # (full XI may not have bowled yet for bowlers)
+                                if len(bat_players) >= 6 and len(bowl_players) >= 6:
+                                    xi_data = {
+                                        "team_a": bat_team,
+                                        "xi_a": bat_players,
+                                        "team_b": bowl_team,
+                                        "xi_b": bowl_players,
+                                    }
                         except Exception:
                             pass
 
