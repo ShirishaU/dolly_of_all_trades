@@ -1853,13 +1853,17 @@ def api_rerun_conviction(match_id: str):
     _stale_marker = _model_convictions.get(mid)
 
     def _bg(mid_str: str, stale: dict):
+        import logging
+        logger = logging.getLogger(__name__)
         try:
+            logger.info(f"[CONVICTION] Starting rerun for match {mid_str}")
             # First try live cache
             _m = None
             for _m_candidate in _fetch_all_matches_cache:
                 _mid = str(_m_candidate.get("id") or _m_candidate.get("match_id") or "")
                 if _mid == mid_str:
                     _m = _m_candidate
+                    logger.info(f"[CONVICTION] Found match {mid_str} in live cache")
                     break
 
             # Fallback to outcomes.json if not in live cache
@@ -1873,26 +1877,33 @@ def api_rerun_conviction(match_id: str):
                             _mid = str(_m_candidate.get("id") or _m_candidate.get("match_id") or "")
                             if _mid == mid_str:
                                 _m = _m_candidate
+                                logger.info(f"[CONVICTION] Found match {mid_str} in outcomes.json")
                                 break
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.error(f"[CONVICTION] Error reading outcomes.json: {e}")
 
             if _m:
+                logger.info(f"[CONVICTION] Computing conviction for {mid_str}...")
                 # Clear only now — right before we write the fresh one
                 _model_convictions.pop(mid_str, None)
                 conv = _compute_conviction(_m)
                 if conv:
+                    logger.info(f"[CONVICTION] Conviction computed: {conv.get('team')} @ {conv.get('prob')}")
                     _m["conviction"] = conv
                     _model_convictions[mid_str] = conv
                     _save_convictions()
-                elif stale:
-                    # Recompute failed — restore stale so badge doesn't go blank
-                    _model_convictions[mid_str] = stale
+                else:
+                    logger.warning(f"[CONVICTION] Conviction returned None for {mid_str}")
+                    if stale:
+                        # Recompute failed — restore stale so badge doesn't go blank
+                        _model_convictions[mid_str] = stale
+            else:
+                logger.error(f"[CONVICTION] Match {mid_str} not found in cache or outcomes.json")
         except Exception as exc:
             if stale:
                 _model_convictions[mid_str] = stale
             import logging
-            logging.getLogger(__name__).warning("rerun-conviction failed: %s", exc)
+            logging.getLogger(__name__).error(f"[CONVICTION] Exception in rerun-conviction: {exc}", exc_info=True)
 
     import threading
     threading.Thread(target=_bg, args=(mid, _stale_marker), daemon=True).start()
