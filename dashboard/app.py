@@ -8305,6 +8305,49 @@ def _bg_auto_calculate_convictions():
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+def _bg_update_player_ratings():
+    """
+    Worker 3: runs once at startup (after a short delay) then every 24 hours.
+    1. Backfills player_match_log.json from any completed outcomes not yet logged.
+    2. Rebuilds dynamic_player_ratings.json from all cricsheet data + recent log.
+    3. Clears the in-memory dynamic ratings cache so new ratings take effect
+       on the next get_player() call without a server restart.
+    """
+    import threading as _thr3
+    import time as _time3
+
+    def _run():
+        _time3.sleep(30)  # let server finish starting
+        while True:
+            try:
+                app.logger.info("[BG-ratings] Starting daily scorecard backfill…")
+                from data.scorecard_logger import backfill_from_outcomes
+                stats = backfill_from_outcomes(delay_secs=1.0, verbose=False)
+                app.logger.info(f"[BG-ratings] Backfill done: +{stats.get('added',0)} new, {stats.get('failed',0)} failed")
+
+                app.logger.info("[BG-ratings] Rebuilding dynamic player ratings…")
+                import importlib, data.build_dynamic_ratings as _bdr
+                importlib.reload(_bdr)
+                # Reset accumulators and re-run
+                _bdr.BatLog.clear()
+                _bdr.BowlLog.clear()
+                _bdr.main()
+
+                # Clear the in-memory cache so get_player() picks up new ratings
+                import data.players as _dp
+                _dp._DYN_LOADED = False
+                _dp._DYN_PLAYERS = {}
+                app.logger.info("[BG-ratings] Player ratings updated and cache cleared")
+            except Exception as _e:
+                import traceback as _tb3
+                app.logger.error(f"[BG-ratings] Update failed: {_e}\n{_tb3.format_exc()}")
+
+            _time3.sleep(86400)  # run once every 24 hours
+
+    _thr3.Thread(target=_run, daemon=True).start()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     import os as _os
     port = int(_os.environ.get("PORT", 5050))   # Railway/Render/Heroku inject PORT
@@ -8314,5 +8357,6 @@ if __name__ == "__main__":
     # Start background workers
     _bg_check_locked_matches()  # Logs match results + XI data
     _bg_auto_calculate_convictions()  # Auto-calculates conviction for live matches
+    _bg_update_player_ratings()  # Daily scorecard backfill + rating rebuild
     # Disable reloader to prevent killing background worker threads
     app.run(host="0.0.0.0", port=port, debug=False, use_reloader=False, threaded=True)

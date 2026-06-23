@@ -160,6 +160,73 @@ def _load_zip(zip_path: Path, league: str, gender_filter: str | None = None) -> 
     return count
 
 
+def _load_match_log() -> int:
+    """
+    Ingest player_match_log.json into BatLog/BowlLog.
+    This file is updated by scorecard_logger.py after each match and contains
+    more recent data than the cricsheet ZIPs.  Weight: 4x (very recent).
+    """
+    log_path = Path(__file__).parent.parent / "database" / "player_match_log.json"
+    if not log_path.exists():
+        return 0
+
+    # League normalisation: match_log uses different labels than our ZIP mapping
+    _LEAGUE_MAP = {
+        "IPL":        "IPL",
+        "T20WC":      "T20I_M",   # men's T20WC internationals
+        "T20_BLAST":  "T20_BLAST",
+        "MLC":        "MLC",
+        "PSL":        "PSL",
+        "BBL":        "BBL",
+        "SA20":       "SA20",
+        "ILT20":      "ILT20",
+        "THE_HUNDRED": "THE_HUNDRED",
+        "CPL":        "CPL",
+        "T20_MUMBAI": "IPL",      # close enough baseline
+        "WT20WC":     "WT20WC",
+        "WBLAST":     "WBLAST",
+        "WBlast":     "WBLAST",
+    }
+
+    try:
+        data    = json.loads(log_path.read_text())
+        matches = data.get("matches", {})
+    except Exception:
+        return 0
+
+    count = 0
+    for mid, m in matches.items():
+        league_raw = m.get("league", "")
+        league     = _LEAGUE_MAP.get(league_raw, league_raw)
+        date_str   = m.get("date", "2020-01-01")
+        yr         = int(str(date_str)[:4]) if date_str else 2020
+        # 4x for 2026, 3x for 2025, 2x for 2024, 1x older
+        if yr >= 2026:   w = 4.0
+        elif yr >= 2025: w = 3.0
+        elif yr >= 2024: w = 2.0
+        else:            w = 1.0
+
+        for bat in m.get("batting", []):
+            name  = bat.get("player", "")
+            runs  = bat.get("runs", 0)
+            balls = bat.get("balls", 0)
+            out   = bat.get("out", False)
+            if name and balls >= 4:
+                BatLog[name][league].append((runs, balls, out, w))
+
+        for bowl in m.get("bowling", []):
+            name  = bowl.get("player", "")
+            overs = bowl.get("overs", 0.0)
+            runs  = bowl.get("runs_conceded", 0)
+            wkts  = bowl.get("wickets", 0)
+            if name and overs >= 1.0:
+                BowlLog[name][league].append((overs, runs, wkts, w))
+
+        count += 1
+
+    return count
+
+
 def _compute_baselines(league: str) -> dict:
     """Compute weighted SR and economy baselines from accumulated logs."""
     total_runs = total_balls = 0.0
@@ -334,6 +401,12 @@ def _derive_rating(name: str, is_women: bool) -> dict | None:
 def main():
     print("Loading cricsheet ZIPs…")
     total_matches = 0
+
+    # Recent scorecards (player_match_log.json) — loaded first so ZIPs can't
+    # override the high-weight recent entries when baselines are computed later.
+    n = _load_match_log()
+    total_matches += n
+    print(f"  player_match_log.json           → recent    {n:5d} matches (4x weight for 2026)")
 
     # Standard zip → single league
     for zip_name, league in ZIP_LEAGUE.items():
