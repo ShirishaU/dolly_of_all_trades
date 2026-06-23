@@ -1531,8 +1531,9 @@ function renderWinProb(m) {
   }
 
   // Extract current over from live_score (e.g., "MW: 172/2 (15.6 ov)" → "15.6 ov")
+  // FIX #4: Regex now handles both "15.6 ov" and "15 ov" formats (not all APIs use decimals)
   const liveScore = sc.live_score || '';
-  const overMatch = liveScore.match(/\((\d+\.\d+)\s*ov/i);
+  const overMatch = liveScore.match(/\((\d+(?:\.\d+)?)\s*ov/i);
   const currentOver = overMatch ? overMatch[1] : '';
 
   if (currentOver) {

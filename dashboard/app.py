@@ -3628,7 +3628,14 @@ def api_match_data():
         import logging
         log = logging.getLogger(__name__)
 
-        mid = str(match_dict.get("id") or match_dict.get("match_id") or match_dict.get("matchId") or "")
+        # FIX #2: Use explicit None check instead of falsy check to preserve id=0
+        mid = match_dict.get("id")
+        if mid is None:
+            mid = match_dict.get("match_id")
+        if mid is None:
+            mid = match_dict.get("matchId")
+        mid = str(mid) if mid is not None else ""
+
         if not mid:
             log.warning(f"[_inject_xi] No match_id found in: {list(match_dict.keys())}")
             return match_dict
@@ -8057,18 +8064,17 @@ def _bg_check_locked_matches():
                 try:
                     # Write to temp file first, then atomic move to prevent corruption
                     import tempfile as _tempfile
+                    import os as _os
+                    import shutil as _shutil
                     temp_fd, temp_path = _tempfile.mkstemp(dir=outcomes_file.parent, text=True)
                     try:
-                        import os as _os
                         _os.write(temp_fd, json.dumps(all_outcomes, indent=2).encode())
+                    finally:
+                        # FIX #3: Use finally to ensure fd is closed, even if write fails
                         _os.close(temp_fd)
-                        # Atomic move (replace original)
-                        import shutil as _shutil
-                        _shutil.move(temp_path, str(outcomes_file))
-                        app.logger.info(f"[BG] Saved outcomes.json with updates")
-                    except Exception as e:
-                        _os.close(temp_fd)
-                        raise e
+                    # Atomic move (replace original)
+                    _shutil.move(temp_path, str(outcomes_file))
+                    app.logger.info(f"[BG] Saved outcomes.json with updates")
                 except Exception as e:
                     app.logger.error(f"[BG] Failed to save outcomes.json: {e}")
 
@@ -8110,8 +8116,26 @@ def _bg_auto_calculate_convictions():
                     with open(_log_file, "a") as f:
                         f.write(f"[CHECK] Checking {len(live)} live matches\n")
                         f.flush()
+
+                # FIX #1: Load outcomes.json ONCE outside the loop (was loading once per match!)
+                outcomes = []
+                try:
+                    from pathlib import Path
+                    outcomes_path = Path(__file__).parent.parent / "database" / "outcomes.json"
+                    if outcomes_path.exists():
+                        with open(outcomes_path) as f:
+                            outcomes = json.load(f)
+                except Exception as e:
+                    with open(_log_file, "a") as f:
+                        f.write(f"[WARN] Failed to load outcomes.json: {e}\n")
+                        f.flush()
+
                 for m in live:
-                    mid = str(m.get("id") or m.get("matchId") or "")
+                    # FIX #2: Use explicit None check instead of falsy to preserve id=0
+                    mid = m.get("id")
+                    if mid is None:
+                        mid = m.get("matchId")
+                    mid = str(mid) if mid is not None else ""
                     if not mid:
                         continue
 
@@ -8121,28 +8145,31 @@ def _bg_auto_calculate_convictions():
                         xi_stored = _gxi_enrich(mid)
                         if xi_stored:
                             m["xi_set"] = True
-                            m["toss_winner"] = xi_stored.get("toss_winner") or m.get("tossWinner")
-                    except Exception:
-                        pass
+                            # Normalize toss to both formats for consistency
+                            toss_w = xi_stored.get("toss_winner") or xi_stored.get("tossWinner")
+                            if toss_w:
+                                m["tossWinner"] = toss_w
+                                m["toss_winner"] = toss_w
+                    except Exception as e:
+                        with open(_log_file, "a") as f:
+                            f.write(f"[WARN] XI enrichment failed for {mid}: {e}\n")
+                            f.flush()
 
-                    # Fallback: check outcomes.json for toss data
-                    if not m.get("tossWinner"):
+                    # Fallback: check outcomes.json for toss data (if not already from xi_store)
+                    if not m.get("tossWinner") and outcomes:
                         try:
-                            from pathlib import Path
-                            outcomes_path = Path(__file__).parent.parent / "database" / "outcomes.json"
-                            if outcomes_path.exists():
-                                with open(outcomes_path) as f:
-                                    outcomes = json.load(f)
-                                for o in outcomes:
-                                    if str(o.get("match_id")) == mid:
+                            for o in outcomes:
+                                if str(o.get("match_id")) == mid:
+                                    toss_w = o.get("tossWinner")
+                                    if toss_w:
                                         # Set both camelCase (for API) and snake_case (for storage)
-                                        toss_w = o.get("tossWinner") or m.get("tossWinner")
-                                        if toss_w:
-                                            m["tossWinner"] = toss_w
-                                            m["toss_winner"] = toss_w
-                                        break
-                        except Exception:
-                            pass
+                                        m["tossWinner"] = toss_w
+                                        m["toss_winner"] = toss_w
+                                    break
+                        except Exception as e:
+                            with open(_log_file, "a") as f:
+                                f.write(f"[WARN] Outcomes lookup failed for {mid}: {e}\n")
+                                f.flush()
 
                     # Check if this match needs conviction calculated
                     has_xi = m.get("xi_set") or (m.get("team1_xi") and m.get("team2_xi"))
@@ -8172,9 +8199,17 @@ def _bg_auto_calculate_convictions():
                                 with open(_log_file, "a") as f:
                                     f.write(f"[AUTO-SAVED] {mid}: {conv.get('team')} @ {conv.get('prob')}\n")
                                     f.flush()
+                            else:
+                                # FIX #5: Log when conviction returns None (incomplete XI/toss)
+                                with open(_log_file, "a") as f:
+                                    f.write(f"[AUTO-SKIP] {mid}: _compute_conviction returned None (incomplete data)\n")
+                                    f.flush()
                         except Exception as e:
+                            # FIX #5: Better error logging with traceback for debugging
+                            import traceback
                             with open(_log_file, "a") as f:
-                                f.write(f"[AUTO-ERROR] {mid}: {e}\n")
+                                f.write(f"[AUTO-ERROR] {mid}: {str(e)}\n")
+                                f.write(f"Traceback: {traceback.format_exc()}\n")
                                 f.flush()
 
             except Exception as e:
