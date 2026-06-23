@@ -345,6 +345,7 @@ def _enrich_match_with_stored_data(match: dict) -> dict:
     if not m.get("tossWinner"):
         try:
             from pathlib import Path
+            # Check main outcomes.json first
             outcomes_path = Path(__file__).parent.parent / "database" / "outcomes.json"
             if outcomes_path.exists():
                 with open(outcomes_path) as f:
@@ -356,6 +357,26 @@ def _enrich_match_with_stored_data(match: dict) -> dict:
                         if o.get("tossChoice"):
                             m["tossChoice"] = o.get("tossChoice")
                         break
+
+            # If not found, check league-specific outcomes directories
+            if not m.get("tossWinner"):
+                outcomes_dir = Path(__file__).parent.parent / "database" / "outcomes"
+                if outcomes_dir.exists():
+                    for league_dir in outcomes_dir.iterdir():
+                        if league_dir.is_dir():
+                            league_outcomes = league_dir / "outcomes.json"
+                            if league_outcomes.exists():
+                                with open(league_outcomes) as f:
+                                    outcomes = json.load(f)
+                                for o in outcomes:
+                                    if str(o.get("match_id")) == mid:
+                                        if o.get("tossWinner"):
+                                            m["tossWinner"] = o.get("tossWinner")
+                                        if o.get("tossChoice"):
+                                            m["tossChoice"] = o.get("tossChoice")
+                                        break
+                                if m.get("tossWinner"):
+                                    break
         except Exception:
             pass
 
