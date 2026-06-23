@@ -8092,6 +8092,37 @@ def _bg_check_locked_matches():
                         match["match_status"] = "completed"
                         updated = True
 
+                    # When match completes, use commentary pagination to get complete XI.
+                    # This is more reliable than the live HTML/scorecard methods because
+                    # it extracts XI from ball-by-ball data — every player who batted or
+                    # bowled appears, giving exact 11/11 for both teams.
+                    _xi_missing = not match.get("team1_xi") or not match.get("team2_xi")
+                    if match_completed and result and _xi_missing:
+                        try:
+                            from data.scorecard_logger import get_xi_from_commentary as _get_comm_xi_pg
+                            _comm_xi = _get_comm_xi_pg(str(mid))
+                            if _comm_xi and _comm_xi.get("xi_a") and _comm_xi.get("xi_b"):
+                                match["team1_xi"]       = _comm_xi["xi_a"]
+                                match["team1_xi_count"] = len(_comm_xi["xi_a"])
+                                match["team2_xi"]       = _comm_xi["xi_b"]
+                                match["team2_xi_count"] = len(_comm_xi["xi_b"])
+                                match["xi_source"]      = "commentary_pagination"
+                                # Also persist to xi_store
+                                try:
+                                    from data.xi_store import set_xi as _set_xi_cp
+                                    _set_xi_cp(str(mid),
+                                               _comm_xi["team_a"], _comm_xi["xi_a"],
+                                               _comm_xi["team_b"], _comm_xi["xi_b"])
+                                except Exception:
+                                    pass
+                                updated = True
+                                app.logger.warning(
+                                    f"[BG] XI captured from commentary pagination for {mid}: "
+                                    f"{len(_comm_xi['xi_a'])} + {len(_comm_xi['xi_b'])} players"
+                                )
+                        except Exception as _xie:
+                            app.logger.warning(f"[BG] Commentary XI failed for {mid}: {_xie}")
+
                     # Update match in outcomes.json with enriched data
                     has_new_data = (
                         match_data.get("toss_winner") or

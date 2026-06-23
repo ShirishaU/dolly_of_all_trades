@@ -355,6 +355,9 @@ def _fetch_all_commentary(match_id: str, innings_id: int, max_pages: int = 300) 
     URL pattern: /api/mcenter/commentary-pagination/{match_id}/{innings_id}/{timestamp}
     Each page returns ~20 items.  The next page starts from the oldest timestamp
     in the current page, walking backwards through the innings.
+
+    NOTE: Cricbuzz ignores the innings_id URL parameter and returns items from ALL
+    innings. We filter by the inningsId field on each item to isolate one innings.
     """
     import urllib.request as _ur
     import ssl as _ssl
@@ -369,6 +372,7 @@ def _fetch_all_commentary(match_id: str, innings_id: int, max_pages: int = 300) 
 
     all_items: list = []
     ts = 9_999_999_999_999  # far-future ms timestamp → gets most recent page first
+    seen_all_innings = False  # stop once we've walked past all items for our innings
 
     for _ in range(max_pages):
         url = (
@@ -391,8 +395,15 @@ def _fetch_all_commentary(match_id: str, innings_id: int, max_pages: int = 300) 
         if not items:
             break
 
-        all_items.extend(items)
-        ts = items[-1]["timestamp"]  # oldest timestamp in this page → next page cursor
+        # Filter to the requested innings — the API ignores the innings_id path param
+        filtered = [it for it in items if it.get("inningsId") == innings_id]
+        all_items.extend(filtered)
+        ts = items[-1]["timestamp"]  # use unfiltered last ts to walk backwards
+
+        # If this page had no items for our innings, we've gone past it — stop
+        if not filtered:
+            break
+
         _time.sleep(0.25)  # polite rate-limit
 
     return all_items
@@ -480,6 +491,88 @@ def _parse_commentary_stats(items: list) -> tuple[dict, dict, dict]:
                 entry["wickets"] = wkts
 
     return bat_stats, bowl_stats, team_map
+
+
+def get_xi_from_commentary(match_id: str) -> dict | None:
+    """Extract playing XI for both teams from commentary pagination.
+
+    Logic:
+      innings 1 → batting team = team A;  bowling team = team B
+      innings 2 → batting team = team B;  bowling team = team A
+
+    Every player who batted OR bowled appears in batsmanDetails or bowlerDetails.
+    teamName on each ball = the BATTING team, so bowlers need to be assigned
+    to the opposite team.
+
+    Returns:
+        {"team_a": name, "xi_a": [...], "team_b": name, "xi_b": [...]}
+        or None if no commentary available.
+    """
+    # Fetch both innings
+    items1 = _fetch_all_commentary(str(match_id), 1)
+    items2 = _fetch_all_commentary(str(match_id), 2)
+
+    if not items1 and not items2:
+        return None
+
+    def _extract_teams_and_players(items: list) -> tuple[str, set, str, set]:
+        """Return (batting_team, batting_players, bowling_team_guess, bowling_players)."""
+        bat_team_name = ""
+        bat_players:  set = set()
+        bowl_players: set = set()
+
+        for item in items:
+            t = item.get("teamName", "")
+            if t and not bat_team_name:
+                bat_team_name = t
+
+            bat_d  = item.get("batsmanDetails") or {}
+            bowl_d = item.get("bowlerDetails")  or {}
+            batter = bat_d.get("playerName", "")
+            bowler = bowl_d.get("playerName", "")
+            if batter:
+                bat_players.add(batter)
+            if bowler:
+                bowl_players.add(bowler)
+
+            sep = item.get("overSeparator") or {}
+            bat_team_obj = sep.get("batTeamObj") or {}
+            bat_t = bat_team_obj.get("teamName", "")
+            if bat_t:
+                bat_team_name = bat_t
+            for field in ("batStrikerObj", "batNonStrikerObj"):
+                obj = sep.get(field) or {}
+                if obj.get("playerName"):
+                    bat_players.add(obj["playerName"])
+            bowl_obj = sep.get("bowlerObj") or {}
+            if bowl_obj.get("playerName"):
+                bowl_players.add(bowl_obj["playerName"])
+
+        return bat_team_name, bat_players, bowl_players
+
+    # innings 1: team_a bats, team_b bowls
+    team_a_name, team_a_batters, team_b_bowlers = _extract_teams_and_players(items1)
+    # innings 2: team_b bats, team_a bowls
+    team_b_name, team_b_batters, team_a_bowlers = _extract_teams_and_players(items2)
+
+    if not team_a_name and not team_b_name:
+        return None
+
+    # Full XI = everyone who batted OR bowled for each side
+    xi_a = sorted(team_a_batters | team_a_bowlers)
+    xi_b = sorted(team_b_batters | team_b_bowlers)
+
+    # Need at least 6 players per side to be useful
+    if len(xi_a) < 6 and len(xi_b) < 6:
+        return None
+
+    return {
+        "team_a": team_a_name,
+        "xi_a":   xi_a,
+        "team_b": team_b_name,
+        "xi_b":   xi_b,
+        "source": "commentary_pagination",
+    }
 
 
 def log_match_from_commentary(match_id: str, league: str,
