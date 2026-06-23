@@ -8121,7 +8121,11 @@ def _bg_auto_calculate_convictions():
                         f.write(f"[MATCH] {mid} {title[:40]}: live={is_live} xi={has_xi} toss={has_toss} conv={has_conviction}\n")
                         f.flush()
 
-                    if is_live and has_xi and has_toss and not has_conviction:
+                    # For LIVE matches, always recalculate conviction as match progresses (score changes)
+                    # For non-live matches, only calculate once when conviction doesn't exist
+                    should_calculate = (is_live and has_xi and has_toss) or (not is_live and has_xi and has_toss and not has_conviction)
+
+                    if should_calculate:
                         with open(_log_file, "a") as f:
                             f.write(f"[AUTO-CALC] Calculating for {mid} ({m.get('title')})\n")
                             f.flush()
