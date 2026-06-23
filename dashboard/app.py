@@ -3736,6 +3736,8 @@ def api_match_data():
                 all_outcomes = json.load(f)
             hit = _search(all_outcomes)
             if hit:
+                # UNIVERSAL ENRICHMENT: Restore stored XI + toss data for outcomes.json matches too
+                hit = _enrich_match_with_stored_data(hit)
                 result = dict(_inject_xi(hit))
                 # Ensure projection has correct win_prob using display_prob logic
                 if not result.get("projection"):
