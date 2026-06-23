@@ -8297,13 +8297,87 @@ PLAYER_DATABASE: dict[str, Player] = {
 }
 
 
-def get_player(name: str) -> Player | None:
+# ── Dynamic ratings loader ────────────────────────────────────────────────
+import json as _json
+from pathlib import Path as _Path
+
+_DYN_PATH = _Path(__file__).parent.parent / "database" / "dynamic_player_ratings.json"
+_DYN_PLAYERS: dict = {}
+_DYN_LOADED = False
+
+def _load_dynamic_ratings() -> None:
+    global _DYN_PLAYERS, _DYN_LOADED
+    if _DYN_LOADED:
+        return
+    _DYN_LOADED = True
+    try:
+        data = _json.loads(_DYN_PATH.read_text())
+        _DYN_PLAYERS = data.get("players", {})
+    except Exception:
+        _DYN_PLAYERS = {}
+
+def _make_dynamic_player(name: str, r: dict) -> "Player":
+    """Wrap a dynamic-ratings dict into a Player dataclass."""
+    tier    = r.get("tier", "T2")
+    bat_sr  = r.get("bat_sr") or 130.0
+    bat_adj = r.get("batting_adj", 0)
+    role_map = {
+        "T1_EXPLOSIVE": "OPENER",
+        "T1_POWER":     "TOP_ORDER",
+        "T2":           "MIDDLE_ORDER",
+        "BOWLER":       "BOWLER",
+    }
+    return Player(
+        player_id            = name.lower().replace(" ", "_"),
+        name                 = name,
+        country              = "Unknown",
+        role                 = role_map.get(tier, "MIDDLE_ORDER"),
+        tier                 = tier,
+        t20_sr               = bat_sr,
+        batting_adj          = bat_adj,
+        batting_sr_trigger   = round(bat_sr * 1.10, 0),
+        batting_cut_no_sr    = round(bat_sr * 0.85, 0),
+        over_trigger         = 3,
+        bowling_adj          = r.get("bowling_adj", 0),
+        absence_batting_adj  = r.get("absence_batting_adj", 0),
+        absence_bowling_adj  = r.get("absence_bowling_adj", 0),
+        absence_prob_adj     = r.get("absence_prob_adj", 0.0),
+        teams                = [],
+        flags                = ["DYNAMIC_RATING"],
+        notes                = (
+            f"Auto-rated: {r.get('bat_innings',0)} innings SR {bat_sr:.0f}, "
+            f"{r.get('bowl_innings',0)} bowl stints eco {r.get('bowl_eco') or '-'}. "
+            f"Leagues: {','.join(r.get('leagues',[]))}"
+        ),
+    )
+
+
+def get_player(name: str) -> "Player | None":
     key = name.lower().replace(" ", "_").replace("-", "_").replace("'", "")
+    # 1. hand-coded database (always wins)
     if key in PLAYER_DATABASE:
         return PLAYER_DATABASE[key]
     for k, v in PLAYER_DATABASE.items():
         if v.name.lower() == name.lower():
             return v
+    # 2. dynamic ratings from cricsheet data
+    _load_dynamic_ratings()
+    if name in _DYN_PLAYERS:
+        return _make_dynamic_player(name, _DYN_PLAYERS[name])
+    name_lower = name.lower()
+    for raw_name, r in _DYN_PLAYERS.items():
+        if raw_name.lower() == name_lower:
+            return _make_dynamic_player(raw_name, r)
+    # 3. Surname fallback: cricsheet uses initials format ("AJ Healy") but XIs use
+    #    full names ("Alyssa Healy"). Match on surname when exactly one player found.
+    surname = name.split()[-1].lower() if " " in name else ""
+    if surname and len(surname) > 3:
+        matches = [
+            (raw_name, r) for raw_name, r in _DYN_PLAYERS.items()
+            if raw_name.split()[-1].lower() == surname
+        ]
+        if len(matches) == 1:
+            return _make_dynamic_player(matches[0][0], matches[0][1])
     return None
 
 
@@ -8380,27 +8454,3 @@ def get_wblast_absent_players(county: str) -> list:
         p for p in WBLAST_2026_PLAYERS.values()
         if code in p.teams and "WT20WC_ABSENT" in p.flags
     ]
-
-
-
-
-def get_player(name: str) -> Player | None:
-    key = name.lower().replace(" ", "_").replace("-", "_").replace("'", "")
-    if key in PLAYER_DATABASE:
-        return PLAYER_DATABASE[key]
-    for k, v in PLAYER_DATABASE.items():
-        if v.name.lower() == name.lower():
-            return v
-    return None
-
-
-def get_absence_flags(player_name: str) -> dict:
-    """Return high-impact absence adjustments for a given player."""
-    p = get_player(player_name)
-    if not p:
-        return {}
-    return {
-        "batting_adj": p.absence_batting_adj,
-        "bowling_adj": p.absence_bowling_adj,
-        "prob_adj": p.absence_prob_adj,
-    }
