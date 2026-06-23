@@ -3739,6 +3739,19 @@ def api_match_data():
                 # UNIVERSAL ENRICHMENT: Restore stored XI + toss data for outcomes.json matches too
                 hit = _enrich_match_with_stored_data(hit)
                 result = dict(_inject_xi(hit))
+
+                # Build scorecard object if not present (for outcomes.json matches)
+                # This ensures frontend can display toss info properly
+                if not result.get("scorecard"):
+                    result["scorecard"] = {
+                        "toss_winner": result.get("tossWinner", ""),
+                        "toss_choice": result.get("tossChoice", ""),
+                        "update": result.get("update", ""),
+                        "score": 0,
+                        "wickets": 0,
+                        "over": 0,
+                    }
+
                 # Ensure projection has correct win_prob using display_prob logic
                 if not result.get("projection"):
                     result["projection"] = {}
