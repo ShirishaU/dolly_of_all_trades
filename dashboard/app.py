@@ -8100,14 +8100,19 @@ def _bg_auto_calculate_convictions():
                                     outcomes = json.load(f)
                                 for o in outcomes:
                                     if str(o.get("match_id")) == mid:
-                                        m["toss_winner"] = o.get("tossWinner") or m.get("tossWinner")
+                                        # Set both camelCase (for API) and snake_case (for storage)
+                                        toss_w = o.get("tossWinner") or m.get("tossWinner")
+                                        if toss_w:
+                                            m["tossWinner"] = toss_w
+                                            m["toss_winner"] = toss_w
                                         break
                         except Exception:
                             pass
 
                     # Check if this match needs conviction calculated
                     has_xi = m.get("xi_set") or (m.get("team1_xi") and m.get("team2_xi"))
-                    has_toss = bool(m.get("tossWinner"))
+                    # Check both camelCase (from Cricbuzz API) and snake_case (from enrichment)
+                    has_toss = bool(m.get("tossWinner") or m.get("toss_winner"))
                     is_live = _is_live_match(m)
                     has_conviction = mid in _model_convictions
 
