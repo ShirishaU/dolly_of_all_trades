@@ -48486,7 +48486,13 @@
     "locked_team": "Indore Pink Panthers",
     "locked_prob": 0.5,
     "calibrated_prob": 0.526,
-    "strength": "SLIGHT"
+    "strength": "SLIGHT",
+    "result": "Indore Pink Panthers won by 38 runs (VJD Method)",
+    "match_status": "completed",
+    "tossWinner": "Gwalior Cheetahs",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "live_score": "GC: 157/7 (17.1 ov)"
   },
   {
     "match_id": "160799",
