@@ -7850,28 +7850,38 @@ def _bg_check_locked_matches():
                         match_data["live_score"] = live_score
 
                     # Capture XI from commentary (fetches from embedded JSON in page)
+                    xi_data = None
                     try:
                         xi_data = get_xi_from_commentary(mid)
-                        if xi_data:
-                            if xi_data.get("team_a") and xi_data.get("xi_a"):
-                                match_data["team1_xi"] = xi_data["xi_a"]
-                                match_data["team1_xi_count"] = len(xi_data["xi_a"])
-                            if xi_data.get("team_b") and xi_data.get("xi_b"):
-                                match_data["team2_xi"] = xi_data["xi_b"]
-                                match_data["team2_xi_count"] = len(xi_data["xi_b"])
-
-                            # CRITICAL: Also save XI to xi_store so readiness checklist updates
-                            # This makes "Playing XI entered" show as ✓ in the checklist
-                            try:
-                                from data.xi_store import set_xi as _set_xi_bg
-                                if xi_data.get("team_a") and xi_data.get("xi_a") and xi_data.get("team_b") and xi_data.get("xi_b"):
-                                    _set_xi_bg(str(mid),
-                                               xi_data["team_a"], xi_data["xi_a"],
-                                               xi_data["team_b"], xi_data["xi_b"])
-                            except Exception:
-                                pass  # xi_store save failed, but outcomes.json still has data
                     except Exception:
                         pass
+
+                    # Fallback: Try scraping XI from scorecard if commentary parsing fails
+                    if not xi_data:
+                        try:
+                            from data.xi_scraper import scrape_xi_from_cricbuzz
+                            xi_data = scrape_xi_from_cricbuzz(str(mid))
+                        except Exception:
+                            pass
+
+                    if xi_data:
+                        if xi_data.get("team_a") and xi_data.get("xi_a"):
+                            match_data["team1_xi"] = xi_data["xi_a"]
+                            match_data["team1_xi_count"] = len(xi_data["xi_a"])
+                        if xi_data.get("team_b") and xi_data.get("xi_b"):
+                            match_data["team2_xi"] = xi_data["xi_b"]
+                            match_data["team2_xi_count"] = len(xi_data["xi_b"])
+
+                        # CRITICAL: Also save XI to xi_store so readiness checklist updates
+                        # This makes "Playing XI entered" show as ✓ in the checklist
+                        try:
+                            from data.xi_store import set_xi as _set_xi_bg
+                            if xi_data.get("team_a") and xi_data.get("xi_a") and xi_data.get("team_b") and xi_data.get("xi_b"):
+                                _set_xi_bg(str(mid),
+                                           xi_data["team_a"], xi_data["xi_a"],
+                                           xi_data["team_b"], xi_data["xi_b"])
+                        except Exception:
+                            pass  # xi_store save failed, but outcomes.json still has data
 
                     # If still no XI and match is delayed, log the delay status
                     # This helps track matches where XI is pending due to weather
