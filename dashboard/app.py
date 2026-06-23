@@ -8125,6 +8125,21 @@ def _bg_check_locked_matches():
                     if match_completed and result:
                         _record_completed_match(str(mid), match_data)
 
+                    # Immediately capture full scorecard the first time a match completes.
+                    # Cricbuzz scorecards disappear within days — capturing now guarantees
+                    # the data is available for rating updates even after it expires.
+                    if match_completed and result and not match.get("scorecard_logged"):
+                        try:
+                            from data.scorecard_logger import log_match_from_cricbuzz as _log_sc
+                            _league = match.get("league", match_data.get("league_detected", ""))
+                            if _league:
+                                _log_sc(str(mid), _league, verbose=False)
+                                match["scorecard_logged"] = True
+                                updated = True
+                                app.logger.warning(f"[BG] Scorecard captured for match {mid} ({_league})")
+                        except Exception as _sc_e:
+                            app.logger.warning(f"[BG] Scorecard capture failed for {mid}: {_sc_e}")
+
                 except Exception as e:
                     import traceback
                     app.logger.error(f"[BG] Error processing match {mid}: {e}\n{traceback.format_exc()}")
@@ -8316,15 +8331,68 @@ def _bg_update_player_ratings():
     import threading as _thr3
     import time as _time3
 
+    # Cricsheet ZIPs and their download URLs — updated by the weekly refresh
+    _CRICSHEET_ZIPS = {
+        "ipl_json.zip":       "https://cricsheet.org/downloads/ipl_json.zip",
+        "ntb_male_json.zip":  "https://cricsheet.org/downloads/ntb_male_json.zip",
+        "wtb_json.zip":       "https://cricsheet.org/downloads/wtb_json.zip",
+        "bbl_json.zip":       "https://cricsheet.org/downloads/bbl_json.zip",
+        "psl_json.zip":       "https://cricsheet.org/downloads/psl_json.zip",
+        "mlc_json.zip":       "https://cricsheet.org/downloads/mlc_json.zip",
+        "sat_male_json.zip":  "https://cricsheet.org/downloads/sat_male_json.zip",
+        "ilt_json.zip":       "https://cricsheet.org/downloads/ilt_json.zip",
+        "hnd_male_json.zip":  "https://cricsheet.org/downloads/hnd_male_json.zip",
+        "cpl_json.zip":       "https://cricsheet.org/downloads/cpl_json.zip",
+        "t20s_json.zip":      "https://cricsheet.org/downloads/t20s_json.zip",
+    }
+    _CACHE_DIR = _Path(__file__).parent.parent / "database" / "cricsheet_cache"
+
+    def _refresh_cricsheet_zips() -> int:
+        """Download any cricsheet ZIPs that have been updated since our local copy.
+        Uses If-Modified-Since so we only transfer data when there's new content.
+        Returns number of ZIPs refreshed."""
+        import urllib.request as _ur
+        import email.utils as _eu
+        import os as _osr
+        refreshed = 0
+        for fname, url in _CRICSHEET_ZIPS.items():
+            local = _CACHE_DIR / fname
+            try:
+                req = _ur.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                # Add If-Modified-Since if local file exists
+                if local.exists():
+                    mtime = local.stat().st_mtime
+                    req.add_header("If-Modified-Since", _eu.formatdate(mtime, usegmt=True))
+                with _ur.urlopen(req, timeout=60) as resp:
+                    if resp.status == 304:
+                        continue  # not modified, skip
+                    data = resp.read()
+                    local.write_bytes(data)
+                    refreshed += 1
+                    app.logger.warning(f"[BG-ratings] Updated {fname} ({len(data)//1024}KB)")
+            except Exception as _ze:
+                # 304 comes as HTTPError on some Python versions
+                if "304" in str(_ze):
+                    continue
+                app.logger.warning(f"[BG-ratings] Cricsheet {fname} download failed: {_ze}")
+        return refreshed
+
+    _last_zip_refresh = 0.0  # epoch timestamp
+
     def _run():
-        _time3.sleep(30)  # let server finish starting
+        import time as _t3
+        _t3.sleep(30)  # let server finish starting
+        nonlocal _last_zip_refresh
         while True:
             try:
-                app.logger.warning("[BG-ratings] Starting daily scorecard backfill…")
-                from data.scorecard_logger import backfill_from_outcomes
-                stats = backfill_from_outcomes(delay_secs=1.0, verbose=False)
-                app.logger.warning(f"[BG-ratings] Backfill done: +{stats.get('added',0)} new, {stats.get('failed',0)} failed")
+                # Weekly cricsheet ZIP refresh (every 7 days)
+                if _time3.time() - _last_zip_refresh > 7 * 86400:
+                    app.logger.warning("[BG-ratings] Checking cricsheet.org for updated ZIPs…")
+                    n_refreshed = _refresh_cricsheet_zips()
+                    _last_zip_refresh = _time3.time()
+                    app.logger.warning(f"[BG-ratings] Cricsheet refresh done: {n_refreshed} ZIPs updated")
 
+                # Rebuild ratings from all sources (cricsheet ZIPs + recent match log)
                 app.logger.warning("[BG-ratings] Rebuilding dynamic player ratings…")
                 import importlib, data.build_dynamic_ratings as _bdr
                 importlib.reload(_bdr)
@@ -8341,7 +8409,7 @@ def _bg_update_player_ratings():
                 import traceback as _tb3
                 app.logger.warning(f"[BG-ratings] Update failed: {_e}\n{_tb3.format_exc()}")
 
-            _time3.sleep(86400)  # run once every 24 hours
+            _time3.sleep(86400)  # rebuild ratings every 24h
 
     _thr3.Thread(target=_run, daemon=True).start()
 
