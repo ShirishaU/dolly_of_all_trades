@@ -3428,6 +3428,97 @@ def api_xi_auto(match_id: str):
         return jsonify({"ok": False, "reason": str(e)})
 
 
+@app.route("/api/match/<match_id>/recover", methods=["POST"])
+@login_required
+def api_match_recover(match_id: str):
+    """On-demand recovery for a live match that missed toss / playing XI.
+
+    Uses:
+      1. matchHeader.tossResults (scorecard API) — toss winner + decision
+      2. commentary pagination timestamps        — complete XI for both teams
+
+    Returns JSON describing what was found and saved.
+    Idempotent — safe to call repeatedly.
+    """
+    mid = str(match_id)
+    recovered = {}
+
+    # ── 1. Toss ─────────────────────────────────────────────────────────────
+    toss_winner = ""
+    toss_choice = ""
+    try:
+        from data.cricbuzz_scorecard import get_scorecard as _get_sc_r
+        sc = _get_sc_r(mid)
+        tr = (sc.get("matchHeader") or {}).get("tossResults") or {}
+        toss_winner = tr.get("tossWinnerName", "")
+        decision    = tr.get("decision", "").lower()
+        toss_choice = "bat" if decision == "batting" else ("bowl" if decision == "bowling" else decision)
+    except Exception as _te:
+        recovered["toss_error"] = str(_te)
+
+    # ── 2. XI via commentary pagination ─────────────────────────────────────
+    xi_result = None
+    try:
+        from data.scorecard_logger import get_xi_from_commentary as _comm_xi_r
+        xi_result = _comm_xi_r(mid)
+    except Exception as _xie:
+        recovered["xi_error"] = str(_xie)
+
+    # ── 3. Persist to outcomes.json ─────────────────────────────────────────
+    try:
+        outcomes_path = Path(__file__).parent.parent / "database" / "outcomes.json"
+        with outcomes_path.open() as _f:
+            outcomes = json.load(_f)
+
+        updated = False
+        for m in outcomes:
+            if str(m.get("match_id", m.get("id", ""))) == mid:
+                if toss_winner and not m.get("toss_known"):
+                    m["tossWinner"]  = toss_winner
+                    m["tossChoice"]  = toss_choice
+                    m["toss_known"]  = True
+                    recovered["toss"] = f"{toss_winner} elected to {toss_choice}"
+                    updated = True
+
+                if (xi_result and len(xi_result.get("xi_a", [])) >= 6
+                        and len(xi_result.get("xi_b", [])) >= 6):
+                    m["team1_xi"]       = xi_result["xi_a"]
+                    m["team1_xi_count"] = len(xi_result["xi_a"])
+                    m["team2_xi"]       = xi_result["xi_b"]
+                    m["team2_xi_count"] = len(xi_result["xi_b"])
+                    m["xi_source"]      = "commentary_pagination"
+                    recovered["xi_a"]   = xi_result["xi_a"]
+                    recovered["xi_b"]   = xi_result["xi_b"]
+                    recovered["team_a"] = xi_result.get("team_a", "")
+                    recovered["team_b"] = xi_result.get("team_b", "")
+                    updated = True
+
+                    # Also persist to xi_store
+                    try:
+                        from data.xi_store import set_xi as _set_xi_r
+                        _set_xi_r(mid,
+                                  xi_result["team_a"], xi_result["xi_a"],
+                                  xi_result["team_b"], xi_result["xi_b"],
+                                  source="commentary_pagination")
+                    except Exception:
+                        pass
+                break
+
+        if updated:
+            import tempfile, shutil
+            tmp = outcomes_path.with_suffix(".tmp")
+            with tmp.open("w") as _f:
+                json.dump(outcomes, _f, indent=2)
+            shutil.move(str(tmp), str(outcomes_path))
+
+        recovered["updated"] = updated
+    except Exception as _pe:
+        recovered["persist_error"] = str(_pe)
+        return jsonify({"ok": False, **recovered}), 500
+
+    return jsonify({"ok": True, **recovered})
+
+
 # ── Post-match feedback ───────────────────────────────────────────────────────
 #
 # Error taxonomy (error_type values):
