@@ -80,7 +80,7 @@
     "locked_prob": 0.5,
     "calibrated_prob": 0.526,
     "strength": "SLIGHT",
-    "result": "Gwalior Cheetahs need 160 runs in 76 balls",
+    "result": "Gwalior Cheetahs need 103 runs in 42 balls",
     "match_status": "completed",
     "tossWinner": "Gwalior Cheetahs",
     "tossChoice": "bowl",
@@ -113,7 +113,7 @@
       "Mangesh Yadav"
     ],
     "team2_xi_count": 11,
-    "live_score": "GC: 62/1 (7.2 ov)"
+    "live_score": "GC: 119/3 (12.6 ov)"
   },
   "160799": {
     "match_id": "160799",
@@ -246,7 +246,7 @@
     "second_innings_score": null,
     "second_innings_wickets": null,
     "second_innings_team": null,
-    "logged_at": "2026-06-23T12:23:04.087832",
+    "logged_at": "2026-06-23T12:34:41.555378",
     "tossWinner": "New Zealand Women",
     "tossChoice": "bowl"
   }

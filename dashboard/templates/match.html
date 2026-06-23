@@ -928,13 +928,6 @@ async function _fetchWithTimeout(url, ms = 8000) {
 
 async function loadMatch() {
   try {
-    // GUARD: Skip auto-refresh if user is editing toss form
-    const tossWinnerInput = document.getElementById('toss-winner-inp');
-    if (tossWinnerInput && tossWinnerInput.value && tossWinnerInput.value !== '-- Select Team --') {
-      // User has selected a team, don't clear the form
-      return;
-    }
-
     // If match_id is provided via URL, fetch that specific match
     if (_urlMatchId) {
       console.log('[loadMatch] Fetching match by ID:', _urlMatchId);
