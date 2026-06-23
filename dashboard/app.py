@@ -3707,17 +3707,7 @@ def api_match_data():
                 mid = result.get("id") or result.get("match_id") or result.get("matchId") or ""
                 has_conviction = bool(result.get("conviction"))
 
-                with open("/tmp/conviction_debug.log", "a") as f:
-                    f.write(f"[API /match-data] {mid} '{result.get('title')}': has_conviction={has_conviction}\n")
-                    if result.get("conviction"):
-                        conv = result["conviction"]
-                        win_prob = conv.get("calibrated_prob", 0.5)
-                        f.write(f"[API /match-data] {mid}: Using conviction - team={conv.get('team')}, calibrated_prob={win_prob}\n")
-                    else:
-                        win_prob = result["projection"].get("win_prob", 0.5)
-                        f.write(f"[API /match-data] {mid}: NO CONVICTION in result - using projection.win_prob={win_prob}\n")
-                    f.flush()
-
+                # BUG5 FIX: Removed debug file write that ran on EVERY /api/match-data poll.
                 if result.get("conviction"):
                     conv = result["conviction"]
                     win_prob = conv.get("calibrated_prob", 0.5)
@@ -3730,10 +3720,6 @@ def api_match_data():
                 result["projection"]["win_prob"] = round(display_prob, 3)
                 result["projection"]["locked_prob"] = locked_prob
                 result["projection"]["locked_team"] = result.get("locked_team")
-
-                with open("/tmp/conviction_debug.log", "a") as f:
-                    f.write(f"[API /match-data] {mid}: FINAL → win_prob={win_prob}, locked_prob={locked_prob}, display_prob={round(display_prob, 3)}\n")
-                    f.flush()
                 return jsonify(result)
             except Exception as e:
                 import logging
@@ -3848,6 +3834,9 @@ def api_match_data():
                 result["projection"]["win_prob"] = round(display_prob, 3)
                 result["projection"]["locked_prob"] = locked_prob
                 result["projection"]["locked_team"] = result.get("locked_team")
+                # BUG16 FIX: set toss_known in projection so frontend doesn't show "Awaiting toss"
+                if result.get("tossWinner") or sc.get("toss_winner"):
+                    result["projection"]["toss_known"] = True
                 return jsonify(result)
     except Exception:
         pass
@@ -4127,7 +4116,7 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
                     "first_innings":   first_innings_score,
                     "wickets":         first_innings_wickets or 0,
                     "second_innings":  second_innings_score,
-                    "is_night_game":   _is_night_game(m),
+                    "is_night_game":   _is_night_game({"title": title, "matchDesc": title}),
                     "event_name":      title or "",
                     "pp_runs": 0, "pp_wickets": 0,
                     "middle_runs": 0, "middle_wickets": 0,
@@ -4660,7 +4649,13 @@ def _compute_conviction(m: dict) -> Optional[dict]:
     Returns the conviction dict and caches it by match_id.
     Never overwrites an existing conviction.
     """
-    match_id = str(m.get("id", ""))
+    # BUG6 FIX: check all three ID field formats used by different code paths
+    _raw_id = m.get("id")
+    if _raw_id is None:
+        _raw_id = m.get("match_id")
+    if _raw_id is None:
+        _raw_id = m.get("matchId")
+    match_id = str(_raw_id) if _raw_id is not None else ""
     if not match_id:
         return None
     if match_id in _model_convictions:
@@ -7881,8 +7876,14 @@ def _bg_check_locked_matches():
 
             for match in all_outcomes:
                 try:
-                    mid = int(match.get("match_id", 0))
-                    if mid <= 0:
+                    # BUG3 FIX: int() raises ValueError on empty/non-numeric IDs,
+                    # silently caught by outer except and match disappears forever.
+                    # Also: id=0 is a valid Cricbuzz match ID — don't skip with <= 0.
+                    _mid_raw = str(match.get("match_id", "")).strip()
+                    if not _mid_raw or not _mid_raw.lstrip("-").isdigit():
+                        continue
+                    mid = int(_mid_raw)
+                    if mid < 0:
                         continue
 
                     # Check if already completed
@@ -8049,6 +8050,8 @@ def _bg_check_locked_matches():
                     if has_delay and not match.get("team1_xi"):
                         match_data["xi_status"] = "pending_due_to_delay"
                         match_data["delay_reason"] = status_lower[:100]
+                        match["xi_status"] = "pending_due_to_delay"  # BUG17 FIX: propagate to in-memory dict
+                        updated = True  # BUG17 FIX: ensure delay status is persisted to disk
 
                     # CRITICAL FIX: Log result IMMEDIATELY if match is completed
                     # Don't wait for other data (toss, XI, etc.)
@@ -8147,11 +8150,18 @@ def _bg_auto_calculate_convictions():
             try:
                 from data.cricbuzz_scraper import get_home_matches
 
-                # Get live matches
+                # BUG9 FIX: Also include upcoming matches so conviction is pre-calculated
+                # before match starts (not just when it goes live and toss is already happening).
                 live = get_home_matches() or []
+                try:
+                    from data.cricket_client import get_schedule_upcoming as _get_upcoming
+                    upcoming = _get_upcoming() or []
+                    live = live + [m for m in upcoming if m.get("id") not in {x.get("id") for x in live}]
+                except Exception:
+                    pass
                 if live:
                     with open(_log_file, "a") as f:
-                        f.write(f"[CHECK] Checking {len(live)} live matches\n")
+                        f.write(f"[CHECK] Checking {len(live)} live/upcoming matches\n")
                         f.flush()
 
                 # FIX #1: Load outcomes.json ONCE outside the loop (was loading once per match!)
@@ -8176,17 +8186,14 @@ def _bg_auto_calculate_convictions():
                     if not mid:
                         continue
 
-                    # ENRICH match with data from manual_xi.json and outcomes.json
+                    # ENRICH match with XI data from xi_store (toss NOT stored here — see BUG4/14)
                     try:
                         from data.xi_store import get_xi as _gxi_enrich
                         xi_stored = _gxi_enrich(mid)
                         if xi_stored:
                             m["xi_set"] = True
-                            # Normalize toss to both formats for consistency
-                            toss_w = xi_stored.get("toss_winner") or xi_stored.get("tossWinner")
-                            if toss_w:
-                                m["tossWinner"] = toss_w
-                                m["toss_winner"] = toss_w
+                            # BUG14 FIX: xi_store never stores toss_winner — removed dead lookup.
+                            # Toss enrichment comes from outcomes.json only (done below).
                     except Exception as e:
                         with open(_log_file, "a") as f:
                             f.write(f"[WARN] XI enrichment failed for {mid}: {e}\n")
