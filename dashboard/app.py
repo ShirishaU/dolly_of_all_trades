@@ -8019,6 +8019,19 @@ def _bg_check_locked_matches():
                             except Exception:
                                 pass
 
+                    # Fallback 1b: Commentary pagination — works for live AND completed matches.
+                    # During innings 2, innings 1 data gives complete Team A XI.
+                    # Only accept if we get ≥6 players for BOTH sides (otherwise too early).
+                    if not _xi_already_done and not xi_data:
+                        try:
+                            from data.scorecard_logger import get_xi_from_commentary as _comm_xi_pg
+                            _pg_xi = _comm_xi_pg(str(mid))
+                            if (_pg_xi and len(_pg_xi.get("xi_a", [])) >= 6
+                                    and len(_pg_xi.get("xi_b", [])) >= 6):
+                                xi_data = _pg_xi
+                        except Exception:
+                            pass
+
                     # Fallback 2: Extract XI directly from scorecard API if above methods fail
                     # This works for live matches where scorecard data is available
                     if not _xi_already_done and not xi_data:
