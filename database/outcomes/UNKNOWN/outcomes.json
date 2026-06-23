@@ -80,8 +80,40 @@
     "locked_prob": 0.5,
     "calibrated_prob": 0.526,
     "strength": "SLIGHT",
-    "result": "Match starts at Jun 23, 09:30 GMT",
-    "match_status": "completed"
+    "result": "Gwalior Cheetahs opt to bowl",
+    "match_status": "completed",
+    "tossWinner": "Gwalior Cheetahs",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "team1_xi": [
+      "Atharv Joshi",
+      "Siddharth Patidar",
+      "Anvesh Chawla",
+      "Shivam Shukla",
+      "Venkatesh Iyer",
+      "Saransh Surana",
+      "Shubham Rathore",
+      "Akash Rajawat",
+      "Vishnu Bhardwaj",
+      "Roshan Kewat",
+      "Mehfooz Patel"
+    ],
+    "team1_xi_count": 11,
+    "team2_xi": [
+      "Kartik Parihar",
+      "Parth Chaudhary",
+      "Kuldeep Gehi",
+      "Rajat Patidar",
+      "Vikas Sharma",
+      "Arpit Patel",
+      "Varun Shinde",
+      "Akash Raghuwanshi",
+      "Ishan Afridi",
+      "Saumy Pandey",
+      "Mangesh Yadav"
+    ],
+    "team2_xi_count": 11,
+    "live_score": "IPP: 74/2 (8.1 ov)"
   },
   "160799": {
     "match_id": "160799",

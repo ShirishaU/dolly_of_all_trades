@@ -2046,6 +2046,12 @@ def api_manual_toss(match_id):
             outcome_record=outcome_record
         )
 
+        # Also update locked predictions with toss_known: true
+        mid_str = str(match_id)
+        if mid_str in _locked_predictions:
+            _locked_predictions[mid_str]["toss_known"] = True
+            _save_locked_predictions()
+
         return jsonify({
             "saved": True,
             "toss_winner": toss_winner,
@@ -3497,7 +3503,7 @@ def api_match_data():
         return None
 
     def _inject_xi(match_dict):
-        """Inject real-time xi_set + xi_stored + conviction + toss_winner."""
+        """Inject real-time xi_set + xi_stored + conviction + locked_team + toss_winner."""
         mid = str(match_dict.get("id") or match_dict.get("match_id") or "")
         if not mid:
             return match_dict
@@ -3522,6 +3528,11 @@ def api_match_data():
             conv = _model_convictions.get(mid)
             if conv:
                 out["conviction"] = conv
+            # Inject locked prediction if available
+            lock = _locked_predictions.get(mid)
+            if lock:
+                out["locked_team"] = lock.get("team", "")
+                out["locked_prob"] = lock.get("prob", 0.5)
             return out
         except Exception:
             return match_dict
