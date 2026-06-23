@@ -986,12 +986,13 @@ async function loadMatch() {
     _errCount = 0;
     document.getElementById('rb-text').textContent = 'Live · ' + _lastGoodTime.toLocaleTimeString();
     // Update readiness checklist
+    const proj  = m.projection || {};   // BUG-A FIX: proj was never defined in title-fetch path
     const cv    = m.conviction  || {};
-    // xi_set: use explicit boolean from xi_store (real-time, not cached source string)
-    const xiSet = !!(m.xi_set || m.xi_source === 'manual_override' || m.xi_source === 'manual'
-                     || m.xi_source === 'scorecard_auto');
+    // xi_set: true when background worker has set XI in xi_store, outcomes.json, or manually
+    const xiSet = !!(m.xi_set || m.team1_xi || m.xi_source === 'manual_override'
+                     || m.xi_source === 'manual' || m.xi_source === 'scorecard_auto');
     const pickTeam = proj.locked_team || cv.team || '';
-    const pickProb = proj.locked_prob || cv.prob  || null;
+    const pickProb = proj.locked_prob || cv.calibrated_prob || cv.prob || null;
     _updateReadiness({
       match_identified: true,
       xi_set:           xiSet,

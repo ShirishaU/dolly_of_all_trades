@@ -3707,15 +3707,18 @@ def api_match_data():
                 mid = result.get("id") or result.get("match_id") or result.get("matchId") or ""
                 has_conviction = bool(result.get("conviction"))
 
-                # BUG5 FIX: Removed debug file write that ran on EVERY /api/match-data poll.
                 if result.get("conviction"):
                     conv = result["conviction"]
-                    win_prob = conv.get("calibrated_prob", 0.5)
+                    cal_prob = conv.get("calibrated_prob", 0.5)
+                    # win_prob is always from team_a's perspective in the frontend bar.
+                    # If conviction favors team_b, invert so the bar shows the right team.
+                    _conv_team = (conv.get("team") or "").lower()
+                    _team_a    = (conv.get("team_a") or "").lower()
+                    win_prob = round(1.0 - cal_prob, 3) if (_conv_team and _team_a and _conv_team != _team_a) else cal_prob
                 else:
                     win_prob = result["projection"].get("win_prob", 0.5)
 
                 locked_prob = result.get("locked_prob", 0.5)
-                # Apply display_prob logic: use locked_prob if win_prob is neutral (0.5)
                 display_prob = win_prob if (win_prob != 0.5 or not locked_prob) else locked_prob
                 result["projection"]["win_prob"] = round(display_prob, 3)
                 result["projection"]["locked_prob"] = locked_prob
@@ -3763,15 +3766,16 @@ def api_match_data():
             if not result.get("projection"):
                 result["projection"] = {}
 
-            # Use conviction's calibrated_prob if available, else fall back to projection.win_prob
             if result.get("conviction"):
                 conv = result["conviction"]
-                win_prob = conv.get("calibrated_prob", 0.5)
+                cal_prob = conv.get("calibrated_prob", 0.5)
+                _conv_team = (conv.get("team") or "").lower()
+                _team_a    = (conv.get("team_a") or "").lower()
+                win_prob = round(1.0 - cal_prob, 3) if (_conv_team and _team_a and _conv_team != _team_a) else cal_prob
             else:
                 win_prob = result["projection"].get("win_prob", 0.5)
 
             locked_prob = result.get("locked_prob", 0.5)
-            # Apply display_prob logic: use locked_prob if win_prob is neutral (0.5)
             display_prob = win_prob if (win_prob != 0.5 or not locked_prob) else locked_prob
             result["projection"]["win_prob"] = round(display_prob, 3)
             result["projection"]["locked_prob"] = locked_prob
@@ -3821,15 +3825,16 @@ def api_match_data():
                 if not result.get("projection"):
                     result["projection"] = {}
 
-                # Use conviction's calibrated_prob if available, else fall back to projection.win_prob
                 if result.get("conviction"):
                     conv = result["conviction"]
-                    win_prob = conv.get("calibrated_prob", 0.5)
+                    cal_prob = conv.get("calibrated_prob", 0.5)
+                    _conv_team = (conv.get("team") or "").lower()
+                    _team_a    = (conv.get("team_a") or "").lower()
+                    win_prob = round(1.0 - cal_prob, 3) if (_conv_team and _team_a and _conv_team != _team_a) else cal_prob
                 else:
                     win_prob = result["projection"].get("win_prob", 0.5)
 
                 locked_prob = result.get("locked_prob", 0.5)
-                # Apply display_prob logic: use locked_prob if win_prob is neutral (0.5)
                 display_prob = win_prob if (win_prob != 0.5 or not locked_prob) else locked_prob
                 result["projection"]["win_prob"] = round(display_prob, 3)
                 result["projection"]["locked_prob"] = locked_prob
