@@ -2067,10 +2067,22 @@ def api_manual_toss(match_id):
         if not toss_winner or toss_choice not in ("bat", "bowl"):
             return jsonify({"error": "Invalid toss_winner or toss_choice"}), 400
 
-        # Get match info
+        # Get match info from cache first, then fallback to outcomes.json
         m = next((m for m in _fetch_all_matches_cache if str(m.get("id", "")) == str(match_id)), None)
+
         if not m:
-            return jsonify({"error": "Match not found"}), 404
+            # Fallback: search outcomes.json
+            try:
+                outcomes_path = Path(__file__).parent.parent / "database" / "outcomes.json"
+                if outcomes_path.exists():
+                    with open(outcomes_path) as f:
+                        all_outcomes = json.load(f)
+                    m = next((om for om in all_outcomes if str(om.get("match_id", "")) == str(match_id)), None)
+            except Exception:
+                pass
+
+        if not m:
+            return jsonify({"error": "Match not found in cache or outcomes.json"}), 404
 
         # Detect league: try league_detected first, fallback to series name detection
         league = m.get("league_detected") or ""
