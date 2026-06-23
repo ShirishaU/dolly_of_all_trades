@@ -3680,8 +3680,15 @@ def api_match_data():
                 # Ensure projection has correct win_prob using display_prob logic
                 if not result.get("projection"):
                     result["projection"] = {}
+
+                # Use conviction's calibrated_prob if available, else fall back to projection.win_prob
+                if result.get("conviction"):
+                    conv = result["conviction"]
+                    win_prob = conv.get("calibrated_prob", 0.5)
+                else:
+                    win_prob = result["projection"].get("win_prob", 0.5)
+
                 locked_prob = result.get("locked_prob", 0.5)
-                win_prob = result["projection"].get("win_prob", 0.5)
                 # Apply display_prob logic: use locked_prob if win_prob is neutral (0.5)
                 display_prob = win_prob if (win_prob != 0.5 or not locked_prob) else locked_prob
                 result["projection"]["win_prob"] = round(display_prob, 3)
@@ -3789,8 +3796,15 @@ def api_match_data():
                 # Ensure projection has correct win_prob using display_prob logic
                 if not result.get("projection"):
                     result["projection"] = {}
+
+                # Use conviction's calibrated_prob if available, else fall back to projection.win_prob
+                if result.get("conviction"):
+                    conv = result["conviction"]
+                    win_prob = conv.get("calibrated_prob", 0.5)
+                else:
+                    win_prob = result["projection"].get("win_prob", 0.5)
+
                 locked_prob = result.get("locked_prob", 0.5)
-                win_prob = result["projection"].get("win_prob", 0.5)
                 # Apply display_prob logic: use locked_prob if win_prob is neutral (0.5)
                 display_prob = win_prob if (win_prob != 0.5 or not locked_prob) else locked_prob
                 result["projection"]["win_prob"] = round(display_prob, 3)
