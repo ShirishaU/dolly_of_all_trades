@@ -7858,18 +7858,51 @@ def _bg_auto_calculate_convictions():
 
     def _auto_calc():
         import time as _time
+        _log_file = "/tmp/auto_conviction.log"
+
+        with open(_log_file, "a") as f:
+            f.write("[STARTED] Auto-conviction background worker started\n")
+            f.flush()
+
         while True:
             try:
                 from data.cricbuzz_scraper import get_home_matches
-                import logging
-                logger = logging.getLogger(__name__)
 
                 # Get live matches
                 live = get_home_matches() or []
+                if live:
+                    with open(_log_file, "a") as f:
+                        f.write(f"[CHECK] Checking {len(live)} live matches\n")
+                        f.flush()
                 for m in live:
                     mid = str(m.get("id") or m.get("matchId") or "")
                     if not mid:
                         continue
+
+                    # ENRICH match with data from manual_xi.json and outcomes.json
+                    try:
+                        from data.xi_store import get_xi as _gxi_enrich
+                        xi_stored = _gxi_enrich(mid)
+                        if xi_stored:
+                            m["xi_set"] = True
+                            m["toss_winner"] = xi_stored.get("toss_winner") or m.get("tossWinner")
+                    except Exception:
+                        pass
+
+                    # Fallback: check outcomes.json for toss data
+                    if not m.get("tossWinner"):
+                        try:
+                            from pathlib import Path
+                            outcomes_path = Path(__file__).parent.parent / "database" / "outcomes.json"
+                            if outcomes_path.exists():
+                                with open(outcomes_path) as f:
+                                    outcomes = json.load(f)
+                                for o in outcomes:
+                                    if str(o.get("match_id")) == mid:
+                                        m["toss_winner"] = o.get("tossWinner") or m.get("tossWinner")
+                                        break
+                        except Exception:
+                            pass
 
                     # Check if this match needs conviction calculated
                     has_xi = m.get("xi_set") or (m.get("team1_xi") and m.get("team2_xi"))
@@ -7877,20 +7910,32 @@ def _bg_auto_calculate_convictions():
                     is_live = _is_live_match(m)
                     has_conviction = mid in _model_convictions
 
+                    title = m.get("title", "?")
+                    with open(_log_file, "a") as f:
+                        f.write(f"[MATCH] {mid} {title[:40]}: live={is_live} xi={has_xi} toss={has_toss} conv={has_conviction}\n")
+                        f.flush()
+
                     if is_live and has_xi and has_toss and not has_conviction:
-                        logger.info(f"[AUTO-CONVICTION] Auto-calculating for live match {mid} ({m.get('title')})")
+                        with open(_log_file, "a") as f:
+                            f.write(f"[AUTO-CALC] Calculating for {mid} ({m.get('title')})\n")
+                            f.flush()
                         try:
                             conv = _compute_conviction(m)
                             if conv:
                                 _model_convictions[mid] = conv
                                 _save_convictions()
-                                logger.info(f"[AUTO-CONVICTION] Conviction saved: {conv.get('team')} @ {conv.get('prob')}")
+                                with open(_log_file, "a") as f:
+                                    f.write(f"[AUTO-SAVED] {mid}: {conv.get('team')} @ {conv.get('prob')}\n")
+                                    f.flush()
                         except Exception as e:
-                            logger.warning(f"[AUTO-CONVICTION] Failed for {mid}: {e}")
+                            with open(_log_file, "a") as f:
+                                f.write(f"[AUTO-ERROR] {mid}: {e}\n")
+                                f.flush()
 
             except Exception as e:
-                import logging
-                logging.getLogger(__name__).error(f"[AUTO-CONVICTION] Background error: {e}")
+                with open(_log_file, "a") as f:
+                    f.write(f"[AUTO-EXCEPTION] {e}\n")
+                    f.flush()
 
             _time.sleep(15)  # Check every 15 seconds
 
