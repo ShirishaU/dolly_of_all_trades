@@ -3625,7 +3625,7 @@ def api_match_data():
 
     def _inject_xi(match_dict):
         """Inject real-time xi_set + xi_stored + conviction + locked_team + toss_winner."""
-        mid = str(match_dict.get("id") or match_dict.get("match_id") or "")
+        mid = str(match_dict.get("id") or match_dict.get("match_id") or match_dict.get("matchId") or "")
         if not mid:
             return match_dict
         try:
