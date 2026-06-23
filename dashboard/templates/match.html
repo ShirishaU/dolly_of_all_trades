@@ -3130,7 +3130,7 @@ function renderSummary(m) {
   const projLow    = proj.low;
   const projHigh   = proj.high;
   const conf       = proj.confidence ? Math.round(proj.confidence * 100) : null;
-  const tossKnown  = proj.toss_known;
+  const tossKnown  = proj.toss_known || !!(m.tossWinner);
   const isEnded    = m.matchEnded;
   const currentProb = proj.current_prob;
 
