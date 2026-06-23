@@ -981,12 +981,29 @@ async function loadMatch() {
     _lastMid = m.id || m.matchId || _lastMid || '';
     document.getElementById('loading').style.display = 'none';
     document.getElementById('main').style.display    = 'grid';
+
+    // DEBUG: Log conviction and win_prob flow
+    console.log('[loadMatch] ===== CONVICTION DEBUG =====');
+    console.log('[loadMatch] Match ID:', _lastMid);
+    console.log('[loadMatch] Has conviction field:', !!m.conviction);
+    if (m.conviction) {
+      console.log('[loadMatch] Conviction object:', m.conviction);
+      console.log('[loadMatch] Conviction.team:', m.conviction.team);
+      console.log('[loadMatch] Conviction.prob:', m.conviction.prob);
+      console.log('[loadMatch] Conviction.calibrated_prob:', m.conviction.calibrated_prob);
+    }
+    const proj = m.projection || {};
+    console.log('[loadMatch] Projection object:', proj);
+    console.log('[loadMatch] Projection.win_prob:', proj.win_prob);
+    console.log('[loadMatch] Projection.locked_prob:', proj.locked_prob);
+    console.log('[loadMatch] Projection.locked_team:', proj.locked_team);
+    console.log('[loadMatch] ===== END DEBUG =====');
+
     renderAll(m);
     _lastGoodTime = new Date();
     _errCount = 0;
     document.getElementById('rb-text').textContent = 'Live · ' + _lastGoodTime.toLocaleTimeString();
     // Update readiness checklist
-    const proj  = m.projection || {};
     const cv    = m.conviction  || {};
     // xi_set: use explicit boolean from xi_store (real-time, not cached source string)
     const xiSet = !!(m.xi_set || m.xi_source === 'manual_override' || m.xi_source === 'manual'
