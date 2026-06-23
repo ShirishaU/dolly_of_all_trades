@@ -7852,6 +7852,51 @@ def _bg_check_locked_matches():
     _thr.Thread(target=_run_scheduler, daemon=True).start()
 
 
+def _bg_auto_calculate_convictions():
+    """Auto-calculate conviction for live matches that have XI + toss but no conviction yet."""
+    import threading as _thr
+
+    def _auto_calc():
+        import time as _time
+        while True:
+            try:
+                from data.cricbuzz_scraper import get_home_matches
+                import logging
+                logger = logging.getLogger(__name__)
+
+                # Get live matches
+                live = get_home_matches() or []
+                for m in live:
+                    mid = str(m.get("id") or m.get("matchId") or "")
+                    if not mid:
+                        continue
+
+                    # Check if this match needs conviction calculated
+                    has_xi = m.get("xi_set") or (m.get("team1_xi") and m.get("team2_xi"))
+                    has_toss = bool(m.get("tossWinner"))
+                    is_live = _is_live_match(m)
+                    has_conviction = mid in _model_convictions
+
+                    if is_live and has_xi and has_toss and not has_conviction:
+                        logger.info(f"[AUTO-CONVICTION] Auto-calculating for live match {mid} ({m.get('title')})")
+                        try:
+                            conv = _compute_conviction(m)
+                            if conv:
+                                _model_convictions[mid] = conv
+                                _save_convictions()
+                                logger.info(f"[AUTO-CONVICTION] Conviction saved: {conv.get('team')} @ {conv.get('prob')}")
+                        except Exception as e:
+                            logger.warning(f"[AUTO-CONVICTION] Failed for {mid}: {e}")
+
+            except Exception as e:
+                import logging
+                logging.getLogger(__name__).error(f"[AUTO-CONVICTION] Background error: {e}")
+
+            _time.sleep(15)  # Check every 15 seconds
+
+    _thr.Thread(target=_auto_calc, daemon=True).start()
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     import os as _os
@@ -7859,7 +7904,8 @@ if __name__ == "__main__":
     print(f"\n  Dolly of All Trades Dashboard")
     print(f"  Open: http://localhost:{port}\n")
     dev = _os.environ.get("FLASK_ENV", "development") != "production"
-    # Start background worker for locked match completion tracking
-    _bg_check_locked_matches()
-    # Disable reloader to prevent killing background worker thread
+    # Start background workers
+    _bg_check_locked_matches()  # Logs match results + XI data
+    _bg_auto_calculate_convictions()  # Auto-calculates conviction for live matches
+    # Disable reloader to prevent killing background worker threads
     app.run(host="0.0.0.0", port=port, debug=False, use_reloader=False, threaded=True)
