@@ -349,22 +349,244 @@ def _parse_cricbuzz_scorecard(data: dict, match_id: str, league: str) -> Optiona
     }
 
 
-def log_match_from_cricbuzz(match_id: str, league: str, verbose: bool = True) -> bool:
+def _fetch_all_commentary(match_id: str, innings_id: int, max_pages: int = 300) -> list:
+    """Paginate through all Cricbuzz commentary for one innings, newest→oldest.
+
+    URL pattern: /api/mcenter/commentary-pagination/{match_id}/{innings_id}/{timestamp}
+    Each page returns ~20 items.  The next page starts from the oldest timestamp
+    in the current page, walking backwards through the innings.
     """
-    Fetch a completed Cricbuzz scorecard and append to the log.
-    Returns True if newly added, False if already present or failed.
+    import urllib.request as _ur
+    import ssl as _ssl
+    import time as _time
+
+    # macOS Python doesn't use the system cert store — use certifi if available
+    try:
+        import certifi as _cf
+        _ctx = _ssl.create_default_context(cafile=_cf.where())
+    except ImportError:
+        _ctx = _ssl.create_default_context()
+
+    all_items: list = []
+    ts = 9_999_999_999_999  # far-future ms timestamp → gets most recent page first
+
+    for _ in range(max_pages):
+        url = (
+            f"https://www.cricbuzz.com/api/mcenter/commentary-pagination"
+            f"/{match_id}/{innings_id}/{ts}"
+        )
+        try:
+            req = _ur.Request(url, headers={
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                              "AppleWebKit/537.36 (KHTML, like Gecko) "
+                              "Chrome/124.0 Safari/537.36",
+                "Accept": "application/json",
+                "Referer": f"https://www.cricbuzz.com/live-cricket-scorecard/{match_id}/",
+            })
+            with _ur.urlopen(req, timeout=15, context=_ctx) as resp:
+                items = json.loads(resp.read())
+        except Exception:
+            break
+
+        if not items:
+            break
+
+        all_items.extend(items)
+        ts = items[-1]["timestamp"]  # oldest timestamp in this page → next page cursor
+        _time.sleep(0.25)  # polite rate-limit
+
+    return all_items
+
+
+def _parse_commentary_stats(items: list) -> tuple[dict, dict, dict]:
+    """Extract batting and bowling stats from a list of commentary items.
+
+    Uses overSeparator objects (emitted at end of each over) for cumulative
+    stats, and per-ball event arrays for boundary/wicket flags.
+
+    Returns:
+        bat_stats:  {player_name: {runs, balls, fours, sixes, out}}
+        bowl_stats: {player_name: {overs, runs, wickets}}
+        team_map:   {player_name: team_short_name}
+    """
+    import re
+
+    bat_stats:  dict = {}
+    bowl_stats: dict = {}
+    team_map:   dict = {}
+
+    def _bat_score(s: str) -> tuple[int, int]:
+        m = re.match(r'(\d+)\((\d+)\)', s or '')
+        return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+
+    def _bowl_score(s: str) -> tuple[float, int, int]:
+        p = (s or '').split('-')
+        if len(p) == 4:
+            try:
+                return float(p[0]), int(p[2]), int(p[3])
+            except ValueError:
+                pass
+        return 0.0, 0, 0
+
+    for item in items:
+        team   = item.get("teamName", "")
+        events = item.get("event", [])
+        bat_d  = item.get("batsmanDetails") or {}
+        bowl_d = item.get("bowlerDetails")  or {}
+        batter = bat_d.get("playerName", "")
+        bowler = bowl_d.get("playerName", "")
+
+        if batter and team:
+            team_map[batter] = team
+
+        if batter:
+            entry = bat_stats.setdefault(batter, {"runs": 0, "balls": 0, "fours": 0, "sixes": 0, "out": False})
+            if "four" in events:
+                entry["fours"] += 1
+            if "six" in events:
+                entry["sixes"] += 1
+            if "wicket" in events:
+                entry["out"] = True
+
+        sep = item.get("overSeparator")
+        if not sep:
+            continue
+
+        bat_team_obj  = sep.get("batTeamObj") or {}
+        bat_team_name = bat_team_obj.get("teamName", team)
+
+        for field in ("batStrikerObj", "batNonStrikerObj"):
+            obj = sep.get(field) or {}
+            name  = obj.get("playerName", "")
+            score = obj.get("playerScore", "")
+            if not name:
+                continue
+            runs, balls = _bat_score(score)
+            entry = bat_stats.setdefault(name, {"runs": 0, "balls": 0, "fours": 0, "sixes": 0, "out": False})
+            # Scores are cumulative — take maximum seen
+            if runs > entry["runs"] or (runs == entry["runs"] and balls > entry["balls"]):
+                entry["runs"]  = runs
+                entry["balls"] = balls
+            team_map[name] = bat_team_name
+
+        bowl_obj  = sep.get("bowlerObj") or {}
+        bowl_name = bowl_obj.get("playerName", "")
+        if bowl_name:
+            overs, runs, wkts = _bowl_score(bowl_obj.get("playerScore", ""))
+            entry = bowl_stats.setdefault(bowl_name, {"overs": 0.0, "runs": 0, "wickets": 0})
+            if overs > entry["overs"] or runs > entry["runs"]:
+                entry["overs"]   = overs
+                entry["runs"]    = runs
+                entry["wickets"] = wkts
+
+    return bat_stats, bowl_stats, team_map
+
+
+def log_match_from_commentary(match_id: str, league: str,
+                               num_innings: int = 2, verbose: bool = True) -> bool:
+    """Fetch full commentary via pagination and log player stats.
+
+    Paginates through all commentary pages for each innings, extracting
+    batting/bowling stats from overSeparator objects and per-ball events.
+    More reliable than the scorecard API because commentary pages stay
+    available longer after a match ends.
     """
     key = f"{league}_{match_id}"
     log = _load_log()
     if key in log["matches"]:
-        return False  # already logged
+        return False
+
+    all_bat:  dict = {}
+    all_bowl: dict = {}
+    all_teams: dict = {}
+
+    for innings_id in range(1, num_innings + 1):
+        items = _fetch_all_commentary(str(match_id), innings_id)
+        if not items:
+            continue
+        bat, bowl, teams = _parse_commentary_stats(items)
+        for name, s in bat.items():
+            # Keep the innings where the player had the most balls (their primary innings)
+            if name not in all_bat or s["balls"] > all_bat[name]["balls"]:
+                all_bat[name] = s
+        for name, s in bowl.items():
+            if name not in all_bowl or s["overs"] > all_bowl[name]["overs"]:
+                all_bowl[name] = s
+        all_teams.update(teams)
+
+    if not all_bat and not all_bowl:
+        if verbose:
+            print(f"[scorecard_logger] No commentary data for match {match_id}")
+        return False
+
+    batting_lines = []
+    for name, s in all_bat.items():
+        if s["balls"] == 0 and not s["out"]:
+            continue  # never actually faced a ball (e.g. DRS entry in batsmanDetails)
+        sr = round(s["runs"] / s["balls"] * 100, 2) if s["balls"] > 0 else 0.0
+        batting_lines.append({
+            "player": name,
+            "team":   all_teams.get(name, ""),
+            "runs":   s["runs"],
+            "balls":  s["balls"],
+            "fours":  s["fours"],
+            "sixes":  s["sixes"],
+            "sr":     sr,
+            "out":    s["out"],
+        })
+
+    bowling_lines = []
+    for name, s in all_bowl.items():
+        eco = round(s["runs"] / s["overs"], 2) if s["overs"] > 0 else 0.0
+        bowling_lines.append({
+            "player":        name,
+            "team":          all_teams.get(name, ""),
+            "overs":         s["overs"],
+            "runs_conceded": s["runs"],
+            "wickets":       s["wickets"],
+            "economy":       eco,
+        })
+
+    entry = {
+        "match_id": str(match_id),
+        "date":     str(datetime.today().date()),
+        "league":   league,
+        "batting":  batting_lines,
+        "bowling":  bowling_lines,
+        "source":   "commentary_pagination",
+    }
+
+    log["matches"][key] = entry
+    _save_log(log)
+    if verbose:
+        print(f"[scorecard_logger] Commentary-logged {key}: "
+              f"{len(batting_lines)} batting, {len(bowling_lines)} bowling lines.")
+    return True
+
+
+def log_match_from_cricbuzz(match_id: str, league: str, verbose: bool = True) -> bool:
+    """Log a completed match — tries commentary pagination first, then scorecard API.
+
+    Commentary pagination stays available longer after a match ends than the
+    scorecard API, so it's tried first. The scorecard API is the fallback.
+    Returns True if newly added, False if already present or failed.
+    """
+    # Try commentary pagination first
+    ok = log_match_from_commentary(match_id, league, verbose=verbose)
+    if ok:
+        return True
+
+    key = f"{league}_{match_id}"
+    log = _load_log()
+    if key in log["matches"]:
+        return False  # already logged (possibly by commentary path above)
 
     try:
         from data.cricbuzz_scorecard import get_scorecard
         data = get_scorecard(str(match_id))
     except Exception as e:
         if verbose:
-            print(f"[scorecard_logger] Failed to fetch {match_id}: {e}")
+            print(f"[scorecard_logger] Failed to fetch scorecard {match_id}: {e}")
         return False
 
     entry = _parse_cricbuzz_scorecard(data, match_id, league)

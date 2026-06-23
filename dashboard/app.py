@@ -8345,7 +8345,7 @@ def _bg_update_player_ratings():
         "cpl_json.zip":       "https://cricsheet.org/downloads/cpl_json.zip",
         "t20s_json.zip":      "https://cricsheet.org/downloads/t20s_json.zip",
     }
-    _CACHE_DIR = _Path(__file__).parent.parent / "database" / "cricsheet_cache"
+    _CACHE_DIR = Path(__file__).parent.parent / "database" / "cricsheet_cache"
 
     def _refresh_cricsheet_zips() -> int:
         """Download any cricsheet ZIPs that have been updated since our local copy.
@@ -8353,7 +8353,13 @@ def _bg_update_player_ratings():
         Returns number of ZIPs refreshed."""
         import urllib.request as _ur
         import email.utils as _eu
-        import os as _osr
+        import ssl as _ssl
+        # macOS Python doesn't use the system cert store — use certifi if available
+        try:
+            import certifi as _cf
+            _ctx = _ssl.create_default_context(cafile=_cf.where())
+        except ImportError:
+            _ctx = _ssl.create_default_context()
         refreshed = 0
         for fname, url in _CRICSHEET_ZIPS.items():
             local = _CACHE_DIR / fname
@@ -8363,7 +8369,7 @@ def _bg_update_player_ratings():
                 if local.exists():
                     mtime = local.stat().st_mtime
                     req.add_header("If-Modified-Since", _eu.formatdate(mtime, usegmt=True))
-                with _ur.urlopen(req, timeout=60) as resp:
+                with _ur.urlopen(req, timeout=120, context=_ctx) as resp:
                     if resp.status == 304:
                         continue  # not modified, skip
                     data = resp.read()
@@ -8380,9 +8386,9 @@ def _bg_update_player_ratings():
     _last_zip_refresh = 0.0  # epoch timestamp
 
     def _run():
+        nonlocal _last_zip_refresh
         import time as _t3
         _t3.sleep(30)  # let server finish starting
-        nonlocal _last_zip_refresh
         while True:
             try:
                 # Weekly cricsheet ZIP refresh (every 7 days)
