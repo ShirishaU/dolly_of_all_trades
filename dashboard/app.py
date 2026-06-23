@@ -335,9 +335,8 @@ def _enrich_match_with_stored_data(match: dict) -> dict:
         xi_stored = _gxi_enrich(mid)
         if xi_stored:
             m["xi_set"] = True
-            # Restore toss_winner from stored XI if not in Cricbuzz response
-            if not m.get("tossWinner") and xi_stored.get("toss_winner"):
-                m["tossWinner"] = xi_stored.get("toss_winner")
+            # BUG4 FIX: xi_store.set_xi() never stores toss_winner — this lookup was dead code.
+            # Toss data is persisted in outcomes.json (loaded below), not xi_store.
     except Exception:
         pass
 
@@ -368,13 +367,24 @@ def _enrich_match_with_stored_data(match: dict) -> dict:
                             if league_outcomes.exists():
                                 with open(league_outcomes) as f:
                                     outcomes = json.load(f)
-                                for o in outcomes:
-                                    if str(o.get("match_id")) == mid:
+                                # BUG3 FIX: league-specific files are dicts keyed by match_id,
+                                # NOT lists. Iterating a dict gives string keys, not match dicts.
+                                if isinstance(outcomes, dict):
+                                    o = outcomes.get(mid) or outcomes.get(str(mid))
+                                    if o and isinstance(o, dict):
                                         if o.get("tossWinner"):
-                                            m["tossWinner"] = o.get("tossWinner")
+                                            m["tossWinner"] = o["tossWinner"]
                                         if o.get("tossChoice"):
-                                            m["tossChoice"] = o.get("tossChoice")
-                                        break
+                                            m["tossChoice"] = o["tossChoice"]
+                                else:
+                                    # Flat list format (legacy)
+                                    for o in outcomes:
+                                        if str(o.get("match_id")) == mid:
+                                            if o.get("tossWinner"):
+                                                m["tossWinner"] = o["tossWinner"]
+                                            if o.get("tossChoice"):
+                                                m["tossChoice"] = o["tossChoice"]
+                                            break
                                 if m.get("tossWinner"):
                                     break
         except Exception:
@@ -4447,8 +4457,9 @@ def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
     # Save outcomes
     try:
         outcomes_file.write_text(json.dumps(outcomes, indent=2))
-    except Exception:
-        pass
+    except Exception as _e:
+        # BUG12 FIX: log disk write failures instead of silently swallowing them
+        app.logger.error(f"[outcomes] Failed to save {outcomes_file}: {_e}")
 
 
 # ── Model conviction — computed ONCE pre-match, never changes ──────────────
@@ -4489,8 +4500,9 @@ def _save_convictions():
     try:
         _CONVICTIONS_FILE.parent.mkdir(exist_ok=True)
         _CONVICTIONS_FILE.write_text(json.dumps(_model_convictions, default=str))
-    except Exception:
-        pass
+    except Exception as _e:
+        # BUG11 FIX: log disk write failures instead of silently swallowing them
+        app.logger.error(f"[convictions] Failed to save convictions to disk: {_e}")
 
 
 _load_convictions()
@@ -5132,7 +5144,17 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         _model_convictions[match_id] = conv
         _save_convictions()
         return conv
-    except Exception:
+    except Exception as _conv_exc:
+        # BUG10 FIX: log the full traceback so conviction failures are diagnosable
+        import traceback as _tb
+        try:
+            _log_file = "/tmp/auto_conviction.log"
+            with open(_log_file, "a") as _lf:
+                _lf.write(f"[CONV-ERROR] match_id={match_id}: {_conv_exc}\n")
+                _lf.write(_tb.format_exc())
+                _lf.flush()
+        except Exception:
+            pass
         return None
 
 
@@ -7867,9 +7889,9 @@ def _bg_check_locked_matches():
                     if match.get("result"):
                         continue  # Skip if result already logged
 
-                    # Skip if we already have XI for both teams
-                    if match.get("team1_xi") and match.get("team2_xi"):
-                        continue  # Already captured XI for this match
+                    # BUG6 FIX: Capture whether XI is already known but do NOT skip the
+                    # entire match — toss, live-score, and result detection must keep running.
+                    _xi_already_done = bool(match.get("team1_xi") and match.get("team2_xi"))
 
                     # OPTIMIZATION: Skip very old matches (>30 days old)
                     # These are unlikely to be live/upcoming, reduces API calls
@@ -7906,20 +7928,23 @@ def _bg_check_locked_matches():
                         pass  # Don't skip - keep trying for XI
 
                     # Fetch toss data from matchHeader API (more reliable for MLC)
+                    # BUG14 FIX: skip toss API call if toss already known — avoid wasting
+                    # one API call per match per cycle when there's nothing new to fetch.
                     toss_winner_api = ""
                     toss_choice_api = ""
-                    try:
-                        url = f"{BASE}/api/mcenter/comm/{mid}"
-                        req = _urllib_request.Request(url, headers=HEADERS)
-                        with _urllib_request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
-                            api_data = _json.loads(r.read())
-                            toss_results = api_data.get("matchHeader", {}).get("tossResults", {})
-                            toss_winner_api = toss_results.get("tossWinnerName", "")
-                            # Convert "Batting" / "Bowling" to "bat" / "bowl"
-                            decision = toss_results.get("decision", "").lower()
-                            toss_choice_api = "bat" if decision == "batting" else ("bowl" if decision == "bowling" else decision)
-                    except Exception:
-                        pass
+                    if not match.get("toss_known"):
+                        try:
+                            url = f"{BASE}/api/mcenter/comm/{mid}"
+                            req = _urllib_request.Request(url, headers=HEADERS)
+                            with _urllib_request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
+                                api_data = _json.loads(r.read())
+                                toss_results = api_data.get("matchHeader", {}).get("tossResults", {})
+                                toss_winner_api = toss_results.get("tossWinnerName", "")
+                                # Convert "Batting" / "Bowling" to "bat" / "bowl"
+                                decision = toss_results.get("decision", "").lower()
+                                toss_choice_api = "bat" if decision == "batting" else ("bowl" if decision == "bowling" else decision)
+                        except Exception:
+                            pass
 
                     # Build comprehensive match data
                     locked_pred = locked.get(str(mid), {})
@@ -7940,24 +7965,30 @@ def _bg_check_locked_matches():
                     if live_score:
                         match_data["live_score"] = live_score
 
-                    # Capture XI from commentary (fetches from embedded JSON in page)
+                    # Only try to fetch XI if we don't already have it (BUG6 FIX)
                     xi_data = None
-                    try:
-                        xi_data = get_xi_from_commentary(mid)
-                    except Exception:
-                        pass
-
-                    # Fallback 1: Try scraping XI from scorecard if commentary parsing fails
-                    if not xi_data:
+                    if not _xi_already_done:
+                        # Capture XI from commentary (fetches from embedded JSON in page)
                         try:
-                            from data.xi_scraper import scrape_xi_from_cricbuzz
-                            xi_data = scrape_xi_from_cricbuzz(str(mid))
+                            xi_data = get_xi_from_commentary(mid)
                         except Exception:
                             pass
 
+                        # Fallback 1: Try scraping XI from scorecard if commentary parsing fails
+                        if not xi_data:
+                            try:
+                                from data.xi_scraper import scrape_xi_from_cricbuzz
+                                result_f1 = scrape_xi_from_cricbuzz(str(mid))
+                                # BUG2 FIX: scrape_xi always returns a dict (even on failure).
+                                # Must check success flag, NOT truthiness of the dict itself.
+                                if result_f1 and result_f1.get("success") and result_f1.get("xi_a"):
+                                    xi_data = result_f1
+                            except Exception:
+                                pass
+
                     # Fallback 2: Extract XI directly from scorecard API if above methods fail
                     # This works for live matches where scorecard data is available
-                    if not xi_data:
+                    if not _xi_already_done and not xi_data:
                         try:
                             from data.cricbuzz_scorecard import get_scorecard
                             sc_data = get_scorecard(str(mid))
@@ -8039,14 +8070,18 @@ def _bg_check_locked_matches():
                             match["tossWinner"] = match_data["toss_winner"]
                             match["tossChoice"] = match_data.get("toss_choice", "")
                             match["toss_known"] = True
+                            updated = True  # BUG1 FIX: toss is new data, must persist
                         if match_data.get("live_score"):
                             match["live_score"] = match_data["live_score"]
+                            updated = True  # BUG1 FIX: live score is new data
                         if match_data.get("team1_xi"):
                             match["team1_xi"] = match_data["team1_xi"]
                             match["team1_xi_count"] = match_data.get("team1_xi_count")
+                            updated = True  # BUG1 FIX: XI is new data
                         if match_data.get("team2_xi"):
                             match["team2_xi"] = match_data["team2_xi"]
                             match["team2_xi_count"] = match_data.get("team2_xi_count")
+                            updated = True  # BUG1 FIX: XI is new data
 
                     # Log comprehensive data to league-specific files
                     _log_match_to_outcomes(str(mid), match_data, result if result else None)
@@ -8087,8 +8122,10 @@ def _bg_check_locked_matches():
         while True:
             try:
                 _check()
-            except Exception:
-                pass
+            except Exception as _e:
+                # BUG13 FIX: log unexpected failures from _check() instead of swallowing silently
+                import traceback as _tb
+                app.logger.error(f"[BG-scheduler] _check() crashed: {_e}\n{_tb.format_exc()}")
             time.sleep(10)  # Check every 10 seconds to catch XI before first ball
 
     _thr.Thread(target=_run_scheduler, daemon=True).start()
@@ -8192,6 +8229,12 @@ def _bg_auto_calculate_convictions():
                             f.write(f"[AUTO-CALC] Calculating for {mid} ({m.get('title')})\n")
                             f.flush()
                         try:
+                            # BUG5 FIX: _compute_conviction returns the cached value if mid is
+                            # already in _model_convictions (line 4665). For live matches we
+                            # want a fresh calculation, so remove the cached entry first so the
+                            # function actually runs the projection engine.
+                            if is_live and mid in _model_convictions:
+                                del _model_convictions[mid]
                             conv = _compute_conviction(m)
                             if conv:
                                 _model_convictions[mid] = conv
