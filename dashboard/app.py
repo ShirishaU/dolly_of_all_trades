@@ -3612,6 +3612,10 @@ def api_match_data():
     title_param = req.args.get("title", "").strip()  # Keep original case
     title_search = title_param.lower()  # Use lowercase for searching
 
+    with open("/tmp/conviction_debug.log", "a") as f:
+        f.write(f"[api_match_data] CALLED with title={title_param}\n")
+        f.flush()
+
     def _search(matches):
         for m in matches:
             t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
