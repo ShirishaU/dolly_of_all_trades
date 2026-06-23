@@ -1854,20 +1854,40 @@ def api_rerun_conviction(match_id: str):
 
     def _bg(mid_str: str, stale: dict):
         try:
-            for _m in _fetch_all_matches_cache:
-                _mid = str(_m.get("id") or _m.get("match_id") or "")
+            # First try live cache
+            _m = None
+            for _m_candidate in _fetch_all_matches_cache:
+                _mid = str(_m_candidate.get("id") or _m_candidate.get("match_id") or "")
                 if _mid == mid_str:
-                    # Clear only now — right before we write the fresh one
-                    _model_convictions.pop(mid_str, None)
-                    conv = _compute_conviction(_m)
-                    if conv:
-                        _m["conviction"] = conv
-                        _model_convictions[mid_str] = conv
-                        _save_convictions()
-                    elif stale:
-                        # Recompute failed — restore stale so badge doesn't go blank
-                        _model_convictions[mid_str] = stale
+                    _m = _m_candidate
                     break
+
+            # Fallback to outcomes.json if not in live cache
+            if not _m:
+                try:
+                    outcomes_path = Path(__file__).parent.parent / "database" / "outcomes.json"
+                    if outcomes_path.exists():
+                        with open(outcomes_path) as f:
+                            all_outcomes = json.load(f)
+                        for _m_candidate in all_outcomes:
+                            _mid = str(_m_candidate.get("id") or _m_candidate.get("match_id") or "")
+                            if _mid == mid_str:
+                                _m = _m_candidate
+                                break
+                except Exception:
+                    pass
+
+            if _m:
+                # Clear only now — right before we write the fresh one
+                _model_convictions.pop(mid_str, None)
+                conv = _compute_conviction(_m)
+                if conv:
+                    _m["conviction"] = conv
+                    _model_convictions[mid_str] = conv
+                    _save_convictions()
+                elif stale:
+                    # Recompute failed — restore stale so badge doesn't go blank
+                    _model_convictions[mid_str] = stale
         except Exception as exc:
             if stale:
                 _model_convictions[mid_str] = stale
