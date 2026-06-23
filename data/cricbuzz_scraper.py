@@ -865,6 +865,16 @@ def get_home_matches() -> list:
             batting = batting_first or t1_name
             bowling = (t2_name if batting in (t1_name, t1_sn) else t1_name) or t2_name
 
+            # Build liveScore string for frontend (format: "Team1: 123/4 (15.2) | Team2: 45/2 (8.0)")
+            live_score_str = ""
+            if scorecard_inline and (t1i1 or t2i1):
+                parts = []
+                if t1i1:
+                    parts.append(f"{t1_sn}: {t1i1.get('runs',0)}/{t1i1.get('wickets',0)} ({t1i1.get('overs',0)})")
+                if t2i1:
+                    parts.append(f"{t2_sn}: {t2i1.get('runs',0)}/{t2i1.get('wickets',0)} ({t2i1.get('overs',0)})")
+                live_score_str = " | ".join(parts)
+
             result.append({
                 "matchId":          match_id,
                 "id":               match_id,
@@ -893,6 +903,7 @@ def get_home_matches() -> list:
                 "batting_team":     batting,
                 "bowling_team":     bowling,
                 "scorecard_inline": scorecard_inline,
+                "liveScore":        live_score_str,  # Frontend expects this field name
                 "league_detected":  league,
                 "is_women":         "women" in series_name.lower() or "women" in title.lower(),
                 "_source":          "cricbuzz_home",
