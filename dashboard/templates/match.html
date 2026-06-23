@@ -1529,6 +1529,16 @@ function renderWinProb(m) {
     note = 'Called ' + lockedTeam + ' at ' + lockedPct + '%';
     if (proj.locked_at_over > 0) note += ' (over ' + proj.locked_at_over + ')';
   }
+
+  // Extract current over from live_score (e.g., "MW: 172/2 (15.6 ov)" → "15.6 ov")
+  const liveScore = sc.live_score || '';
+  const overMatch = liveScore.match(/\((\d+\.\d+)\s*ov/i);
+  const currentOver = overMatch ? overMatch[1] : '';
+
+  if (currentOver) {
+    note += (note ? '  ·  ' : '') + 'Live: Over ' + currentOver;
+  }
+
   if (proj.chase_rrr > 0) {
     note += '  ·  Chase: ' + proj.runs_needed + ' off ' + proj.balls_left + 'b (RRR ' + proj.chase_rrr.toFixed(1) + ')';
   }
