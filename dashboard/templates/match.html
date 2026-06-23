@@ -1327,6 +1327,10 @@ const _IPL_GENERIC = new Set([
   'super','kings','royal','giants','giant','knight','knights',
   'rider','riders','challengers','capitals','strikers','hurricanes',
   'heat','stars','sixers','scorchers','thunder','renegades','braves',
+  // Gender/format suffixes — appear in BOTH team names AND result text,
+  // causing false CORRECT matches (e.g. "Ireland Women" matching
+  // "Sri Lanka Women won" because "women" is in both)
+  'women','men','team','cricket',
 ]);
 function _teamWords(name) {
   return (name || '').toLowerCase().split(' ')
