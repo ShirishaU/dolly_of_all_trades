@@ -563,7 +563,7 @@ def get_xi_from_commentary(match_id: str) -> dict | None:
     xi_b = sorted(team_b_batters | team_b_bowlers)
 
     # Need at least 6 players per side to be useful
-    if len(xi_a) < 6 and len(xi_b) < 6:
+    if len(xi_a) < 6 or len(xi_b) < 6:
         return None
 
     return {

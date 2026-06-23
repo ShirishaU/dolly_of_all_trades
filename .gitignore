@@ -88,3 +88,7 @@ deploy*/
 
 # ── Claude Code memory ────────────────────────────────────────────────────────
 memory/
+
+# ── Runtime / generated files ─────────────────────────────────────────────────
+server.log
+database/dynamic_player_ratings.json
