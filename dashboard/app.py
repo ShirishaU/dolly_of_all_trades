@@ -2081,8 +2081,14 @@ def api_manual_toss(match_id):
             except Exception:
                 pass
 
+        # If still not found, create minimal match object (for new/live matches not yet logged)
         if not m:
-            return jsonify({"error": "Match not found in cache or outcomes.json"}), 404
+            m = {
+                "id": match_id,
+                "match_id": match_id,
+                "title": f"Match {match_id}",  # Will be updated when we save
+                "seriesName": "Unknown",
+            }
 
         # Detect league: try league_detected first, fallback to series name detection
         league = m.get("league_detected") or ""
