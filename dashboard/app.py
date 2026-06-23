@@ -7863,9 +7863,36 @@ def _bg_check_locked_matches():
                 with open(locked_file) as f:
                     locked = json.load(f)
 
+            # BUG7 FIX: Auto-bootstrap live/upcoming matches from Cricbuzz that aren't
+            # in outcomes.json yet — without this, Worker 1 never fetches XI/toss for them.
+            _bootstrap_updated = False
+            try:
+                from data.cricbuzz_scraper import get_home_matches as _ghm_bg
+                from data.cricbuzz_scraper import get_schedule_upcoming as _gsu_bg
+                from datetime import datetime as _dt_cls
+                _live_now = (_ghm_bg() or []) + (_gsu_bg() or [])
+                _existing_ids = {str(o.get("match_id", "")) for o in all_outcomes}
+                _added = 0
+                for _lm in _live_now:
+                    _lmid = str(_lm.get("id") or _lm.get("matchId") or "")
+                    if _lmid and _lmid not in _existing_ids:
+                        all_outcomes.append({
+                            "match_id": _lmid,
+                            "title": _lm.get("title", ""),
+                            "league": _lm.get("league_detected") or _lm.get("seriesName", "UNKNOWN"),
+                            "logged_at": _dt_cls.utcnow().isoformat(),
+                        })
+                        _existing_ids.add(_lmid)
+                        _added += 1
+                if _added:
+                    _bootstrap_updated = True
+                    app.logger.info(f"[BG] Auto-bootstrapped {_added} new matches into outcomes.json")
+            except Exception as _e:
+                app.logger.warning(f"[BG] Bootstrap failed: {_e}")
+
             # Monitor only LIVE/UPCOMING matches (not ancient completed ones)
             # This dramatically reduces API calls and speeds up background worker
-            updated = False
+            updated = _bootstrap_updated  # initialise; match processing loop may set it True again
             from datetime import datetime, timedelta
             now = datetime.utcnow()
             cutoff_date = (now - timedelta(days=30)).isoformat()  # Only check matches from last 30 days
@@ -8154,7 +8181,7 @@ def _bg_auto_calculate_convictions():
                 # before match starts (not just when it goes live and toss is already happening).
                 live = get_home_matches() or []
                 try:
-                    from data.cricket_client import get_schedule_upcoming as _get_upcoming
+                    from data.cricbuzz_scraper import get_schedule_upcoming as _get_upcoming
                     upcoming = _get_upcoming() or []
                     live = live + [m for m in upcoming if m.get("id") not in {x.get("id") for x in live}]
                 except Exception:

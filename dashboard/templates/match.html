@@ -3848,12 +3848,25 @@ function renderXIPanel(m) {
   if (lA) lA.textContent = t1 + ' XI';
   if (lB) lB.textContent = t2 + ' XI';
 
-  // Populate toss winner dropdown with team names
+  // Populate toss winner dropdown with team names and auto-select if known from Cricbuzz
   const tosswinner = document.getElementById('toss-winner-inp');
   if (tosswinner) {
     tosswinner.innerHTML = '<option value="">— Select Team —</option>';
     tosswinner.innerHTML += `<option value="${t1}">${t1}</option>`;
     tosswinner.innerHTML += `<option value="${t2}">${t2}</option>`;
+    // Auto-select toss winner if Cricbuzz already reported it
+    const knownWinner = m.tossWinner || (m.scorecard && m.scorecard.toss_winner) || '';
+    if (knownWinner && !tosswinner.value) {
+      const t1Lo = t1.toLowerCase(), t2Lo = t2.toLowerCase(), kwLo = knownWinner.toLowerCase();
+      if (kwLo.includes(t1Lo.split(' ')[0]) || t1Lo.includes(kwLo.split(' ')[0])) tosswinner.value = t1;
+      else if (kwLo.includes(t2Lo.split(' ')[0]) || t2Lo.includes(kwLo.split(' ')[0])) tosswinner.value = t2;
+    }
+    // Auto-select toss choice (bat/bowl)
+    const knownChoice = m.tossChoice || (m.scorecard && m.scorecard.toss_choice) || '';
+    const tosschoice = document.getElementById('toss-choice-inp');
+    if (tosschoice && knownChoice && !tosschoice.value) {
+      tosschoice.value = knownChoice.toLowerCase().startsWith('bat') ? 'bat' : 'bowl';
+    }
   }
 
   const srcTag = document.getElementById('xi-src-tag');
