@@ -3651,12 +3651,16 @@ def api_match_data():
                     out["toss_winner"] = xi_stored.get("toss_winner")
             # Inject conviction if available
             conv = _model_convictions.get(mid)
-            log.info(f"[_inject_xi] {mid}: convictions_dict_size={len(_model_convictions)}, has_conviction={bool(conv)}")
+            with open("/tmp/conviction_debug.log", "a") as f:
+                f.write(f"[_inject_xi] {mid}: dict_size={len(_model_convictions)}, has_conviction={bool(conv)}\n")
+                if conv:
+                    f.write(f"[_inject_xi] {mid}: conviction={conv.get('team')} @ {conv.get('calibrated_prob')}\n")
+                else:
+                    f.write(f"[_inject_xi] {mid}: NO CONVICTION FOUND. Keys: {list(_model_convictions.keys())[:10]}\n")
+                f.flush()
+
             if conv:
-                log.info(f"[_inject_xi] {mid}: conviction={conv.get('team')} @ {conv.get('calibrated_prob')}")
                 out["conviction"] = conv
-            else:
-                log.warning(f"[_inject_xi] {mid}: NO CONVICTION FOUND in _model_convictions. Keys: {list(_model_convictions.keys())[:5]}")
             # Inject locked prediction if available
             lock = _locked_predictions.get(mid)
             if lock:
@@ -3691,20 +3695,25 @@ def api_match_data():
                     result["projection"] = {}
 
                 # Use conviction's calibrated_prob if available, else fall back to projection.win_prob
-                import logging
-                log = logging.getLogger(__name__)
-
                 mid = result.get("id") or result.get("match_id") or result.get("matchId") or ""
                 has_conviction = bool(result.get("conviction"))
-                log.info(f"[API /match-data] {mid} '{result.get('title')}': has_conviction={has_conviction}")
+
+                with open("/tmp/conviction_debug.log", "a") as f:
+                    f.write(f"[API /match-data] {mid} '{result.get('title')}': has_conviction={has_conviction}\n")
+                    if result.get("conviction"):
+                        conv = result["conviction"]
+                        win_prob = conv.get("calibrated_prob", 0.5)
+                        f.write(f"[API /match-data] {mid}: Using conviction - team={conv.get('team')}, calibrated_prob={win_prob}\n")
+                    else:
+                        win_prob = result["projection"].get("win_prob", 0.5)
+                        f.write(f"[API /match-data] {mid}: NO CONVICTION in result - using projection.win_prob={win_prob}\n")
+                    f.flush()
 
                 if result.get("conviction"):
                     conv = result["conviction"]
                     win_prob = conv.get("calibrated_prob", 0.5)
-                    log.info(f"[API /match-data] {mid}: Using conviction - team={conv.get('team')}, calibrated_prob={win_prob}")
                 else:
                     win_prob = result["projection"].get("win_prob", 0.5)
-                    log.warning(f"[API /match-data] {mid}: NO CONVICTION in result - defaulting to projection.win_prob={win_prob}")
 
                 locked_prob = result.get("locked_prob", 0.5)
                 # Apply display_prob logic: use locked_prob if win_prob is neutral (0.5)
@@ -3713,7 +3722,9 @@ def api_match_data():
                 result["projection"]["locked_prob"] = locked_prob
                 result["projection"]["locked_team"] = result.get("locked_team")
 
-                log.info(f"[API /match-data] {mid}: win_prob={win_prob}, locked_prob={locked_prob} → display_prob={round(display_prob, 3)}")
+                with open("/tmp/conviction_debug.log", "a") as f:
+                    f.write(f"[API /match-data] {mid}: FINAL → win_prob={win_prob}, locked_prob={locked_prob}, display_prob={round(display_prob, 3)}\n")
+                    f.flush()
                 return jsonify(result)
             except Exception as e:
                 import logging
