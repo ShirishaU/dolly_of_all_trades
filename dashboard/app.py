@@ -3683,6 +3683,12 @@ def api_match_data():
             try:
                 result = dict(_inject_xi(hit))
 
+                with open("/tmp/conviction_debug.log", "a") as f:
+                    f.write(f"[api_match_data] Cache path: hit found, has_conviction={bool(result.get('conviction'))}\n")
+                    if result.get("conviction"):
+                        f.write(f"[api_match_data] Conviction in result: {result['conviction'].get('team')} @ {result['conviction'].get('calibrated_prob')}\n")
+                    f.flush()
+
                 # Ensure scorecard has toss and live_score fields for frontend
                 if not result.get("scorecard"):
                     result["scorecard"] = {}
