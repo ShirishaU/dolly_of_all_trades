@@ -4486,6 +4486,17 @@ def _record_completed_match(match_id: str, m: dict):
 _load_recorded_matches()
 
 
+def _atomic_json_write(path: Path, data) -> None:
+    """Write JSON atomically via tempfile + rename so concurrent writes never corrupt the file."""
+    import tempfile as _tf, os as _os, shutil as _sh
+    tmp_fd, tmp_path = _tf.mkstemp(dir=path.parent, text=True)
+    try:
+        _os.write(tmp_fd, json.dumps(data, indent=2).encode())
+    finally:
+        _os.close(tmp_fd)
+    _sh.move(tmp_path, str(path))
+
+
 def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
     """
     Log comprehensive match data to league-specific outcomes JSON.
@@ -4547,11 +4558,10 @@ def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
     if match_data.get("live_score"):
         entry["live_score"] = match_data["live_score"]
 
-    # Save outcomes
+    # Save outcomes atomically so concurrent Flask threads never corrupt the file
     try:
-        outcomes_file.write_text(json.dumps(outcomes, indent=2))
+        _atomic_json_write(outcomes_file, outcomes)
     except Exception as _e:
-        # BUG12 FIX: log disk write failures instead of silently swallowing them
         app.logger.error(f"[outcomes] Failed to save {outcomes_file}: {_e}")
 
 
@@ -8267,8 +8277,7 @@ def _bg_check_locked_matches():
                                     _lg_updates["correct"] = _correct
                                 _lg_data[_mid_str].update(_lg_updates)
                                 try:
-                                    with open(_lg_path, "w") as _lf:
-                                        json.dump(_lg_data, _lf, indent=2)
+                                    _atomic_json_write(_lg_path, _lg_data)
                                 except Exception:
                                     pass
 
