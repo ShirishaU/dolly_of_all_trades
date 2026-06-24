@@ -4539,7 +4539,7 @@ def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
             entry[xi_count_key] = match_data[xi_count_key]
 
     # Add result data if available — only accept real completion text
-    _REAL_RESULT_KW = ("won by", "won ", " won", "tied", "no result", "abandoned")
+    _REAL_RESULT_KW = ("won by", " won", "tied", "no result", "abandoned")
     if result and any(w in result.lower() for w in _REAL_RESULT_KW):
         entry["result"] = result
         entry["match_status"] = "completed"
@@ -8076,7 +8076,7 @@ def _bg_check_locked_matches():
                     # Check if match is completed based on update text
                     match_completed = any(
                         word in result.lower()
-                        for word in ("won by", "tied", "no result", "abandoned")
+                        for word in ("won by", " won", "tied", "no result", "abandoned")
                     )
 
                     # Check for delays/rain - if delayed, keep checking longer for XI
@@ -8230,11 +8230,14 @@ def _bg_check_locked_matches():
                     # CRITICAL FIX: Log result IMMEDIATELY if match is completed
                     # Don't wait for other data (toss, XI, etc.)
                     if match_completed and result:
-                        # Extract winner from "X won by Y" text
+                        # Extract winner — use lowercase index so original team name case is preserved
                         _winner = ""
-                        if "won by" in result.lower():
-                            _winner = result.split(" won by")[0].strip()
-                        elif "tied" in result.lower():
+                        _rl = result.lower()
+                        if " won by" in _rl:
+                            _winner = result[:_rl.index(" won by")].strip()
+                        elif " won" in _rl:
+                            _winner = result[:_rl.index(" won")].strip()
+                        elif "tied" in _rl:
                             _winner = "tie"
                         # Calculate correct: did locked_team win?
                         _locked = match_data.get("locked_team") or match.get("locked_team", "")
