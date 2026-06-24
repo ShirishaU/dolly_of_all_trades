@@ -92,3 +92,4 @@ memory/
 # ── Runtime / generated files ─────────────────────────────────────────────────
 server.log
 database/dynamic_player_ratings.json
+database/player_match_log.json
