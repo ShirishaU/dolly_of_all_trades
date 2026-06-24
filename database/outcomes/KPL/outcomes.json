@@ -95,5 +95,47 @@
     "toss_known": true,
     "logged_at": "2026-06-22T18:43:40.479981",
     "league": "KPL"
+  },
+  "160909": {
+    "match_id": "160909",
+    "title": "",
+    "league": "KPL",
+    "logged_at": "2026-06-23T18:46:32.283201+00:00",
+    "tossWinner": "Kalyani Bengaluru Blasters",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "result": "Mysore Warriors won by 72 runs",
+    "match_status": "completed",
+    "live_score": "KBB: 131/10 (15.6 ov)"
+  },
+  "160920": {
+    "match_id": "160920",
+    "title": "Kalyani Bengaluru Blasters vs Coastal Kings Mangaluru",
+    "tossWinner": "Coastal Kings Mangaluru",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "logged_at": "2026-06-24T13:38:48.174433",
+    "league": "KPL",
+    "winner": "Kalyani Bengaluru Blasters",
+    "result": "Kalyani Bengaluru Blasters won by 20 runs",
+    "correct": false,
+    "result_logged_at": "2026-06-24T18:12:42.555019",
+    "locked_team": "Coastal Kings Mangaluru",
+    "locked_prob": 0.598
+  },
+  "160931": {
+    "match_id": "160931",
+    "title": "Shivamogga Yodhas vs Hubli Tigers",
+    "tossWinner": "Shivamogga Yodhas",
+    "tossChoice": "bat",
+    "toss_known": true,
+    "logged_at": "2026-06-24T15:48:45.427772",
+    "league": "KPL",
+    "winner": "Shivamogga Yodhas",
+    "result": "Shivamogga Yodhas won by 42 runs",
+    "correct": true,
+    "result_logged_at": "2026-06-24T18:12:42.555470",
+    "locked_team": "Shivamogga Yodhas",
+    "locked_prob": 0.587
   }
 }

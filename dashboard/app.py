@@ -7966,13 +7966,28 @@ def _bg_check_locked_matches():
             import urllib.request as _urllib_request
             import json as _json
 
-            # Load all outcomes to monitor
+            # Load all outcomes to monitor — main file + all league subdirectories
             outcomes_file = Path(__file__).parent.parent / "database" / "outcomes.json"
             if not outcomes_file.exists():
                 return
 
             with open(outcomes_file) as f:
                 all_outcomes = json.load(f)
+
+            # Also load league-specific outcomes (KPL, MPPL, MLC, etc.)
+            # The worker previously only checked outcomes.json so these were never auto-logged
+            _league_dir = Path(__file__).parent.parent / "database" / "outcomes"
+            _league_files: dict = {}  # mid → (path, dict) for write-back
+            for _lg_file in _league_dir.glob("*/outcomes.json"):
+                try:
+                    with open(_lg_file) as _f:
+                        _lg_data = json.load(_f)
+                    for _mid_str, _entry in (_lg_data.items() if isinstance(_lg_data, dict) else {}):
+                        if isinstance(_entry, dict) and not _entry.get("result"):
+                            all_outcomes.append(_entry)
+                            _league_files[str(_mid_str)] = (_lg_file, _lg_data)
+                except Exception:
+                    pass
 
             # Also load locked predictions for enhanced data
             locked = {}
@@ -8217,6 +8232,17 @@ def _bg_check_locked_matches():
                         match["result"] = result
                         match["match_status"] = "completed"
                         updated = True
+                        # Also write back to league-specific outcomes file if applicable
+                        _mid_str = str(mid)
+                        if _mid_str in _league_files:
+                            _lg_path, _lg_data = _league_files[_mid_str]
+                            if _mid_str in _lg_data:
+                                _lg_data[_mid_str].update({"result": result, "match_status": "completed"})
+                                try:
+                                    with open(_lg_path, "w") as _lf:
+                                        json.dump(_lg_data, _lf, indent=2)
+                                except Exception:
+                                    pass
 
                     # When match completes, use commentary pagination to get complete XI.
                     # This is more reliable than the live HTML/scorecard methods because
