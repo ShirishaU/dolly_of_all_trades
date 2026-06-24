@@ -1407,18 +1407,6 @@
     "match_status": "completed",
     "live_score": "TSK: 221/4 (18.3 ov)"
   },
-  "150690": {
-    "match_id": "150690",
-    "league": "MLC",
-    "logged_at": "2026-06-21T10:27:52.000000",
-    "locked_team": "San Francisco Unicorns",
-    "locked_prob": 0.501,
-    "calibrated_prob": 0.555,
-    "strength": "TOSS-PENDING",
-    "team_b_xi_count": 23,
-    "result": "Match starts at Jun 25, 01:30 GMT",
-    "match_status": "completed"
-  },
   "150674": {
     "match_id": "150674",
     "league": "MLC",
@@ -1448,43 +1436,11 @@
     "result_logged_at": "2026-06-24T18:19:18.077313",
     "winner": "MI New York"
   },
-  "160810": {
-    "match_id": "160810",
-    "title": "",
-    "league": "MLC",
-    "logged_at": "2026-06-23T18:52:25.697554+00:00",
-    "result": "Match starts at Jun 25, 09:30 GMT",
-    "match_status": "completed"
-  },
-  "150701": {
-    "match_id": "150701",
-    "title": "",
-    "league": "MLC",
-    "logged_at": "2026-06-24T04:46:08.576841+00:00",
-    "result": "Match starts at Jun 26, 01:30 GMT",
-    "match_status": "completed"
-  },
-  "160832": {
-    "match_id": "160832",
-    "title": "",
-    "league": "MLC",
-    "logged_at": "2026-06-24T14:04:26.426017+00:00",
-    "result": "Match starts at Jun 26, 14:00 GMT",
-    "match_status": "completed"
-  },
-  "158972": {
-    "match_id": "158972",
-    "title": "",
-    "league": "MLC",
-    "logged_at": "2026-06-24T17:43:23.449840+00:00",
-    "result": "Match starts at Jun 26, 17:30 GMT",
-    "match_status": "completed"
-  },
   "158961": {
     "match_id": "158961",
     "title": "",
     "league": "MLC",
-    "logged_at": "2026-06-24T17:43:24.962614+00:00",
+    "logged_at": "2026-06-24T18:36:15.502508+00:00",
     "result": "Match starts at Jun 26, 17:30 GMT",
     "match_status": "completed"
   },
@@ -1492,7 +1448,7 @@
     "match_id": "158935",
     "title": "",
     "league": "MLC",
-    "logged_at": "2026-06-24T17:43:26.627780+00:00",
+    "logged_at": "2026-06-24T18:36:16.834088+00:00",
     "result": "Match starts at Jun 26, 17:30 GMT",
     "match_status": "completed"
   },
@@ -1500,7 +1456,7 @@
     "match_id": "159016",
     "title": "",
     "league": "MLC",
-    "logged_at": "2026-06-24T17:43:28.534119+00:00",
+    "logged_at": "2026-06-24T18:36:18.112311+00:00",
     "result": "Match starts at Jun 26, 17:30 GMT",
     "match_status": "completed"
   },
@@ -1508,7 +1464,7 @@
     "match_id": "159027",
     "title": "",
     "league": "MLC",
-    "logged_at": "2026-06-24T18:03:31.466146+00:00",
+    "logged_at": "2026-06-24T18:36:19.120819+00:00",
     "result": "Match starts at Jun 26, 18:00 GMT",
     "match_status": "completed"
   },
@@ -1516,7 +1472,7 @@
     "match_id": "158994",
     "title": "",
     "league": "MLC",
-    "logged_at": "2026-06-24T18:03:33.190340+00:00",
+    "logged_at": "2026-06-24T18:36:20.077263+00:00",
     "result": "Match starts at Jun 26, 18:00 GMT",
     "match_status": "completed"
   },
@@ -1524,7 +1480,7 @@
     "match_id": "158939",
     "title": "",
     "league": "MLC",
-    "logged_at": "2026-06-24T18:03:34.874450+00:00",
+    "logged_at": "2026-06-24T18:36:20.968859+00:00",
     "result": "Match starts at Jun 26, 18:00 GMT",
     "match_status": "completed"
   },
@@ -1532,8 +1488,51 @@
     "match_id": "158913",
     "title": "",
     "league": "MLC",
-    "logged_at": "2026-06-24T18:03:36.480364+00:00",
+    "logged_at": "2026-06-24T18:36:22.026981+00:00",
     "result": "Match starts at Jun 26, 18:00 GMT",
+    "match_status": "completed"
+  },
+  "150690": {
+    "match_id": "150690",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T18:36:41.874068+00:00",
+    "locked_team": "San Francisco Unicorns",
+    "locked_prob": 0.501,
+    "calibrated_prob": 0.555,
+    "result": "Match starts at Jun 25, 01:30 GMT",
+    "match_status": "completed"
+  },
+  "160810": {
+    "match_id": "160810",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T18:36:49.443587+00:00",
+    "result": "Match starts at Jun 25, 09:30 GMT",
+    "match_status": "completed"
+  },
+  "150701": {
+    "match_id": "150701",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T18:36:50.500980+00:00",
+    "result": "Match starts at Jun 26, 01:30 GMT",
+    "match_status": "completed"
+  },
+  "160832": {
+    "match_id": "160832",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T18:36:53.056355+00:00",
+    "result": "Match starts at Jun 26, 14:00 GMT",
+    "match_status": "completed"
+  },
+  "158972": {
+    "match_id": "158972",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T18:36:54.055280+00:00",
+    "result": "Match starts at Jun 26, 17:30 GMT",
     "match_status": "completed"
   }
 }

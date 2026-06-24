@@ -8601,6 +8601,43 @@ def _bg_update_player_ratings():
                     _last_zip_refresh = _time3.time()
                     app.logger.warning(f"[BG-ratings] Cricsheet refresh done: {n_refreshed} ZIPs updated")
 
+                # Backfill recent Cricbuzz scorecards into player_match_log before
+                # rebuilding ratings. Without this, any match that completed while
+                # the server was down (or was logged manually) never gets a scorecard.
+                # Reads from main outcomes.json + all league subdirs (KPL, MPPL, MLC…).
+                try:
+                    from data.scorecard_logger import backfill_from_outcomes as _bfo
+                    _bf_outcomes: list = []
+                    # Main file (list of dicts)
+                    _main_path = Path(__file__).parent.parent / "database" / "outcomes.json"
+                    if _main_path.exists():
+                        _bf_outcomes = json.loads(_main_path.read_text())
+                    # League subdirs (dict of dicts) — values are individual outcome records
+                    _league_dir = Path(__file__).parent.parent / "database" / "outcomes"
+                    for _lf in _league_dir.glob("*/outcomes.json"):
+                        try:
+                            _ld = json.loads(_lf.read_text())
+                            if isinstance(_ld, dict):
+                                _bf_outcomes.extend(_ld.values())
+                        except Exception:
+                            pass
+                    # only_completed=True skips upcoming/live matches (no scorecard yet)
+                    # max_fetch=50 caps API calls per 24h cycle — covers all domestic matches
+                    _bf = _bfo(
+                        outcomes=_bf_outcomes,
+                        only_completed=True,
+                        max_fetch=50,
+                        delay_secs=1.0,
+                        verbose=False,
+                    )
+                    if _bf["added"] > 0:
+                        app.logger.warning(
+                            f"[BG-ratings] Backfilled {_bf['added']} scorecards "
+                            f"(failed={_bf['failed']}) into player_match_log"
+                        )
+                except Exception as _bfe:
+                    app.logger.warning(f"[BG-ratings] Scorecard backfill failed: {_bfe}")
+
                 # Rebuild ratings from all sources (cricsheet ZIPs + recent match log)
                 app.logger.warning("[BG-ratings] Rebuilding dynamic player ratings…")
                 import importlib, data.build_dynamic_ratings as _bdr

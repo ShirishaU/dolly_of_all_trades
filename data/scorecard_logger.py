@@ -795,11 +795,14 @@ def _infer_league_from_title(title: str) -> Optional[str]:
 
 def backfill_from_outcomes(
     outcomes_path: Optional[Path] = None,
+    outcomes: Optional[list] = None,
     verbose: bool = True,
     delay_secs: float = 0.5,
+    only_completed: bool = False,
+    max_fetch: int = 0,
 ) -> dict[str, int]:
     """
-    Backfill player_match_log.json from completed matches in outcomes.json.
+    Backfill player_match_log.json from completed matches in outcomes.
 
     For each outcome that:
       - has a match_id + resolvable league (from explicit field or title inference)
@@ -808,24 +811,31 @@ def backfill_from_outcomes(
     ... attempts to fetch the Cricbuzz scorecard and log it.
 
     Args:
-        outcomes_path: path to outcomes.json (default: database/outcomes.json)
-        verbose:       print progress
-        delay_secs:    seconds between Cricbuzz requests (rate-limit courtesy)
+        outcomes_path:   path to outcomes.json (default: database/outcomes.json).
+                         Ignored when `outcomes` is provided.
+        outcomes:        pre-built list of outcome dicts (from main file + league
+                         subdirs combined). Takes priority over outcomes_path.
+        verbose:         print progress
+        delay_secs:      seconds between Cricbuzz requests (rate-limit courtesy)
+        only_completed:  if True, skip entries that have no 'result' field set —
+                         avoids wasting API calls on upcoming/live matches
+        max_fetch:       cap the number of API calls per run (0 = unlimited).
+                         Use 50 in the 24h background worker to stay polite.
 
     Returns:
         dict  {"added": N, "skipped": N, "failed": N, "no_league": N}
     """
     import time
 
-    if outcomes_path is None:
-        outcomes_path = Path(__file__).parent.parent / "database" / "outcomes.json"
-
-    if not outcomes_path.exists():
-        if verbose:
-            print(f"[backfill_outcomes] outcomes file not found: {outcomes_path}")
-        return {"added": 0, "skipped": 0, "failed": 0, "no_league": 0}
-
-    outcomes = json.loads(outcomes_path.read_text())
+    if outcomes is None:
+        # Fall back to loading from file (original behaviour — no callers break)
+        if outcomes_path is None:
+            outcomes_path = Path(__file__).parent.parent / "database" / "outcomes.json"
+        if not outcomes_path.exists():
+            if verbose:
+                print(f"[backfill_outcomes] outcomes file not found: {outcomes_path}")
+            return {"added": 0, "skipped": 0, "failed": 0, "no_league": 0}
+        outcomes = json.loads(outcomes_path.read_text())
     log = _load_log()
     log_keys = set(log["matches"].keys())
 
@@ -846,6 +856,13 @@ def backfill_from_outcomes(
         if mid.isdigit() and len(mid) >= 7:
             skipped_bad_id += 1
             continue
+        # Skip matches without a real completion result when only_completed=True.
+        # Check for actual completion keywords, not just any non-empty result string —
+        # some entries have result="Match starts at..." from older worker versions.
+        if only_completed:
+            _res = str(o.get("result", "")).lower()
+            if not any(w in _res for w in ("won by", "won ", "tied", "no result", "abandoned")):
+                continue
         league = (o.get("league") or "").strip() or _infer_league_from_title(o.get("title", ""))
         if not league:
             stats["no_league"] += 1
@@ -862,25 +879,27 @@ def backfill_from_outcomes(
     if verbose and skipped_bad_id:
         print(f"[backfill_outcomes] Skipped {skipped_bad_id} non-scorecard IDs (7-digit internal IDs)")
 
+    fetch_list = work[:max_fetch] if max_fetch > 0 else work
     if verbose:
-        print(f"[backfill_outcomes] {len(work)} matches to fetch  "
+        cap_note = f", capped at {max_fetch}" if max_fetch > 0 and len(work) > max_fetch else ""
+        print(f"[backfill_outcomes] {len(fetch_list)} matches to fetch{cap_note}  "
               f"({stats['skipped']} already logged, {stats['no_league']} no-league skipped)")
 
-    for idx, (mid, league) in enumerate(work, 1):
+    for idx, (mid, league) in enumerate(fetch_list, 1):
         try:
             ok = log_match_from_cricbuzz(mid, league, verbose=False)
             if ok:
                 stats["added"] += 1
                 if verbose:
-                    print(f"  [{idx}/{len(work)}] ✓ {league}_{mid}")
+                    print(f"  [{idx}/{len(fetch_list)}] ✓ {league}_{mid}")
             else:
                 stats["failed"] += 1
                 if verbose:
-                    print(f"  [{idx}/{len(work)}] ✗ {league}_{mid}  (no data)")
+                    print(f"  [{idx}/{len(fetch_list)}] ✗ {league}_{mid}  (no data)")
         except Exception as e:
             stats["failed"] += 1
             if verbose:
-                print(f"  [{idx}/{len(work)}] ✗ {league}_{mid}  ({e})")
+                print(f"  [{idx}/{len(fetch_list)}] ✗ {league}_{mid}  ({e})")
         if delay_secs > 0:
             time.sleep(delay_secs)
 

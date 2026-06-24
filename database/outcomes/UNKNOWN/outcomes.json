@@ -278,42 +278,6 @@
     "team2_xi_count": 11,
     "live_score": "HT: 180/10 (19.3 ov)"
   },
-  "157127": {
-    "match_id": "157127",
-    "league": "UNKNOWN",
-    "logged_at": "2026-06-21T10:27:52.000000",
-    "locked_team": "Jaffna Kings",
-    "locked_prob": 0.516,
-    "calibrated_prob": 0.576,
-    "strength": "TOSS-PENDING",
-    "team_a_xi_count": 23,
-    "team_b_xi_count": 20,
-    "result": "Match starts at Jul 30, 14:00 GMT",
-    "match_status": "completed"
-  },
-  "157105": {
-    "match_id": "157105",
-    "league": "UNKNOWN",
-    "logged_at": "2026-06-21T10:27:52.000000",
-    "locked_team": "Galle Marvels",
-    "locked_prob": 0.514,
-    "calibrated_prob": 0.574,
-    "strength": "TOSS-PENDING",
-    "team_b_xi_count": 20,
-    "result": "Match starts at Jul 29, 09:30 GMT",
-    "match_status": "completed"
-  },
-  "157138": {
-    "match_id": "157138",
-    "league": "UNKNOWN",
-    "logged_at": "2026-06-21T10:27:52.000000",
-    "locked_team": "Colombo Strikers",
-    "locked_prob": 0.5,
-    "calibrated_prob": 0.554,
-    "strength": "TOSS-PENDING",
-    "result": "Match starts at Aug 01, 14:00 GMT",
-    "match_status": "completed"
-  },
   "121928": {
     "match_id": "121928",
     "title": "Match 121928",
@@ -347,5 +311,38 @@
     "tossChoice": "bowl",
     "match_status": "completed",
     "result_logged_at": "2026-06-24T18:19:18.078727"
+  },
+  "157127": {
+    "match_id": "157127",
+    "title": "",
+    "league": "UNKNOWN",
+    "logged_at": "2026-06-24T18:36:46.111394+00:00",
+    "locked_team": "Jaffna Kings",
+    "locked_prob": 0.516,
+    "calibrated_prob": 0.576,
+    "result": "Match starts at Jul 30, 14:00 GMT",
+    "match_status": "completed"
+  },
+  "157105": {
+    "match_id": "157105",
+    "title": "",
+    "league": "UNKNOWN",
+    "logged_at": "2026-06-24T18:36:47.181293+00:00",
+    "locked_team": "Galle Marvels",
+    "locked_prob": 0.514,
+    "calibrated_prob": 0.574,
+    "result": "Match starts at Jul 29, 09:30 GMT",
+    "match_status": "completed"
+  },
+  "157138": {
+    "match_id": "157138",
+    "title": "",
+    "league": "UNKNOWN",
+    "logged_at": "2026-06-24T18:36:48.391151+00:00",
+    "locked_team": "Colombo Strikers",
+    "locked_prob": 0.5,
+    "calibrated_prob": 0.554,
+    "result": "Match starts at Aug 01, 14:00 GMT",
+    "match_status": "completed"
   }
 }

@@ -280,13 +280,13 @@
     "locked_team": "England Women",
     "locked_prob": 0.598,
     "calibrated_prob": null,
-    "live_score": "ENGW: 86/2 (9.6 ov)"
+    "live_score": "ENGW: 128/3 (13.6 ov)"
   },
   "121961": {
     "match_id": "121961",
     "title": "",
     "league": "WT20WC",
-    "logged_at": "2026-06-24T13:43:05.773816+00:00",
+    "logged_at": "2026-06-24T18:36:52.040483+00:00",
     "result": "Match starts at Jun 25, 13:30 GMT",
     "match_status": "completed"
   }

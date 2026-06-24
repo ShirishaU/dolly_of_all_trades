@@ -183,6 +183,8 @@ def _load_match_log() -> int:
         "THE_HUNDRED": "THE_HUNDRED",
         "CPL":        "CPL",
         "T20_MUMBAI": "IPL",      # close enough baseline
+        "KPL":        "IPL",      # Karnataka Premier League — domestic Indian T20
+        "MPPL":       "IPL",      # MP Premier League — domestic Indian T20
         "WT20WC":     "WT20WC",
         "WBLAST":     "WBLAST",
         "WBlast":     "WBLAST",

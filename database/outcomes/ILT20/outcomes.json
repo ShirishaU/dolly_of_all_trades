@@ -3002,12 +3002,12 @@
   },
   "153893": {
     "match_id": "153893",
+    "title": "",
     "league": "ILT20",
-    "logged_at": "2026-06-21T10:27:52.000000",
+    "logged_at": "2026-06-24T18:36:38.120081+00:00",
     "locked_team": "Desert Vipers",
     "locked_prob": 0.53,
     "calibrated_prob": 0.597,
-    "strength": "TOSS-PENDING",
     "result": "Match starts at Jul 29, 23:00 GMT",
     "match_status": "completed"
   }

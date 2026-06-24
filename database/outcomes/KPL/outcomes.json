@@ -44,31 +44,6 @@
     "notes": "Comprehensive logging enabled \u2014 all available data captured",
     "team_b_xi_count": 3
   },
-  "160942": {
-    "match_id": "160942",
-    "league": "KPL",
-    "logged_at": "2026-06-21T10:27:52.000000",
-    "locked_team": "Coastal Kings Mangaluru",
-    "locked_prob": 0.505,
-    "calibrated_prob": 0.561,
-    "strength": "SLIGHT",
-    "team_a_xi_count": 23,
-    "team_b_xi_count": 4,
-    "result": "Match starts at Jun 25, 09:00 GMT",
-    "match_status": "completed"
-  },
-  "160953": {
-    "match_id": "160953",
-    "league": "KPL",
-    "logged_at": "2026-06-21T10:27:52.000000",
-    "locked_team": "Gulbarga Mystics",
-    "locked_prob": 0.516,
-    "calibrated_prob": 0.577,
-    "strength": "SLIGHT",
-    "team_a_xi_count": 4,
-    "result": "Match starts at Jun 25, 13:30 GMT",
-    "match_status": "completed"
-  },
   "160845": {
     "match_id": "160845",
     "league": "KPL",
@@ -144,5 +119,27 @@
     "result_logged_at": "2026-06-24T18:12:42.555470",
     "locked_team": "Shivamogga Yodhas",
     "locked_prob": 0.587
+  },
+  "160942": {
+    "match_id": "160942",
+    "title": "",
+    "league": "KPL",
+    "logged_at": "2026-06-24T18:36:39.100877+00:00",
+    "locked_team": "Coastal Kings Mangaluru",
+    "locked_prob": 0.505,
+    "calibrated_prob": 0.561,
+    "result": "Match starts at Jun 25, 09:00 GMT",
+    "match_status": "completed"
+  },
+  "160953": {
+    "match_id": "160953",
+    "title": "",
+    "league": "KPL",
+    "logged_at": "2026-06-24T18:36:40.923634+00:00",
+    "locked_team": "Gulbarga Mystics",
+    "locked_prob": 0.516,
+    "calibrated_prob": 0.577,
+    "result": "Match starts at Jun 25, 13:30 GMT",
+    "match_status": "completed"
   }
 }
