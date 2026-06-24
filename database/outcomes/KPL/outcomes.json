@@ -120,11 +120,33 @@
     "locked_team": "Shivamogga Yodhas",
     "locked_prob": 0.587
   },
+  "160856": {
+    "match_id": "160856",
+    "league": "KPL",
+    "logged_at": "2026-06-24T19:00:07.422244",
+    "result": "Match abandoned without a ball bowled (With toss)",
+    "match_status": "abandoned",
+    "result_logged_at": "2026-06-24T19:02:55.548095",
+    "locked_team": "HT",
+    "locked_prob": 0.644
+  },
+  "160889": {
+    "match_id": "160889",
+    "league": "KPL",
+    "logged_at": "2026-06-24T19:00:07.422256",
+    "result": "Coastal Kings Mangaluru won by 8 wkts",
+    "match_status": "completed",
+    "result_logged_at": "2026-06-24T19:02:55.548113",
+    "winner": "Coastal Kings Mangaluru",
+    "locked_team": "GBM",
+    "locked_prob": 0.554,
+    "correct": false
+  },
   "160942": {
     "match_id": "160942",
     "title": "",
     "league": "KPL",
-    "logged_at": "2026-06-24T18:36:39.100877+00:00",
+    "logged_at": "2026-06-24T19:03:12.121099+00:00",
     "locked_team": "Coastal Kings Mangaluru",
     "locked_prob": 0.505,
     "calibrated_prob": 0.561,
@@ -135,7 +157,7 @@
     "match_id": "160953",
     "title": "",
     "league": "KPL",
-    "logged_at": "2026-06-24T18:36:40.923634+00:00",
+    "logged_at": "2026-06-24T19:03:13.138254+00:00",
     "locked_team": "Gulbarga Mystics",
     "locked_prob": 0.516,
     "calibrated_prob": 0.577,

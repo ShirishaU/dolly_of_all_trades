@@ -114,11 +114,35 @@
     "locked_team": "Jabalpur Royal Lions",
     "locked_prob": 0.596
   },
+  "160722": {
+    "match_id": "160722",
+    "league": "MPPL",
+    "logged_at": "2026-06-24T19:00:07.421469",
+    "result": "Jabalpur Royal Lions won by 3 wkts",
+    "match_status": "completed",
+    "result_logged_at": "2026-06-24T19:02:55.547303",
+    "winner": "Jabalpur Royal Lions",
+    "locked_team": "Jabalpur Royal Lions",
+    "locked_prob": 0.68,
+    "correct": true
+  },
+  "160755": {
+    "match_id": "160755",
+    "league": "MPPL",
+    "logged_at": "2026-06-24T19:00:45.572090",
+    "result": "Malwa Stallions won by 52 runs",
+    "match_status": "completed",
+    "result_logged_at": "2026-06-24T19:02:55.547313",
+    "winner": "Malwa Stallions",
+    "locked_team": "Malwa Stallions",
+    "locked_prob": 0.6,
+    "correct": true
+  },
   "160821": {
     "match_id": "160821",
     "title": "",
     "league": "MPPL",
-    "logged_at": "2026-06-24T18:36:42.742475+00:00",
+    "logged_at": "2026-06-24T19:03:15.443228+00:00",
     "locked_team": "TBC",
     "locked_prob": 0.5,
     "calibrated_prob": 0.554,
