@@ -2562,12 +2562,20 @@ function renderExchangeOdds(m) {
     winProbDisplay = (pt.if_a_bats_win + pt.if_b_bats_win) / 2;
   }
 
-  const batPct   = Math.round(winProbDisplay * 100);
+  // winProbDisplay is always team_a's (first team in title) win probability.
+  // batTeam may be team_b (e.g. team_b won the toss and chose to bat), so we must
+  // convert to the batting team's frame before displaying.
+  const _t1words = ((m.title || '').split(' vs ')[0] || '').trim().toLowerCase();
+  const _batWords = batTeam.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+  const batIsTeamA = _batWords.length > 0 && _batWords.some(w => _t1words.includes(w));
+  const batWinProb  = batIsTeamA ? winProbDisplay : (1 - winProbDisplay);
+
+  const batPct   = Math.round(batWinProb * 100);
   const bowlPct  = 100 - batPct;
 
   // Fair decimal = 1 / probability (no margin)
-  const batFair  = winProbDisplay > 0 ? (1 / winProbDisplay).toFixed(2) : '—';
-  const bowlFair = (1 - winProbDisplay) > 0 ? (1 / (1 - winProbDisplay)).toFixed(2) : '—';
+  const batFair  = batWinProb > 0 ? (1 / batWinProb).toFixed(2) : '—';
+  const bowlFair = (1 - batWinProb) > 0 ? (1 / (1 - batWinProb)).toFixed(2) : '—';
 
   // Confidence label
   const conf = batPct >= 70 ? {txt:'Strong favourite', col:'var(--green)'}
