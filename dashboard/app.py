@@ -4538,8 +4538,9 @@ def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
         if match_data.get(xi_count_key):
             entry[xi_count_key] = match_data[xi_count_key]
 
-    # Add result data if available — only accept real completion text
-    _REAL_RESULT_KW = ("won by", " won", "tied", "no result", "abandoned")
+    # Add result data if available — only accept real completion text.
+    # " won" excluded: Cricbuzz update field also contains "X won the toss and elected to bat".
+    _REAL_RESULT_KW = ("won by", "tied", "no result", "abandoned", "called off")
     if result and any(w in result.lower() for w in _REAL_RESULT_KW):
         entry["result"] = result
         entry["match_status"] = "completed"
@@ -8073,10 +8074,13 @@ def _bg_check_locked_matches():
                     # Use 'update' field for result text (not 'result')
                     result = miniscore.get("update", "")
 
-                    # Check if match is completed based on update text
+                    # Check if match is completed based on update text.
+                    # NOTE: do NOT use " won" here — Cricbuzz update field also contains
+                    # "GT won the toss and elected to bat" which has " won" as a substring.
+                    # DLS results always include "won by" so no coverage gap.
                     match_completed = any(
                         word in result.lower()
-                        for word in ("won by", " won", "tied", "no result", "abandoned")
+                        for word in ("won by", "tied", "no result", "abandoned", "called off")
                     )
 
                     # Check for delays/rain - if delayed, keep checking longer for XI

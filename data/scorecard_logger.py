@@ -861,7 +861,7 @@ def backfill_from_outcomes(
         # some entries have result="Match starts at..." from older worker versions.
         if only_completed:
             _res = str(o.get("result", "")).lower()
-            if not any(w in _res for w in ("won by", " won", "tied", "no result", "abandoned")):
+            if not any(w in _res for w in ("won by", "tied", "no result", "abandoned", "called off")):
                 continue
         league = (o.get("league") or "").strip() or _infer_league_from_title(o.get("title", ""))
         if not league:
