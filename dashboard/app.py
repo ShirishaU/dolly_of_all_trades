@@ -4092,7 +4092,7 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
     mid = str(match_id)
     # BUG F-1: if no prediction was ever made (locked_team=None), there is nothing to
     # score — silently skip rather than crashing on locked_team.lower() at line 1367.
-    if not locked_team or not winner:
+    if not locked_team or not winner or winner.lower() == "tie":
         return
     if mid in _logged_outcomes:
         return
@@ -4554,7 +4554,13 @@ def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
     _REAL_RESULT_KW = ("won by", "tied", "no result", "abandoned", "called off")
     if result and any(w in result.lower() for w in _REAL_RESULT_KW):
         entry["result"] = result
-        entry["match_status"] = "completed"
+        _rl = result.lower()
+        if any(w in _rl for w in ("abandoned", "no result", "called off")):
+            entry["match_status"] = "abandoned"
+        elif "tied" in _rl:
+            entry["match_status"] = "tied"
+        else:
+            entry["match_status"] = "completed"
     if match_data.get("live_score"):
         entry["live_score"] = match_data["live_score"]
 
@@ -7480,7 +7486,11 @@ def _attach_projection(m: dict) -> dict:
                 "team2_score": m.get("team2_score"),
             }
             result = m.get("result", "")
-            _log_match_to_outcomes(match_id, match_data, result if result else None)
+            # Only pass result when it describes actual completion — the function has its own
+            # keyword guard too, but gating here avoids unnecessary reads on every live tick.
+            _ATTACH_KW = ("won by", "tied", "no result", "abandoned", "called off")
+            _result_for_log = result if result and any(w in result.lower() for w in _ATTACH_KW) else None
+            _log_match_to_outcomes(match_id, match_data, _result_for_log)
 
         # current_prob = live probability for the locked team (updates each tick)
         # used for monitoring trend and comeback analysis, NOT for changing the call
@@ -8258,8 +8268,13 @@ def _bg_check_locked_matches():
                         _correct = None
                         if _winner and _locked and _winner.lower() != "tie":
                             _correct = _locked.lower() in _winner.lower()
+                        _ms = (
+                            "abandoned" if any(w in _rl for w in ("abandoned", "no result", "called off"))
+                            else "tied" if "tied" in _rl
+                            else "completed"
+                        )
                         match["result"] = result
-                        match["match_status"] = "completed"
+                        match["match_status"] = _ms
                         if _winner:
                             match["winner"] = _winner
                         if _correct is not None:
@@ -8270,7 +8285,7 @@ def _bg_check_locked_matches():
                         if _mid_str in _league_files:
                             _lg_path, _lg_data = _league_files[_mid_str]
                             if _mid_str in _lg_data:
-                                _lg_updates = {"result": result, "match_status": "completed"}
+                                _lg_updates = {"result": result, "match_status": _ms}
                                 if _winner:
                                     _lg_updates["winner"] = _winner
                                 if _correct is not None:
