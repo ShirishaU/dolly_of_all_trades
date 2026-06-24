@@ -4538,8 +4538,9 @@ def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
         if match_data.get(xi_count_key):
             entry[xi_count_key] = match_data[xi_count_key]
 
-    # Add result data if available
-    if result:
+    # Add result data if available — only accept real completion text
+    _REAL_RESULT_KW = ("won by", "won ", " won", "tied", "no result", "abandoned")
+    if result and any(w in result.lower() for w in _REAL_RESULT_KW):
         entry["result"] = result
         entry["match_status"] = "completed"
     if match_data.get("live_score"):
@@ -8322,7 +8323,8 @@ def _bg_check_locked_matches():
                             updated = True  # BUG1 FIX: XI is new data
 
                     # Log comprehensive data to league-specific files
-                    _log_match_to_outcomes(str(mid), match_data, result if result else None)
+                    # Only pass result when match is actually complete — not toss/schedule text
+                    _log_match_to_outcomes(str(mid), match_data, result if match_completed else None)
 
                     # Record completed match if applicable
                     if match_completed and result:

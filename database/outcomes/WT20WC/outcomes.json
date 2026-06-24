@@ -298,15 +298,21 @@
     "locked_team": "England Women",
     "locked_prob": 0.598,
     "calibrated_prob": null,
-    "result": "Innings Break",
-    "match_status": "completed",
     "live_score": "ENGW: 186/7 (19.6 ov)"
+  },
+  "121961": {
+    "match_id": "121961",
+    "title": "",
+    "league": "WT20WC",
+    "logged_at": "2026-06-24T19:15:32.968732+00:00",
+    "result": "Match starts at Jun 25, 13:30 GMT",
+    "match_status": "completed"
   },
   "121967": {
     "match_id": "121967",
     "title": "",
     "league": "WT20WC",
-    "logged_at": "2026-06-24T19:09:52.303260+00:00",
+    "logged_at": "2026-06-24T19:15:44.713196+00:00",
     "result": "Match starts at Jun 25, 17:30 GMT",
     "match_status": "completed"
   }

@@ -2999,5 +2999,16 @@
     "logged_at": "2026-06-04T09:47:51.315264",
     "weather_cloud_cover": 0.1,
     "weather_wind_kmh": 16.0
+  },
+  "153893": {
+    "match_id": "153893",
+    "title": "",
+    "league": "ILT20",
+    "logged_at": "2026-06-24T19:15:20.088605+00:00",
+    "locked_team": "Desert Vipers",
+    "locked_prob": 0.53,
+    "calibrated_prob": 0.597,
+    "result": "Match starts at Jul 29, 23:00 GMT",
+    "match_status": "completed"
   }
 }
