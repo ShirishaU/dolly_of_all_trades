@@ -94,7 +94,14 @@
     "tossChoice": "bowl",
     "toss_known": true,
     "logged_at": "2026-06-22T18:43:40.479981",
-    "league": "KPL"
+    "league": "KPL",
+    "result": "Hubli Tigers won by 7 wkts",
+    "match_status": "completed",
+    "result_logged_at": "2026-06-24T18:19:18.076222",
+    "winner": "Hubli Tigers",
+    "locked_team": "Mysore Warriors",
+    "locked_prob": 0.5,
+    "correct": false
   },
   "160909": {
     "match_id": "160909",

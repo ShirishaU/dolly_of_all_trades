@@ -25,8 +25,40 @@
     "strength": "MODERATE",
     "team_a_xi_count": 22,
     "team_b_xi_count": 1,
-    "result": "Match starts at Jun 24, 09:30 GMT",
-    "match_status": "completed"
+    "result": "No result due to rain",
+    "match_status": "completed",
+    "tossWinner": "Jabalpur Royal Lions",
+    "tossChoice": "bat",
+    "toss_known": true,
+    "team1_xi": [
+      "Ajay Rohera",
+      "Ritwik Diwan",
+      "Aayam Sardaana",
+      "Vedant Awasthi",
+      "Prince Wadhwani",
+      "Rahul Batham",
+      "Ritik Tada",
+      "Sanjog Nijjar",
+      "Aryan Tiwari",
+      "Pankaj Patel",
+      "Nayanraj Mewada"
+    ],
+    "team1_xi_count": 11,
+    "team2_xi": [
+      "Kushagra Wadhwa",
+      "Abhishek Pathak",
+      "Shivang Kumar",
+      "Vikrant Bhadoriya",
+      "Parth Goswami",
+      "Rudransh Singh",
+      "Harsh Gawali",
+      "Yash Patidar",
+      "Anant Dubey",
+      "Bhumesh Muzalda",
+      "Milan Shivhare"
+    ],
+    "team2_xi_count": 11,
+    "live_score": "JRL: 96/2 (8.2 ov)"
   },
   "160920": {
     "match_id": "160920",
@@ -38,8 +70,40 @@
     "strength": "SLIGHT",
     "team_a_xi_count": 23,
     "team_b_xi_count": 21,
-    "result": "Match starts at Jun 24, 09:00 GMT",
-    "match_status": "completed"
+    "result": "No result due to rain - Coastal Kings Mangaluru need 107 runs in 38 balls",
+    "match_status": "completed",
+    "tossWinner": "Coastal Kings Mangaluru",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "team1_xi": [
+      "Shubhang Hegde",
+      "Krishnan Shrijith",
+      "Bhuvan Mohan Raju",
+      "Rohan Patil",
+      "S Shivaraj",
+      "Shreevathsa Acharya",
+      "Samit Dravid",
+      "Praveen Dubey",
+      "Shashi Kumar Kamble",
+      "Vidhwath Kaverappa",
+      "Rohan Naveen"
+    ],
+    "team1_xi_count": 11,
+    "team2_xi": [
+      "Karun Nair",
+      "Nikin Jose",
+      "Suraj Ahuja",
+      "Shreyas Gopal",
+      "Codanda Ajit Karthik",
+      "Muralidhara Venkatesh",
+      "Dheeraj J Gowda",
+      "Rajvir Wadhwa",
+      "Kushaal Wadhwani",
+      "Vasuki Koushik",
+      "Santokh Singh"
+    ],
+    "team2_xi_count": 11,
+    "live_score": "CKM: 120/5 (13.4 ov)"
   },
   "160733": {
     "match_id": "160733",
@@ -124,7 +188,7 @@
     "calibrated_prob": 0.546,
     "strength": "MODERATE",
     "team_b_xi_count": 10,
-    "result": "Match starts at Jun 24, 14:00 GMT",
+    "result": "Match abandoned due to rain (no toss)",
     "match_status": "completed"
   },
   "160755": {
@@ -174,13 +238,45 @@
     "league": "UNKNOWN",
     "logged_at": "2026-06-21T10:27:52.000000",
     "locked_team": "Shivamogga Yodhas",
-    "locked_prob": 0.516,
+    "locked_prob": 0.587,
     "calibrated_prob": 0.514,
     "strength": "SLIGHT",
     "team_a_xi_count": 4,
     "team_b_xi_count": 1,
-    "result": "Match starts at Jun 24, 13:30 GMT",
-    "match_status": "completed"
+    "result": "Shivamogga Yodhas won by 40 runs",
+    "match_status": "completed",
+    "tossWinner": "Shivamogga Yodhas",
+    "tossChoice": "bat",
+    "toss_known": true,
+    "team1_xi": [
+      "Luvnith Sisodia",
+      "Tushar Singh",
+      "Aneesh KV",
+      "Smaran Ravichandran",
+      "Yashovardhan Parantap",
+      "Naveen MG",
+      "Bheem Rao Navale",
+      "Abhilash Shetty",
+      "Shreesha Achar",
+      "Shreyank Sagar",
+      "Mohsin Khan"
+    ],
+    "team1_xi_count": 11,
+    "team2_xi": [
+      "Mohammed Taha",
+      "Mayank Agarwal",
+      "Aneeshwar Gautam",
+      "Manvanth Kumar L",
+      "Abhinav Manohar",
+      "Shivkumar Rakshith",
+      "Hardik Raj",
+      "Shikhar Shetty",
+      "Vikas Gowda",
+      "Vaibhav Sharma A",
+      "LR Kumar"
+    ],
+    "team2_xi_count": 11,
+    "live_score": "HT: 180/10 (19.3 ov)"
   },
   "157127": {
     "match_id": "157127",
@@ -236,10 +332,10 @@
     "entry_edge": null,
     "market_prob": null,
     "market_divergence": null,
-    "winner": "",
+    "winner": "New Zealand Women",
     "correct": null,
     "rain_affected": false,
-    "result": "",
+    "result": "New Zealand Women won by 6 wkts",
     "first_innings_score": null,
     "first_innings_wickets": null,
     "first_innings_team": null,
@@ -248,6 +344,8 @@
     "second_innings_team": null,
     "logged_at": "2026-06-23T12:34:41.555378",
     "tossWinner": "New Zealand Women",
-    "tossChoice": "bowl"
+    "tossChoice": "bowl",
+    "match_status": "completed",
+    "result_logged_at": "2026-06-24T18:19:18.078727"
   }
 }

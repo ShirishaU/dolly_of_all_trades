@@ -8229,15 +8229,35 @@ def _bg_check_locked_matches():
                     # CRITICAL FIX: Log result IMMEDIATELY if match is completed
                     # Don't wait for other data (toss, XI, etc.)
                     if match_completed and result:
+                        # Extract winner from "X won by Y" text
+                        _winner = ""
+                        if "won by" in result.lower():
+                            _winner = result.split(" won by")[0].strip()
+                        elif "tied" in result.lower():
+                            _winner = "tie"
+                        # Calculate correct: did locked_team win?
+                        _locked = match_data.get("locked_team") or match.get("locked_team", "")
+                        _correct = None
+                        if _winner and _locked and _winner.lower() != "tie":
+                            _correct = _locked.lower() in _winner.lower()
                         match["result"] = result
                         match["match_status"] = "completed"
+                        if _winner:
+                            match["winner"] = _winner
+                        if _correct is not None:
+                            match["correct"] = _correct
                         updated = True
                         # Also write back to league-specific outcomes file if applicable
                         _mid_str = str(mid)
                         if _mid_str in _league_files:
                             _lg_path, _lg_data = _league_files[_mid_str]
                             if _mid_str in _lg_data:
-                                _lg_data[_mid_str].update({"result": result, "match_status": "completed"})
+                                _lg_updates = {"result": result, "match_status": "completed"}
+                                if _winner:
+                                    _lg_updates["winner"] = _winner
+                                if _correct is not None:
+                                    _lg_updates["correct"] = _correct
+                                _lg_data[_mid_str].update(_lg_updates)
                                 try:
                                     with open(_lg_path, "w") as _lf:
                                         json.dump(_lg_data, _lf, indent=2)

@@ -61,7 +61,11 @@
     "tossChoice": "bowl",
     "toss_known": true,
     "logged_at": "2026-06-22T18:43:40.480264",
-    "league": "MPPL"
+    "league": "MPPL",
+    "result": "Royal Nimar Eagles won by 8 wkts",
+    "match_status": "completed",
+    "result_logged_at": "2026-06-24T18:19:18.078427",
+    "winner": "Royal Nimar Eagles"
   },
   "160733": {
     "match_id": "160733",
@@ -106,5 +110,19 @@
     "toss_verified": true,
     "scorecard_verified": false,
     "notes": "Comprehensive logging enabled \u2014 all available data captured"
+  },
+  "160788": {
+    "match_id": "160788",
+    "title": "Jabalpur Royal Lions vs Bundelkhand Bulls",
+    "tossWinner": "Jabalpur Royal Lions",
+    "tossChoice": "bat",
+    "toss_known": true,
+    "logged_at": "2026-06-24T12:26:54.428445",
+    "league": "MPPL",
+    "result": "No result due to rain",
+    "match_status": "abandoned",
+    "result_logged_at": "2026-06-24T18:19:18.078433",
+    "locked_team": "Jabalpur Royal Lions",
+    "locked_prob": 0.596
   }
 }

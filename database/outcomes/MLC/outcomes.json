@@ -1442,6 +1442,98 @@
     "tossChoice": "bowl",
     "toss_known": true,
     "logged_at": "2026-06-22T18:43:40.475954",
-    "league": "MLC"
+    "league": "MLC",
+    "result": "MI New York won by 8 wkts",
+    "match_status": "completed",
+    "result_logged_at": "2026-06-24T18:19:18.077313",
+    "winner": "MI New York"
+  },
+  "160810": {
+    "match_id": "160810",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-23T18:52:25.697554+00:00",
+    "result": "Match starts at Jun 25, 09:30 GMT",
+    "match_status": "completed"
+  },
+  "150701": {
+    "match_id": "150701",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T04:46:08.576841+00:00",
+    "result": "Match starts at Jun 26, 01:30 GMT",
+    "match_status": "completed"
+  },
+  "160832": {
+    "match_id": "160832",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T14:04:26.426017+00:00",
+    "result": "Match starts at Jun 26, 14:00 GMT",
+    "match_status": "completed"
+  },
+  "158972": {
+    "match_id": "158972",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T17:43:23.449840+00:00",
+    "result": "Match starts at Jun 26, 17:30 GMT",
+    "match_status": "completed"
+  },
+  "158961": {
+    "match_id": "158961",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T17:43:24.962614+00:00",
+    "result": "Match starts at Jun 26, 17:30 GMT",
+    "match_status": "completed"
+  },
+  "158935": {
+    "match_id": "158935",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T17:43:26.627780+00:00",
+    "result": "Match starts at Jun 26, 17:30 GMT",
+    "match_status": "completed"
+  },
+  "159016": {
+    "match_id": "159016",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T17:43:28.534119+00:00",
+    "result": "Match starts at Jun 26, 17:30 GMT",
+    "match_status": "completed"
+  },
+  "159027": {
+    "match_id": "159027",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T18:03:31.466146+00:00",
+    "result": "Match starts at Jun 26, 18:00 GMT",
+    "match_status": "completed"
+  },
+  "158994": {
+    "match_id": "158994",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T18:03:33.190340+00:00",
+    "result": "Match starts at Jun 26, 18:00 GMT",
+    "match_status": "completed"
+  },
+  "158939": {
+    "match_id": "158939",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T18:03:34.874450+00:00",
+    "result": "Match starts at Jun 26, 18:00 GMT",
+    "match_status": "completed"
+  },
+  "158913": {
+    "match_id": "158913",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T18:03:36.480364+00:00",
+    "result": "Match starts at Jun 26, 18:00 GMT",
+    "match_status": "completed"
   }
 }
