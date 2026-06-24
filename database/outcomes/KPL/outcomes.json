@@ -141,27 +141,5 @@
     "locked_team": "GBM",
     "locked_prob": 0.554,
     "correct": false
-  },
-  "160942": {
-    "match_id": "160942",
-    "title": "",
-    "league": "KPL",
-    "logged_at": "2026-06-24T19:03:12.121099+00:00",
-    "locked_team": "Coastal Kings Mangaluru",
-    "locked_prob": 0.505,
-    "calibrated_prob": 0.561,
-    "result": "Match starts at Jun 25, 09:00 GMT",
-    "match_status": "completed"
-  },
-  "160953": {
-    "match_id": "160953",
-    "title": "",
-    "league": "KPL",
-    "logged_at": "2026-06-24T19:03:13.138254+00:00",
-    "locked_team": "Gulbarga Mystics",
-    "locked_prob": 0.516,
-    "calibrated_prob": 0.577,
-    "result": "Match starts at Jun 25, 13:30 GMT",
-    "match_status": "completed"
   }
 }

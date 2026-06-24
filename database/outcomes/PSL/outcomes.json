@@ -4546,27 +4546,5 @@
     "second_innings_wickets": null,
     "second_innings_team": null,
     "logged_at": "2026-06-04T10:43:52.384322"
-  },
-  "153882": {
-    "match_id": "153882",
-    "title": "",
-    "league": "PSL",
-    "logged_at": "2026-06-24T19:03:16.493459+00:00",
-    "locked_team": "Guyana Amazon Warriors",
-    "locked_prob": 0.51,
-    "calibrated_prob": 0.569,
-    "result": "Match starts at Jul 28, 23:00 GMT",
-    "match_status": "completed"
-  },
-  "153915": {
-    "match_id": "153915",
-    "title": "",
-    "league": "PSL",
-    "logged_at": "2026-06-24T19:03:17.956760+00:00",
-    "locked_team": "Lahore Qalandars",
-    "locked_prob": 0.548,
-    "calibrated_prob": 0.624,
-    "result": "Match starts at Jul 29, 14:00 GMT",
-    "match_status": "completed"
   }
 }

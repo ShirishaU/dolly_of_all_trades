@@ -137,16 +137,5 @@
     "locked_team": "Malwa Stallions",
     "locked_prob": 0.6,
     "correct": true
-  },
-  "160821": {
-    "match_id": "160821",
-    "title": "",
-    "league": "MPPL",
-    "logged_at": "2026-06-24T19:03:15.443228+00:00",
-    "locked_team": "TBC",
-    "locked_prob": 0.5,
-    "calibrated_prob": 0.554,
-    "result": "Match starts at Jun 25, 14:00 GMT",
-    "match_status": "completed"
   }
 }

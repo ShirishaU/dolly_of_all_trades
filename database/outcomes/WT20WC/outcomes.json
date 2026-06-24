@@ -287,35 +287,27 @@
     "locked_prob": 0.6,
     "correct": true
   },
-  "121967": {
-    "match_id": "121967",
-    "title": "",
-    "league": "WT20WC",
-    "logged_at": "2026-06-24T19:02:58.541229+00:00",
-    "result": "Match starts at Jun 25, 17:30 GMT",
-    "match_status": "completed"
-  },
   "121956": {
     "match_id": "121956",
-    "title": "",
+    "title": "England Women vs West Indies Women",
     "league": "WT20WC",
-    "logged_at": "2026-06-24T19:03:21.184891+00:00",
+    "logged_at": "2026-06-24T19:09:57.315035",
     "tossWinner": "West Indies Women",
     "tossChoice": "bowl",
     "toss_known": true,
     "locked_team": "England Women",
     "locked_prob": 0.598,
     "calibrated_prob": null,
-    "result": "West Indies Women opt to bowl",
+    "result": "Innings Break",
     "match_status": "completed",
-    "live_score": "ENGW: 172/6 (18.6 ov)"
+    "live_score": "ENGW: 186/7 (19.6 ov)"
   },
-  "121961": {
-    "match_id": "121961",
+  "121967": {
+    "match_id": "121967",
     "title": "",
     "league": "WT20WC",
-    "logged_at": "2026-06-24T19:03:24.095021+00:00",
-    "result": "Match starts at Jun 25, 13:30 GMT",
+    "logged_at": "2026-06-24T19:09:52.303260+00:00",
+    "result": "Match starts at Jun 25, 17:30 GMT",
     "match_status": "completed"
   }
 }
