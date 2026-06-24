@@ -3806,6 +3806,10 @@ def api_match_data():
                     _conv_team = (conv.get("team") or "").lower()
                     _team_a    = (conv.get("team_a") or "").lower()
                     win_prob = round(1.0 - cal_prob, 3) if (_conv_team and _team_a and _conv_team != _team_a) else cal_prob
+                    # current_prob is from the locked (conviction) team's perspective — cal_prob
+                    # is already in that frame, so no inversion needed. This overrides any stale
+                    # value from the live worker's raw (uncalibrated) pre-toss projection.
+                    result["projection"]["current_prob"] = round(cal_prob, 3)
                 else:
                     win_prob = result["projection"].get("win_prob", 0.5)
 
@@ -3863,6 +3867,7 @@ def api_match_data():
                 _conv_team = (conv.get("team") or "").lower()
                 _team_a    = (conv.get("team_a") or "").lower()
                 win_prob = round(1.0 - cal_prob, 3) if (_conv_team and _team_a and _conv_team != _team_a) else cal_prob
+                result["projection"]["current_prob"] = round(cal_prob, 3)
             else:
                 win_prob = result["projection"].get("win_prob", 0.5)
 
@@ -3922,6 +3927,7 @@ def api_match_data():
                     _conv_team = (conv.get("team") or "").lower()
                     _team_a    = (conv.get("team_a") or "").lower()
                     win_prob = round(1.0 - cal_prob, 3) if (_conv_team and _team_a and _conv_team != _team_a) else cal_prob
+                    result["projection"]["current_prob"] = round(cal_prob, 3)
                 else:
                     win_prob = result["projection"].get("win_prob", 0.5)
 
@@ -7464,7 +7470,18 @@ def _attach_projection(m: dict) -> dict:
         # BUG 1: locked_team is None when conviction is suppressed (toss_pending, no lock yet).
         # Guard .lower() calls and default sensibly so the rest of the block still runs.
         locked_is_bat   = bool(locked_team) and locked_team.lower() == batting_team.lower()
-        current_prob    = win_prob if locked_is_bat else (1.0 - win_prob)
+        # Pre-toss: raw calculate_projection() uses unverified batting_team=team_a and has
+        # no XI calibration, so its win_prob can differ from the conviction's calibrated_prob.
+        # Use the conviction's calibrated_prob directly so the bar and comeback panel agree
+        # with the model fair odds section. Post-toss: use the live calculation as normal.
+        if not toss_known and locked_team:
+            _conv_pre = _model_convictions.get(match_id, {})
+            _cal_pre  = _conv_pre.get("calibrated_prob")
+            current_prob = _cal_pre if _cal_pre is not None else (
+                win_prob if locked_is_bat else (1.0 - win_prob)
+            )
+        else:
+            current_prob = win_prob if locked_is_bat else (1.0 - win_prob)
         prob_delta      = round(current_prob - (locked_prob or 0.5), 3)  # +ve = improving
 
         # ── Comeback analysis ──────────────────────────────────────────────
@@ -8555,6 +8572,27 @@ def _bg_update_player_ratings():
     _thr3.Thread(target=_run, daemon=True).start()
 
 
+def _bg_warm_match_cache():
+    """Prime _fetch_all_matches_cache shortly after startup so the SSE has data immediately.
+
+    Without this the cache starts empty and every SSE push for the first ~60s sends
+    live_matches=[] — causing the LIVE tile to flash blank even though matches are live.
+    """
+    import threading as _thr_wmc
+    import time as _time_wmc
+
+    def _run_wmc():
+        _time_wmc.sleep(8)  # let server fully initialise first
+        while True:
+            try:
+                _fetch_all_matches()   # respects the 30s TTL; no-ops if cache is fresh
+            except Exception:
+                pass
+            _time_wmc.sleep(45)   # slightly longer than the 30s TTL to avoid thrash
+
+    _thr_wmc.Thread(target=_run_wmc, daemon=True).start()
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     import os as _os
@@ -8566,5 +8604,6 @@ if __name__ == "__main__":
     _bg_check_locked_matches()  # Logs match results + XI data
     _bg_auto_calculate_convictions()  # Auto-calculates conviction for live matches
     _bg_update_player_ratings()  # Daily scorecard backfill + rating rebuild
+    _bg_warm_match_cache()       # Prime SSE match cache so live tile never flashes blank
     # Disable reloader to prevent killing background worker threads
     app.run(host="0.0.0.0", port=port, debug=False, use_reloader=False, threaded=True)

@@ -3804,8 +3804,13 @@ function connect() {
     try {
       const state = JSON.parse(e.data);
       if (state.error) return;
-      renderMatches(state.live_matches || []);
-      if ((state.all_matches || []).length) renderAllMatches(state.all_matches);
+      const _newLive = state.live_matches || [];
+      const _newAll  = state.all_matches  || [];
+      // Guard: only update the live tile when the backend sent real match data.
+      // An empty all_matches means the server-side cache hasn't warmed yet (not
+      // that all matches ended), so skip the call to avoid a spurious blank flash.
+      if (_newAll.length > 0 || _newLive.length > 0) renderMatches(_newLive);
+      if (_newAll.length > 0) renderAllMatches(_newAll);
       renderSignals(state.signals || []);
       renderTrades(state.recent_trades || []);
       updateStats(state.stats || {});

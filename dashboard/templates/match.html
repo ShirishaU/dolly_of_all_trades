@@ -1542,7 +1542,14 @@ function renderWinProb(m) {
 
   const lockedTeam  = proj.locked_team || m.batting_team || t1;
   const lockedPct   = Math.round((proj.locked_prob   ?? 0.5) * 100);  // FROZEN
-  const currentPct  = Math.round((proj.current_prob  ?? proj.win_prob ?? 0.5) * 100);
+  // win_prob is always team_a's (t1's) perspective. current_prob is locked-team perspective (set by
+  // live worker). When current_prob is absent (pre-match), invert win_prob if locked team is team_b.
+  // Mutate proj.current_prob so _renderComebackPanel and other consumers also get the correct value.
+  if (proj.current_prob == null && proj.win_prob != null) {
+    const _lockedIsT1 = _teamWords(lockedTeam.toLowerCase()).some(w => t1.toLowerCase().includes(w));
+    proj.current_prob = _lockedIsT1 ? proj.win_prob : 1.0 - proj.win_prob;
+  }
+  const currentPct  = Math.round((proj.current_prob ?? 0.5) * 100);
   const delta       = (proj.prob_delta ?? 0);
   const isAhead     = currentPct >= 50;
   const isLocked    = !!proj.locked_team;
@@ -2544,13 +2551,14 @@ function renderExchangeOdds(m) {
     return;
   }
 
-  // Pre-toss: win_prob is only the bat-first scenario (team_a bats).
-  // Use the same average-of-both-scenarios the WIN PROBABILITY bar uses,
-  // so both sections show consistent numbers.
+  // Pre-toss: proj.win_prob has already been calibrated by the API when a conviction
+  // exists (it equals 1 - calibrated_prob when the conviction team is team_b). Only
+  // fall back to the raw pre_toss average (which is always ~50% at balanced venues
+  // because if_a_bats_win + if_b_bats_win is symmetric) when there is no conviction.
+  const cv = m.conviction || {};
   let winProbDisplay = winProb;
-  if (!proj.toss_known && proj.pre_toss) {
+  if (!proj.toss_known && proj.pre_toss && !cv.calibrated_prob) {
     const pt = proj.pre_toss;
-    // team_a = batTeam by default in pre-toss; avgA = team_a avg win prob
     winProbDisplay = (pt.if_a_bats_win + pt.if_b_bats_win) / 2;
   }
 
