@@ -3231,14 +3231,15 @@ function renderSummary(m) {
     // Only trust resultText as a final result if it contains "won" — otherwise the
     // text may be a live chase update ("Team needs X in Y balls") with matchEnded
     // mis-set by the API before the actual result arrives.
-    const resultIsConfirmed = !!winner || /\bwon\b|\bwin\b|tie|no result/i.test(resultText);
+    const isAbandoned = m.matchAbandoned || /abandon/i.test(resultText + ' ' + (m.update_text || ''));
+    const resultIsConfirmed = !!winner || isAbandoned || /\bwon\b|\bwin\b|tie|no result/i.test(resultText);
     const winnerSrc = resultIsConfirmed ? (winner || resultText).toLowerCase() : '';
     const _callSigWords = _teamWords(callTeam);
-    const wasCorrect = resultIsConfirmed && callTeam && winnerSrc && _callSigWords.length > 0
+    const wasCorrect = !isAbandoned && resultIsConfirmed && callTeam && winnerSrc && _callSigWords.length > 0
       && _callSigWords.some(w => winnerSrc.includes(w));
     const displayWinner = winner || (resultIsConfirmed ? resultText : '');
     const allResultSrc = (displayWinner + ' ' + (m.update || '') + ' ' + (m.status || '')).toLowerCase();
-    const isRainAffected = ['rain','dls','d/l','duckworth','due to rain','weather','revised target']
+    const isRainAffected = !isAbandoned && ['rain','dls','d/l','duckworth','due to rain','weather','revised target']
       .some(kw => allResultSrc.includes(kw));
 
     // Extract both team names from title for manual picker
@@ -3268,15 +3269,17 @@ function renderSummary(m) {
         ${_teamB ? `<button onclick="logManualResult('${_mid}','${_teamB.replace(/'/g,"\\'")}',this)" style="padding:4px 12px;border-radius:6px;border:1px solid rgba(88,166,255,.4);background:rgba(88,166,255,.08);color:var(--accent);font-size:11px;cursor:pointer">${_teamB}</button>` : ''}
       </div>`;
 
-    card.style.background = wasCorrect ? 'rgba(16,217,160,.08)' : isRainAffected ? 'rgba(96,165,250,.08)' : resultIsConfirmed ? 'rgba(244,63,94,.08)' : 'rgba(245,158,11,.06)';
-    card.style.borderColor = wasCorrect ? 'rgba(16,217,160,.35)' : isRainAffected ? 'rgba(96,165,250,.35)' : resultIsConfirmed ? 'rgba(244,63,94,.35)' : 'rgba(245,158,11,.3)';
-    el.innerHTML = !resultIsConfirmed
-      ? `<div style="font-size:14px;font-weight:700;color:var(--yellow);margin-bottom:4px">⏳ Match ending — result not confirmed yet</div><div style="font-size:11px;color:var(--muted)">We called ${callTeam}. Log once the official result appears.</div>${backfillBtn}`
-      : wasCorrect
-        ? `<div style="font-size:22px;font-weight:900;color:var(--green);margin-bottom:6px">✅ CORRECT — ${callTeam}</div><div style="font-size:12px;color:var(--muted)">Model called it. ${displayWinner}</div>${backfillBtn}`
-        : isRainAffected
-          ? `<div style="font-size:22px;font-weight:900;color:#60a5fa;margin-bottom:6px">🌧️ RAIN AFFECTED — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">DLS applied — model call was structurally sound.</div>${backfillBtn}`
-          : `<div style="font-size:22px;font-weight:900;color:var(--red);margin-bottom:6px">❌ WRONG — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">${displayWinner || 'Result confirmed.'}</div>${backfillBtn}`;
+    card.style.background = isAbandoned ? 'rgba(96,165,250,.06)' : wasCorrect ? 'rgba(16,217,160,.08)' : isRainAffected ? 'rgba(96,165,250,.08)' : resultIsConfirmed ? 'rgba(244,63,94,.08)' : 'rgba(245,158,11,.06)';
+    card.style.borderColor = isAbandoned ? 'rgba(96,165,250,.3)'  : wasCorrect ? 'rgba(16,217,160,.35)' : isRainAffected ? 'rgba(96,165,250,.35)' : resultIsConfirmed ? 'rgba(244,63,94,.35)' : 'rgba(245,158,11,.3)';
+    el.innerHTML = isAbandoned
+      ? `<div style="font-size:22px;font-weight:900;color:#60a5fa;margin-bottom:6px">🌧️ ABANDONED — No Result</div><div style="font-size:12px;color:var(--muted)">Match abandoned due to rain. No toss — no result logged.</div>`
+      : !resultIsConfirmed
+        ? `<div style="font-size:14px;font-weight:700;color:var(--yellow);margin-bottom:4px">⏳ Match ending — result not confirmed yet</div><div style="font-size:11px;color:var(--muted)">We called ${callTeam}. Log once the official result appears.</div>${backfillBtn}`
+        : wasCorrect
+          ? `<div style="font-size:22px;font-weight:900;color:var(--green);margin-bottom:6px">✅ CORRECT — ${callTeam}</div><div style="font-size:12px;color:var(--muted)">Model called it. ${displayWinner}</div>${backfillBtn}`
+          : isRainAffected
+            ? `<div style="font-size:22px;font-weight:900;color:#60a5fa;margin-bottom:6px">🌧️ RAIN AFFECTED — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">DLS applied — model call was structurally sound.</div>${backfillBtn}`
+            : `<div style="font-size:22px;font-weight:900;color:var(--red);margin-bottom:6px">❌ WRONG — we called ${callTeam}</div><div style="font-size:12px;color:var(--muted)">${displayWinner || 'Result confirmed.'}</div>${backfillBtn}`;
     card.style.display = 'block';
     return;
   }

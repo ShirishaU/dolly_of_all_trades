@@ -6110,6 +6110,11 @@ def _fetch_all_matches() -> list:
                             m["liveScore"]    = ls
                             m["runRate"]      = score.get("runRate", 0)
                             m["update_text"]  = _upd
+                            # Detect rain abandonment / no-result from update text
+                            if any(w in _upd.lower() for w in ("abandoned", "no result", "match called off")):
+                                m["matchEnded"] = True
+                                m["matchAbandoned"] = True
+                                m["result"] = _upd
                             if score.get("startTimeISO") and not m.get("dateTimeGMT"):
                                 m["dateTimeGMT"] = score["startTimeISO"]
                             # Keep home-API toss unless miniscore has better data
