@@ -5572,6 +5572,15 @@ _BLAST_ABBR: dict[str, str] = {
     "gbm":    "Gulbarga Mystics",
     "smy":    "Shivamogga Yodhas",
     "kbb":    "Kalyani Bengaluru Blasters",
+    # Telangana T20 (TG20)
+    "angk":   "Anurag Nalgonda Knights",
+    "rrr":    "Ranga Reddy Risers",
+    "wgw":    "Warangal Warriors",
+    "mdf":    "Medak Falcons",
+    "pmsk":   "Palamuru Strikers",
+    "hydc":   "Hyderabad E Champions",
+    "aka":    "Anvita Khammam Aces",
+    "kndm":   "Karimnagar Diamonds",
 }
 
 
@@ -5590,17 +5599,14 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
     from data.cricbuzz_scraper import get_match_start_time, get_miniscore
 
     # ── Pass 1: collect blast + T20 Mumbai candidates from slug cache ────────
-    _SLUG_BLOCKLIST = ("tg20", "telangana")   # leagues we don't track
     candidates = []   # (mid, slug, t1, t2, a1, a2)
     for mid, slug in list(slug_cache.items()):
         if mid in existing_ids:
             continue
         sl = slug.lower()
-        if any(b in sl for b in _SLUG_BLOCKLIST):
-            continue
         is_blast   = "blast" in sl or "vitality" in sl
         is_t20mum  = "t20-mumbai" in sl or "mumbai-t20" in sl or "mca-t20" in sl
-        is_domestic_t20 = "mppl" in sl or "maharaja" in sl or "ksca" in sl or "syed-mushtaq" in sl or "madhya-pradesh" in sl
+        is_domestic_t20 = "mppl" in sl or "maharaja" in sl or "ksca" in sl or "tg20" in sl or "telangana" in sl or "syed-mushtaq" in sl or "madhya-pradesh" in sl
         if not (is_blast or is_t20mum or is_domestic_t20):
             continue
         # For T20 Blast/Mumbai, only include women; for domestic, include all
@@ -5762,7 +5768,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                 batting_first = t2 if any(w in t1.lower() for w in tw_lo.split() if len(w) > 3) else t1
 
         _is_t20mum = "t20-mumbai" in slug.lower() or "mumbai-t20" in slug.lower()
-        _is_domestic_t20 = "mppl" in slug.lower() or "maharaja" in slug.lower() or "ksca" in slug.lower() or "syed-mushtaq" in slug.lower() or "madhya-pradesh" in slug.lower()
+        _is_domestic_t20 = "mppl" in slug.lower() or "maharaja" in slug.lower() or "ksca" in slug.lower() or "tg20" in slug.lower() or "telangana" in slug.lower() or "syed-mushtaq" in slug.lower() or "madhya-pradesh" in slug.lower()
 
         # Determine league and series name
         if _is_t20mum:
@@ -5776,6 +5782,9 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             elif "maharaja" in slug.lower() or "ksca" in slug.lower():
                 league_detected = "KPL"
                 series_name = "Maharaja Trophy KSCA T20 2026"
+            elif "tg20" in slug.lower() or "telangana" in slug.lower():
+                league_detected = "TG20"
+                series_name = "TG20 2026"
             else:
                 league_detected = "T20_BLAST"
                 series_name = "Vitality Blast 2026"
@@ -8471,7 +8480,6 @@ def _bg_auto_calculate_convictions():
                         f.write(f"[WARN] Failed to load outcomes.json: {e}\n")
                         f.flush()
 
-                _CONV_BLOCKLIST = {"tg20", "telangana"}
                 for m in live:
                     # FIX #2: Use explicit None check instead of falsy to preserve id=0
                     mid = m.get("id")
@@ -8479,11 +8487,6 @@ def _bg_auto_calculate_convictions():
                         mid = m.get("matchId")
                     mid = str(mid) if mid is not None else ""
                     if not mid:
-                        continue
-                    # Skip blocked leagues (e.g. TG20 Telangana — not tracked)
-                    _series = (m.get("seriesName") or m.get("league_detected") or "").lower()
-                    if any(b in _series for b in _CONV_BLOCKLIST):
-                        _model_convictions.pop(mid, None)
                         continue
 
                     # ENRICH match with XI data from xi_store (toss NOT stored here — see BUG4/14)

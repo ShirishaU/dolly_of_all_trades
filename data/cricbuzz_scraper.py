@@ -634,6 +634,8 @@ _MAJOR_SERIES_KW = (
     "madhya pradesh", "mppl",
     # Karnataka Premier League (domestic Indian T20)
     "karnataka premier", "kpl", "maharaja trophy",
+    # Telangana T20
+    "tg20", "telangana",
 )
 
 _SERIES_LEAGUE_MAP = (
@@ -666,18 +668,14 @@ _SERIES_LEAGUE_MAP = (
     ("karnataka premier",     "KPL"),
     ("maharaja trophy",       "KPL"),
     ("kpl",                   "KPL"),
+    # Telangana T20
+    ("tg20",                  "TG20"),
+    ("telangana",             "TG20"),
 )
 
-
-_SERIES_BLOCKLIST = (
-    "tg20",          # Telangana T20 — not tracked
-    "telangana",     # Telangana state league
-)
 
 def _is_major_series(series_name: str) -> bool:
     sn = series_name.lower()
-    if any(kw in sn for kw in _SERIES_BLOCKLIST):
-        return False
     return any(kw in sn for kw in _MAJOR_SERIES_KW)
 
 
