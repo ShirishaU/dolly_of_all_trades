@@ -137,5 +137,41 @@
     "locked_team": "Malwa Stallions",
     "locked_prob": 0.6,
     "correct": true
+  },
+  "160821": {
+    "match_id": "160821",
+    "title": "",
+    "league": "MPPL",
+    "logged_at": "2026-06-24T19:27:17.164597+00:00",
+    "locked_team": "Jabalpur Royal Lions",
+    "locked_prob": 0.72,
+    "calibrated_prob": 0.554,
+    "tossWinner": "Jabalpur Royal Lions",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "team1_xi": [
+      "Aman Bhadoriya",
+      "Ankush Singh",
+      "Apurve Dwivedi",
+      "Avesh Khan",
+      "Gautam Raghuwanshi",
+      "Harsh Dixit",
+      "Mayur Singh Patel",
+      "Rohit Kumar Gupta",
+      "Shubham Sharma",
+      "Tripuresh Singh"
+    ],
+    "team1_xi_count": 10,
+    "team2_xi": [
+      "Ajay Rohera",
+      "Akshay Sharma",
+      "Aryan Tiwari",
+      "Nayanraj Mewada",
+      "Pankaj Patel",
+      "Puneet Datey",
+      "Rahul Batham"
+    ],
+    "team2_xi_count": 7,
+    "live_score": "JRL: 167/6 (16.6 ov)"
   }
 }

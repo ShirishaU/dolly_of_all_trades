@@ -2456,8 +2456,9 @@ function _renderLiveScorecard(sc, matchData) {
   // Status / update line
   let statusLine = sc.update || matchData.update || matchData.cricapiStatus || '';
   if (tossWinner && !statusLine) {
-    const choiceVerb = tossChoice === 'bat' ? 'elected to bat' : 'elected to bowl';
-    statusLine = `🪙 ${tossWinner} won toss, ${choiceVerb}`;
+    const _tcv = (tossChoice || '').toLowerCase();
+    const choiceVerb = _tcv === 'bat' ? 'won toss & elected to bat' : (_tcv === 'bowl' ? 'won toss & elected to bowl' : 'won toss');
+    statusLine = `🪙 ${tossWinner} ${choiceVerb}`;
   }
   document.getElementById('sc-update').textContent = statusLine;
 
@@ -3111,8 +3112,9 @@ function _buildMatchRow(m, i) {
   const cls    = _classifyMatch(m);
   let status = m.cricapiStatus || m.overview || m.status || m.matchStatus || '';
   if (!status && m.tossWinner) {
-    const ch = (m.tossChoice || '').toLowerCase() === 'bat' ? 'elected to bat' : 'elected to bowl';
-    status = `🪙 ${m.tossWinner} won toss, ${ch}`;
+    const _tc = (m.tossChoice || '').toLowerCase();
+    const ch = _tc === 'bat' ? 'won toss & elected to bat' : (_tc === 'bowl' ? 'won toss & elected to bowl' : 'won toss');
+    status = `🪙 ${m.tossWinner} ${ch}`;
   }
   // For live matches show live score inline; for completed show result
   if (m.liveScore && cls === 'live') status = m.liveScore;

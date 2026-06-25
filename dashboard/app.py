@@ -9,6 +9,7 @@ Then open: http://localhost:5050
 import json
 import math as _math
 import os
+import threading
 import time
 import urllib.request
 from datetime import datetime, timedelta
@@ -1573,8 +1574,7 @@ def api_set_entry(match_id):
         stake = float(body.get("stake", 0))
         if odds <= 1:
             return jsonify({"ok": False, "error": "odds must be > 1"}), 400
-        if match_id not in _locked_predictions:
-            _locked_predictions[match_id] = {}
+        _locked_predictions.setdefault(match_id, {})
         _locked_predictions[match_id]["entry_odds"]  = round(odds, 2)
         _locked_predictions[match_id]["entry_stake"] = round(stake, 2)
         _save_locked_predictions()
@@ -2184,7 +2184,18 @@ def api_manual_toss(match_id):
             _locked_predictions[mid_str]["toss_pending"] = False
             _locked_predictions[mid_str]["tossWinner"]   = toss_winner
             _locked_predictions[mid_str]["tossChoice"]   = toss_choice
-            _save_locked_predictions()
+        else:
+            # No conviction lock yet — create a toss-only stub so _inject_xi serves the
+            # toss banner immediately. Marked toss_only=True so _attach_projection still
+            # creates a proper prediction lock when the conviction fires.
+            _locked_predictions[mid_str] = {
+                "toss_only":    True,
+                "toss_known":   True,
+                "toss_pending": False,
+                "tossWinner":   toss_winner,
+                "tossChoice":   toss_choice,
+            }
+        _save_locked_predictions()
 
         return jsonify({
             "saved": True,
@@ -2417,8 +2428,8 @@ def api_toss_override(match_id):
         "locked_at_innings":  1,
         "toss_known":         True,
         "toss_pending":       False,
-        "tossWinner":         _actual_toss_winner or bat_team,
-        "tossChoice":         "bat",
+        "tossWinner":         _actual_toss_winner,
+        "tossChoice":         ("bowl" if _actual_toss_winner.lower() == bowl_team.lower() else "bat") if _actual_toss_winner else "",
         "scenario_ok":        True,          # toss confirmed — always correct scenario
         "skip_signal":        strength == "SLIGHT",
         "scenario_diff":      0.0,
@@ -3750,6 +3761,7 @@ def api_match_data():
             from data.xi_store import get_xi as _get_xi
             xi_stored = _get_xi(mid)
             out = dict(match_dict)
+            out["projection"] = dict(out.get("projection") or {})   # always isolate from cache
             out["xi_set"] = bool(xi_stored)
             if xi_stored:
                 out["xi_stored"] = {
@@ -3770,14 +3782,13 @@ def api_match_data():
             # Inject locked prediction if available
             lock = _locked_predictions.get(mid)
             if lock:
-                out["locked_team"] = lock.get("team", "")
-                out["locked_prob"] = lock.get("prob", 0.5)
+                if not lock.get("toss_only"):
+                    out["locked_team"] = lock.get("team", "")
+                    out["locked_prob"] = lock.get("prob", 0.5)
                 if lock.get("toss_known"):
-                    # Deep-copy projection to avoid mutating the shared cache item
-                    out["projection"] = dict(out.get("projection") or {})
                     out["projection"]["toss_known"] = True
-                    # Pull tossWinner/tossChoice from lock if not already in cached match
-                    if not out.get("tossWinner") and lock.get("tossWinner"):
+                    # Lock's tossWinner is authoritative when toss_known — overwrite any stale cached value
+                    if lock.get("tossWinner"):
                         out["tossWinner"] = lock["tossWinner"]
                         out["tossChoice"] = lock.get("tossChoice", "")
             return out
@@ -3794,8 +3805,7 @@ def api_match_data():
                 result = dict(_inject_xi(hit))
 
                 # Ensure scorecard has toss and live_score fields for frontend
-                if not result.get("scorecard"):
-                    result["scorecard"] = {}
+                result["scorecard"] = dict(result.get("scorecard") or {})
                 sc = result["scorecard"]
                 if not sc.get("toss_winner"):
                     sc["toss_winner"] = result.get("tossWinner", "")
@@ -3861,8 +3871,7 @@ def api_match_data():
             result = dict(_inject_xi(hit))
 
             # Ensure scorecard has toss and live_score fields for frontend
-            if not result.get("scorecard"):
-                result["scorecard"] = {}
+            result["scorecard"] = dict(result.get("scorecard") or {})
             sc = result["scorecard"]
             if not sc.get("toss_winner"):
                 sc["toss_winner"] = result.get("tossWinner", "")
@@ -3911,8 +3920,7 @@ def api_match_data():
 
                 # Build/enhance scorecard object for frontend display
                 # Frontend expects snake_case fields in scorecard for toss, live_score, score, wickets
-                if not result.get("scorecard"):
-                    result["scorecard"] = {}
+                result["scorecard"] = dict(result.get("scorecard") or {})
 
                 # Ensure scorecard has all required fields for frontend
                 sc = result["scorecard"]
@@ -4001,6 +4009,7 @@ _toss_detected:   dict = {}           # match_id → True once toss is found; st
 # match_id → {"team": str, "prob": float, "locked_at_over": float, "locked_at_innings": int}
 _locked_predictions: dict = {}
 _LOCKS_FILE = Path(__file__).parent.parent / "database" / "locked_predictions.json"
+_LOCKS_SAVE_LOCK = threading.Lock()   # guards concurrent write_text calls from the 12-thread pool
 
 
 def _load_locked_predictions():
@@ -4017,7 +4026,8 @@ def _save_locked_predictions():
     """Persist current locks to disk after each new lock is created."""
     try:
         _LOCKS_FILE.parent.mkdir(exist_ok=True)
-        _LOCKS_FILE.write_text(json.dumps(_locked_predictions, default=str))
+        with _LOCKS_SAVE_LOCK:
+            _LOCKS_FILE.write_text(json.dumps(_locked_predictions, default=str))
     except Exception:
         pass
 
@@ -7233,8 +7243,8 @@ def _attach_projection(m: dict) -> dict:
         # would produce a misleading "switch" (e.g. Punjab→GT mid-chase) because
         # the live win probability now reflects chase progress, not our pre-match
         # structural view. Once innings 2 starts the locked call is frozen or absent.
-        lock_is_pretoss = lock is not None and not lock.get("toss_known", False)
-        is_first_lock   = lock is None
+        lock_is_pretoss = lock is not None and not lock.get("toss_known", False) and not lock.get("toss_only", False)
+        is_first_lock   = lock is None or lock.get("toss_only", False)  # toss-only stubs don't count as real locks
         _conv_strength = (_model_convictions.get(match_id) or {}).get("strength", "")
         should_lock = (
             toss_known
@@ -7406,12 +7416,18 @@ def _attach_projection(m: dict) -> dict:
                     "locked_at_innings": 1 if not is_2nd else 2,
                     "toss_known":        True,
                     "toss_pending":      False,
-                    "tossWinner":        toss_winner_raw,
-                    "tossChoice":        toss_choice_raw,
                     "scenario_ok":       _scenario_ok,      # preferred scenario?
                     "skip_signal":       _skip_signal,       # thin edge — consider skipping
                     "scenario_diff":     round(_scenario_diff, 3),  # how toss-sensitive
                 }
+                # Prefer explicit toss announcement; fall back to manually-entered stub data
+                # so the operator's toss entry isn't lost when toss is inferred from live score
+                _prev_stub = _locked_predictions.get(match_id, {})
+                _eff_tw = toss_winner_raw or (_prev_stub.get("tossWinner") if _prev_stub.get("toss_only") else "")
+                _eff_tc = toss_choice_raw or (_prev_stub.get("tossChoice") if _prev_stub.get("toss_only") else "")
+                if _eff_tw:
+                    lock["tossWinner"] = _eff_tw
+                    lock["tossChoice"] = _eff_tc
                 _locked_predictions[match_id] = lock
                 _save_locked_predictions()
 
@@ -7429,10 +7445,15 @@ def _attach_projection(m: dict) -> dict:
                     "locked_at_innings": 1,
                     "toss_known":        True,
                     "toss_pending":      False,
-                    "tossWinner":        toss_winner_raw,
-                    "tossChoice":        toss_choice_raw,
                     "from_conviction":   True,
                 }
+                # Prefer explicit toss announcement; fall back to manually-entered stub data
+                _prev_stub = _locked_predictions.get(match_id, {})
+                _eff_tw = toss_winner_raw or (_prev_stub.get("tossWinner") if _prev_stub.get("toss_only") else "")
+                _eff_tc = toss_choice_raw or (_prev_stub.get("tossChoice") if _prev_stub.get("toss_only") else "")
+                if _eff_tw:
+                    lock["tossWinner"] = _eff_tw
+                    lock["tossChoice"] = _eff_tc
                 _locked_predictions[match_id] = lock
                 _save_locked_predictions()
 
@@ -7728,6 +7749,10 @@ def _attach_projection(m: dict) -> dict:
         # Evict abandoned / ended / rained-off matches immediately
         if _match_ended and title in _prematch_odds:
             del _prematch_odds[title]
+        # Clean up toss-only stubs for ended matches — they were never promoted to real locks
+        if _match_ended and (lock or {}).get("toss_only"):
+            _locked_predictions.pop(match_id, None)
+            _save_locked_predictions()
 
         # TTL eviction: drop any entry older than 8 hours regardless of match state
         # (catches matches that vanish from the API without setting matchEnded)

@@ -1465,5 +1465,124 @@
     "title": "",
     "league": "MLC",
     "logged_at": "2026-06-24T19:26:59.789906+00:00"
+  },
+  "150690": {
+    "match_id": "150690",
+    "title": "Texas Super Kings vs San Francisco Unicorns",
+    "league": "MLC",
+    "logged_at": "2026-06-25T09:23:46.386904",
+    "locked_team": "Texas Super Kings",
+    "locked_prob": 0.787,
+    "calibrated_prob": 0.555,
+    "tossWinner": "San Francisco Unicorns",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "result": "Texas Super Kings won by 22 runs",
+    "match_status": "completed",
+    "winner": "Texas Super Kings",
+    "correct": true,
+    "team1_xi": [
+      "Abhimanyu Lamba",
+      "Adam Milne",
+      "Amshi de Silva",
+      "Donovan Ferreira",
+      "Faf du Plessis",
+      "Hardus Viljoen",
+      "Milind Kumar",
+      "Rilee Rossouw",
+      "Saiteja Mukkamalla",
+      "Shubham Ranjane",
+      "Wiaan Mulder",
+      "du Plessis"
+    ],
+    "team1_xi_count": 12,
+    "team2_xi": [
+      "Brody Couch",
+      "Connor Esterhuizen",
+      "Finn Allen",
+      "Ghulam Mudassar",
+      "Hammad Azam",
+      "Haris Rauf",
+      "Hassan Khan",
+      "Lhuan-dre Pretorius",
+      "Matthew Short",
+      "Peter Siddle",
+      "Sanjay Krishnamurthi"
+    ],
+    "team2_xi_count": 11,
+    "live_score": "SFU: 139/10 (17.4 ov)"
+  },
+  "160810": {
+    "match_id": "160810",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T19:27:25.386359+00:00",
+    "tossWinner": "Royal Nimar Eagles",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "locked_team": "Royal Nimar Eagles",
+    "locked_prob": 0.72,
+    "calibrated_prob": null,
+    "team1_xi": [
+      "Prithviraj Singh Tomar",
+      "Akshat Raghuwanshi",
+      "Mohd Arham Aquil",
+      "Sagar Solanki",
+      "Atharv Mahajan",
+      "Anant Verma",
+      "Ankit Kushwaha",
+      "Ramveer Gujjar",
+      "Ashwin Das",
+      "Prabhanshu Shukla",
+      "Naveen Singh Chouhan"
+    ],
+    "team1_xi_count": 11,
+    "team2_xi": [
+      "Dharmesh Patel",
+      "Himanshu Mantri",
+      "Kumar Kartikeya",
+      "Anand Bais",
+      "Parush Mandal",
+      "Kanishk Dubey",
+      "Abhishekh Mavi",
+      "Shivansh Chaturvedi",
+      "Devendra Singh Katheit",
+      "Pushkar Vishwakarma",
+      "Shashank Patidar"
+    ],
+    "team2_xi_count": 11,
+    "live_score": "RJ: 41/4 (7.2 ov)",
+    "result": "No result due to rain",
+    "match_status": "abandoned"
+  },
+  "150701": {
+    "match_id": "150701",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T19:27:27.259970+00:00"
+  },
+  "160832": {
+    "match_id": "160832",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T19:27:30.088851+00:00"
+  },
+  "158972": {
+    "match_id": "158972",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T19:27:31.286070+00:00"
+  },
+  "158961": {
+    "match_id": "158961",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T19:27:32.143433+00:00"
+  },
+  "158935": {
+    "match_id": "158935",
+    "title": "",
+    "league": "MLC",
+    "logged_at": "2026-06-24T19:27:33.254068+00:00"
   }
 }

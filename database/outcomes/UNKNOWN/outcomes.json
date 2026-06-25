@@ -69,5 +69,32 @@
     "team_b_xi_count": 10,
     "result": "Match abandoned due to rain (no toss)",
     "match_status": "completed"
+  },
+  "157127": {
+    "match_id": "157127",
+    "title": "",
+    "league": "UNKNOWN",
+    "logged_at": "2026-06-24T19:27:21.931591+00:00",
+    "locked_team": "Jaffna Kings",
+    "locked_prob": 0.516,
+    "calibrated_prob": 0.576
+  },
+  "157105": {
+    "match_id": "157105",
+    "title": "",
+    "league": "UNKNOWN",
+    "logged_at": "2026-06-24T19:27:22.974841+00:00",
+    "locked_team": "Galle Marvels",
+    "locked_prob": 0.514,
+    "calibrated_prob": 0.574
+  },
+  "157138": {
+    "match_id": "157138",
+    "title": "",
+    "league": "UNKNOWN",
+    "logged_at": "2026-06-24T19:27:23.949547+00:00",
+    "locked_team": "Colombo Strikers",
+    "locked_prob": 0.5,
+    "calibrated_prob": 0.554
   }
 }

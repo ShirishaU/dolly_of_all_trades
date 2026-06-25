@@ -5664,5 +5664,14 @@
     "second_innings_wickets": null,
     "second_innings_team": null,
     "logged_at": "2026-06-04T10:23:34.405261"
+  },
+  "153926": {
+    "match_id": "153926",
+    "title": "",
+    "league": "BBL",
+    "logged_at": "2026-06-24T19:27:11.938034+00:00",
+    "locked_team": "Perth Scorchers XI",
+    "locked_prob": 0.503,
+    "calibrated_prob": 0.558
   }
 }
