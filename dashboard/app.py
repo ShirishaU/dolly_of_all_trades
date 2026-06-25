@@ -2177,10 +2177,13 @@ def api_manual_toss(match_id):
             outcome_record=outcome_record
         )
 
-        # Also update locked predictions with toss_known: true
+        # Also update locked predictions with toss_known: true + toss winner
         mid_str = str(match_id)
         if mid_str in _locked_predictions:
-            _locked_predictions[mid_str]["toss_known"] = True
+            _locked_predictions[mid_str]["toss_known"]   = True
+            _locked_predictions[mid_str]["toss_pending"] = False
+            _locked_predictions[mid_str]["tossWinner"]   = toss_winner
+            _locked_predictions[mid_str]["tossChoice"]   = toss_choice
             _save_locked_predictions()
 
         return jsonify({
@@ -3766,6 +3769,14 @@ def api_match_data():
             if lock:
                 out["locked_team"] = lock.get("team", "")
                 out["locked_prob"] = lock.get("prob", 0.5)
+                if not out.get("projection"):
+                    out["projection"] = {}
+                if lock.get("toss_known"):
+                    out["projection"]["toss_known"] = True
+                    # Pull tossWinner/tossChoice from lock if not already in cached match
+                    if not out.get("tossWinner") and lock.get("tossWinner"):
+                        out["tossWinner"] = lock["tossWinner"]
+                        out["tossChoice"] = lock.get("tossChoice", "")
             return out
         except Exception as e:
             log.error(f"[_inject_xi] {mid}: Exception: {e}")
@@ -7387,6 +7398,9 @@ def _attach_projection(m: dict) -> dict:
                     "locked_at_over":    sc_over,
                     "locked_at_innings": 1 if not is_2nd else 2,
                     "toss_known":        True,
+                    "toss_pending":      False,
+                    "tossWinner":        toss_winner_raw,
+                    "tossChoice":        toss_choice_raw,
                     "scenario_ok":       _scenario_ok,      # preferred scenario?
                     "skip_signal":       _skip_signal,       # thin edge — consider skipping
                     "scenario_diff":     round(_scenario_diff, 3),  # how toss-sensitive
