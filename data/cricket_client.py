@@ -51,6 +51,7 @@ LEAGUE_KEYWORDS = {
     "WT20WC":      ["women's t20 world cup", "icc women's t20 world cup", "wt20wc", "womens-t20-world-cup", "icc-womens-t20-world-cup"],
     "KPL":         ["maharaja trophy", "maharaja", "ksca", "karnataka premier", "kpl"],
     "MPPL":        ["madhya pradesh premier", "madhya pradesh", "mppl"],
+    "TG20":        ["tg20", "telangana t20"],
 }
 
 # Venue name fragments → venue_key in our database

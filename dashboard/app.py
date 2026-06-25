@@ -2416,6 +2416,9 @@ def api_toss_override(match_id):
         "locked_at_over":     0.0,
         "locked_at_innings":  1,
         "toss_known":         True,
+        "toss_pending":       False,
+        "tossWinner":         _actual_toss_winner or bat_team,
+        "tossChoice":         "bat",
         "scenario_ok":        True,          # toss confirmed — always correct scenario
         "skip_signal":        strength == "SLIGHT",
         "scenario_diff":      0.0,
@@ -3769,9 +3772,9 @@ def api_match_data():
             if lock:
                 out["locked_team"] = lock.get("team", "")
                 out["locked_prob"] = lock.get("prob", 0.5)
-                if not out.get("projection"):
-                    out["projection"] = {}
                 if lock.get("toss_known"):
+                    # Deep-copy projection to avoid mutating the shared cache item
+                    out["projection"] = dict(out.get("projection") or {})
                     out["projection"]["toss_known"] = True
                     # Pull tossWinner/tossChoice from lock if not already in cached match
                     if not out.get("tossWinner") and lock.get("tossWinner"):
@@ -5617,7 +5620,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
         sl = slug.lower()
         is_blast   = "blast" in sl or "vitality" in sl
         is_t20mum  = "t20-mumbai" in sl or "mumbai-t20" in sl or "mca-t20" in sl
-        is_domestic_t20 = "mppl" in sl or "maharaja" in sl or "ksca" in sl or "tg20" in sl or "telangana" in sl or "syed-mushtaq" in sl or "madhya-pradesh" in sl
+        is_domestic_t20 = "mppl" in sl or "maharaja" in sl or "ksca" in sl or "tg20" in sl or "syed-mushtaq" in sl or "madhya-pradesh" in sl
         if not (is_blast or is_t20mum or is_domestic_t20):
             continue
         # For T20 Blast/Mumbai, only include women; for domestic, include all
@@ -5779,7 +5782,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                 batting_first = t2 if any(w in t1.lower() for w in tw_lo.split() if len(w) > 3) else t1
 
         _is_t20mum = "t20-mumbai" in slug.lower() or "mumbai-t20" in slug.lower()
-        _is_domestic_t20 = "mppl" in slug.lower() or "maharaja" in slug.lower() or "ksca" in slug.lower() or "tg20" in slug.lower() or "telangana" in slug.lower() or "syed-mushtaq" in slug.lower() or "madhya-pradesh" in slug.lower()
+        _is_domestic_t20 = "mppl" in slug.lower() or "maharaja" in slug.lower() or "ksca" in slug.lower() or "tg20" in slug.lower() or "syed-mushtaq" in slug.lower() or "madhya-pradesh" in slug.lower()
 
         # Determine league and series name
         if _is_t20mum:
@@ -5793,7 +5796,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             elif "maharaja" in slug.lower() or "ksca" in slug.lower():
                 league_detected = "KPL"
                 series_name = "Maharaja Trophy KSCA T20 2026"
-            elif "tg20" in slug.lower() or "telangana" in slug.lower():
+            elif "tg20" in slug.lower():
                 league_detected = "TG20"
                 series_name = "TG20 2026"
             else:
@@ -5803,9 +5806,13 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             league_detected = "T20_BLAST"
             series_name = "Vitality Blast 2026"
 
-        # KPL/MPPL venue mapping based on team home grounds
+        # Domestic T20 venue mapping based on league / team home grounds
         _venue_info = ("", "", "")  # (venue, ground, city)
-        if _is_domestic_t20 and league_detected == "KPL":
+        if _is_domestic_t20 and league_detected == "TG20":
+            # All TG20 matches are at Rajiv Gandhi International Cricket Stadium, Hyderabad
+            _venue_info = ("Rajiv Gandhi International Cricket Stadium Hyderabad",
+                           "Rajiv Gandhi International Cricket Stadium", "Hyderabad")
+        elif _is_domestic_t20 and league_detected == "KPL":
             _kpl_team_venues = {
                 # Team abbreviations mapped to their home venues
                 "kbb":                  ("M. Chinnaswamy Stadium Bangalore", "M. Chinnaswamy Stadium", "Bangalore"),  # Kalyani Bengaluru Blasters
@@ -7421,6 +7428,9 @@ def _attach_projection(m: dict) -> dict:
                     "locked_at_over":    0.0,
                     "locked_at_innings": 1,
                     "toss_known":        True,
+                    "toss_pending":      False,
+                    "tossWinner":        toss_winner_raw,
+                    "tossChoice":        toss_choice_raw,
                     "from_conviction":   True,
                 }
                 _locked_predictions[match_id] = lock

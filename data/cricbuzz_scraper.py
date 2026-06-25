@@ -635,7 +635,7 @@ _MAJOR_SERIES_KW = (
     # Karnataka Premier League (domestic Indian T20)
     "karnataka premier", "kpl", "maharaja trophy",
     # Telangana T20
-    "tg20", "telangana",
+    "tg20", "telangana t20",
 )
 
 _SERIES_LEAGUE_MAP = (
@@ -670,7 +670,7 @@ _SERIES_LEAGUE_MAP = (
     ("kpl",                   "KPL"),
     # Telangana T20
     ("tg20",                  "TG20"),
-    ("telangana",             "TG20"),
+    ("telangana t20",         "TG20"),
 )
 
 
