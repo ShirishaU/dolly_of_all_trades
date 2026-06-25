@@ -669,8 +669,15 @@ _SERIES_LEAGUE_MAP = (
 )
 
 
+_SERIES_BLOCKLIST = (
+    "tg20",          # Telangana T20 — not tracked
+    "telangana",     # Telangana state league
+)
+
 def _is_major_series(series_name: str) -> bool:
     sn = series_name.lower()
+    if any(kw in sn for kw in _SERIES_BLOCKLIST):
+        return False
     return any(kw in sn for kw in _MAJOR_SERIES_KW)
 
 
