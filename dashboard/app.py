@@ -5565,6 +5565,13 @@ _BLAST_ABBR: dict[str, str] = {
     "mlss":   "Malwa Stallions",
     "rj":     "Rewa Jaguars",
     "ipp":    "Indore Pink Panthers",
+    # Karnataka Premier League (Maharaja Trophy KSCA T20)
+    "ckm":    "Coastal Kings Mangaluru",
+    "mw":     "Mysore Warriors",
+    "ht":     "Hubli Tigers",
+    "gbm":    "Gulbarga Mystics",
+    "smy":    "Shivamogga Yodhas",
+    "kbb":    "Kalyani Bengaluru Blasters",
 }
 
 
@@ -5590,7 +5597,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
         sl = slug.lower()
         is_blast   = "blast" in sl or "vitality" in sl
         is_t20mum  = "t20-mumbai" in sl or "mumbai-t20" in sl or "mca-t20" in sl
-        is_domestic_t20 = "mppl" in sl or "maharaja" in sl or "syed-mushtaq" in sl or "madhya-pradesh" in sl
+        is_domestic_t20 = "mppl" in sl or "maharaja" in sl or "ksca" in sl or "syed-mushtaq" in sl or "madhya-pradesh" in sl
         if not (is_blast or is_t20mum or is_domestic_t20):
             continue
         # For T20 Blast/Mumbai, only include women; for domestic, include all
@@ -5752,7 +5759,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                 batting_first = t2 if any(w in t1.lower() for w in tw_lo.split() if len(w) > 3) else t1
 
         _is_t20mum = "t20-mumbai" in slug.lower() or "mumbai-t20" in slug.lower()
-        _is_domestic_t20 = "mppl" in slug.lower() or "maharaja" in slug.lower() or "syed-mushtaq" in slug.lower() or "madhya-pradesh" in slug.lower()
+        _is_domestic_t20 = "mppl" in slug.lower() or "maharaja" in slug.lower() or "ksca" in slug.lower() or "syed-mushtaq" in slug.lower() or "madhya-pradesh" in slug.lower()
 
         # Determine league and series name
         if _is_t20mum:
@@ -5763,7 +5770,7 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             if "mppl" in slug.lower() or "madhya-pradesh" in slug.lower():
                 league_detected = "MPPL"
                 series_name = "Madhya Pradesh Premier League 2026"
-            elif "maharaja" in slug.lower():
+            elif "maharaja" in slug.lower() or "ksca" in slug.lower():
                 league_detected = "KPL"
                 series_name = "Maharaja Trophy KSCA T20 2026"
             else:
@@ -5779,11 +5786,11 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             _kpl_team_venues = {
                 # Team abbreviations mapped to their home venues
                 "kbb":                  ("M. Chinnaswamy Stadium Bangalore", "M. Chinnaswamy Stadium", "Bangalore"),  # Kalyani Bengaluru Blasters
-                "ccm":                  ("M. Chinnaswamy Stadium Bangalore", "M. Chinnaswamy Stadium", "Bangalore"),  # Coastal Kings Mangaluru
+                "ckm":                  ("M. Chinnaswamy Stadium Bangalore", "M. Chinnaswamy Stadium", "Bangalore"),  # Coastal Kings Mangaluru
                 "mw":                   ("Srikantadatta Narasimha Raja Wadeyar Ground Mysore", "Srikantadatta Narasimha Raja Wadeyar Ground", "Mysore"),  # Mysore Warriors
                 "smy":                  ("Srikantadatta Narasimha Raja Wadeyar Ground Mysore", "Srikantadatta Narasimha Raja Wadeyar Ground", "Mysore"),  # Shivamogga Yodhas
                 "ht":                   ("KSCA Stadium Hubballi", "KSCA Stadium (Rajnagar)", "Hubballi"),  # Hubli Tigers
-                "gm":                   ("KSCA Stadium Hubballi", "KSCA Stadium (Rajnagar)", "Hubballi"),  # Gulbarga Mystics
+                "gbm":                  ("KSCA Stadium Hubballi", "KSCA Stadium (Rajnagar)", "Hubballi"),  # Gulbarga Mystics
                 "yodhas":               ("Srikantadatta Narasimha Raja Wadeyar Ground Mysore", "Srikantadatta Narasimha Raja Wadeyar Ground", "Mysore"),
                 "warriors":             ("Srikantadatta Narasimha Raja Wadeyar Ground Mysore", "Srikantadatta Narasimha Raja Wadeyar Ground", "Mysore"),
             }
@@ -6272,8 +6279,9 @@ def _fetch_all_matches() -> list:
             except Exception:
                 pass
 
-            # ── Supplement: MLC / WT20WC / WTB / KPL / MPPL from direct Cricbuzz API ─────
+            # ── Supplement: MLC / WT20WC / WTB from direct Cricbuzz API ────────────────
             # /api/home may not have all these matches; use direct API
+            # KPL/MPPL are now sourced via slug cache in _supplement_blast_from_slugs
             try:
                 from data.cricket_client import get_upcoming_matches_from_cricbuzz, CRICBUZZ_LEAGUE_IDS
                 for league, league_id in CRICBUZZ_LEAGUE_IDS.items():

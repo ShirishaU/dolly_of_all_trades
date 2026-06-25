@@ -951,8 +951,10 @@ def get_schedule_upcoming() -> list:
         "MLC": "1781901000000",        # Major League Cricket
         "WTB": "1781900000000",        # Women's T20 Blast
         "WT20WC": "1781902000000",     # Women's T20 World Cup
-        "KPL": "2015509000000",        # Karnataka Premier League (Maharaja Trophy)
-        "MPPL": "2015510000000",       # Madhya Pradesh Premier League
+        # KPL and MPPL are now sourced from _supplement_blast_from_slugs (slug cache)
+        # These IDs were valid in 2025 but return stale/wrong data for 2026 season.
+        # "KPL": "2015509000000",  # stale
+        # "MPPL": "2015510000000", # stale
     }
 
     result = []
