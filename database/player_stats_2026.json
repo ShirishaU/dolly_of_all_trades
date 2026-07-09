@@ -5310,5 +5310,42 @@
     "bowl_balls": 48,
     "wickets": 3,
     "economy": 9.75
+  },
+  "Test Player Real Fetch XYZ": {
+    "team": "Unknown",
+    "league": "IPL",
+    "bat_innings": 68,
+    "runs": 2265,
+    "balls": 1628,
+    "outs": 60,
+    "avg": 37.75,
+    "sr": 139.13,
+    "source": "cricbuzz_profile"
+  },
+  "Totally Made Up Player ABC": {
+    "team": "Unknown",
+    "league": "IPL",
+    "source": "universal_default",
+    "bat_innings": 10,
+    "runs": 450,
+    "balls": 450,
+    "outs": 8,
+    "avg": 56.3,
+    "sr": 100.0,
+    "note": "Auto-generated universal placeholder for IPL",
+    "created_at": "2026-06-30T16:52:48.859946"
+  },
+  "Totally Fake Player": {
+    "team": "Unknown",
+    "league": "IPL",
+    "source": "universal_default",
+    "bat_innings": 10,
+    "runs": 450,
+    "balls": 450,
+    "outs": 8,
+    "avg": 56.3,
+    "sr": 100.0,
+    "note": "Auto-generated universal placeholder for IPL",
+    "created_at": "2026-06-30T16:55:50.862527"
   }
 }

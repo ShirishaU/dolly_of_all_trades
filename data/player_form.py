@@ -89,14 +89,20 @@ def _load_season_stats() -> None:
     _db = Path(__file__).parent.parent / "database"
     _extra: dict[str, dict] = {}
     _file_map = {
-        "T20_MUMBAI": _db / "player_stats_t20mumbai.json",
-        "MLC":        _db / "player_stats_mlc.json",
-        "T20WC":      _db / "player_stats_t20wc_women.json",
-        "PSL":        _db / "player_stats_psl.json",
-        "SA20":       _db / "player_stats_sa20.json",
-        "BBL":        _db / "player_stats_bbl.json",
-        "CPL":        _db / "player_stats_cpl.json",
-        "ILT20":      _db / "player_stats_ilt20.json",
+        "T20_MUMBAI":  _db / "player_stats_t20mumbai.json",
+        "MLC":         _db / "player_stats_mlc.json",
+        "T20WC":       _db / "player_stats_t20wc_women.json",
+        "WT20WC":      _db / "player_stats_wt20wc.json",
+        "WTB":         _db / "player_stats_wblast.json",
+        "PSL":         _db / "player_stats_psl.json",
+        "SA20":        _db / "player_stats_sa20.json",
+        "BBL":         _db / "player_stats_bbl.json",
+        "CPL":         _db / "player_stats_cpl.json",
+        "ILT20":       _db / "player_stats_ilt20.json",
+        "KPL":         _db / "player_stats_kpl.json",
+        "MPPL":        _db / "player_stats_mppl.json",
+        "THE_HUNDRED": _db / "player_stats_thehundred.json",
+        "TG20":        _db / "player_stats_tg20.json",
     }
     for lg, path in _file_map.items():
         if path.exists():
@@ -259,6 +265,8 @@ def _find_season_baseline(
     # 1. League-specific file
     if league and league in _LEAGUE_STATS:
         for key, val in _LEAGUE_STATS[league].items():
+            if key.startswith("_"):
+                continue
             if _names_match(player_name, key):
                 return val
     # 2. IPL season stats (covers overseas players in non-IPL leagues)

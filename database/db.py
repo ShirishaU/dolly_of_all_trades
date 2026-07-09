@@ -75,7 +75,11 @@ CREATE TABLE IF NOT EXISTS outcomes (
     correct           INTEGER DEFAULT 0,
     rain_affected     INTEGER DEFAULT 0,
     result            TEXT DEFAULT '',
-    logged_at         TEXT DEFAULT ''
+    logged_at         TEXT DEFAULT '',
+    tossWinner        TEXT DEFAULT '',
+    tossChoice        TEXT DEFAULT '',
+    team1_xi          TEXT DEFAULT '',   -- JSON-encoded list of 11 names
+    team2_xi          TEXT DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_outcomes_logged_at ON outcomes(logged_at);
 """
@@ -86,6 +90,14 @@ def init_db():
     conn = get_conn()
     conn.executescript(_DDL)
     conn.commit()
+    # Migration guard: add columns that may be missing in DBs created before the DDL update
+    for _col, _defn in [("tossWinner", "TEXT DEFAULT ''"), ("tossChoice", "TEXT DEFAULT ''"),
+                         ("team1_xi", "TEXT DEFAULT ''"), ("team2_xi", "TEXT DEFAULT ''")]:
+        try:
+            conn.execute(f"ALTER TABLE outcomes ADD COLUMN {_col} {_defn}")
+            conn.commit()
+        except sqlite3.OperationalError:
+            pass  # Column already exists
     _sync_from_json(conn)
 
 
@@ -158,7 +170,10 @@ def _migrate_outcomes(conn: sqlite3.Connection):
              o.get("market_prob"), o.get("market_divergence"),
              o.get("winner", ""), int(bool(o.get("correct", False))),
              int(bool(o.get("rain_affected", False))),
-             o.get("result", ""), o.get("logged_at", ""))
+             o.get("result", ""), o.get("logged_at", ""),
+             o.get("tossWinner", ""), o.get("tossChoice", ""),
+             json.dumps(o["team1_xi"]) if o.get("team1_xi") else "",
+             json.dumps(o["team2_xi"]) if o.get("team2_xi") else "")
             for o in seen.values()
         ]
         conn.executemany("""
@@ -166,8 +181,8 @@ def _migrate_outcomes(conn: sqlite3.Connection):
             (match_id, title, locked_team, locked_prob, calibrated_prob,
              entry_back, entry_lay, entry_implied_prob, entry_edge,
              market_prob, market_divergence, winner, correct, rain_affected,
-             result, logged_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+             result, logged_at, tossWinner, tossChoice, team1_xi, team2_xi)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """, rows)
         conn.commit()
         print(f"[db] Migrated {len(rows)} outcomes from JSON → SQLite (deduped from {len(raw)})")
@@ -241,9 +256,11 @@ def get_all_outcomes() -> list[dict]:
 
 
 def get_logged_match_ids() -> set[str]:
-    """Return set of match_ids already in outcomes (for the in-memory dedup set)."""
+    """Return set of match_ids that have a real result logged (winner != '').
+    Pre-logged schedule entries with no winner are intentionally excluded so that
+    _log_outcome can overwrite them when the actual result arrives."""
     conn = get_conn()
-    rows = conn.execute("SELECT match_id FROM outcomes").fetchall()
+    rows = conn.execute("SELECT match_id FROM outcomes WHERE winner != ''").fetchall()
     return {r[0] for r in rows}
 
 
@@ -258,28 +275,50 @@ def outcome_exists(match_id: str) -> bool:
 def insert_outcome(record: dict):
     """Insert outcome. INSERT OR IGNORE on match_id — dedup is guaranteed by the schema.
     Also syncs the new entry to trades.db so the self-learning system updates in real time.
-    Now saves toss data (tossWinner, tossChoice) for persistent storage.
+    Saves toss data (tossWinner, tossChoice) and playing XI (team1_xi, team2_xi,
+    JSON-encoded) for persistent storage.
     """
     conn = get_conn()
+    mid = str(record.get("match_id", ""))
+    winner = record.get("winner", "")
+
+    # Shared between INSERT and UPDATE — built once so the two statements
+    # (and their value tuples) can't drift out of sync with each other.
+    shared_cols = ("title", "locked_team", "locked_prob", "calibrated_prob",
+                   "entry_back", "entry_lay", "entry_implied_prob", "entry_edge",
+                   "market_prob", "market_divergence", "winner", "correct",
+                   "rain_affected", "result", "logged_at")
+    shared_vals = (
+        record.get("title", ""), record.get("locked_team", ""),
+        record.get("locked_prob"), record.get("calibrated_prob"),
+        record.get("entry_back"), record.get("entry_lay"),
+        record.get("entry_implied_prob"), record.get("entry_edge"),
+        record.get("market_prob"), record.get("market_divergence"),
+        winner, int(bool(record.get("correct", False))),
+        int(bool(record.get("rain_affected", False))),
+        record.get("result", ""), record.get("logged_at", ""),
+    )
+
+    team1_xi = json.dumps(record["team1_xi"]) if record.get("team1_xi") else ""
+    team2_xi = json.dumps(record["team2_xi"]) if record.get("team2_xi") else ""
+
     with _lock:
-        conn.execute("""
-            INSERT OR IGNORE INTO outcomes
-            (match_id, title, locked_team, locked_prob, calibrated_prob,
-             entry_back, entry_lay, entry_implied_prob, entry_edge,
-             market_prob, market_divergence, winner, correct, rain_affected,
-             result, logged_at, tossWinner, tossChoice)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-        """, (
-            str(record.get("match_id", "")), record.get("title", ""), record.get("locked_team", ""),
-            record.get("locked_prob"), record.get("calibrated_prob"),
-            record.get("entry_back"), record.get("entry_lay"),
-            record.get("entry_implied_prob"), record.get("entry_edge"),
-            record.get("market_prob"), record.get("market_divergence"),
-            record.get("winner", ""), int(bool(record.get("correct", False))),
-            int(bool(record.get("rain_affected", False))),
-            record.get("result", ""), record.get("logged_at", ""),
-            record.get("tossWinner", ""), record.get("tossChoice", ""),
-        ))
+        insert_cols = ("match_id",) + shared_cols + ("tossWinner", "tossChoice", "team1_xi", "team2_xi")
+        conn.execute(
+            f"INSERT OR IGNORE INTO outcomes ({', '.join(insert_cols)}) "
+            f"VALUES ({', '.join('?' * len(insert_cols))})",
+            (mid,) + shared_vals + (record.get("tossWinner", ""), record.get("tossChoice", ""), team1_xi, team2_xi),
+        )
+        # If a pre-logged schedule entry (winner='') exists and we now have the real
+        # result, overwrite the outcome fields — INSERT OR IGNORE skips duplicates
+        # so we need an explicit UPDATE for this case.
+        if winner:
+            _update_cols = shared_cols + ("tossWinner", "tossChoice", "team1_xi", "team2_xi")
+            conn.execute(
+                f"UPDATE outcomes SET {', '.join(c + '=?' for c in _update_cols)} "
+                f"WHERE match_id=? AND winner=''",
+                shared_vals + (record.get("tossWinner", ""), record.get("tossChoice", ""), team1_xi, team2_xi, mid),
+            )
         conn.commit()
 
     # ── Real-time sync to trades.db (self-learning feed) ──────────────────

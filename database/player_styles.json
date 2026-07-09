@@ -1,0 +1,22 @@
+{
+  "khan_r": {
+    "name": "Rashid Khan",
+    "bat_style": "RHB",
+    "bowl_style": "spin_RA"
+  },
+  "rashid_a": {
+    "name": "Adil Rashid",
+    "bat_style": "RHB",
+    "bowl_style": "spin_RA"
+  },
+  "wasim_i": {
+    "name": "Imad Wasim",
+    "bat_style": "LHB",
+    "bowl_style": "spin_LA"
+  },
+  "afridi_s": {
+    "name": "Shaheen Shah Afridi",
+    "bat_style": "LHB",
+    "bowl_style": "pace_LA"
+  }
+}

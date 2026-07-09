@@ -194,14 +194,6 @@ def _load_wt20wc_from_database() -> dict[str, dict]:
     ])
 
 
-def _load_mlc_from_database() -> dict[str, dict]:
-    """Load MLC 2026 players from PLAYER_DATABASE."""
-    return _load_from_database("MLC2026", [
-        "MI New York", "Washington Freedom", "SF Unicorns",
-        "Texas Super Kings", "Seattle Orcas", "LA Knight Riders"
-    ])
-
-
 def _load_wblast_from_database() -> dict[str, dict]:
     """Load WBlast 2026 players from PLAYER_DATABASE."""
     return _load_from_database("WBLAST2026", [
@@ -257,6 +249,15 @@ def build(target_league: Optional[str] = None) -> dict[str, int]:
     # Special case 1: WT20WC (no match logs yet, load from PLAYER_DATABASE)
     if not target_league or target_league in ["T20WC", "WT20WC", "WT20WC2026"]:
         wt20wc_players = _load_wt20wc_from_database()
+        if not wt20wc_players:
+            # Was a silent no-op — player_stats_t20wc_women.json would just sit at
+            # whatever it last had (confirmed stale 3+ weeks in practice) with zero
+            # visibility. Note: this file is a SEPARATE, largely-redundant path from
+            # player_stats_wt20wc.json (built from real match logs under the "WT20WC"
+            # key, which live matches actually use) — so staleness here is low-impact,
+            # not a live-prediction bug, but worth being visible rather than silent.
+            print("[build_player_stats] WT20WC: 0 players from PLAYER_DATABASE "
+                  "(no women's-tagged entries exist) — player_stats_t20wc_women.json NOT refreshed")
         if wt20wc_players:
             # Use t20wc_women.json as primary source (preferred by player_form.py)
             out = _DB_DIR / "player_stats_t20wc_women.json"
@@ -271,15 +272,6 @@ def build(target_league: Optional[str] = None) -> dict[str, int]:
                     old_t20wc.unlink()
                 except Exception:
                     pass
-
-    # Special case 2: MLC (no match logs yet, load from PLAYER_DATABASE)
-    if not target_league or target_league in ["MLC", "MLC_2026"]:
-        mlc_players = _load_mlc_from_database()
-        if mlc_players:
-            out = _DB_DIR / "player_stats_mlc.json"
-            out.write_text(json.dumps(mlc_players, indent=2, ensure_ascii=False))
-            counts["MLC"] = len(mlc_players)
-            print(f"[build_player_stats] MLC: {len(mlc_players)} players → {out.name}")
 
     # Special case 3: WBlast (no match logs yet, load from PLAYER_DATABASE)
     if not target_league or target_league in ["WBlast", "WBLAST_2026"]:

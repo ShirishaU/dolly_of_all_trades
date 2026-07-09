@@ -405,6 +405,9 @@
 <!-- Main content (hidden until loaded) -->
 <div class="page" id="main" style="display:none">
 
+  <!-- Full team names — shown when the title above uses short codes (WTB/KPL) -->
+  <div id="full-title-banner" style="display:none;padding:6px 14px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.03);border-radius:6px;margin-bottom:8px"></div>
+
   <!-- Status bar — full width -->
   <div id="status-bar"></div>
 
@@ -613,7 +616,10 @@
     <div class="card" id="win-card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
         <div class="card-title">Win Probability</div>
-        <button id="refresh-wp-btn" style="padding:4px 8px;font-size:11px;background:#30363d;border:1px solid #444;border-radius:4px;color:#e2e8f0;cursor:pointer">🔄 Refresh</button>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span id="wp-trust-badge" style="display:none;font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;font-family:inherit" title=""></span>
+          <button id="refresh-wp-btn" style="padding:4px 8px;font-size:11px;background:#30363d;border:1px solid #444;border-radius:4px;color:#e2e8f0;cursor:pointer">🔄 Refresh</button>
+        </div>
       </div>
       <div style="font-size:10px;color:var(--muted);margin-bottom:8px">Each team's chance of winning right now. Green bar = your locked team. Updates live as the match progresses.</div>
       <div class="wp-row">
@@ -755,6 +761,36 @@
       <div id="adj-list"></div>
     </div>
 
+    <!-- MODEL INTELLIGENCE -->
+    <div class="card" id="mi-card">
+      <div class="card-title">Model Intelligence</div>
+      <div id="mi-empty" style="display:none;color:var(--muted);font-size:12px">No venue/context data available for this match yet.</div>
+
+      <div id="mi-venue-section" class="mi-section" style="display:none">
+        <div class="mi-title">Venue Profile</div>
+        <div id="mi-tags"></div>
+        <div id="mi-stat-grid" class="stat-grid"></div>
+        <div id="mi-notes" class="venue-note"></div>
+      </div>
+
+      <div id="mi-phase-section" class="mi-section" style="display:none">
+        <div class="mi-title">Phase Averages — <span id="mi-league"></span></div>
+        <div id="mi-phases" class="phase-row"></div>
+      </div>
+
+      <div id="mi-ha-section" class="mi-section" style="display:none">
+        <div class="mi-title">Home Advantage Analysis</div>
+        <table class="ha-table">
+          <thead>
+            <tr><th>Scenario</th><th>Old Model</th><th>Data-Driven Adj</th><th>Win Prob</th></tr>
+          </thead>
+          <tbody id="mi-ha-body"></tbody>
+        </table>
+        <div id="mi-sample" class="venue-note"></div>
+        <div id="mi-toss-note" class="toss-note"></div>
+      </div>
+    </div>
+
   </div>
 
 </div>
@@ -769,6 +805,140 @@ const EDGE_THRESHOLDS = {
   IPL:0.06, PSL:0.12, T20_BLAST:0.15, THE_HUNDRED:0.12,
   CPL:0.15, ILT20:0.15, SA20:0.12, BBL:0.10, MLC:0.20, LPL:0.15, TNPL:0.25, STATE:0.30,
 };
+
+// ── Robust team-name matching (mirrors server-side _team_name_matches) ────
+// Locked/conviction teams are often stored as SHORT CODES ("ESW", "KBB") while
+// live payloads carry full names ("Essex Women", "Kalyani Bengaluru Blasters")
+// — exact `===` compares fail on any form mismatch and were silently flipping
+// probabilities/odds to the OPPOSITE team. Match on: normalized equality,
+// substring either way, or initials either way ("kbb" = "Kalyani Bengaluru
+// Blasters" initials; women's codes drop a trailing W: "ESW" ~ "EW"+ESsex).
+function _teamsMatch(a, b) {
+  a = (a || '').toLowerCase().trim();
+  b = (b || '').toLowerCase().trim();
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const _escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const _substrSafe = (x, y) => {
+    // Plain substring is safe once `x` is long enough that accidental
+    // mid-word embedding is implausible. Below that, require a real word
+    // boundary — unqualified .includes() let "mi" match inside "naMIbia",
+    // "moZAMbique", etc. (confirmed: 24 unrelated strings matched "mi").
+    if (x.length >= 4) return y.includes(x);
+    return new RegExp('(?:^|[^a-z0-9])' + _escapeRe(x) + '(?:[^a-z0-9]|$)').test(y);
+  };
+  if (_substrSafe(a, b) || _substrSafe(b, a)) return true;
+  const initials = s => s.split(/\s+/).filter(w => w.length >= 2).map(w => w[0]).join('');
+  const ia = initials(a), ib = initials(b);
+  if (ia.length >= 2 && ia === ib) return true;   // "Royal Challengers Bengaluru" ~ "... Bangalore" (rcb = rcb)
+  // Exact-code match only below — NOT b.startsWith(ia)/a.startsWith(ib):
+  // that matched team A's computed initials as a coincidental PREFIX of an
+  // unrelated team's raw name (codeInName() below is the careful,
+  // word-boundary-aware mechanism for "code embedded in a full name").
+  if (ia.length >= 2 && ia === b) return true;
+  if (ib.length >= 2 && ib === a) return true;
+  // Short code vs name: code letters appear in order in the name, AND the
+  // code's first letter starts a word (otherwise "NTW" letter-matches inside
+  // "keNT Women"). "STW" ⊆ "Somerset Women" ✓, "NTW" vs "Kent Women" ✗.
+  // Minimum 3 (not 2): a 2-letter code plus "first letter is A word-start"
+  // is too weak a constraint for longer names — confirmed "mi" matched
+  // "mozambique" (word starts with 'm', then 'i' appears later in the same
+  // word with no distance limit). Real 2-letter codes (MI, GT, DC, ...) are
+  // already caught above by the exact-initials checks; this subsequence
+  // fallback is only needed for non-initial codes like "STW", which are 3+.
+  // Max 6 (not 5): "gloucs" (Gloucestershire) is a real 6-char abbreviation
+  // that a length-5 cap silently rejected — neither this function nor the
+  // plain-substring check above could ever match it, a confirmed false
+  // negative on real T20 Blast data.
+  //
+  // Word1 gets free subsequence matching (consonant-skeleton abbreviations
+  // like "mdx"->"Middlesex", "gloucs"->"Gloucestershire"). Any code left
+  // over after word1 must match each subsequent word's own FIRST letter,
+  // anchored — not a free dive into its middle. A free dive is what let
+  // "sur" (Surrey's code) spuriously match "Sussex Sharks", the wrong team
+  // in the same fixture: "Sussex" alone has no 'r', so the old code found
+  // one by spilling into "Sharks" mid-word instead of requiring "Sharks" to
+  // actually start with the needed letter.
+  //
+  // Word1's skip-event cap (non-adjacent jumps) depends on whether word1
+  // alone fully resolves the code, split-aware:
+  //  - Fully resolved in word1 (no other word needed): word1 carries the
+  //    WHOLE burden of proof by itself, so it's capped tight, scaled down
+  //    for short codes (cap = max(0, charsUsed-4)) — unlimited skip
+  //    distance let a short code coincidentally subsequence-match an
+  //    unrelated word purely by chance (confirmed: "notts" is a valid
+  //    3-skip-event subsequence of "northamptonshire", misidentifying
+  //    Northamptonshire as Notts; "glo" is a 1-skip-event subsequence of
+  //    "Glamorgan", misidentifying Glamorgan as Gloucestershire; "drh" is a
+  //    1-2 skip-event subsequence of BOTH "Durham" and "Derbyshire").
+  //  - Spills into a later word (e.g. "STW" = "st" from "Somerset" + "w"
+  //    anchored on "Women"): word1's fragment gets independent confirmation
+  //    from that anchor letter, so it keeps the old flat cap of 2.
+  //
+  //    KNOWN RESIDUAL GAP, proven not fixable with a tighter local cap:
+  //    "DRW" spuriously matches BOTH "Durham Women" and "Derbyshire
+  //    Women" (same for GLW->Gloucestershire/Glamorgan, NOW->Northants/
+  //    Notts, and others sharing a 2-letter county prefix). Traced and
+  //    confirmed "STW" vs "Somerset" and "DRW" vs "Durham" resolve to the
+  //    IDENTICAL local shape (2 chars absorbed by word1, 1 skip event) —
+  //    no cap on chars-absorbed or skip-events can accept one and reject
+  //    the other from inside this function, since it only ever sees ONE
+  //    name at a time. "ST" is safe only because no OTHER of the 18 real
+  //    counties starts with 's' and later contains a 't'; "DR" is unsafe
+  //    because both Durham and Derbyshire do — that's a fact about the
+  //    whole roster, not about either string in isolation, so closing
+  //    this needs the CALLER to check the match's other real team name
+  //    too (`_teamsMatch(code, t1) && !_teamsMatch(code, t2)`), not a
+  //    smarter version of this function. Left open: current call sites
+  //    mostly do single-sided checks. Lower-severity than it sounds —
+  //    this fallback tier only fires after exact/substring/initials all
+  //    miss, and the county-name collisions above are WTB-only, which is
+  //    `tradeable: False` in config.py (display/accuracy-tracking risk,
+  //    not a live-trading one).
+  const codeInName = (code, name) => {
+    if (code.length < 3 || code.length > 6 || code.includes(' ')) return false;
+    const words = name.split(/\s+/).filter(Boolean);
+    if (!words.length || words[0][0] !== code[0]) return false;
+    let i = 0, skipEvents = 0, lastPos = null;
+    for (let pos = 0; pos < words[0].length; pos++) {
+      if (i < code.length && words[0][pos] === code[i]) {
+        if (lastPos !== null && pos !== lastPos + 1) skipEvents++;
+        lastPos = pos;
+        i++;
+      }
+    }
+    const needsSpillover = i < code.length;
+    const cap = needsSpillover ? 2 : Math.max(0, i - 4);
+    if (skipEvents > cap) return false;
+    for (let w = 1; w < words.length && i < code.length; w++) {
+      if (words[w][0] !== code[i]) return false;
+      i++;
+      for (const ch of words[w].slice(1)) {
+        if (i < code.length && ch === code[i]) i++;
+      }
+    }
+    return i === code.length;
+  };
+  return codeInName(a, b) || codeInName(b, a);
+}
+
+// _teamsMatch's codeInName fallback tier has a proven, unfixable-in-isolation
+// gap: a short code can legitimately match TWO different real team names when
+// checked one at a time (e.g. "DRW" matches both "Durham Women" and
+// "Derbyshire Women" — see the codeInName comment above for the proof of why
+// no tighter internal rule can tell these apart). The fix has to live at the
+// call site, where the actual OTHER team in this specific match is known:
+// only accept a match if the code does NOT also match that other team.
+// Falls back to plain _teamsMatch when no second candidate is available.
+// Genuinely ambiguous inputs (matches both) return false — this can't be
+// resolved better than a coin flip from string comparison alone, but it
+// stops the fuzzy tier from confidently asserting the WRONG team, which is
+// what the bare _teamsMatch call sites below were doing before this existed.
+function _teamsMatchUnambiguous(code, target, other) {
+  if (!_teamsMatch(code, target)) return false;
+  if (other && _teamsMatch(code, other)) return false;
+  return true;
+}
 
 // ── URL param ────────────────────────────────────────────────────────────
 const _urlParams = new URLSearchParams(location.search);
@@ -1298,25 +1468,6 @@ async function forceRefresh() {
   loadMatch();
 }
 
-async function switchCall(team) {
-  // Override locked prediction to a different team — stays locked until match ends
-  try {
-    const r  = await fetch('/api/match-data?title=' + encodeURIComponent(_matchTitle));
-    if (!r.ok) { alert('Could not fetch match data — try again'); return; }
-    const m  = await r.json();
-    const matchId = m.id || m.matchId || '';
-    if (!matchId) return;
-    const sc = m.scorecard || {};
-    const over = sc.over || 0;
-    await fetch(`/api/switch-lock/${matchId}`, {
-      method:  'POST',
-      headers: {'Content-Type': 'application/json'},
-      body:    JSON.stringify({ team, reason: 'manual switch at over ' + over }),
-    });
-    loadMatch();
-  } catch(e) { alert('Switch failed: ' + e); }
-}
-
 function showError(msg) {
   document.getElementById('loading').innerHTML = `<div style="color:var(--red)">${msg}</div><a href="/" class="back-btn" style="margin-top:12px">← Back to dashboard</a>`;
 }
@@ -1335,8 +1486,20 @@ const _IPL_GENERIC = new Set([
   'women','men','team','cricket',
 ]);
 function _teamWords(name) {
-  return (name || '').toLowerCase().split(' ')
+  const words = (name || '').toLowerCase().split(' ')
     .filter(w => w.length >= 4 && !_IPL_GENERIC.has(w));
+  // If the whole name is short (a 2-4 char code like WTB's "stw" or KPL's
+  // "kbb"), every "word" gets filtered out above since the name itself is
+  // under the 4-char threshold — leaving nothing to match against, which
+  // makes every comparison silently return false regardless of whether the
+  // short code actually matches. Confirmed this inverted the pre-toss Win
+  // Probability bar for a real WTB match: conv.team="STW" reduced to [],
+  // so convIsT1 was always false even when STW genuinely was team_a.
+  if (words.length === 0) {
+    const whole = (name || '').toLowerCase().trim();
+    if (whole) return [whole];
+  }
+  return words;
 }
 // BUG H-1: HTML escape helper — use wherever server-sourced strings go into innerHTML
 function _esc(s) {
@@ -1354,6 +1517,18 @@ function renderNav(m) {
   document.getElementById('nav-title').textContent = title;
   document.getElementById('nav-league').textContent = league;
   document.getElementById('nav-live').style.display = isLive ? 'block' : 'none';
+
+  // Full team names — only shown when the title above is short codes
+  // (e.g. "STW vs SRW") that are genuinely hard to read at a glance.
+  const banner = document.getElementById('full-title-banner');
+  if (banner) {
+    if (m.full_title && m.full_title.toLowerCase() !== title.toLowerCase()) {
+      banner.textContent = '👥 ' + m.full_title;
+      banner.style.display = 'block';
+    } else {
+      banner.style.display = 'none';
+    }
+  }
 }
 
 // ── Completion detection ──────────────────────────────────────────────────
@@ -1433,6 +1608,7 @@ function renderWinProb(m) {
   // ── Completed match ────────────────────────────────────────────────────
   const result = _matchResult(m);
   if (result) {
+    _renderTrustBadge(null);   // match is over — no live-vs-pre-match framing applies anymore
     document.querySelector('#win-card .card-title').textContent = 'Match Result';
     document.getElementById('ctx-title').textContent = 'Result';
     ptBlock.style.display = 'none';
@@ -1486,6 +1662,7 @@ function renderWinProb(m) {
   // ── Pre-toss ───────────────────────────────────────────────────────────
   const pt = proj.pre_toss;
   if (!proj.toss_known && pt) {
+    _renderTrustBadge(null);   // toss hasn't happened — no live overs exist yet to weight
     document.getElementById('ctx-title').textContent = 'Pre-Match Scenarios';
     // Use calibrated conviction probability for the bar (same as the BACK call header)
     // so both cards show one consistent number. Fall back to scenario average if absent.
@@ -1541,13 +1718,22 @@ function renderWinProb(m) {
   f2.style.flex = '';
   ptBlock.style.display = 'none';
 
+  // Pre-toss locks have toss_only=true so the backend omits locked_team from the match dict,
+  // but current_prob is still set for conv.team. Patch proj.locked_team once so ALL consumers
+  // (_renderComebackPanel, isLocked, the note) get the correct team without separate fallbacks.
+  if (!proj.locked_team && m.conviction && m.conviction.team) {
+    proj.locked_team = m.conviction.team;
+  }
   const lockedTeam  = proj.locked_team || m.batting_team || t1;
-  const lockedPct   = Math.round((proj.locked_prob   ?? 0.5) * 100);  // FROZEN
+  // For pre-toss locks proj.locked_prob may be null — fall back to the conviction's
+  // calibrated_prob (which reflects the real pre-toss edge, not the 50% default).
+  const _lockProbRaw = proj.locked_prob ?? (m.conviction && m.conviction.calibrated_prob) ?? 0.5;
+  const lockedPct   = Math.round(_lockProbRaw * 100);  // FROZEN
   // win_prob is always team_a's (t1's) perspective. current_prob is locked-team perspective (set by
   // live worker). When current_prob is absent (pre-match), invert win_prob if locked team is team_b.
   // Mutate proj.current_prob so _renderComebackPanel and other consumers also get the correct value.
   if (proj.current_prob == null && proj.win_prob != null) {
-    const _lockedIsT1 = _teamWords(lockedTeam.toLowerCase()).some(w => t1.toLowerCase().includes(w));
+    const _lockedIsT1 = _teamsMatchUnambiguous(lockedTeam, t1, t2);
     proj.current_prob = _lockedIsT1 ? proj.win_prob : 1.0 - proj.win_prob;
   }
   const currentPct  = Math.round((proj.current_prob ?? 0.5) * 100);
@@ -1571,13 +1757,10 @@ function renderWinProb(m) {
   const lockedLower = lockedTeam.toLowerCase();
   const _lockedWords = _teamWords(lockedLower);
 
-  // Check if t1 matches locked team (by significant words OR by abbreviation)
-  const t1Lower = t1.toLowerCase();
-  const t2Lower = t2.toLowerCase();
-  const wordMatch = _lockedWords.length > 0 && _lockedWords.some(w => t1Lower.includes(w));
-  const abbrMatch = lockedLower.length <= 4 && (t1Lower.includes(lockedLower) || lockedLower.includes(t1Lower.substring(0, 1)));
-
-  const _t1MatchesLocked = wordMatch || abbrMatch;
+  // Check if t1 matches locked team — _teamsMatch handles full names, codes
+  // and initials. (The old abbrMatch counted a single shared LETTER as a
+  // match: "ESW".includes("s") made Surrey "match" a locked Essex Women.)
+  const _t1MatchesLocked = _teamsMatchUnambiguous(lockedTeam, t1, t2);
   const opponentTeam = _t1MatchesLocked ? t2 : t1;
   document.getElementById('wp-t2').textContent = opponentTeam;
 
@@ -1598,6 +1781,12 @@ function renderWinProb(m) {
     note += (note ? '  ·  ' : '') + 'Live: Over ' + currentOver;
   }
 
+  // Trust badge: how much weight the live ball-by-ball signal carries right
+  // now vs the frozen pre-match call. Mirrors the model's own caps — live
+  // data is deliberately under-weighted before over 10 because a handful of
+  // overs is too small a sample to override a season of pre-match data.
+  _renderTrustBadge(currentOver ? parseFloat(currentOver) : null);
+
   if (proj.chase_rrr > 0) {
     note += '  ·  Chase: ' + proj.runs_needed + ' off ' + proj.balls_left + 'b (RRR ' + proj.chase_rrr.toFixed(1) + ')';
   }
@@ -1615,6 +1804,37 @@ function _renderSwitchCallBtn(lockedTeam, opponentTeam) {
   // Removed — model conviction card handles team selection now
   const el = document.getElementById('switch-call-btn');
   if (el) el.innerHTML = '';
+}
+
+// ── Trust badge: how much to lean on the live number vs the frozen pre-match call ──
+function _renderTrustBadge(currentOver) {
+  const badge = document.getElementById('wp-trust-badge');
+  if (!badge) return;
+
+  if (currentOver === null || isNaN(currentOver)) {
+    badge.style.display = 'none';   // Pre-match — nothing live to caveat yet
+    return;
+  }
+
+  let label, bg, color, tip;
+  if (currentOver < 6) {
+    label = '⚠️ EARLY';
+    bg = 'rgba(240,180,40,.15)'; color = '#f0b428';
+    tip = 'Under 6 overs — too small a sample to trust over the pre-match call. Live signal is lightly weighted.';
+  } else if (currentOver < 10) {
+    label = '◐ TRANSITIONING';
+    bg = 'rgba(96,165,250,.15)'; color = '#60a5fa';
+    tip = 'Overs 6-10 — live signal is building weight but hasn\'t fully taken over from the pre-match assessment yet.';
+  } else {
+    label = '✓ LIVE-WEIGHTED';
+    bg = 'rgba(63,185,80,.15)'; color = '#3fb950';
+    tip = 'Past over 10 — ball-by-ball state (score, wickets, run rate) is now the primary signal, not the frozen pre-match call.';
+  }
+  badge.textContent = label;
+  badge.style.background = bg;
+  badge.style.color = color;
+  badge.title = tip;
+  badge.style.display = 'inline-block';
 }
 
 // ── Comeback / monitoring panel ──────────────────────────────────────────
@@ -2200,7 +2420,12 @@ function _deriveMatchAlerts(m) {
   const over   = sc.over || 0;
   const score  = sc.score || 0;
   const wkts   = sc.wickets || 0;
-  const modelWin = proj.win_prob || 0.5;
+  // proj.win_prob frame: current batter during 1st innings, but the DEFENDER
+  // during a chase (backend re-frames it) — convert to the batting team's
+  // frame here or every market-edge alert inverts in the 2nd innings.
+  const _alertIsChase = (proj.runs_needed || 0) > 0;
+  const _rawWin = proj.win_prob != null ? proj.win_prob : 0.5;
+  const modelWin = _alertIsChase ? (1 - _rawWin) : _rawWin;
   const bat    = m.batting_team || '';
   const bowl   = m.bowling_team || '';
   const league = m.league_detected || '';
@@ -2214,9 +2439,40 @@ function _deriveMatchAlerts(m) {
   // ── Market-edge (match winner) ──────────────────────────────────────────
   if (exo && exo.source !== 'default' && exo.team_a && exo.team_b) {
     const batLo = bat.toLowerCase();
+    const bowlLo = bowl.toLowerCase();
     const taName = (exo.team_a.name || '').toLowerCase();
-    const taWords = taName.split(' ').filter(w=>w.length>3);
-    const taIsBat = taWords.some(w => batLo.includes(w));
+    // Use the shared _teamWords() denylist (excludes generic collision words like
+    // "Super"/"Kings"/"Royal" that falsely match across e.g. CSK/LSG, RCB/RR) —
+    // a raw split here would pick the wrong team's exchange price for the alert.
+    // The `&& !taWords.some(w => bowlLo.includes(w))` guard matters just as much
+    // as _teamsMatchUnambiguous above it: without it, this fallback alone can
+    // reintroduce the exact ambiguity that wrapper exists to close — e.g. every
+    // T20 Mumbai franchise legitimately contains the word "mumbai", so a bare
+    // `taWords.some(w => batLo.includes(w))` says "SoBo Mumbai Falcons" matches
+    // "North Mumbai Panthers" too. Also catches accidental embedded-substring
+    // hits ("ranga" inside "waRANGAl", "lions" inside "stalLIONS") the same way.
+    //
+    // KNOWN NARROW GAP: this guard (and _teamsMatchUnambiguous itself, via its
+    // own initials-matching tier) can produce a false negative when `taName`
+    // and `bowlLo` are actually two DIFFERENT LABEL STYLES of the SAME real
+    // team, not two different teams — e.g. "Northamptonshire Steelbacks" vs
+    // "Northants Steelbacks" both reduce to initials "NS", so if an upstream
+    // data-source inconsistency ever put Northamptonshire's "Steelbacks"-style
+    // label in `taName` while a differently-styled "Northants Steelbacks"
+    // label ended up in `bowlLo` (confirmed real label drift for this exact
+    // county across database/outcomes/T20_BLAST/outcomes.json — 69 rows use
+    // bare "Northamptonshire", 3 use the "Steelbacks" suffix), the guard
+    // can't tell "same team, different label" from "different team, shares a
+    // word" from these two strings alone — the same class of proven-locally-
+    // unfixable ambiguity as the documented STW/DRW gap in codeInName above.
+    // Not fixed further deliberately: two prior fix attempts at this exact
+    // function each introduced a new regression when patched again, and an
+    // exhaustive stress test across all 14 leagues' real team rosters (228
+    // same-league pairs) found zero cases of this actually misidentifying
+    // two DIFFERENT real teams — only this same-team-mislabeling artifact.
+    const taWords = _teamWords(taName);
+    const taIsBat = _teamsMatchUnambiguous(taName, batLo, bowlLo)
+      || (taWords.some(w => batLo.includes(w)) && !taWords.some(w => bowlLo.includes(w)));
     const batBack  = taIsBat ? exo.team_a.back : exo.team_b.back;
     const bowlBack = taIsBat ? exo.team_b.back : exo.team_a.back;
     const batLay   = taIsBat ? exo.team_a.lay  : exo.team_b.lay;
@@ -2338,7 +2594,9 @@ function _deriveIntegrityFlags(m) {
   if (lock.team && over >= 2) {
     const lockedTeam = (lock.team || '').toLowerCase();
     const t1Lo = ((m.team1 && m.team1.teamName) || m.t1 || '').toLowerCase();
-    const callWords = lockedTeam.split(' ').filter(w => w.length >= 3);
+    // Use the shared _teamWords() denylist — see _deriveMatchAlerts above for why
+    // a raw split here would mis-flag this team-identity check on generic words.
+    const callWords = _teamWords(lockedTeam);
     const isT1 = callWords.some(w => t1Lo.includes(w));
     const mktBack = isT1 ? (exo.team1_back || exo.team_a?.back) : (exo.team2_back || exo.team_b?.back);
     const modelProb = lock.prob || 0.5;
@@ -2411,9 +2669,10 @@ function renderLBOdds(m) {
   const tb    = exo.team_b || {};
   const hasOdds = !!(ta.back || tb.back || exo.team1_back || exo.team2_back || exo.innings_line);
 
-  const parts  = (m.title || '').split(' vs ');
-  const team1  = parts[0]?.trim() || m.batting_team  || 'Team 1';
-  const team2  = parts[1]?.trim() || m.bowling_team  || 'Team 2';
+  const _lbTitle = m.title || '';
+  const _lbParts = _lbTitle.includes(' vs ') ? _lbTitle.split(' vs ') : _lbTitle.split(' v ');
+  const team1  = _lbParts[0]?.trim() || m.batting_team  || 'Team 1';
+  const team2  = _lbParts[1]?.trim() || m.bowling_team  || 'Team 2';
   const taName = ta.name || exo.team1_name || team1;
   const tbName = tb.name || exo.team2_name || team2;
 
@@ -2563,13 +2822,38 @@ function renderExchangeOdds(m) {
     winProbDisplay = (pt.if_a_bats_win + pt.if_b_bats_win) / 2;
   }
 
-  // winProbDisplay is always team_a's (first team in title) win probability.
-  // batTeam may be team_b (e.g. team_b won the toss and chose to bat), so we must
-  // convert to the batting team's frame before displaying.
-  const _t1words = ((m.title || '').split(' vs ')[0] || '').trim().toLowerCase();
-  const _batWords = batTeam.toLowerCase().split(/\s+/).filter(w => w.length > 3);
-  const batIsTeamA = _batWords.length > 0 && _batWords.some(w => _t1words.includes(w));
-  const batWinProb  = batIsTeamA ? winProbDisplay : (1 - winProbDisplay);
+  // Prefer proj.current_prob (locked-team frame) when it's available — it's the
+  // SAME number the Win Probability panel above already shows, computed once on
+  // the backend. Converting it to the batting team's frame with a direct team-name
+  // comparison avoids re-deriving the flip from win_prob via a fragile title-word
+  // match, which could disagree with the Win Probability panel whenever batTeam
+  // (set late in a long backend pipeline) and the title-derived guess go out of
+  // sync — exactly the "two panels show inverted numbers" bug this replaces.
+  const _lockedTeam = proj.locked_team || '';
+  let batWinProb;
+  if (proj.current_prob != null && _lockedTeam) {
+    // _teamsMatch handles code-vs-name forms ("ESW" vs "Essex Women") that an
+    // exact === compare failed on, which inverted this card's odds
+    const lockedIsBat = _teamsMatchUnambiguous(_lockedTeam, batTeam, bowlTeam);
+    batWinProb = lockedIsBat ? proj.current_prob : (1 - proj.current_prob);
+  } else {
+    // Pre-match fallback, before current_prob exists: winProbDisplay is always
+    // team_a's (first team in title) win probability; convert to batTeam's frame.
+    const _titleStr = (m.title || '');
+    const _t1words = (_titleStr.includes(' vs ') ? _titleStr.split(' vs ')[0] : _titleStr.split(' v ')[0] || _titleStr).trim().toLowerCase();
+    const _batLower = batTeam.toLowerCase().trim();
+    // Direct/substring match first — short team codes (e.g. "KNW", 3 chars)
+    // get stripped to an empty array by the word-length filter below, which
+    // made batIsTeamA always false and silently inverted the display for
+    // every short-code team. Confirmed on a WTB match (KNW vs NTW) showing
+    // Model Fair Odds exactly opposite of Win Probability.
+    let batIsTeamA = !!_batLower && (_t1words === _batLower || _t1words.includes(_batLower) || _batLower.includes(_t1words));
+    if (!batIsTeamA) {
+      const _batWords = _batLower.split(/\s+/).filter(w => w.length > 3);
+      batIsTeamA = _batWords.length > 0 && _batWords.some(w => _t1words.includes(w));
+    }
+    batWinProb = batIsTeamA ? winProbDisplay : (1 - winProbDisplay);
+  }
 
   const batPct   = Math.round(batWinProb * 100);
   const bowlPct  = 100 - batPct;
@@ -2704,6 +2988,16 @@ function renderConviction(m) {
   badge.textContent      = cv.strength === 'SLIGHT' ? 'SLIGHT — LOW CONFIDENCE' : cv.strength;
   badge.style.background = strengthColor + '22';
   badge.style.color      = strengthColor;
+
+  // League reliability — informational signal for how much to trust this
+  // league's data (cricsheet history, XI confirmation rate, track record,
+  // market quality). Does not change the strength badge or probability
+  // above; shown as a hover tooltip so it's visible without adding new
+  // layout. See models/league_reliability.py.
+  if (typeof cv.reliability_score === 'number') {
+    const relPct = Math.round(cv.reliability_score * 100);
+    badge.title = `League reliability: ${relPct}%\n` + (cv.reliability_reasons || []).join('\n');
+  }
 
   const rawPct  = Math.round(cv.prob * 100);
   // Use calibrated probability for display — model is underconfident (empirical fit, 1,280 outcomes)
@@ -2943,6 +3237,11 @@ function renderConviction(m) {
     const lockedOdds  = lockedProb > 0 ? (100 / lockedProb).toFixed(2) : '—';
     const scenarioOk  = proj.scenario_ok !== false;   // default true if field absent
     const scenDiff    = proj.scenario_diff || 0;
+    // The team NOT currently locked — needed if the live situation reverses
+    // hard enough that the actionable recommendation should switch sides.
+    const team1Name = m.team1?.teamName || '';
+    const team2Name = m.team2?.teamName || '';
+    const otherTeam = _teamsMatchUnambiguous(lockedTeam, team1Name, team2Name) ? team2Name : team1Name;
     // Live override: if the locked team is clearly winning — by model prob OR
     // by exchange-implied probability — the "wrong scenario" concern is moot.
     const _modelLiveProb = proj.current_prob ?? proj.win_prob ?? 0;
@@ -2950,16 +3249,44 @@ function renderConviction(m) {
     const _exo        = m.exchange_odds || {};
     const _exoTa      = _exo.team_a || {};
     const _exoTb      = _exo.team_b || {};
-    const _taIsLocked = (m.team_a || '').toLowerCase() === (lockedTeam || '').toLowerCase();
+    // exchange_odds.team_a/team_b are {name, back, lay, ...} objects (see
+    // data/betfair_client.py's get_match_odds docstring) — m.team_a itself
+    // is never set anywhere server-side (confirmed repo-wide), so this
+    // always compared against undefined and _taIsLocked was permanently
+    // false, making _lockedBack always read team B's price even when the
+    // locked team was actually team A.
+    const _taIsLocked = _teamsMatchUnambiguous(lockedTeam, _exoTa.name, _exoTb.name);
     const _lockedBack = _taIsLocked
       ? (_exoTa.back || _exo.team1_back || 0)
       : (_exoTb.back || _exo.team2_back || 0);
     const _exchImplied = _lockedBack > 1 ? 1 / _lockedBack : 0;
     // Use whichever is higher: model's live calc or exchange-implied
     const _liveProb  = Math.max(_modelLiveProb, _exchImplied);
+    // For reversal detection specifically (liveFlipped below), Math.max is
+    // the wrong direction — it would mask a real reversal the exchange has
+    // already priced in if the model's number simply hasn't caught up yet
+    // (it polls slower than the market). Use whichever of the two available
+    // signals is WORSE for the locked team, ignoring any source that's
+    // unavailable (0) rather than letting a missing signal force this to 0.
+    const _liveSignals = [_modelLiveProb, _exchImplied].filter(v => v > 0);
+    const _liveProbWorst = _liveSignals.length ? Math.min(..._liveSignals) : _liveProb;
     const _skipRawFlag = proj.skip_signal === true;
-    const skipSignal  = _skipRawFlag && (_liveProb < 0.70);
-    const skipOverridden = _skipRawFlag && (_liveProb >= 0.70);
+    // "Vindicated" needs actual cricket: at least 8 overs of the 1st innings
+    // or any 2nd-innings state. Previously the banner declared a 68% call
+    // "vindicated at 78%" after 11 balls — pure calibration noise, no signal.
+    const _scOver = (m.scorecard || {}).over || 0;
+    const _enoughCricket = _scOver >= 8 || (proj.runs_needed || 0) > 0;
+    // In-play safety: a collapsing locked team can never be "vindicated"
+    const _safety = proj.in_play_safety || null;
+    const _collapseAvoid = !!(_safety && _safety.level === 'AVOID');
+    const skipSignal  = _skipRawFlag && !(_enoughCricket && _liveProb >= 0.70 && !_collapseAvoid);
+    const skipOverridden = _skipRawFlag && _enoughCricket && (_liveProb >= 0.70) && !_collapseAvoid;
+    // Hard reversal: the live situation now clearly favours the OTHER team,
+    // not just a thin-edge wobble. Threshold set well below 50% (not 49%)
+    // so this only fires on a genuine, substantial swing — not noise around
+    // a coin-flip. The original locked call stays visible separately; this
+    // only switches which team the actionable "back this team" box names.
+    const liveFlipped = otherTeam && _liveProbWorst < 0.35;
     const fixRisk     = proj.fix_risk || {};
     const fixLevel    = fixRisk.level || null;
     const fixSignals  = fixRisk.signals || [];
@@ -2984,6 +3311,23 @@ function renderConviction(m) {
           <div style="flex:1">
             <div style="font-size:11px;font-weight:800;color:#f59e0b;letter-spacing:.5px;text-transform:uppercase">CAUTION — FIX RISK SIGNALS</div>
             <ul style="margin:6px 0 0 0;padding-left:16px;font-size:10px;line-height:1.6">${sigList}</ul>
+          </div>
+        </div>`;
+    }
+
+    // ── In-play safety banner (locked team collapsing while batting) ──────
+    let safetyBanner = '';
+    if (_safety) {
+      const isAvoid = _safety.level === 'AVOID';
+      const col  = isAvoid ? '#ef4444' : '#f59e0b';
+      const bg   = isAvoid ? 'rgba(220,38,38,.12)' : 'rgba(245,158,11,.08)';
+      const head = isAvoid ? 'DO NOT ADD — LOCKED TEAM COLLAPSING' : 'CAUTION — LOCKED TEAM STRUGGLING';
+      safetyBanner = `
+        <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 14px;background:${bg};border:1px solid ${col}55;border-radius:8px;margin-bottom:8px">
+          <span style="font-size:18px;line-height:1.3">${isAvoid ? '🛑' : '⚠️'}</span>
+          <div style="flex:1">
+            <div style="font-size:11px;font-weight:900;color:${col};letter-spacing:.5px;text-transform:uppercase">${head}</div>
+            <div style="font-size:10px;margin-top:4px;color:var(--muted)">${_safety.team}: ${_safety.reason}. Rising odds here are deterioration, not value${isAvoid ? ' — consider hedging instead of adding' : ''}.</div>
           </div>
         </div>`;
     }
@@ -3016,8 +3360,31 @@ function renderConviction(m) {
     let tierColor  = '#10d9a0';
     let tierIcon   = '🔒';
     let tierLabel  = 'Live call — back this team';
+    // What the big team name + percentage actually display — normally the
+    // original locked call, but switches to the other team on a confirmed
+    // hard reversal (liveFlipped). The original locked call/odds are never
+    // lost — they're still shown elsewhere (Match Readiness "Pick:" line)
+    // as the historical record of what was actually called.
+    let displayTeam = lockedTeam;
+    let displayPct  = _pct;
+    let displayOdds = lockedOdds;
 
-    if (skipOverridden) {
+    if (liveFlipped) {
+      const _livePct = Math.round(_liveProbWorst * 100);
+      const _otherPct = 100 - _livePct;
+      callTier = 'CALL'; tierColor = '#f43f5e'; tierIcon = '🔄'; tierLabel = 'Live call — reversed, back other team';
+      displayTeam = otherTeam;
+      displayPct  = _otherPct;
+      displayOdds = _otherPct > 0 ? (100 / _otherPct).toFixed(2) : '—';
+      scenBanner = `
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.3);border-radius:8px;margin-bottom:8px">
+          <span style="font-size:16px">🔄</span>
+          <div>
+            <div style="font-size:11px;font-weight:800;color:#f43f5e;letter-spacing:.3px">CALL REVERSED — MATCH WENT AGAINST US</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:2px">Originally called <b>${lockedTeam}</b> at ${_pct}%, but live situation has reversed hard — now just <b style="color:#f43f5e">${_livePct}%</b> for ${lockedTeam}. ${otherTeam} is the clear favourite now.</div>
+          </div>
+        </div>`;
+    } else if (skipOverridden) {
       const _livePct = Math.round(_liveProb * 100);
       callTier = 'CALL'; tierColor = '#10d9a0'; tierIcon = '✅'; tierLabel = 'Live call — skip overridden';
       scenBanner = `
@@ -3093,13 +3460,14 @@ function renderConviction(m) {
     const _convSplitHTML = `<div id="conv-split-${_mid}" style="font-size:10px;color:var(--muted);margin-top:8px">Loading...</div>`;
     body.innerHTML = `
       ${fixBanner}
+      ${safetyBanner}
       ${scenBanner}
       <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:rgba(16,217,160,.06);border-radius:10px;border:1px solid ${tierColor}40">
         <div style="font-size:26px">${tierIcon}</div>
         <div>
           <div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">${tierLabel}</div>
-          <div style="font-size:22px;font-weight:900;color:${lockedColor}">${lockedTeam}</div>
-          <div style="font-size:11px;color:var(--muted)">Locked at <b style="color:${lockedColor}">${_pct}%</b> · fair odds ${lockedOdds}</div>
+          <div style="font-size:22px;font-weight:900;color:${lockedColor}">${displayTeam}</div>
+          <div style="font-size:11px;color:var(--muted)">${liveFlipped ? 'Live now' : 'Locked at'} <b style="color:${lockedColor}">${displayPct}%</b> · fair odds ${displayOdds}${liveFlipped ? ` · originally locked ${lockedTeam} ${_pct}%` : ''}</div>
           ${_convSplitHTML}
         </div>
       </div>
@@ -3528,10 +3896,10 @@ function renderSummary(m) {
     return;
   }
 
-  if (false) {
-    // (SLIGHT skip warning removed — all signals shown as BACK calls)
-  } else {
-    // MODERATE or STRONG — show the confident BACK call with calibrated probability
+  {
+    // SLIGHT skip warning removed — all signals shown as the confident BACK
+    // call below, MODERATE or STRONG, with calibrated probability
+    // (was `if (false) {...} else {` — the if-branch was permanently dead)
     const strengthColor = strength === 'STRONG' ? 'var(--green)' : '#3fb950';
     card.style.background = 'rgba(16,217,160,.05)';
     card.style.borderColor = 'rgba(16,217,160,.3)';
@@ -3924,12 +4292,15 @@ function renderXIPanel(m) {
     tosswinner.innerHTML = '<option value="">— Select Team —</option>';
     tosswinner.innerHTML += `<option value="${t1}">${t1}</option>`;
     tosswinner.innerHTML += `<option value="${t2}">${t2}</option>`;
-    // Auto-select toss winner if Cricbuzz already reported it
+    // Auto-select toss winner if Cricbuzz already reported it.
+    // _teamsMatch instead of first-word substring: "The Blaze" first word is
+    // "the" (matches anything) and short codes never contain a full first word.
     const knownWinner = m.tossWinner || (m.scorecard && m.scorecard.toss_winner) || '';
     if (knownWinner && !tosswinner.value) {
-      const t1Lo = t1.toLowerCase(), t2Lo = t2.toLowerCase(), kwLo = knownWinner.toLowerCase();
-      if (kwLo.includes(t1Lo.split(' ')[0]) || t1Lo.includes(kwLo.split(' ')[0])) tosswinner.value = t1;
-      else if (kwLo.includes(t2Lo.split(' ')[0]) || t2Lo.includes(kwLo.split(' ')[0])) tosswinner.value = t2;
+      const _w1 = _teamsMatch(knownWinner, t1);
+      const _w2 = _teamsMatch(knownWinner, t2);
+      if (_w1 && !_w2) tosswinner.value = t1;
+      else if (_w2 && !_w1) tosswinner.value = t2;
     }
     // Auto-select toss choice (bat/bowl)
     const knownChoice = m.tossChoice || (m.scorecard && m.scorecard.toss_choice) || '';
@@ -3960,8 +4331,10 @@ function renderXIPanel(m) {
   if (xiSt && inpA && inpB) {
     // Restore stored XI — but never overwrite edits the user hasn't saved yet.
     // _xiDirtyA/B are set on every keystroke and cleared after a successful save.
-    const labelA = ((document.getElementById('xi-label-a') || {}).textContent || '').replace(' XI','').toLowerCase();
-    const aIsTeamA = labelA && xiSt.team_a_name && xiSt.team_a_name.toLowerCase().includes(labelA.split(' ')[0]);
+    // _teamsMatch fixes swapped-XI rendering: the old first-word check failed
+    // for short codes and matched everything for names starting with "The".
+    const labelA = ((document.getElementById('xi-label-a') || {}).textContent || '').replace(' XI','');
+    const aIsTeamA = !!labelA && _teamsMatchUnambiguous(labelA, xiSt.team_a_name, xiSt.team_b_name);
     const storedBat  = aIsTeamA ? xiSt.team_a_xi : xiSt.team_b_xi;
     const storedBowl = aIsTeamA ? xiSt.team_b_xi : xiSt.team_a_xi;
     const impactBat  = aIsTeamA ? xiSt.team_a_impact : xiSt.team_b_impact;
@@ -3973,11 +4346,16 @@ function renderXIPanel(m) {
 
   } else if (xiSrc === 'scorecard' || xiSrc === 'scorecard_page') {
     // Scorecard auto-detect — available once innings 1 starts (~10 min after toss).
-    // Pull raw names from projection and fill silently only if user hasn't typed yet.
+    // batting_xi/bowling_xi are in BATTING-ORDER frame, but the panel slots are
+    // labelled by TITLE order (t1/t2). When team2 bats first, filling A=batting
+    // put each XI under the wrong team — map via the actual batting team.
     const batXI  = (m.projection || {}).batting_xi  || [];
     const bowlXI = (m.projection || {}).bowling_xi  || [];
-    if (inpA && !inpA.value && batXI.length) inpA.value = batXI.join(', ');
-    if (inpB && !inpB.value && bowlXI.length) inpB.value = bowlXI.join(', ');
+    const _batIsT1 = _teamsMatchUnambiguous(m.batting_team || '', t1, t2);
+    const xiForA = _batIsT1 ? batXI  : bowlXI;
+    const xiForB = _batIsT1 ? bowlXI : batXI;
+    if (inpA && !inpA.value && xiForA.length) inpA.value = xiForA.join(', ');
+    if (inpB && !inpB.value && xiForB.length) inpB.value = xiForB.join(', ');
     if (xiResultEl && batXI.length)
       xiResultEl.innerHTML = '<span style="color:var(--green)">✓ XI auto-detected from live scorecard</span>';
 
@@ -4082,6 +4460,13 @@ async function fetchConvictionSplit(matchId) {
 }
 
 function renderAll(m) {
+  // Pre-render patch: toss_only locks omit locked_team from the match dict but
+  // current_prob is still set for the conviction team. Patch once here so ALL
+  // render functions (renderConviction, renderWinProb, etc.) see the correct team.
+  const proj = m.projection || {};
+  if (!proj.locked_team && m.conviction && m.conviction.team) {
+    proj.locked_team = m.conviction.team;
+  }
   const fns = [
     renderNav, renderStatus, renderSummary, renderResult, renderMatchAlerts,
     renderConviction, renderWinProb, renderProjection, renderScorecard,

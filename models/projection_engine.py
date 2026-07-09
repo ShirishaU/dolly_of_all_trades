@@ -7,7 +7,7 @@ from typing import List, Optional
 import math
 
 from config import (
-    BSS_ADJUSTMENT, FORMAT_MULTIPLIER, DEW_CHASE_BOOST,
+    BSS_ADJUSTMENT, FORMAT_MULTIPLIER, BASE_DEW_BOOST,
     HOME_ADVANTAGE, HIGH_CONFIDENCE_THRESHOLD, MED_CONFIDENCE_THRESHOLD,
     LEAGUE_PHASE_AVERAGES, CURRENT_SEASON_PHASE_AVGS, PROJ_HALF_WIDTH, HIGH_VAR_TEAMS,
 )
@@ -15,6 +15,28 @@ from data.venues import get_venue, Venue
 from data.players import get_player
 from data.weather_client import get_weather_for_match, WEATHER_SENSITIVE_LEAGUES
 from data.team_stats import get_team_score_adj, get_team_win_adj
+
+# Role-based batting contribution weights: openers face 20 overs, tail ~3 balls.
+# Used by the XI batting quality differential in calculate_projection().
+_ROLE_BAT_WEIGHT: dict[str, float] = {
+    "OPENER":       1.00,
+    "TOP_ORDER":    0.85,
+    "WK_BATTER":    0.75,
+    "MIDDLE_ORDER": 0.65,
+    "ALL_ROUNDER":  0.65,
+    "FINISHER":     0.50,
+    "BOWLER":       0.20,
+}
+
+
+def _weighted_bat_total(xi: list, team: str = None) -> float:
+    """Role-weighted sum of batting_adj for an XI. Used for pre-match quality diff."""
+    total = 0.0
+    for _n in xi:
+        _p = get_player(_n, team=team)
+        if _p:
+            total += _p.batting_adj * _ROLE_BAT_WEIGHT.get(_p.role, 0.60)
+    return total
 
 
 @dataclass
@@ -132,7 +154,7 @@ def get_weather_adjustment(match: MatchData) -> tuple[int, str]:
         return adj, " | ".join(notes) if notes else "Standard SA conditions"
 
     if league == "BBL":
-        venue = get_venue(match.venue_key)
+        venue = get_venue(match.venue_key, league)
         if venue and venue.ground_size == "LARGE":
             return -8, f"Large ground ({venue.name}): -8 runs"
         return 0, ""
@@ -164,6 +186,26 @@ def get_weather_adjustment(match: MatchData) -> tuple[int, str]:
             notes.append(f"Moderate wind ({wind:.0f} km/h): -2 runs")
 
         return adj, " | ".join(notes) if notes else "Standard ILT20 desert conditions"
+
+    if league == "MLC":
+        adj = 0
+        notes = []
+        # US venues (Texas, NC, Florida, California) see meaningful weather variation:
+        # thunderstorms, high humidity, coastal wind. Cloud cover aids seam movement
+        # on these pitches (tend to have more grass than Asian strips).
+        if cloud >= 0.70:
+            adj -= 6
+            notes.append(f"Overcast ({cloud:.0%}) — humidity/movement: -6 runs")
+        elif cloud >= 0.40:
+            adj -= 3
+            notes.append(f"Partial cloud ({cloud:.0%}) — slight movement: -3 runs")
+        if wind >= 25:
+            adj -= 5
+            notes.append(f"Strong wind ({wind:.0f} km/h): -5 runs")
+        elif wind >= 15:
+            adj -= 2
+            notes.append(f"Moderate wind ({wind:.0f} km/h): -2 runs")
+        return adj, " | ".join(notes) if notes else ""
 
     return 0, ""
 
@@ -218,35 +260,83 @@ def scan_player_flags(match: MatchData) -> tuple[int, float, List[str]]:
     # Combine auto-detected + manually-provided absences
     all_absent = list(set(match.absent_players + auto_absent))
 
-    # Absence adjustments
+    # Absence adjustments — team-aware (Jul 2026 fix).
+    # absent_players covers BOTH sides, but the stored absence_* values are
+    # written from the player's own team's perspective. Previously the sign
+    # gates (adj<0 / adj>0) applied a missing batter's runs penalty to whichever
+    # team happened to be batting — wrong direction whenever the absent player
+    # was on the bowling side. Resolve the player's side via p.teams first.
+    from config import team_matches as _abs_tm
+    _bat_team_lo  = (match.batting_team or "").lower()
+    _bowl_team_lo = (match.bowling_team or "").lower()
+
+    def _absent_side(p) -> str:
+        """'bat' | 'bowl' | '' — which side of THIS match the player is on.
+
+        A player's `teams` list spans their whole history (multi-group
+        tournaments, loans/transfers), so it can legitimately contain BOTH
+        this match's teams (confirmed real: players listed under e.g.
+        ["WAR_W", ..., "YRK_W", ...]). Checking batting first and returning
+        immediately always resolved those players to "bat" regardless of
+        which side they're actually absent from. If both sides match,
+        that's genuinely ambiguous from this data alone — return "" and let
+        the caller's existing sign-gated fallback handle it, rather than
+        silently guessing.
+        """
+        is_bat  = any(_bat_team_lo  and _abs_tm(t, _bat_team_lo)  for t in (p.teams or []))
+        is_bowl = any(_bowl_team_lo and _abs_tm(t, _bowl_team_lo) for t in (p.teams or []))
+        if is_bat and is_bowl:
+            return ""
+        if is_bat:
+            return "bat"
+        if is_bowl:
+            return "bowl"
+        return ""
+
     for absent in all_absent:
         p = get_player(absent)
         if not p:
             continue
-        in_batting = absent.lower().replace(" ", "_") in [b.lower().replace(" ", "_") for b in match.batting_xi]
-        in_bowling = absent.lower().replace(" ", "_") in [b.lower().replace(" ", "_") for b in match.bowling_xi]
-
-        if in_batting or p.absence_batting_adj < 0:
-            total_runs += p.absence_batting_adj
-            notes.append(f"ABSENT {p.name}: batting adj {p.absence_batting_adj:+d} runs")
-        if in_bowling or p.absence_bowling_adj > 0:
-            total_runs += p.absence_bowling_adj
-            notes.append(f"ABSENT {p.name}: bowling adj {p.absence_bowling_adj:+d} runs (batting team gains)")
-        total_prob += p.absence_prob_adj
-        if p.absence_prob_adj != 0:
-            notes.append(f"ABSENT {p.name}: prob adj {p.absence_prob_adj:+.0%}")
+        side = _absent_side(p)
+        if side == "bat":
+            # Batting side missing a player: score drops, their win prob drops
+            if p.absence_batting_adj:
+                total_runs += p.absence_batting_adj
+                notes.append(f"ABSENT {p.name} (batting side): {p.absence_batting_adj:+d} runs")
+            if p.absence_prob_adj:
+                total_prob -= abs(p.absence_prob_adj)
+                notes.append(f"ABSENT {p.name}: {-abs(p.absence_prob_adj):+.0%} batting team")
+        elif side == "bowl":
+            # Bowling side missing a player: batting team faces a weaker XI
+            if p.absence_bowling_adj:
+                total_runs += p.absence_bowling_adj
+                notes.append(f"ABSENT {p.name} (bowling side): {p.absence_bowling_adj:+d} runs (batting team gains)")
+            if p.absence_prob_adj:
+                total_prob += abs(p.absence_prob_adj)
+                notes.append(f"ABSENT {p.name}: {abs(p.absence_prob_adj):+.0%} batting team (opponent weakened)")
+        else:
+            # Team unresolvable — legacy sign-gated behaviour
+            if p.absence_batting_adj < 0:
+                total_runs += p.absence_batting_adj
+                notes.append(f"ABSENT {p.name}: batting adj {p.absence_batting_adj:+d} runs")
+            if p.absence_bowling_adj > 0:
+                total_runs += p.absence_bowling_adj
+                notes.append(f"ABSENT {p.name}: bowling adj {p.absence_bowling_adj:+d} runs (batting team gains)")
+            total_prob += p.absence_prob_adj
+            if p.absence_prob_adj != 0:
+                notes.append(f"ABSENT {p.name}: prob adj {p.absence_prob_adj:+.0%}")
 
     # Impact sub — batting team's sub adds batting depth (+ve batting_adj, +ve batting_sr_trigger potential)
     # Applied additive: the sub comes in for a non-batting player so the XI effectively gets stronger.
     if match.batting_impact_sub:
-        p = get_player(match.batting_impact_sub)
+        p = get_player(match.batting_impact_sub, team=match.batting_team)
         if p:
             adj = p.batting_adj if p.batting_adj else 0
             # BSS recalc hint in notes only; BSS itself is fixed at build time
             notes.append(f"Impact sub {p.name} (bat): {adj:+d} runs")
             total_runs += adj
     if match.bowling_impact_sub:
-        p = get_player(match.bowling_impact_sub)
+        p = get_player(match.bowling_impact_sub, team=match.bowling_team)
         if p and p.bowling_adj != 0:
             adj = round(p.bowling_adj * 0.5)  # same pre-match fraction as regular bowlers
             total_runs += adj
@@ -254,7 +344,7 @@ def scan_player_flags(match: MatchData) -> tuple[int, float, List[str]]:
 
     # Bowler quality in bowling XI
     for bowler_name in match.bowling_xi:
-        p = get_player(bowler_name)
+        p = get_player(bowler_name, team=match.bowling_team)
         if p and p.bowling_adj != 0:
             # Only apply a fractional bowling adjustment pre-match (full adj used in live mode)
             adj = round(p.bowling_adj * 0.5)
@@ -262,11 +352,14 @@ def scan_player_flags(match: MatchData) -> tuple[int, float, List[str]]:
             if adj != 0:
                 notes.append(f"{p.name} bowling: {adj:+d} runs (pre-match)")
 
-    # Debutant penalty — if any batting-side player with "DEBUTANT" in flags
-    debutant_openers = [n for n in match.batting_xi if "debutant" in n.lower()]
-    for d in debutant_openers:
-        total_runs -= 15
-        notes.append(f"Debutant opener ({d}): -15 runs")
+    # Debutant penalty — batting-side player with "DEBUTANT" in flags.
+    # (Previously grepped the NAME string for "debutant", which never matches a
+    # real player name — the check was dead code.)
+    for n in match.batting_xi:
+        _dp = get_player(n, team=match.batting_team)
+        if _dp and any("DEBUTANT" in f.upper() for f in (_dp.flags or [])):
+            total_runs -= 15
+            notes.append(f"Debutant in XI ({_dp.name}): -15 runs")
 
     # SR trigger (live only): fire for the single highest-impact T1 batter
     # when team is past over_trigger AND batting at or above player's sr threshold.
@@ -275,7 +368,7 @@ def scan_player_flags(match: MatchData) -> tuple[int, float, List[str]]:
         team_sr = (match.current_score * 100.0) / (match.current_over * 6.0)
         best_candidate = None
         for bat_name in match.batting_xi:
-            p = get_player(bat_name)
+            p = get_player(bat_name, team=match.batting_team)
             if not p or p.batting_sr_trigger <= 0 or p.batting_adj <= 0:
                 continue
             if p.tier not in ("T1_EXPLOSIVE", "T1_POWER"):
@@ -336,7 +429,7 @@ def _pp_0wkt_multiplier(match: MatchData, pp_runs: int) -> tuple[float, str]:
         for _wn in (match.batting_xi or []):
             if _wkt_checked >= 2:
                 break
-            _wp = get_player(_wn)
+            _wp = get_player(_wn, team=match.batting_team)
             if _wp is None:
                 _wkt_tier += 0.5
             elif _wp.tier == "T1_EXPLOSIVE":
@@ -361,7 +454,7 @@ def _pp_0wkt_multiplier(match: MatchData, pp_runs: int) -> tuple[float, str]:
     for name in (match.batting_xi or []):
         if checked >= 2:
             break
-        p = get_player(name)
+        p = get_player(name, team=match.batting_team)
         if p is None:
             tier_score += 0.5  # assume T2 when unknown
         elif p.tier == "T1_EXPLOSIVE":
@@ -481,7 +574,7 @@ def calculate_live_projection(match: MatchData) -> LiveAdjustment:
             if match.bowling_xi:
                 _bowl_adjs = []
                 for _bn in match.bowling_xi:
-                    _bp = get_player(_bn)
+                    _bp = get_player(_bn, team=match.bowling_team)
                     if _bp and _bp.bowling_adj < 0:  # negative = suppresses runs (good)
                         _bowl_adjs.append(_bp.bowling_adj)
                 if _bowl_adjs:
@@ -494,7 +587,7 @@ def calculate_live_projection(match: MatchData) -> LiveAdjustment:
                     if abs(_death_bowl_adj_rr) >= 0.1:
                         notes.append(
                             f"Death bowling quality adj: {_death_bowl_adj_rr:+.1f} RR "
-                            f"({', '.join([b for b in match.bowling_xi if (p2:=get_player(b)) and p2.bowling_adj in _top2][:2])})"
+                            f"({', '.join([b for b in match.bowling_xi if (p2:=get_player(b, team=match.bowling_team)) and p2.bowling_adj in _top2][:2])})"
                         )
             # In death, weight current pace much more heavily
             projected_death_rr = death_rr_so_far * 0.75 + (death_rr_avg + _death_bowl_adj_rr) * 0.25
@@ -517,6 +610,29 @@ def calculate_live_projection(match: MatchData) -> LiveAdjustment:
 
         notes.append(f"Death (ov {current_over:.1f}): {match.current_wickets}w down, "
                      f"proj total ~{projected_total:.0f}")
+
+    # ── State outcome lookup: blend physics with historical precedent ─────
+    # Looks up (league, over, wickets, RPO) in the pre-built Cricsheet table
+    # and nudges projected_total toward the empirical mean for this state.
+    # Weight: 25% state (10-49 samples) or 35% (50+ samples); physics dominant.
+    try:
+        from models.state_outcome_lookup import get_state_outcome as _gso
+        _state = _gso(match.league, current_over, match.current_wickets,
+                      match.current_score)
+        if _state:
+            _blend_w = 0.35 if _state["n"] >= 50 else 0.25
+            _blended = projected_total * (1 - _blend_w) + _state["mean"] * _blend_w
+            _rpo = match.current_score / current_over if current_over > 0 else 0
+            notes.append(
+                f"State lookup (ov {int(current_over)}, {match.current_wickets}w, "
+                f"RPO {_rpo:.1f}): hist mean {_state['mean']} "
+                f"[p25 {_state['p25']}–p75 {_state['p75']}, n={_state['n']}] "
+                f"→ blend {_blended:.0f} ({_blend_w:.0%} hist / "
+                f"{1-_blend_w:.0%} physics)"
+            )
+            projected_total = _blended
+    except Exception:
+        pass
 
     # ── Build adjustment relative to static venue base ────────────────────
     adj_mid = projected_total - full_avg  # deviation from league average
@@ -555,6 +671,31 @@ def calculate_live_projection(match: MatchData) -> LiveAdjustment:
         certainty=certainty,
         notes=notes,
     )
+
+
+def _expected_score_fraction(over: float, league: str) -> float:
+    """Fraction of a typical innings scored by `over`, derived from the league's
+    phase averages (pp = ov 1-6, middle = 7-15, death = 16-20).
+
+    Replaces the old LINEAR over/20 assumption in the live win signals: T20
+    scoring is front-loaded in the powerplay and back-loaded at the death, so
+    a linear par overstated the expected score in overs 7-15 and made every
+    mid-innings batting side look slightly behind.
+    """
+    phases = (CURRENT_SEASON_PHASE_AVGS.get(league)
+              or LEAGUE_PHASE_AVERAGES.get(league)
+              or LEAGUE_PHASE_AVERAGES["UNKNOWN"])
+    total = phases["pp"] + phases["middle"] + phases["death"]
+    if total <= 0:
+        return min(1.0, over / 20.0)
+    pp_f    = phases["pp"] / total
+    mid_f   = phases["middle"] / total
+    death_f = phases["death"] / total
+    if over <= 6.0:
+        return pp_f * (over / 6.0)
+    if over <= 15.0:
+        return pp_f + mid_f * ((over - 6.0) / 9.0)
+    return pp_f + mid_f + death_f * ((min(over, 20.0) - 15.0) / 5.0)
 
 
 def _expected_wickets_at_over(over: float) -> int:
@@ -617,11 +758,18 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
             or match.current_over >= 20.0
     )
     if innings_done and match.current_score > 0:
-        venue: Venue | None = get_venue(match.venue_key)
+        venue: Venue | None = get_venue(match.venue_key, match.league)
         venue_avg_raw = venue.effective_avg() if venue else 175
         # Apply format multiplier so THE_HUNDRED (100-ball) scores compare to the right baseline
         _fmt_mult = FORMAT_MULTIPLIER.get(match.league, 1.0)
-        venue_avg = venue_avg_raw * _fmt_mult
+        # Era adjustment so "par" reflects current-era scoring, not the stale venue
+        # book — without it a WTB (era −10) team posting a par 150 looked well
+        # below the men-biased county venue average and got a badly skewed
+        # chase-win probability. Same convention as the pre-match base:
+        # par = venue_avg × fmt + era.
+        from config import ERA_ADJUSTMENT as _ERA_TBL
+        _era = _ERA_TBL.get(match.league, _ERA_TBL.get("UNKNOWN", 0))
+        venue_avg = venue_avg_raw * _fmt_mult + _era
         actual = match.current_score
         target = actual + 1
         # Chase win prob: sigmoid centred on format-adjusted venue avg.
@@ -675,8 +823,8 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
             batting_team_win_prob=batting_team_win,
         )
 
-    # Step 1 — venue base
-    venue: Venue | None = get_venue(match.venue_key)
+    # Step 1 — venue base (league-aware: shared grounds resolve to this league's entry)
+    venue: Venue | None = get_venue(match.venue_key, match.league)
     if venue is None:
         venue_avg = 175
         adjustments.append(f"Venue '{match.venue_key}' not found — using default 175")
@@ -789,35 +937,72 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     for n in player_notes:
         adjustments.append(n)
 
-    # Step 4b — batting XI quality differential (pre-match, both XIs confirmed)
-    # When both lineups are known, directly compare batting strength.
-    # Individual batting_adj values already feed into score (via step 4 / SR trigger),
-    # but win probability only uses historical team stats — this bridges the gap.
+    # Step 4b — XI quality differential (pre-match, both XIs confirmed)
+    # Batting: role-weighted sum via module-level _weighted_bat_total.
+    # Bowling: separate bowling quality differential (batting team as defenders,
+    # bowling/chasing team as attackers in 1st innings).
     # Applied pre-match only (current_over == 0) to avoid double-counting live signals.
     xi_bat_prob_adj = 0.0
-    if match.current_over == 0.0 and len(match.batting_xi) >= 8 and len(match.bowling_xi) >= 8:
-        _bat_total = sum(
-            (get_player(n).batting_adj if get_player(n) else 0)
-            for n in match.batting_xi
-        )
-        _bowl_bat_total = sum(
-            (get_player(n).batting_adj if get_player(n) else 0)
-            for n in match.bowling_xi
-        )
+    xi_bowl_prob_adj = 0.0
+
+    def _xi_quality_adjs(bat_xi: list, bowl_xi: list, coverage: float) -> None:
+        """Compute batting + bowling XI quality differentials, scaled by coverage.
+
+        coverage = min(len(bat_xi), len(bowl_xi)) / 11.  At 1.0 (full XI) the
+        thresholds and effects are at their calibrated maximums.  At 0.5 (partial)
+        both thresholds and effects are halved, ensuring partial info can't
+        dominate but still contributes a proportional signal.
+        """
+        nonlocal xi_bat_prob_adj, xi_bowl_prob_adj
+
+        _bat_total      = _weighted_bat_total(bat_xi, team=match.batting_team)
+        _bowl_bat_total = _weighted_bat_total(bowl_xi, team=match.bowling_team)
         _bat_diff = _bat_total - _bowl_bat_total
-        if abs(_bat_diff) >= 20:
-            xi_bat_prob_adj = 0.05 if _bat_diff > 0 else -0.05
-        elif abs(_bat_diff) >= 12:
-            xi_bat_prob_adj = 0.03 if _bat_diff > 0 else -0.03
-        elif abs(_bat_diff) >= 6:
-            xi_bat_prob_adj = 0.015 if _bat_diff > 0 else -0.015
-        if abs(xi_bat_prob_adj) >= 0.01:
-            _stronger = match.batting_team if _bat_diff > 0 else match.bowling_team
+        _thr_hi, _thr_md, _thr_lo = 14 * coverage, 8 * coverage, 4 * coverage
+        if abs(_bat_diff) >= _thr_hi:
+            xi_bat_prob_adj = (0.05 * coverage) if _bat_diff > 0 else -(0.05 * coverage)
+        elif abs(_bat_diff) >= _thr_md:
+            xi_bat_prob_adj = (0.03 * coverage) if _bat_diff > 0 else -(0.03 * coverage)
+        elif abs(_bat_diff) >= _thr_lo:
+            xi_bat_prob_adj = (0.015 * coverage) if _bat_diff > 0 else -(0.015 * coverage)
+        partial_tag = f" partial ({len(bat_xi)}/{len(bowl_xi)})" if coverage < 0.73 else ""
+        if abs(xi_bat_prob_adj) >= 0.005:
             adjustments.append(
-                f"XI batting quality ({match.batting_team} +{_bat_total} vs "
-                f"{match.bowling_team} +{_bowl_bat_total}, diff {_bat_diff:+d}): "
+                f"XI batting quality{partial_tag} ({match.batting_team} {_bat_total:+.0f} vs "
+                f"{match.bowling_team} {_bowl_bat_total:+.0f}, diff {_bat_diff:+.0f}): "
                 f"{xi_bat_prob_adj:+.1%} for batting team"
             )
+
+        # Bowling quality: negate bowling_adj (negative = good bowler) to get
+        # positive quality score.  batting team's bowlers defend in 2nd innings;
+        # bowling team's bowlers attack in 1st innings.
+        _bat_bowl_qual  = sum(-_p.bowling_adj for _n in bat_xi  if (_p := get_player(_n, team=match.batting_team)))
+        _bowl_bowl_qual = sum(-_p.bowling_adj for _n in bowl_xi if (_p := get_player(_n, team=match.bowling_team)))
+        _bowl_diff = _bat_bowl_qual - _bowl_bowl_qual
+        _bthr_hi, _bthr_md, _bthr_lo = 16 * coverage, 8 * coverage, 4 * coverage
+        if abs(_bowl_diff) >= _bthr_hi:
+            xi_bowl_prob_adj = (0.04 * coverage) if _bowl_diff > 0 else -(0.04 * coverage)
+        elif abs(_bowl_diff) >= _bthr_md:
+            xi_bowl_prob_adj = (0.025 * coverage) if _bowl_diff > 0 else -(0.025 * coverage)
+        elif abs(_bowl_diff) >= _bthr_lo:
+            xi_bowl_prob_adj = (0.012 * coverage) if _bowl_diff > 0 else -(0.012 * coverage)
+        if abs(xi_bowl_prob_adj) >= 0.005:
+            adjustments.append(
+                f"XI bowling quality{partial_tag} ({match.batting_team} {_bat_bowl_qual:+.0f} vs "
+                f"{match.bowling_team} {_bowl_bowl_qual:+.0f}, diff {_bowl_diff:+.0f}): "
+                f"{xi_bowl_prob_adj:+.1%} for batting team"
+            )
+
+    if match.current_over == 0.0:
+        n_bat  = len(match.batting_xi)
+        n_bowl = len(match.bowling_xi)
+        if n_bat >= 8 and n_bowl >= 8:
+            # Full XI — coverage = 1.0 gives uncapped thresholds and effects
+            _xi_quality_adjs(match.batting_xi, match.bowling_xi, 1.0)
+        elif n_bat >= 5 and n_bowl >= 5:
+            # Partial XI — scale signal by how complete the smaller side is
+            _coverage = min(n_bat, n_bowl) / 11.0
+            _xi_quality_adjs(match.batting_xi, match.bowling_xi, _coverage)
 
     # Step 4c — individual player recent form (last-N match performance)
     # Uses player_match_log.json (populated from cricsheet + Cricbuzz post-match).
@@ -888,6 +1073,23 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         except Exception:
             pass
 
+    # Step 4d — XI matchup adjustment (batter vs bowling-type history)
+    # Pre-match only: uses player_matchups.json (built offline from Cricsheet).
+    # No-op when the file is absent, fewer than 2 bowlers have known styles,
+    # or no batter has sufficient typed matchup data — the try/except below
+    # guarantees any failure is silent and produces exactly zero adjustment.
+    matchup_score_adj = 0
+    if match.current_over == 0.0 and len(match.batting_xi) >= 4 and len(match.bowling_xi) >= 4:
+        try:
+            from models.player_interaction import get_matchup_adjustment
+            matchup_score_adj, _m_notes = get_matchup_adjustment(
+                match.batting_xi, match.bowling_xi
+            )
+            for n in _m_notes:
+                adjustments.append(n)
+        except Exception:
+            matchup_score_adj = 0
+
     # Step 5 — weather (mandatory for England + SA + BBL)
     # Auto-fetch live weather if league is weather-sensitive and no manual value provided
     if match.league in WEATHER_SENSITIVE_LEAGUES and match.weather_cloud_cover == 0.0:
@@ -924,7 +1126,9 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         # Assess chasing team quality to gate the venue signal
         try:
             from data.team_form import get_team_recent_form as _gtrf
-            _chase_form = _gtrf(match.bowling_team)
+            # league passed so a T20_BLAST gate on "Somerset" can't blend in
+            # WTB (women's) results stored under the same county name
+            _chase_form = _gtrf(match.bowling_team, league=match.league)
             if _chase_form["matches"] >= 3:
                 if _chase_form["wins"] == 0:
                     _venue_chase_quality_scale = 0.45  # winless — venue stat barely applies
@@ -954,11 +1158,18 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
                 f"Venue chase record ({venue.name}): chaser wins {venue.chase_win_pct:.0%} historically → {-venue_chase_adj:+.0%} adj{_quality_tag}"
             )
         if match.is_night_game:
-            # Dew helps good chasers — scale same as venue_chase_adj for consistency
-            _raw_dew = DEW_CHASE_BOOST.get(venue.dew_factor, 0.0)
+            # Dew helps good chasers — scale same as venue_chase_adj for consistency.
+            # Uses venue.effective_dew_score() (0.0–1.0) × BASE_DEW_BOOST for continuous
+            # sensitivity instead of the legacy categorical HIGH/MEDIUM/LOW/NONE lookup.
+            _dew_score = venue.effective_dew_score()
+            _raw_dew = _dew_score * BASE_DEW_BOOST
             dew_prob_adj = _raw_dew * _venue_chase_quality_scale
-            if dew_prob_adj:
-                adjustments.append(f"Night dew ({venue.dew_factor}): +{dew_prob_adj:.0%} chasing team"
+            if dew_prob_adj >= 0.005:  # skip <0.5% — would display as "+0%" noise
+                _dew_label = (
+                    venue.dew_factor if venue.dew_score < 0.0
+                    else f"{_dew_score:.2f}"
+                )
+                adjustments.append(f"Night dew ({_dew_label}, score {_dew_score:.2f}): +{dew_prob_adj:.0%} chasing team"
                                    + (f" [scaled {_venue_chase_quality_scale:.0%} for chaser form]"
                                       if _venue_chase_quality_scale < 1.0 and _raw_dew > 0 else ""))
 
@@ -1075,8 +1286,24 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     from config import ERA_ADJUSTMENT
     era_adj = ERA_ADJUSTMENT.get(match.league, ERA_ADJUSTMENT.get("UNKNOWN", 0))
     base = (
-                       venue_avg + bss_adj + form_runs_adj + team_score_adj + bowl_quality_adj + squad_bowl_score_adj + player_adj + weather_adj + wear_adj + momentum_score_adj + pitch_score_adj) * fmt_mult + era_adj
+                       venue_avg + bss_adj + form_runs_adj + team_score_adj + bowl_quality_adj + squad_bowl_score_adj + player_adj + weather_adj + wear_adj + momentum_score_adj + pitch_score_adj + matchup_score_adj) * fmt_mult + era_adj
     adjustments.append(f"Era adjustment ({match.league}): {era_adj:+d} runs")
+
+    # Venue normal-range check: flag when the projected base sits outside the
+    # venue's documented typical scoring range (avg_low–avg_high). This doesn't
+    # change the projection math — it's a diagnostic signal for the user.
+    if match.current_over == 0.0 and venue and venue.avg_high > venue.avg_low:
+        if base > venue.avg_high:
+            adjustments.append(
+                f"Above venue normal range [{venue.avg_low}–{venue.avg_high}]: "
+                f"projected base {base:.0f} — outlier factors driving high score"
+            )
+        elif base < venue.avg_low:
+            adjustments.append(
+                f"Below venue normal range [{venue.avg_low}–{venue.avg_high}]: "
+                f"projected base {base:.0f} — outlier factors driving low score"
+            )
+
     half_w = PROJ_HALF_WIDTH.get(match.league, 25)
     # Widen further for known high-variance teams (erratic batting sides)
     from config import team_matches as _tm
@@ -1101,7 +1328,7 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     if match.current_over == 0.0 and len(match.batting_xi) >= 5:
         _depth_count = sum(
             1 for n in match.batting_xi
-            if (p := get_player(n))
+            if (p := get_player(n, team=match.batting_team))
             and p.batting_adj >= 7  # ≥7 catches solid T2 anchor batters (e.g. Jennings 7)
             and p.tier in ("T1_EXPLOSIVE", "T1_POWER", "T2")
         )
@@ -1145,8 +1372,9 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     # Squad bowling strength (pre-match only): elite attacks suppress batting team win prob
     batting_win_prob += squad_bowl_prob_adj
 
-    # ── Batting XI quality differential ───────────────────────────────────────
+    # ── XI quality differential (batting + bowling) ───────────────────────────
     batting_win_prob += xi_bat_prob_adj
+    batting_win_prob += xi_bowl_prob_adj
 
     # ── Individual player recent form (last-N match performance) ───────────────
     batting_win_prob += player_form_prob_adj
@@ -1184,14 +1412,18 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     # Compute H2H dominance for dampening before the home advantage block.
     _h2h_dominance = 0.0  # batting team's H2H win rate (0 = unknown/insufficient)
     try:
-        from models.h2h import get_h2h_adj as _h2h_fn, _H2H as _h2h_store
+        from models.h2h import get_h2h_adj as _h2h_fn, _H2H as _h2h_store, normalize_league as _h2h_norm
         _bat_lo = (match.batting_team or "").lower()
         _bowl_lo = (match.bowling_team or "").lower()
-        _h2h_key = (_bat_lo, _bowl_lo, match.league) if _bat_lo <= _bowl_lo else (_bowl_lo, _bat_lo, match.league)
+        # Shared with h2h._load()/get_h2h_adj() so the key always matches —
+        # was a separately re-implemented copy of the same expression before.
+        _h2h_lg  = _h2h_norm(match.league)
+        _h2h_key = (_bat_lo, _bowl_lo, _h2h_lg) if _bat_lo <= _bowl_lo else (_bowl_lo, _bat_lo, _h2h_lg)
         _bat_is_a = _bat_lo <= _bowl_lo
         _h2h_rec = _h2h_store.get(_h2h_key)
-        if _h2h_rec and _h2h_rec["total"] >= 5:
-            _ta_rate = _h2h_rec["team_a_wins"] / _h2h_rec["total"]
+        if _h2h_rec and _h2h_rec["n_games"] >= 5:
+            _ta_rate = (_h2h_rec["team_a_wins_w"] / _h2h_rec["total_w"]
+                        if _h2h_rec["total_w"] > 0 else 0.5)
             _h2h_dominance = _ta_rate if _bat_is_a else (1.0 - _ta_rate)
     except Exception:
         pass
@@ -1348,16 +1580,32 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         _toss_boost = _toss_corr.get("toss_boost", 0.0)
         if _toss_boost > 0 and match.toss_winner:
             _bat_lo = match.batting_team.lower()
+            _bowl_lo_t = (match.bowling_team or "").lower()
             _toss_lo = match.toss_winner.lower()
-            # Fuzzy match: any word of the toss winner appears in batting team name
-            _batting_won_toss = (
-                    any(w in _bat_lo for w in _toss_lo.split()) or
-                    any(w in _toss_lo for w in _bat_lo.split())
-            )
+            # Alias-aware match first (word-overlap alone breaks same-city
+            # derbies: every T20_MUMBAI team contains "mumbai"). Only fall back
+            # to word overlap when neither side resolves canonically, and then
+            # require the overlap to be UNIQUE to the batting side.
+            from config import team_matches as _toss_tm
+            _tm_bat  = _toss_tm(_toss_lo, _bat_lo)
+            _tm_bowl = _toss_tm(_toss_lo, _bowl_lo_t)
+            if _tm_bat and not _tm_bowl:
+                _batting_won_toss = True
+            elif _tm_bowl and not _tm_bat:
+                _batting_won_toss = False
+            else:
+                _bat_overlap = (any(w in _bat_lo for w in _toss_lo.split()) or
+                                any(w in _toss_lo for w in _bat_lo.split()))
+                _bowl_overlap = (any(w in _bowl_lo_t for w in _toss_lo.split()) or
+                                 any(w in _toss_lo for w in _bowl_lo_t.split()))
+                # None = ambiguous (both/neither overlap) — apply nothing
+                _batting_won_toss = (True if _bat_overlap and not _bowl_overlap
+                                     else False if _bowl_overlap and not _bat_overlap
+                                     else None)
             _twp_pct = round(_toss_corr["toss_win_pct"] * 100)
             _samp = _toss_corr["sample"]
             _boost_pct = round(_toss_boost * 100)
-            if _batting_won_toss:
+            if _batting_won_toss is True:
                 batting_win_prob = max(0.05, min(0.95, batting_win_prob + _toss_boost))
                 if _boost_pct >= 1:  # only note meaningful boosts
                     adjustments.append(
@@ -1365,13 +1613,14 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
                         f"toss-winner wins {_twp_pct}% at this venue "
                         f"({_samp} matches): +{_boost_pct}%"
                     )
-            else:
+            elif _batting_won_toss is False:
                 batting_win_prob = max(0.05, min(0.95, batting_win_prob - _toss_boost))
                 if _boost_pct >= 1:
                     adjustments.append(
                         f"Toss disadvantage ({match.toss_winner} won toss, not batting team): "
                         f"toss-winner wins {_twp_pct}% here ({_samp} matches): -{_boost_pct}%"
                     )
+            # None → toss winner couldn't be matched to either side: no adjustment
     except Exception:
         pass
 
@@ -1381,7 +1630,14 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     # Sigmoid centred at 1.0 (pace = exactly expected) maps to win probability.
     # Blended with the static prior using a weight that grows with overs bowled.
     if match.powerplay_runs > 0 and venue:
-        pp_expected = (venue_avg * fmt_mult) * 0.295  # ~29.5% of innings comes in PP
+        # PP share from the league's actual phase distribution (was hardcoded
+        # 29.5%) on an era-adjusted venue par — consistent with the base calc.
+        # MID-PP FIX (Jul 2026): pp_runs is PARTIAL until over 6 — compare it
+        # against the expectation for the overs actually bowled, not the full
+        # six. The old formula scored 24/1 after 3.4 overs as pace 0.44 of a
+        # full powerplay, wrongly hammering every batting side mid-PP.
+        _pp_ov = min(match.current_over, 6.0) if match.current_over > 0 else 6.0
+        pp_expected = (venue_avg * fmt_mult + era_adj) * _expected_score_fraction(_pp_ov, match.league)
         if pp_expected > 0:
             pp_pace = match.powerplay_runs / pp_expected
             # Sigmoid: k=3 gives a steep-ish but not cliff-like curve
@@ -1410,12 +1666,12 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     # Using current vs expected (not forward projection) gives a more
     # responsive and accurate mid-innings read.
     if match.current_over > 6.0 and match.current_score > 0 and venue:
-        # Use format-adjusted venue avg so THE_HUNDRED (100-ball) scores compare correctly
-        venue_avg_fmt = venue_avg * fmt_mult
-        # Expected score at this over: proportional to how far through the innings
-        # Weighted toward front-loaded scoring (PP phase typically ~30% of total)
-        innings_progress = match.current_over / 20.0
-        expected_now = venue_avg_fmt * innings_progress
+        # Era-adjusted, format-adjusted venue par so THE_HUNDRED (100-ball)
+        # scores compare correctly and par reflects current-era scoring
+        venue_avg_fmt = venue_avg * fmt_mult + era_adj
+        # Expected score at this over from the league's phase-average pacing
+        # curve (pp/middle/death) — replaces the linear over/20 assumption
+        expected_now = venue_avg_fmt * _expected_score_fraction(match.current_over, match.league)
         score_ratio = match.current_score / expected_now if expected_now > 0 else 1.0
         # Wicket penalty: each wicket above 2 at this stage reduces batting signal
         wkt_adj = max(0, match.current_wickets - 2) * 0.035
@@ -1458,6 +1714,13 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     # Live match (past PP): 0.08 (was 0.10) — less regression so live signal lands.
     # Variable pitches add extra uncertainty — shrink further toward 50%.
     is_live = match.current_over > 6.0 and match.current_score > 0
+    # Stricter "genuinely live" check for safety caps specifically (prematch cap,
+    # no-XI cap, sparse-data cap) — is_live alone (over > 6) isn't proof the number
+    # is actually live-driven; little has usually happened by over 6-7, so a stale
+    # pre-match-quality prior can ride a cap meant only for ball-by-ball signal.
+    # Defined here (not inside a try block below) so it's always available to
+    # every consumer regardless of what else in this function raises.
+    _live_for_cap = is_live and match.current_over >= 10.0
     shrink = 0.08 if is_live else 0.12  # reduced from 0.10/0.20 — model is underconfident
     if _pitch_type_is_variable and not is_live:
         shrink += 0.05  # Variable surface: harder to call pre-match
@@ -1493,6 +1756,8 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
             is_night_game=match.is_night_game,
             first_innings_wickets=_live_fi_wkts,
             death_run_rate=_live_death_rr,
+            batting_team=match.batting_team,
+            bowling_team=match.bowling_team,
         )
         if ml_prob is not None:
             _rules_prob_before = batting_win_prob
@@ -1524,7 +1789,11 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
                 "T20_BLAST": "team_strength_t20_blast_2026.json",
                 "MLC": "team_strength_mlc_2026.json",
             }
-            if match.league in league_file_map and 0.40 < batting_win_prob < 0.60:
+            # Pre-match only: this override replaces the whole probability with a
+            # static squad-strength ratio — mid-innings it was clobbering live
+            # ball-by-ball signal whenever the number sat in the 40-60% window.
+            if (match.league in league_file_map and 0.40 < batting_win_prob < 0.60
+                    and match.current_over < 1.0):
                 import json
                 from pathlib import Path
                 strength_file = Path(__file__).parent.parent / "data" / league_file_map[match.league]
@@ -1544,7 +1813,10 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         # wrong. The calibrator 1.20× expansion is correct for 50-70% but
         # catastrophic above 82% (actual win rate in 90%+ bucket: 50%).
         # Live match (mid-innings) can go higher — ball-by-ball state is real signal.
-        _prematch_cap = 0.95 if is_live else 0.85
+        # Glamorgan vs Somerset (2026-05-30, match 158385) locked at 91.9% on pure
+        # H2H/venue reasoning despite is_live=True — uses _live_for_cap (over >= 10),
+        # not bare is_live, since little has usually happened by over 6-7.
+        _prematch_cap = 0.95 if _live_for_cap else 0.85
         batting_win_prob = max(0.05, min(_prematch_cap, batting_win_prob))
 
         # ── No-XI confidence cap ───────────────────────────────────────────────
@@ -1556,7 +1828,7 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         #   Playoff / knockout: cap at 62% without XI  (stakes are highest, variance highest)
         #   Regular T20:       cap at 65% without XI
         _has_xi = len(match.batting_xi) >= 6 or len(match.bowling_xi) >= 4
-        if not is_live and not _has_xi:
+        if not _live_for_cap and not _has_xi:
             _no_xi_cap = 0.62 if match.is_playoff else 0.65
             if batting_win_prob > _no_xi_cap:
                 adjustments.append(
@@ -1588,7 +1860,7 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
     # Build a set of acceptable league aliases so the count never silently returns
     # 0 due to a string-case mismatch, causing a permanent spurious early-season cap.
     try:
-        if not is_live and match.league:
+        if not _live_for_cap and match.league:
             from data.player_form import _load_log, _LOG
             import datetime as _dt
             _load_log()
@@ -1643,6 +1915,7 @@ def calculate_projection(match: MatchData) -> ProjectionRange:
         "venue_chase_pct": round(venue.chase_win_pct * 100) if venue else 50,
         "pitch_type": venue.pitch_type if venue else "",
         "dew_factor": venue.dew_factor if venue else "",
+        "dew_score": round(venue.effective_dew_score(), 3) if venue else 0.0,
         "ground_size": venue.ground_size if venue else "",
         "venue_notes": venue.notes if venue else "",
         # Era / league

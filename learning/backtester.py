@@ -36,17 +36,28 @@ TRADEABLE = {"IPL", "PSL", "T20_BLAST", "THE_HUNDRED", "CPL", "ILT20", "SA20", "
 
 def _detect_league(slug: str, series: str) -> str:
     text = (slug + " " + series).lower()
-    for league, kws in LEAGUE_KEYWORDS.items():
-        if any(k in text for k in kws):
+    # Longest keyword first, not dict insertion order — otherwise a short
+    # men's-league keyword shadows a longer women's-league keyword that
+    # contains it (confirmed real: T20_BLAST's "t20 blast" / "vitality
+    # blast" both shadow WTB's longer variants, misclassifying every WTB
+    # match as the men's league).
+    for kw, league in sorted(
+        ((kw, lg) for lg, kws in LEAGUE_KEYWORDS.items() for kw in kws),
+        key=lambda pair: len(pair[0]), reverse=True,
+    ):
+        if kw in text:
             return league
     return "UNKNOWN"
 
 
 def _detect_venue(title: str, slug: str) -> str:
     text = (title + " " + slug).lower()
-    for fragment, key in VENUE_KEYWORD_MAP.items():
+    # Longest fragment first, not dict insertion order — otherwise a short,
+    # generic fragment shadows a longer, more specific one added later in
+    # VENUE_KEYWORD_MAP (confirmed real for WT20WC/WTB's Bristol venue).
+    for fragment in sorted(VENUE_KEYWORD_MAP, key=len, reverse=True):
         if fragment in text:
-            return key
+            return VENUE_KEYWORD_MAP[fragment]
     # Fallback: guess from team/series
     if "mullanpur" in text or "punjab" in text:     return "mullanpur"
     if "wankhede" in text or "mumbai" in text:      return "wankhede"
@@ -502,6 +513,36 @@ def summarise(results: list[BacktestResult]) -> dict:
     except Exception:
         pass
 
+    # Projection calibration error: for each proj_mid bucket (±20-run bands)
+    # measure what fraction of actual scores fell within the band.
+    # A well-calibrated engine has consistent in-range% across all buckets.
+    calib_buckets = []
+    bucket_width  = 20
+    bucket_groups: dict = {}
+    for r in results:
+        lo = (r.proj_mid // bucket_width) * bucket_width
+        bucket_groups.setdefault(lo, []).append(r)
+    for lo, bk in sorted(bucket_groups.items()):
+        bk_n = len(bk)
+        bk_in = sum(1 for r in bk if r.in_range)
+        calib_buckets.append({
+            "range": f"{lo}–{lo + bucket_width}",
+            "n": bk_n,
+            "in_range_pct": round(bk_in / bk_n * 100, 1),
+        })
+
+    # Mean absolute calibration error: std dev of per-bucket in_range_pct
+    # around the overall in_range_pct (how consistent is the band coverage?).
+    if len(calib_buckets) > 1:
+        overall_ir = round(in_range / n * 100, 1)
+        calib_std  = round(
+            (sum((b["in_range_pct"] - overall_ir) ** 2
+                 for b in calib_buckets) / len(calib_buckets)) ** 0.5,
+            1,
+        )
+    else:
+        calib_std = 0.0
+
     return {
         "total": n,
         "in_range_pct": round(in_range / n * 100, 1),
@@ -514,6 +555,8 @@ def summarise(results: list[BacktestResult]) -> dict:
         "mae": round(mae, 1),
         "bias": round(bias, 1),
         "over_pct": round(over_count / n * 100, 1),
+        "calibration_buckets": calib_buckets,
+        "calibration_std": calib_std,
         "league_mae": {lg: v["mae"] for lg, v in league_stats.items()},
         "by_league": league_stats,
         "by_venue": venue_stats,

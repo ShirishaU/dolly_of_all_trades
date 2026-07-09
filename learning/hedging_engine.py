@@ -286,6 +286,16 @@ class HedgingEngine:
         self._calls += 1
         sigma = max(10, (projection_high - projection_low) / 2)
 
+        # ── Guard: reject a degenerate/unset line ─────────────────────────
+        # Both current callers already validate their line source before
+        # calling recommend(), so this isn't reachable today — but a
+        # line <= 0 flowing into _p_yes/_p_no wouldn't crash (no division by
+        # line), it'd silently compute P(final_score > 0) ≈ 1.0 and produce
+        # a confidently-wrong, fully-staked YES recommendation. Defend here
+        # too rather than trust every future caller to re-derive the guard.
+        if line_yes <= 0 or line_no <= 0:
+            return self._pass(f"Invalid line (yes={line_yes}, no={line_no}) — refusing to bet on it")
+
         # ── Guard: don't spam bets when projection is stable ─────────────
         if (
             not force
@@ -316,9 +326,24 @@ class HedgingEngine:
 
         # ── Pick direction ────────────────────────────────────────────────
         if ev_y >= ev_n:
-            direction, line, odds, ev, p_win = "YES", line_yes, odds_yes, ev_y, p_y
+            direction, line, odds, ev, p_win, edge = "YES", line_yes, odds_yes, ev_y, p_y, edge_yes
         else:
-            direction, line, odds, ev, p_win = "NO", line_no, odds_no, ev_n, p_n
+            direction, line, odds, ev, p_win, edge = "NO", line_no, odds_no, ev_n, p_n, edge_no
+
+        # ── Minimum edge check ────────────────────────────────────────────
+        # A positive EV alone can come from just a 1-2 run gap combined with
+        # a favorable odds/sigma combination — exactly the noisy, low-
+        # confidence regime min_edge_runs exists to filter out. It's
+        # documented in this class's own docstring as a real safety rail but
+        # was computed (edge_yes/edge_no above) and never actually checked —
+        # not bypassed by `force`, since that flag's documented scope is the
+        # rebet_threshold staleness guard specifically, not edge quality; a
+        # wicket falling doesn't make a thin-edge bet a good idea.
+        if edge < self.min_edge_runs:
+            return self._pass(
+                f"Edge too thin ({edge:+.1f} runs, need {self.min_edge_runs}+) — "
+                f"proj {projection_mid} vs line {line_no}/{line_yes} | EV {ev:+.1%}"
+            )
 
         # ── Exposure guard ────────────────────────────────────────────────
         remaining_capacity = self.bankroll * self.max_exposure_pct * 6 - self.book.total_staked()

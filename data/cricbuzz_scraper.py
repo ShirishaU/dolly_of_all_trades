@@ -15,6 +15,8 @@ import time
 import urllib.request
 from typing import Optional
 
+from config import LEAGUE_REGISTRY
+
 HEADERS = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"}
 BASE = "https://www.cricbuzz.com"
 TIMEOUT = 8
@@ -23,10 +25,78 @@ _ssl_ctx = ssl.create_default_context()
 _ssl_ctx.check_hostname = False
 _ssl_ctx.verify_mode = ssl.CERT_NONE
 
-# Score cache: match_id → {"data": dict, "ts": float}
+# Score cache: match_id → {"data": dict, "ts": float}, plus 3 companion
+# keys per match_id (mini_ts_, pp_runs_confirmed_, pp_wkts_confirmed_) that
+# don't carry their own timestamp — see _sweep_stale_score_cache.
 _score_cache: dict = {}
 _SCORE_TTL_LIVE = 4     # 4s during live play — near per-ball
 _SCORE_TTL_IDLE = 30    # 30s for preview/completed matches
+
+_SWEEP_INTERVAL = 300    # only scan the whole dict every 5 min, not every call
+_STALE_AFTER    = 3600   # 1h with no poll = the scraper has moved on from this match
+_last_sweep: dict = {"ts": 0.0}
+
+
+def _sweep_stale_score_cache() -> None:
+    """_score_cache is a plain module-level dict with no eviction — every
+    match_id this process has ever polled leaves 4 keys behind forever
+    (mini_, mini_ts_, pp_runs_confirmed_, pp_wkts_confirmed_), a slow leak
+    over a long-running background worker. Piggyback eviction on the main
+    "mini_{id}" entry's own "ts" (set on every call) since the 3 companion
+    keys don't have a timestamp of their own to check.
+    """
+    now = time.time()
+    if now - _last_sweep["ts"] < _SWEEP_INTERVAL:
+        return
+    _last_sweep["ts"] = now
+    # get_miniscore runs behind a 10-worker ThreadPoolExecutor (see
+    # dashboard/app.py's per-match polling) with Flask itself threaded=True,
+    # so another thread can insert a brand-new match_id key into
+    # _score_cache while this one is scanning it. .copy() is a single
+    # GIL-held C-level bulk-table copy with no Python-level iterator
+    # protocol involved at all (unlike list(d.items()), which still calls
+    # the dict view's __next__ once per item and was found, on closer
+    # review, to not actually guarantee what its own comment claimed) — so
+    # every scan below reads an independent snapshot, immune by
+    # construction to concurrent mutation of the live _score_cache.
+    # The TOCTOU on _last_sweep above (two threads can both pass the
+    # interval check before either writes it) can still let two sweeps run
+    # concurrently — harmless as long as every deletion below is
+    # idempotent (.pop(key, None), never bare `del`), so a second sweep
+    # re-deleting an already-gone key is a silent no-op, not a KeyError.
+    _snapshot = _score_cache.copy()
+    stale_ids = [
+        key[len("mini_"):] for key, val in _snapshot.items()
+        if key.startswith("mini_") and not key.startswith("mini_ts_")
+        and isinstance(val, dict) and now - val.get("ts", now) > _STALE_AFTER
+    ]
+    for mid in stale_ids:
+        _score_cache.pop(f"mini_{mid}", None)
+        _score_cache.pop(f"mini_ts_{mid}", None)
+        # pp_*_confirmed_ keys carry a trailing _{innings_id} this function
+        # doesn't know here, so match by prefix — but require the char right
+        # after mid to be "_" (or nothing), not a bare startswith: match_id
+        # "123" is a startswith-prefix of a DIFFERENT match's "1234_1" key,
+        # which would silently evict a still-live match's cache.
+        for prefix in ("pp_runs_confirmed_", "pp_wkts_confirmed_"):
+            base = f"{prefix}{mid}"
+            for key in [k for k in _snapshot
+                        if k == base or k.startswith(base + "_")]:
+                _score_cache.pop(key, None)
+
+# Manual one-off corrections for matches where Cricbuzz's own ppData snapshot
+# was confirmed wrong and the live powerplay window has already passed, so
+# the normal self-correcting cache (see get_miniscore) never got a chance to
+# capture the real number. Edit database/pp_manual_overrides.json directly —
+# no restart needed beyond the next call (re-read each time, file is tiny).
+_PP_OVERRIDES_PATH = __import__("pathlib").Path(__file__).parent.parent / "database" / "pp_manual_overrides.json"
+
+
+def _load_pp_overrides() -> dict:
+    try:
+        return json.loads(_PP_OVERRIDES_PATH.read_text())
+    except Exception:
+        return {}
 
 # Over-by-over cache: (match_id, innings_id) → {"data": list, "ts": float}
 _obо_cache: dict = {}
@@ -103,12 +173,42 @@ def get_over_by_over(match_id: str, innings_id: int) -> dict:
     }
 
     try:
+        # Each page covers ~10 overs newest-first; a single page silently omits
+        # the powerplay (and earlier middle overs) for anything past over ~10,
+        # so pp_runs/pp_wickets came back as 0 for every innings that went the
+        # distance. Follow nextPaginationURL until we reach over 1 or it runs out.
         url = f"{BASE}/api/mcenter/over-by-over/{match_id}/{innings_id}"
-        req = urllib.request.Request(url, headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
-            data = json.loads(r.read())
+        overs_raw: list = []
+        # 3 pages = 30 overs — this system is T20-only (no ODI league is
+        # ever registered/tradeable, confirmed repo-wide), so a 20-over
+        # innings needs at most 2 pages; the loop already breaks early once
+        # it reaches over<=1. 5 pages was sized for a 50-over ODI innings
+        # this scraper never actually sees, tripling the worst-case request
+        # burst on this _OBO_TTL=8s cache for no real benefit.
+        for _ in range(3):
+            req = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
+                data = json.loads(r.read())
+            page = data.get("paginatedData", [])
+            if not page:
+                break
+            overs_raw.extend(page)
+            if min(ov.get("overs", 1) for ov in page) <= 1:
+                break
+            next_url = data.get("nextPaginationURL", "")
+            if not next_url:
+                break
+            url = next_url if next_url.startswith("http") else f"{BASE}{next_url}"
+        else:
+            # Exhausted all 3 pages without reaching over<=1 or running out
+            # of pages — the "each page covers ~10 overs" assumption this
+            # cap relies on didn't hold for this innings. Surface it rather
+            # than silently using incomplete overs_raw (which would quietly
+            # reintroduce the exact pp_runs/pp_wickets=0 bug this pagination
+            # was added to fix, just for a smaller under-count than before).
+            print(f"  [cricbuzz_scraper] over-by-over pagination for {match_id}/{innings_id} "
+                  f"exhausted 3 pages without reaching over 1 — data may be incomplete")
 
-        overs_raw = data.get("paginatedData", [])
         if not overs_raw:
             return empty
 
@@ -279,6 +379,14 @@ def get_live_score(match_id: str, slug: str = "", innings_id: int = 0) -> dict:
         "mid_runs": 0, "mid_wickets": 0,
         "total_balls_seen": 0,
         "new_ball": False,
+        # Direct from over-by-over — the reliable "who's batting RIGHT NOW"
+        # signal, correct across both innings (unlike toss-derived
+        # batting_team elsewhere, which reflects who batted FIRST and is
+        # wrong for the chasing team during the 2nd innings). Also a more
+        # trustworthy cumulative score/wickets/over than reconstructing from
+        # batter1+batter2 runs, which silently assumes zero wickets fallen
+        # to any batter before the two currently at the crease.
+        "bat_team": "", "total_runs": 0, "total_wickets": 0, "obo_current_over": 0.0,
     }
 
     # ── 1. Over-by-over API (primary for phase stats + ball-by-ball) ─────────
@@ -322,6 +430,10 @@ def get_live_score(match_id: str, slug: str = "", innings_id: int = 0) -> dict:
         result["total_balls_seen"] = len(obo["balls"])
         result["new_ball"]       = (last_ball_key != prev_last and last_ball_key != "")
         result["_last_obo_ball"] = last_ball_key
+        result["bat_team"]        = obo.get("bat_team", "")
+        result["total_runs"]      = obo.get("total_runs", 0)
+        result["total_wickets"]   = obo.get("total_wickets", 0)
+        result["obo_current_over"] = obo.get("current_over", 0.0)
 
         # Batter/bowler from OBO data
         batters = obo.get("batters", [])
@@ -436,6 +548,7 @@ def get_miniscore(match_id: str) -> dict:
     invalidate cache the moment a new ball is registered, regardless of TTL.
     Falls back to 8s TTL for non-live / error states.
     """
+    _sweep_stale_score_cache()
     cache_key   = f"mini_{match_id}"
     ts_key      = f"mini_ts_{match_id}"   # stores last responseLastUpdated seen
     cached      = _score_cache.get(cache_key)
@@ -490,12 +603,14 @@ def get_miniscore(match_id: str) -> dict:
         msd = ms.get("matchScoreDetails", {})
         inn_list = msd.get("inningsScoreList", [])
         bat_team_name = ""
+        _current_innings_id = 0
         if inn_list:
             latest_inn = max(inn_list, key=lambda x: x.get("inningsId", 0))
             bat_team_name = latest_inn.get("batTeamName", "")
             score   = latest_inn.get("score", score)
             wickets = latest_inn.get("wickets", wickets)
             overs   = latest_inn.get("overs", overs)
+            _current_innings_id = latest_inn.get("inningsId", 0)
 
         ov_str = f"{overs:.1f}" if overs else "0.0"
         # Also try to get team name from batTeam directly (county/Blast API omits batTeamName
@@ -517,7 +632,10 @@ def get_miniscore(match_id: str) -> dict:
             try:
                 from datetime import datetime, timezone as _tz
                 _dt = datetime.fromtimestamp(int(epoch_ms) / 1000, tz=_tz.utc)
-                result["startTimeISO"] = _dt.strftime("%Y-%m-%dT%H:%M:%S")
+                # "Z" suffix is required — without it, a frontend `new Date(str)`
+                # parses this as the BROWSER's local time instead of UTC, silently
+                # shifting every displayed match time by the viewer's UTC offset.
+                result["startTimeISO"] = _dt.strftime("%Y-%m-%dT%H:%M:%SZ")
             except Exception:
                 pass
 
@@ -551,9 +669,51 @@ def get_miniscore(match_id: str) -> dict:
         result["bowler2"] = _bowl(ms.get("bowlerNonStriker", {}))
 
         # Powerplay
+        # Cricbuzz's own ppData.pp_1 fields are unreliable for some leagues
+        # (confirmed: KPL match showing pp_wickets=0 while bowler figures + the
+        # live score string itself showed 3 wickets down at over 5.6). While
+        # still inside the powerplay, total match score/wickets MUST equal
+        # powerplay score/wickets — nothing outside the PP has happened yet —
+        # so the reliably-parsed `score`/`wickets` values are trustworthy
+        # there. Cache the latest such confirmed numbers per match so they're
+        # still available to correct ppData once overs > 6 and this identity
+        # no longer holds — otherwise a wrong snapshot frozen at PP-end would
+        # silently distort win-probability for the rest of the innings.
+        # Keyed by (match_id, innings_id), not match_id alone: a match_id-only
+        # key means innings 2 re-entering its own overs<=6 window overwrites
+        # innings 1's confirmed PP in the same slot, with nothing to stop
+        # innings-1 data serving as innings-2's "confirmed" correction across
+        # any transient overs/ppData inconsistency right at the innings break
+        # — the same bare-key collision class already found (and fixed)
+        # repeatedly elsewhere in this codebase for team/venue names.
         pp1 = ms.get("ppData", {}).get("pp_1", {})
-        result["pp_runs"]    = pp1.get("runsScored", 0) or 0
-        result["pp_wickets"] = pp1.get("wickets", 0) or 0
+        _pp_runs_field  = pp1.get("runsScored", 0) or 0
+        _pp_wkts_field  = pp1.get("wickets", 0) or 0
+        _confirmed_runs_key = f"pp_runs_confirmed_{match_id}_{_current_innings_id}"
+        _confirmed_wkts_key = f"pp_wkts_confirmed_{match_id}_{_current_innings_id}"
+        if overs <= 6.0:
+            if score > _pp_runs_field:
+                _pp_runs_field = score
+            if wickets > _pp_wkts_field:
+                _pp_wkts_field = wickets
+            _score_cache[_confirmed_runs_key] = _pp_runs_field
+            _score_cache[_confirmed_wkts_key] = _pp_wkts_field
+        else:
+            _confirmed_runs = _score_cache.get(_confirmed_runs_key, 0)
+            _confirmed_wkts = _score_cache.get(_confirmed_wkts_key, 0)
+            if _confirmed_runs > _pp_runs_field:
+                _pp_runs_field = _confirmed_runs
+            if _confirmed_wkts > _pp_wkts_field:
+                _pp_wkts_field = _confirmed_wkts
+            # Manual override for matches where the live PP window already
+            # passed (before this self-correcting cache existed) with a
+            # confirmed-wrong ppData snapshot — see _PP_OVERRIDES_PATH.
+            _override = _load_pp_overrides().get(str(match_id))
+            if _override:
+                _pp_runs_field = _override.get("pp_runs", _pp_runs_field)
+                _pp_wkts_field = _override.get("pp_wickets", _pp_wkts_field)
+        result["pp_runs"]    = _pp_runs_field
+        result["pp_wickets"] = _pp_wkts_field
 
         # Recent balls from recentOvsStats e.g. "0 6 0 6 1 W"
         recent = ms.get("recentOvsStats", "")
@@ -615,63 +775,20 @@ _home_cache: dict = {"data": [], "ts": 0.0, "last_updated": 0, "has_live": False
 _HOME_TTL_LIVE = 15    # s when any match is live
 _HOME_TTL_IDLE = 60    # s when all matches are preview/complete
 
-_MAJOR_SERIES_KW = (
-    "indian premier league", "ipl",
-    "pakistan super league", "psl",
-    "big bash", "bbl",
-    "caribbean premier", "cpl",
-    "international league t20", "ilt20",
-    "sa20",
-    "t20 blast", "vitality t20", "vitality blast", "women's t20 blast",
-    "the hundred",
-    "major league cricket", "mlc",
-    "super smash",
-    "t20 world cup", "icc men's t20", "icc women's t20 world cup", "women's t20 world cup",
-    "t20i", "t20 international",
-    # T20 Mumbai League (MCA domestic, Wankhede)
-    "t20 mumbai", "mumbai t20", "mca t20",
-    # Madhya Pradesh Premier League (domestic Indian T20)
-    "madhya pradesh", "mppl",
-    # Karnataka Premier League (domestic Indian T20)
-    "karnataka premier", "kpl", "maharaja trophy",
-    # Telangana T20
-    "tg20", "telangana t20",
+# Derived from config.LEAGUE_REGISTRY — was two separately hand-maintained
+# structures here (plus a third, drifted copy in dashboard/app.py that has
+# since been deleted) that all needed the same per-league keyword list kept
+# in sync by hand. Length-sorted, not registry insertion order: a short
+# keyword like "t20 blast" is a substring of "women's t20 blast", so without
+# sorting longest-first a WTB series name would match T20_BLAST first and
+# get the wrong league's calibration. Same fix already proven in
+# data/cricket_client.py's _detect_league() — see that docstring for the
+# original confirmed-real bug this avoids.
+_LEAGUE_KW_PAIRS_BY_LEN = sorted(
+    ((kw, league) for league, cfg in LEAGUE_REGISTRY.items() for kw in cfg["series_keywords"]),
+    key=lambda pair: len(pair[0]), reverse=True,
 )
-
-_SERIES_LEAGUE_MAP = (
-    ("indian premier league", "IPL"),
-    ("pakistan super league", "PSL"),
-    ("big bash",              "BBL"),
-    ("caribbean premier",     "CPL"),
-    ("international league",  "ILT20"),
-    ("ilt20",                 "ILT20"),
-    ("sa20",                  "SA20"),
-    ("women's t20 blast",     "WTB"),
-    ("t20 blast",             "T20_BLAST"),
-    ("vitality",              "T20_BLAST"),
-    ("the hundred",           "THE_HUNDRED"),
-    ("major league cricket",  "MLC"),
-    ("mlc",                   "MLC"),
-    ("super smash",           "SUPER_SMASH"),
-    ("women's t20 world cup", "WT20WC"),
-    ("icc women's t20",       "WT20WC"),
-    ("t20 world cup",         "T20WC"),
-    ("t20i",                  "T20I"),
-    # T20 Mumbai League (MCA domestic, Wankhede, Jun-Jul each year)
-    ("t20 mumbai",            "T20_MUMBAI"),
-    ("mumbai t20",            "T20_MUMBAI"),
-    ("mca t20",               "T20_MUMBAI"),
-    # Madhya Pradesh Premier League (domestic Indian T20)
-    ("madhya pradesh",        "MPPL"),
-    ("mppl",                  "MPPL"),
-    # Karnataka Premier League (domestic Indian T20)
-    ("karnataka premier",     "KPL"),
-    ("maharaja trophy",       "KPL"),
-    ("kpl",                   "KPL"),
-    # Telangana T20
-    ("tg20",                  "TG20"),
-    ("telangana t20",         "TG20"),
-)
+_MAJOR_SERIES_KW = tuple(kw for kw, _ in _LEAGUE_KW_PAIRS_BY_LEN)
 
 
 def _is_major_series(series_name: str) -> bool:
@@ -681,7 +798,7 @@ def _is_major_series(series_name: str) -> bool:
 
 def _detect_league_from_series(series_name: str) -> str:
     sn = series_name.lower()
-    for kw, league in _SERIES_LEAGUE_MAP:
+    for kw, league in _LEAGUE_KW_PAIRS_BY_LEN:
         if kw in sn:
             return league
     return "UNKNOWN"
@@ -788,7 +905,8 @@ def get_home_matches() -> list:
                         epoch_ms = int(today_ist.timestamp() * 1000)
                         dt = today_ist.astimezone(_tz.utc)
 
-                date_gmt = dt.strftime("%Y-%m-%dT%H:%M:%S")
+                # "Z" suffix required — see startTimeISO comment above for why.
+                date_gmt = dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
             is_live     = state_lo in _LIVE_STATES   # toss / in progress / innings break
             is_complete = state_lo == "complete"
@@ -951,18 +1069,19 @@ def get_schedule_upcoming() -> list:
     if _schedule_cache["data"] and (now_ts - _schedule_cache["ts"]) < _SCHEDULE_TTL:
         return _schedule_cache["data"]
 
-    # Cricbuzz league IDs for upcoming matches
+    # Cricbuzz league IDs for upcoming matches — derived from config.LEAGUE_REGISTRY.
+    # KPL and MPPL have no known-good schedule-API ID (their old 2025 IDs returned
+    # stale data for the 2026 season) — registry leaves cricbuzz_schedule_league_id
+    # as None for them, so they're correctly excluded here too; they're sourced
+    # via _supplement_blast_from_slugs (slug cache) instead.
     LEAGUE_IDS = {
-        "MLC": "1781901000000",        # Major League Cricket
-        "WTB": "1781900000000",        # Women's T20 Blast
-        "WT20WC": "1781902000000",     # Women's T20 World Cup
-        # KPL and MPPL are now sourced from _supplement_blast_from_slugs (slug cache)
-        # These IDs were valid in 2025 but return stale/wrong data for 2026 season.
-        # "KPL": "2015509000000",  # stale
-        # "MPPL": "2015510000000", # stale
+        lg: cfg["cricbuzz_schedule_league_id"]
+        for lg, cfg in LEAGUE_REGISTRY.items()
+        if cfg["cricbuzz_schedule_league_id"]
     }
 
     result = []
+    _seen_ids: set = set()
     CRICBUZZ_SCHEDULE_API = f"{BASE}/api/cricket-schedule/upcoming-series/league"
     two_days_later = now + _td(days=2)
 
@@ -1018,6 +1137,15 @@ def get_schedule_upcoming() -> list:
                                         pass  # Include if can't parse date
 
                                 match_id = str(match.get("matchId", ""))
+                                # Don't trust league_name (the league_id we queried) — Cricbuzz's
+                                # schedule API returns the same match list for multiple league_ids,
+                                # so naively tagging by query param mislabels matches (e.g. a KPL
+                                # match showing up tagged both "MLC" and "WTB"). Detect from the
+                                # actual series name instead, same as the live /api/home path.
+                                _detected = _detect_league_from_series(series_name)
+                                if match_id in _seen_ids:
+                                    continue
+                                _seen_ids.add(match_id)
                                 match_obj = {
                                     "matchId": match_id,
                                     "id": match_id,
@@ -1037,7 +1165,7 @@ def get_schedule_upcoming() -> list:
                                     "matchStarted": False,
                                     "matchEnded": False,
                                     "dateTimeGMT": start_date_raw,
-                                    "league_detected": league_name,
+                                    "league_detected": _detected if _detected != "UNKNOWN" else league_name,
                                     "is_women": "women" in series_name.lower(),
                                     "venue": match.get("venueInfo", {}).get("ground", ""),
                                     "_source": "cricbuzz_api",
@@ -1131,9 +1259,10 @@ def get_comm_state(match_id: str) -> dict:
         if start_ts_ms:
             try:
                 from datetime import datetime as _dtt, timezone as _tz
+                # "Z" suffix required — see startTimeISO comment earlier in this file.
                 start_iso_comm = _dtt.fromtimestamp(
                     int(start_ts_ms) / 1000, tz=_tz.utc
-                ).strftime("%Y-%m-%dT%H:%M:%S")
+                ).strftime("%Y-%m-%dT%H:%M:%SZ")
             except Exception:
                 pass
 
@@ -1309,6 +1438,78 @@ def get_slug(match_id: str) -> str:
     return _slug_cache.get(str(match_id), "")
 
 
+# Full team names cache: match_id → {"title": str, "ts": float}. Long TTL —
+# team names for a given match never change once the page exists.
+_full_title_cache: dict = {}
+_FULL_TITLE_TTL = 3600 * 6
+
+
+def get_full_match_title(match_id: str, slug: str = "") -> str:
+    """Returns the full-name match title (e.g. "Somerset Women vs Surrey
+    Women") from Cricbuzz's og:title meta tag.
+
+    Needed for leagues like WTB/KPL where the API's own team1/team2 fields
+    are short codes (e.g. "STW", "SRW") rather than full names. Critically,
+    those short codes are NOT globally unique — confirmed "WSW" means
+    Warwickshire in WTB League One but Worcestershire in League Two, since
+    both leagues independently assign similar abbreviations. A static
+    code-to-name table would therefore be wrong for at least one league;
+    this fetches the real name per-match instead, which is always correct
+    for that specific match regardless of which sub-league it's in.
+    """
+    mid = str(match_id)
+    cached = _full_title_cache.get(mid)
+    now = time.time()
+    if cached and (now - cached["ts"]) < _FULL_TITLE_TTL:
+        return cached["title"]
+    if not slug:
+        slug = get_slug(mid)
+    if not slug:
+        return ""
+    try:
+        html = _fetch_html(f"{BASE}/live-cricket-scores/{mid}/{slug}")
+        m = re.search(r'property="og:title"\s+content="(.*?)"', html or "")
+        if not m:
+            return ""
+        # og:title format: "Team A vs Team B, Nth Match, <series>, ..." — keep
+        # only the "Team A vs Team B" portion.
+        full_title = m.group(1).split(",")[0].strip()
+        _full_title_cache[mid] = {"title": full_title, "ts": now}
+        return full_title
+    except Exception:
+        return ""
+
+
+_resolvable_cache: dict = {}
+_RESOLVABLE_TTL = 600  # 10 min — cheap enough to re-check periodically, not on every poll
+
+
+def is_match_id_resolvable(match_id: str) -> bool:
+    """Confirms a match_id actually resolves to a real Cricbuzz match page.
+
+    Cricbuzz's schedule API (/api/cricket-schedule/upcoming-series/league/...)
+    has been observed returning matchId values from a different ID namespace
+    than the live-scores API (e.g. 1512912 instead of the usual 150000-163000
+    range) — these never correspond to a real match and silently waste a
+    conviction computation that can never be locked or resolved, since no
+    result will ever arrive for them. Real match pages title themselves
+    "Cricket commentary | ..."; placeholder/invalid IDs fall through to
+    Cricbuzz's generic homepage title instead.
+    """
+    mid = str(match_id)
+    cached = _resolvable_cache.get(mid)
+    now = time.time()
+    if cached and (now - cached["ts"]) < _RESOLVABLE_TTL:
+        return cached["ok"]
+    try:
+        html = _fetch_html(f"{BASE}/live-cricket-scores/{mid}")
+        ok = "Cricket commentary |" in (html or "")[:2000]
+    except Exception:
+        ok = False
+    _resolvable_cache[mid] = {"ok": ok, "ts": now}
+    return ok
+
+
 # ── Live matches list ─────────────────────────────────────────────────────
 
 _TRADEABLE = {"ipl", "psl", "t20 blast", "the hundred", "cpl", "ilt20", "sa20", "bbl", "mlc",
@@ -1350,7 +1551,8 @@ def get_match_start_time(match_id: str, slug: str = "") -> Optional[str]:
         if epoch_ms:
             from datetime import datetime, timezone
             dt = datetime.fromtimestamp(int(epoch_ms) / 1000, tz=timezone.utc)
-            iso = dt.strftime("%Y-%m-%dT%H:%M:%S")
+            # "Z" suffix required — see startTimeISO comment earlier in this file.
+            iso = dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     except Exception:
         pass
 

@@ -58,6 +58,38 @@ _CANONICAL_NAMES: dict[str, str] = {
 }
 
 
+# Module cache keyed by file mtime — this function is called 3-4× per
+# projection (batting form, bowling form, chase-quality gate), and re-reading
+# + re-sorting a ~1MB JSON each time dominated projection latency.
+_matches_cache: list | None = None
+_matches_cache_mtime: float = 0.0
+
+
+def _load_sorted_matches() -> list:
+    global _matches_cache, _matches_cache_mtime
+    try:
+        mtime = os.path.getmtime(_DB_PATH)
+    except Exception:
+        mtime = 0.0
+    if _matches_cache is not None and mtime == _matches_cache_mtime:
+        return _matches_cache
+    try:
+        with open(_DB_PATH) as f:
+            data = json.load(f)
+        raw = data.get("matches", [])
+    except Exception:
+        return []
+    # Sort all matches by date descending so most-recent are always first.
+    # Fall back to empty string for missing dates so they sort last.
+    _matches_cache = sorted(
+        [m for m in raw if isinstance(m, dict)],
+        key=lambda m: m.get("date") or "",
+        reverse=True,
+    )
+    _matches_cache_mtime = mtime
+    return _matches_cache
+
+
 def get_team_recent_form(team_name: str, n: int = 5, league: str = None) -> dict:
     """
     Compute recent form for a team from historical match data.
@@ -67,20 +99,9 @@ def get_team_recent_form(team_name: str, n: int = 5, league: str = None) -> dict
     matches appended out-of-order to historical_matches.json don't cause form
     to skip recent seasons.  File-insertion order is NOT the same as date order.
     """
-    try:
-        with open(_DB_PATH) as f:
-            data = json.load(f)
-        raw = data.get("matches", [])
-    except Exception:
+    matches = _load_sorted_matches()
+    if not matches:
         return _EMPTY
-
-    # Sort all matches by date descending so most-recent are always first.
-    # Fall back to empty string for missing dates so they sort last.
-    matches = sorted(
-        [m for m in raw if isinstance(m, dict)],
-        key=lambda m: m.get("date") or "",
-        reverse=True,
-    )
 
     # Normalise franchise/nickname → canonical county name
     team_lower = team_name.lower().strip()
@@ -118,7 +139,9 @@ def get_team_recent_form(team_name: str, n: int = 5, league: str = None) -> dict
             bowl = m.get("bowling_team", "") or ""
             fi   = m.get("first_innings") or 0
             si   = m.get("second_innings") or 0
-            if not (fi or si):
+            # Require both innings substantive: fi>0 with si=0 (unfinished/rain)
+            # was previously counted as a bat-first WIN in the form record.
+            if fi < 50 or si < 50:
                 continue
             _match_is_women = "women" in bat.lower() or "women" in bowl.lower()
             if _query_is_men and _match_is_women:
@@ -145,8 +168,13 @@ def get_team_recent_form(team_name: str, n: int = 5, league: str = None) -> dict
     _current_season = [m for m in matches if (m.get("date") or "").startswith(_current_year)]
     results = _scan(_current_season, n)
     if not results:
-        # Truly no data this season — fall back to last season as a prior only
-        results = _scan(matches, n)
+        # Truly no data this season — fall back to last season as a prior only.
+        # Recency guard (Jul 2026): cap the fallback at ~18 months. Momentum from
+        # two seasons ago (different squad, different coach) is noise, not form —
+        # previously this scanned the entire multi-year history.
+        _cutoff = (_dt_mod.date.today() - _dt_mod.timedelta(days=550)).strftime("%Y-%m-%d")
+        _recent_window = [m for m in matches if (m.get("date") or "") >= _cutoff]
+        results = _scan(_recent_window, n)
 
     if len(results) < 2:
         return _EMPTY

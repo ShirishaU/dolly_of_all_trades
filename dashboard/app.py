@@ -9,6 +9,7 @@ Then open: http://localhost:5050
 import json
 import math as _math
 import os
+import re
 import threading
 import time
 import urllib.request
@@ -817,68 +818,6 @@ def api_stats():
     return jsonify(_build_stats())
 
 
-_IPL_KEYWORDS   = {
-    "lucknow","mumbai indians","sunrisers","kolkata knight","royal challengers",
-    "bengaluru","gujarat titans","punjab kings","delhi capitals","chennai",
-    "rajasthan royals",
-}
-_BLAST_KEYWORDS = {
-    "surrey","lancashire","essex","sussex","warwickshire","gloucestershire",
-    "northants","glamorgan","notts","yorkshire","durham","derbyshire",
-    "kent spitfires","middlesex","somerset","hampshire","worcestershire",
-    "leicestershire","bears","outlaws","foxes","spitfires","steelbacks",
-    "hawks","rapids","vikings","falcons",
-}
-# T20 Mumbai 2026 — 8 franchises at Wankhede
-_T20_MUMBAI_KEYWORDS = {
-    "triumph knights","sobo","sobo mumbai","sobo falcons",
-    "north mumbai panthers","arcs andheri","bandra blasters",
-    "eagle thane","aakash tigers","maratha royals",
-}
-# KPL (Maharaja Trophy KSCA T20)
-_KPL_KEYWORDS = {
-    "maharaja","ksca","coastal kings","kalyani bengaluru","hubli tigers",
-    "mysore warriors","gulbarga mystics","shivamogga yodhas",
-}
-# MLC (Major League Cricket)
-_MLC_KEYWORDS = {
-    "texas super kings","mi new york","washington freedom","san francisco unicorns",
-    "los angeles knight riders","seattle orcas","major league cricket",
-}
-# PSL (Pakistan Super League)
-_PSL_KEYWORDS = {
-    "islamabad","karachi kings","lahore qalandars","multan","peshawar",
-    "quetta gladiators","pakistan super league",
-}
-# BBL (Big Bash League)
-_BBL_KEYWORDS = {
-    "adelaide strikers","brisbane heat","hobart hurricanes","melbourne renegades",
-    "melbourne stars","perth scorchers","sydney sixers","sydney thunder",
-    "big bash league",
-}
-# CPL (Caribbean Premier League)
-_CPL_KEYWORDS = {
-    "barbados","guyana amazon warriors","jamaica tallawahs","st lucia zouks",
-    "trinbago knight riders","antigua","caribbean premier league",
-}
-# ILT20 (International League T20)
-_ILT20_KEYWORDS = {
-    "abu dhabi knight riders","dubai capitals","sharjah warriors","team abu dhabi",
-    "international league t20",
-}
-# SA20 (South Africa T20)
-_SA20_KEYWORDS = {
-    "pretoria capitals","paarl royals","stellenbosch tigers","cape town blitz",
-    "durban strikers","johannesburg super kings","sa20","south africa t20",
-}
-# MPPL (Madhya Pradesh Premier League)
-_MPPL_KEYWORDS = {
-    "jabalpur royal lions","gwalior cheetahs","bundelkhand bulls","ujjain falcons",
-    "malwa stallions","rewa jaguars","bhopal leopards","royal nimar eagles",
-    "indore pink panthers","chambal ghariyals","madhya pradesh",
-}
-
-
 def _is_night_game(m: dict) -> bool:
     """
     Derive day/night from match start time.
@@ -900,49 +839,34 @@ def _is_night_game(m: dict) -> bool:
 
 
 def _infer_league(match_id: str, title: str) -> str:
-    """Detect league: IPL | T20_BLAST | T20_MUMBAI | KPL | MLC | PSL | BBL | CPL | ILT20 | SA20 | MPPL | OTHER.
+    """Detect league: IPL | T20_BLAST | T20_MUMBAI | KPL | MLC | PSL | BBL | CPL | ILT20 |
+    SA20 | MPPL | TG20 | THE_HUNDRED | WT20WC | WTB | TNPL | OTHER.
 
-    Priority: conviction record → title keyword heuristic.
+    Priority: conviction record → title keyword heuristic. The keyword
+    matching itself lives in data/league_keywords.py, shared with
+    learning/outcomes_bridge.py's own _infer_league() — see that module's
+    docstring for why (previously two independently-maintained copies that
+    had already drifted apart in real, non-cosmetic ways).
     """
     conv = _model_convictions.get(str(match_id), {})
     league = conv.get("league", "")
-    if league in ("IPL", "T20_BLAST", "T20_MUMBAI", "KPL", "MLC", "PSL", "BBL", "CPL", "ILT20", "SA20", "MPPL"):
+    if league in ("IPL", "T20_BLAST", "T20_MUMBAI", "KPL", "MLC", "PSL", "BBL", "CPL",
+                  "ILT20", "SA20", "MPPL", "TG20", "THE_HUNDRED", "WT20WC", "WTB", "TNPL"):
         return league
 
-    tl = title.lower()
-    if any(k in tl for k in _IPL_KEYWORDS):
-        return "IPL"
-    if any(k in tl for k in _T20_MUMBAI_KEYWORDS):
-        return "T20_MUMBAI"
-    if any(k in tl for k in _BLAST_KEYWORDS):
-        return "T20_BLAST"
-    if any(k in tl for k in _KPL_KEYWORDS):
-        return "KPL"
-    if any(k in tl for k in _MLC_KEYWORDS):
-        return "MLC"
-    if any(k in tl for k in _PSL_KEYWORDS):
-        return "PSL"
-    if any(k in tl for k in _BBL_KEYWORDS):
-        return "BBL"
-    if any(k in tl for k in _CPL_KEYWORDS):
-        return "CPL"
-    if any(k in tl for k in _ILT20_KEYWORDS):
-        return "ILT20"
-    if any(k in tl for k in _SA20_KEYWORDS):
-        return "SA20"
-    if any(k in tl for k in _MPPL_KEYWORDS):
-        return "MPPL"
-    return "OTHER"
+    from data.league_keywords import infer_league_from_title
+    result = infer_league_from_title(title)
+    return result if result != "UNKNOWN" else "OTHER"
 
 
 @app.route("/api/outcomes/by-date")
 @login_required
 def api_outcomes_by_date():
-    """Return IPL + T20 Blast (men's) predictions grouped by match date, newest-first.
+    """Return predictions for all supported T20 leagues, grouped by match date, newest-first.
 
-    Includes BOTH settled outcomes and pending (locked but not yet resolved) predictions.
+    Includes BOTH settled outcomes and pending (locked but not yet resolved) predictions,
+    for every league and not filtered by gender — men's and women's matches both appear.
     Date is taken from conviction computed_at so it reflects the match day, not log time.
-    Women's matches are excluded by checking for 'women' in the title.
     """
     try:
         # Build settled-outcome lookup keyed by match_id.
@@ -950,44 +874,66 @@ def api_outcomes_by_date():
         # at startup and can create a duplicate with a later timestamp that would
         # otherwise overwrite the real manual entry and shift its date.
         settled: dict = {}
+        # Read outcomes.json at most once regardless of path taken below — it's
+        # needed either as the SQLite fallback or for metadata SQLite doesn't
+        # store (dateTimeGMT, title), so load it once up front and reuse it.
+        _json_all: list = []
+        try:
+            if _OUTCOMES_FILE.exists():
+                _json_all = json.loads(_OUTCOMES_FILE.read_text())
+        except Exception:
+            pass
+
         try:
             from database.db import get_all_outcomes
             raw_outcomes = get_all_outcomes()
         except Exception:
-            raw_outcomes = json.loads(_OUTCOMES_FILE.read_text()) if _OUTCOMES_FILE.exists() else []
+            raw_outcomes = _json_all
         for r in sorted(raw_outcomes, key=lambda x: x.get("logged_at") or ""):
             mid = str(r.get("match_id", ""))
             if mid not in settled:
                 settled[mid] = r
+
+        # Build a supplementary lookup from outcomes.json for schedule-entry metadata
+        # (dateTimeGMT, title) that gets dropped when migrated to SQLite.
+        _json_meta: dict = {}
+        for _r in _json_all:
+            _jmid = str(_r.get("match_id", ""))
+            if _jmid and _jmid not in _json_meta:
+                _json_meta[_jmid] = _r
 
         from collections import defaultdict
         by_date: dict = defaultdict(list)
 
         for mid, lk in _locked_predictions.items():
             conv   = _model_convictions.get(str(mid), {})
-            league = _infer_league(mid, conv.get("team_a", "") + " vs " + conv.get("team_b", ""))
+            # League: prefer locked_predictions (always populated when conviction locked),
+            # fall back to conviction record, then keyword heuristic on team names
+            league = (lk.get("league") or conv.get("league") or
+                      _infer_league(mid, conv.get("team_a", "") + " vs " + conv.get("team_b", "")))
 
-            # Include major T20 leagues
-            if league not in ("IPL", "T20_BLAST", "T20_MUMBAI", "MLC", "PSL", "BBL", "CPL", "ILT20", "SA20", "KPL"):
+            # Include all supported T20 leagues
+            if league not in ("IPL", "T20_BLAST", "T20_MUMBAI", "MLC", "PSL", "BBL", "CPL",
+                              "ILT20", "SA20", "KPL", "MPPL", "TG20", "THE_HUNDRED",
+                              "WT20WC", "WTB", "TNPL"):
                 continue
 
             # Build title from conviction or outcome record
-            out_rec = settled.get(mid, {})
-            title   = out_rec.get("title") or (
-                f"{conv.get('team_a','?')} vs {conv.get('team_b','?')}"
-            )
+            out_rec  = settled.get(mid, {})
+            _jmeta   = _json_meta.get(mid, {})
+            title    = (out_rec.get("title") or _jmeta.get("title") or
+                        f"{conv.get('team_a','?')} vs {conv.get('team_b','?')}")
 
-            # Skip non-women — only show women's matches
-            if "women" not in title.lower():
-                continue
-
-            # Use conviction computed_at date as the match date (most accurate)
-            date = (conv.get("computed_at") or out_rec.get("logged_at") or "")[:10]
+            # Use conviction computed_at or locked prediction date for the match date.
+            # Fall back to dateTimeGMT from the pre-logged schedule entry in outcomes.json.
+            _raw_dt = (conv.get("computed_at") or lk.get("date") or
+                       out_rec.get("logged_at") or _jmeta.get("dateTimeGMT") or "")
+            date = _raw_dt[:10]
             if not date:
                 continue
 
-            if mid in settled:
-                # Settled prediction
+            if mid in settled and out_rec.get("winner"):
+                # Settled prediction — winner must be populated, not just a pre-logged schedule entry
                 row = dict(out_rec)
                 row["league"]  = league
                 row["pending"] = False
@@ -1141,24 +1087,29 @@ def api_history():
         venue   = m.get("venue_key", "unknown")
         series  = m.get("event_name", league)
 
-        # Derive result text
-        # Note: m["wickets"] = 1st innings wickets lost by batting team.
-        # "Won by X wickets" requires 2nd innings wickets lost (separate field).
+        # Result text: prefer the ACTUAL stored result (captures DLS, super
+        # overs, exact margins); derive only for legacy rows recorded before
+        # winner/result_text were persisted.
         si_wkts = m.get("second_innings_wickets") or m.get("si_wickets") or 0
-        if si > fi:
-            wkts_remaining = 10 - int(si_wkts) if si_wkts else None
-            result_text = (f"{bowling} won by {wkts_remaining} wickets"
-                           if wkts_remaining is not None else f"{bowling} won chasing")
-        elif fi > si:
-            result_text = f"{batting} won by {fi - si} runs"
-        elif fi == si:
-            result_text = "Super Over / Tied"
-        else:
-            result_text = "No result"
+        result_text = (m.get("result_text") or "").strip()
+        if not result_text:
+            if si > fi:
+                wkts_remaining = 10 - int(si_wkts) if si_wkts else None
+                result_text = (f"{bowling} won by {wkts_remaining} wickets"
+                               if wkts_remaining is not None else f"{bowling} won chasing")
+            elif fi > si:
+                result_text = f"{batting} won by {fi - si} runs"
+            elif fi == si:
+                result_text = "Super Over / Tied"
+            else:
+                result_text = "No result"
 
-        # si_wkts already computed above (second innings wickets lost by chasing team)
+        # Score line: real 2nd-innings wickets + overs when stored (legacy rows
+        # fall back to 1st-innings wickets + a generic 20 ov label)
         _si_wkts_display = int(si_wkts) if si_wkts else wkts
-        live_score = f"{batting}: {fi}/{wkts} (20 ov)  |  {bowling}: {si}/{_si_wkts_display} (20 ov)"
+        _si_overs = m.get("second_innings_overs") or 0
+        _si_ov_label = f"{_si_overs:g} ov" if _si_overs else "20 ov"
+        live_score = f"{batting}: {fi}/{wkts} (20 ov)  |  {bowling}: {si}/{_si_wkts_display} ({_si_ov_label})"
         title      = f"{batting} vs {bowling}"
 
         # Phase breakdown
@@ -1167,10 +1118,26 @@ def api_history():
         mid_runs = m.get("middle_runs", 0) or 0
         dth_runs = m.get("death_runs", 0) or 0
 
-        # Backtest projection data (if available)
+        # Projection: prefer the model snapshot stored AT RECORD TIME (what the
+        # dashboard actually projected for this match), fall back to backtest.json
+        model = m.get("model") or {}
         bt = bt_by_id.get(mid, {})
         proj = None
-        if bt:
+        if model.get("proj_low") and model.get("proj_high"):
+            proj = {
+                "low":          model["proj_low"],
+                "mid":          model.get("proj_mid", 0),
+                "high":         model["proj_high"],
+                "actual":       fi,
+                "in_range":     model.get("proj_in_range", False),
+                "abs_error":    abs(fi - model.get("proj_mid", fi)),
+                "fix_risk":     {},
+                "confidence":   0,
+                "win_prob":     model.get("locked_prob") or 0,
+                "toss_known":   bool(m.get("toss_winner")),
+                "is_second_innings": False,
+            }
+        elif bt:
             proj = {
                 "low":          bt.get("proj_low",  0),
                 "mid":          bt.get("proj_mid",  0),
@@ -1183,6 +1150,16 @@ def api_history():
                 "win_prob":     0,
                 "toss_known":   False,
                 "is_second_innings": False,
+            }
+
+        # Model call summary for the row badge: who we picked, at what prob,
+        # and whether the pick won
+        model_call = None
+        if model.get("locked_team"):
+            model_call = {
+                "team":    model["locked_team"],
+                "prob":    model.get("locked_prob"),
+                "correct": model.get("call_correct"),
             }
 
         entry = {
@@ -1210,9 +1187,16 @@ def api_history():
                 "mid_runs":  mid_runs, "dth_runs": dth_runs,
             },
             "projection": proj,
+            "winner":      m.get("winner", ""),
+            "margin":      m.get("margin", ""),
+            "tossWinner":  m.get("toss_winner", ""),
+            "tossChoice":  m.get("toss_choice", ""),
+            "model_call":  model_call,
         }
         result.append(entry)
 
+    # Newest / biggest leagues first within the day for a stable, scannable order
+    result.sort(key=lambda e: (e.get("league_detected") or "", e.get("title") or ""))
     return jsonify({"date": date_str, "matches": result})
 
 
@@ -1381,7 +1365,7 @@ def api_backfill_result():
     if not winner:
         try:
             from data.cricbuzz_scraper import get_live_score
-            from data.cricket_client import _slug_cache as _sc
+            from data.cricbuzz_scraper import _slug_cache as _sc
             slug = _sc.get(str(match_id), "")
             score = get_live_score(str(match_id), slug)
             if score:
@@ -1543,7 +1527,11 @@ def api_switch_lock(match_id):
                 bat_team = (m.get("batting_team") or "").lower()
                 team_lo  = team.lower()
                 # Is the requested team the batting team?
-                is_bat = any(w in bat_team for w in team_lo.split() if len(w) > 3)
+                # BUG FIX: old check failed for short codes (e.g. WTB's
+                # "stw", 3 chars never passes `len(w) > 3`), making is_bat
+                # always False regardless of whether team genuinely was
+                # batting — see _team_name_matches for the full explanation.
+                is_bat = _team_name_matches(team_lo, bat_team)
                 raw_wp = proj.get("win_prob", 0.5)
                 current_prob = raw_wp if is_bat else (1.0 - raw_wp)
                 sc_over = (m.get("scorecard") or {}).get("over", 0.0)
@@ -1765,93 +1753,6 @@ def api_lock_prediction(match_id: str):
     _locked_predictions[match_id] = lock
     _save_locked_predictions()
     return jsonify({"ok": True, "match_id": match_id, "team": team, "prob": prob})
-
-
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# LIVE DETECTION & HEDGING ENDPOINTS
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-@app.route("/api/live-detection/<match_id>")
-@login_required
-def api_live_detection(match_id):
-    """Get live detection data for a match (anomalies, hedge status, risk level)"""
-    try:
-        from models.dashboard_integration import get_dashboard_provider
-        provider = get_dashboard_provider()
-
-        data = provider.get_live_match_data(match_id)
-        if not data:
-            return jsonify({"ok": False, "error": "Match not found or not live"}), 404
-
-        return jsonify({"ok": True, "data": data})
-    except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 500
-
-
-@app.route("/api/live-anomalies/<match_id>")
-@login_required
-def api_live_anomalies(match_id):
-    """Get detailed list of detected anomalies for a match"""
-    try:
-        from models.dashboard_integration import get_dashboard_provider
-        provider = get_dashboard_provider()
-
-        anomalies = provider.get_anomalies_for_match(match_id)
-        return jsonify({"ok": True, "anomalies": anomalies, "count": len(anomalies)})
-    except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 500
-
-
-@app.route("/api/hedge-status/<match_id>")
-@login_required
-def api_hedge_status(match_id):
-    """Get hedge recommendation and execution status"""
-    try:
-        from models.dashboard_integration import get_dashboard_provider
-        provider = get_dashboard_provider()
-
-        status = provider.get_hedge_status(match_id)
-        if not status:
-            return jsonify({"ok": False, "error": "No entry data for match"}), 404
-
-        return jsonify({"ok": True, "status": status})
-    except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 500
-
-
-@app.route("/api/progression-chart/<match_id>")
-@login_required
-def api_progression_chart(match_id):
-    """Get chart data for live progression (runs/wickets by over)"""
-    try:
-        from models.dashboard_integration import get_dashboard_provider
-        provider = get_dashboard_provider()
-
-        chart_data = provider.get_progression_chart_data(match_id)
-        return jsonify({"ok": True, "chart": chart_data})
-    except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 500
-
-
-@app.route("/api/place-hedge/<match_id>", methods=["POST"])
-@login_required
-def api_place_hedge(match_id):
-    """Execute hedge bet (with user approval)"""
-    try:
-        from models.live_match_controller import LiveMatchController
-        controller = LiveMatchController()
-
-        body = request.get_json(force=True) or {}
-        approve = body.get("approve", False)
-
-        result = controller.place_hedge(match_id, approve=approve)
-
-        if result.get("success"):
-            return jsonify({"ok": True, "message": "Hedge placed", "details": result})
-        else:
-            return jsonify({"ok": False, "error": result.get("error", "Failed to place hedge")}), 400
-    except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 500
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -2269,7 +2170,8 @@ def api_toss_override(match_id):
     try:
         import dataclasses as _dc
         from models.projection_engine import calculate_projection, MatchData
-        from data.xi_scraper import get_playing_xi as _gxi, _clean_name
+        from data.xi_scraper import get_playing_xi as _gxi
+        from data.xi_store import _clean_name
 
         # Use manually provided XI if given, else fetch from Cricbuzz
         if manual_xi_bat and manual_xi_bowl:
@@ -2283,8 +2185,8 @@ def api_toss_override(match_id):
             # Persist to manual_xi store so the polling loop uses it too
             _set_xi(match_id, bat_team, bat_xi, bowl_team, bowl_xi)
             try:
-                from data.xi_scraper import _xi_cache
-                _xi_cache.pop(match_id, None)
+                from data.xi_scraper import clear_xi_cache
+                clear_xi_cache(match_id)
             except Exception:
                 pass
         else:
@@ -2455,10 +2357,10 @@ def api_toss_override(match_id):
 def api_clear_xi(match_id: str):
     """Remove the manual XI override for a match — reverts to scraped/auto XI."""
     from data.xi_store import clear_xi as _clear_xi
-    from data.xi_scraper import _xi_cache
+    from data.xi_scraper import clear_xi_cache
     _clear_xi(str(match_id))
     # Also bust the scraper cache so next poll re-fetches from Cricbuzz
-    _xi_cache.pop(str(match_id), None)
+    clear_xi_cache(match_id)
     # Clear conviction so it recomputes without the manual XI
     conv_cleared = str(match_id) in _model_convictions
     if conv_cleared:
@@ -2539,12 +2441,9 @@ def api_set_xi(match_id: str):
             source="manual")
 
     # Invalidate xi_scraper cache so next poll picks up the new XI.
-    # Cache keys are now "match_id::batting_team_prefix" — purge all entries for this match.
     try:
-        from data.xi_scraper import _xi_cache
-        prefix = f"{match_id}::"
-        for k in [k for k in _xi_cache if k == match_id or k.startswith(prefix)]:
-            _xi_cache.pop(k, None)
+        from data.xi_scraper import clear_xi_cache
+        clear_xi_cache(match_id)
     except Exception:
         pass
 
@@ -3070,84 +2969,6 @@ def api_analytics_summary():
         return jsonify({"error": str(e)}), 500
 
 
-@app.route("/api/analytics/league/<league>")
-@login_required
-def api_analytics_league(league: str):
-    """Get accuracy breakdown for a specific league."""
-    try:
-        from analysis.accuracy_tracker import AccuracyTracker
-        tracker = AccuracyTracker()
-        data = tracker.get_league_accuracy(league=league.upper())
-        return jsonify(data)
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-
-@app.route("/api/analytics/all-leagues")
-@login_required
-def api_analytics_all_leagues():
-    """Get accuracy for all leagues."""
-    try:
-        from analysis.accuracy_tracker import AccuracyTracker
-        tracker = AccuracyTracker()
-        data = tracker.get_league_accuracy()
-        return jsonify(data)
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-
-@app.route("/api/analytics/venues")
-@login_required
-def api_analytics_venues():
-    """Get accuracy breakdown by venue."""
-    try:
-        from analysis.accuracy_tracker import AccuracyTracker
-        tracker = AccuracyTracker()
-        data = tracker.get_venue_accuracy()
-        return jsonify(data)
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-
-@app.route("/api/analytics/teams")
-@login_required
-def api_analytics_teams():
-    """Get accuracy when predicting specific teams."""
-    try:
-        from analysis.accuracy_tracker import AccuracyTracker
-        tracker = AccuracyTracker()
-        data = tracker.get_team_accuracy()
-        return jsonify(data)
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-
-@app.route("/api/analytics/calibration")
-@login_required
-def api_analytics_calibration():
-    """Get probability calibration analysis."""
-    try:
-        from analysis.accuracy_tracker import AccuracyTracker
-        tracker = AccuracyTracker()
-        data = tracker.get_calibration_analysis()
-        return jsonify(data)
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-
-@app.route("/api/analytics/recent-matches")
-@login_required
-def api_analytics_recent():
-    """Get recent matches with predictions (last 20)."""
-    try:
-        from analysis.accuracy_tracker import AccuracyTracker
-        tracker = AccuracyTracker()
-        data = tracker.get_recent_matches(limit=20)
-        return jsonify({"matches": data})
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-
 @app.route("/analytics")
 @login_required
 def analytics_page():
@@ -3463,13 +3284,18 @@ def api_match_recover(match_id: str):
     # ── 1. Toss ─────────────────────────────────────────────────────────────
     toss_winner = ""
     toss_choice = ""
+    team1_short = ""
+    team2_short = ""
     try:
         from data.cricbuzz_scorecard import get_scorecard as _get_sc_r
         sc = _get_sc_r(mid)
-        tr = (sc.get("matchHeader") or {}).get("tossResults") or {}
+        mh = sc.get("matchHeader") or {}
+        tr = mh.get("tossResults") or {}
         toss_winner = tr.get("tossWinnerName", "")
         decision    = tr.get("decision", "").lower()
         toss_choice = "bat" if decision == "batting" else ("bowl" if decision == "bowling" else decision)
+        team1_short = (mh.get("team1") or {}).get("shortName", "")
+        team2_short = (mh.get("team2") or {}).get("shortName", "")
     except Exception as _te:
         recovered["toss_error"] = str(_te)
 
@@ -3478,6 +3304,15 @@ def api_match_recover(match_id: str):
     try:
         from data.scorecard_logger import get_xi_from_commentary as _comm_xi_r
         xi_result = _comm_xi_r(mid)
+        # Commentary only reveals a team's name once that team has batted —
+        # mid-1st-innings or at an innings break, the side yet to bat (or
+        # still only bowling) comes back with team_a/team_b == "". Backfill
+        # from matchHeader, which has both team names regardless of innings.
+        if xi_result and team1_short and team2_short:
+            if not xi_result.get("team_a"):
+                xi_result["team_a"] = team2_short if xi_result.get("team_b") == team1_short else team1_short
+            if not xi_result.get("team_b"):
+                xi_result["team_b"] = team2_short if xi_result.get("team_a") == team1_short else team1_short
     except Exception as _xie:
         recovered["xi_error"] = str(_xie)
 
@@ -3655,6 +3490,7 @@ def api_outcomes_pending_review():
     """
     league_filter     = request.args.get("league", "").upper()
     include_reviewed  = request.args.get("include_reviewed", "0") == "1"
+    from data.league_keywords import infer_league_from_title as _infer_league_from_title
 
     try:
         all_outcomes = json.loads(_OUTCOMES_FILE.read_text()) if _OUTCOMES_FILE.exists() else []
@@ -3818,11 +3654,19 @@ def api_match_data():
                 if not result.get("projection"):
                     result["projection"] = {}
 
-                # Use conviction's calibrated_prob if available, else fall back to projection.win_prob
+                # Use conviction's calibrated_prob only while genuinely pre-match (no live
+                # score yet) — that's when _attach_projection's win_prob is raw/uncalibrated
+                # and the conviction's calibrated number is the better one to show.
+                # BUG FIX: this used to fire whenever ANY conviction existed, with no check
+                # for whether the match had since gone live. A conviction is computed once
+                # pre-match and never changes, so this was permanently freezing the displayed
+                # probability at its pre-match value for the ENTIRE match — confirmed on a
+                # KPL match still showing 77% after the batting team was 8 wickets down.
                 mid = result.get("id") or result.get("match_id") or result.get("matchId") or ""
                 has_conviction = bool(result.get("conviction"))
+                is_pre_match = not result.get("liveScore")
 
-                if result.get("conviction"):
+                if has_conviction and is_pre_match:
                     conv = result["conviction"]
                     cal_prob = conv.get("calibrated_prob", 0.5)
                     # win_prob is always from team_a's perspective in the frontend bar.
@@ -3830,9 +3674,6 @@ def api_match_data():
                     _conv_team = (conv.get("team") or "").lower()
                     _team_a    = (conv.get("team_a") or "").lower()
                     win_prob = round(1.0 - cal_prob, 3) if (_conv_team and _team_a and _conv_team != _team_a) else cal_prob
-                    # current_prob is from the locked (conviction) team's perspective — cal_prob
-                    # is already in that frame, so no inversion needed. This overrides any stale
-                    # value from the live worker's raw (uncalibrated) pre-toss projection.
                     result["projection"]["current_prob"] = round(cal_prob, 3)
                 else:
                     win_prob = result["projection"].get("win_prob", 0.5)
@@ -3884,7 +3725,13 @@ def api_match_data():
             if not result.get("projection"):
                 result["projection"] = {}
 
-            if result.get("conviction"):
+            # Same gate as the cache tier above: only trust the pre-match
+            # conviction's calibrated_prob while genuinely pre-match. Without
+            # is_pre_match here, this tier reproduces the exact "frozen at
+            # pre-match value" bug the cache tier's comment says was fixed —
+            # it just wasn't fixed here too.
+            is_pre_match = not result.get("liveScore")
+            if result.get("conviction") and is_pre_match:
                 conv = result["conviction"]
                 cal_prob = conv.get("calibrated_prob", 0.5)
                 _conv_team = (conv.get("team") or "").lower()
@@ -3943,7 +3790,11 @@ def api_match_data():
                 if not result.get("projection"):
                     result["projection"] = {}
 
-                if result.get("conviction"):
+                # Same gate as the other two tiers: only trust the pre-match
+                # conviction's calibrated_prob while genuinely pre-match —
+                # this was the 3rd of 3 tiers still missing it.
+                is_pre_match = not result.get("liveScore")
+                if result.get("conviction") and is_pre_match:
                     conv = result["conviction"]
                     cal_prob = conv.get("calibrated_prob", 0.5)
                     _conv_team = (conv.get("team") or "").lower()
@@ -3962,8 +3813,11 @@ def api_match_data():
                 if result.get("tossWinner") or sc.get("toss_winner"):
                     result["projection"]["toss_known"] = True
                 return jsonify(result)
-    except Exception:
-        pass
+    except Exception as e:
+        # Sibling blocks above (cache / full-fetch tiers) both log this failure —
+        # this third tier (outcomes.json fallback) was silently swallowing it.
+        import logging
+        logging.getLogger(__name__).error(f"Error in api_match_data (outcomes.json fallback): {e}")
 
     return jsonify({"error": "not found"}), 404
 
@@ -4114,11 +3968,15 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
                  projected_runs: int = 0):
     """Record whether the locked prediction was correct. Runs once per match."""
     mid = str(match_id)
-    # BUG F-1: if no prediction was ever made (locked_team=None), there is nothing to
-    # score — silently skip rather than crashing on locked_team.lower() at line 1367.
-    if not locked_team or not winner or winner.lower() == "tie":
-        return
     if mid in _logged_outcomes:
+        return
+    # If no prediction was locked, or there's no result yet, or it's a tie (nothing
+    # to score either way), mark mid as seen so the background worker doesn't retry
+    # on every poll cycle. Only skip marking it done when winner is still empty —
+    # that's the one case where the match genuinely hasn't finished yet.
+    if not locked_team or not winner or winner.lower() == "tie":
+        if winner:
+            _logged_outcomes.add(mid)   # result known (no prediction, or a tie) — done
         return
 
     # ── DLS / rain auto-detection (safety net for all call paths) ─────────────
@@ -4143,7 +4001,16 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
     locked_lo = locked_team.lower()
     winner_lo  = winner.lower()
     words = [w for w in locked_lo.split() if len(w) >= 4 and w not in _IPL_GENERIC]
-    correct = any(w in winner_lo for w in words) if words else (locked_lo == winner_lo)
+    # BUG FIX: the old fallback for empty `words` (short codes like WTB's
+    # "stw", KPL's "kbb" — every word filtered out, since the whole code is
+    # under the length-4 threshold) was a direct string equality check,
+    # which also fails: locked_team is a short code, winner is the FULL
+    # name from the result text, so "kbb" == "kalyani bengaluru blasters
+    # won by 5 wickets" is never true either. This directly determines
+    # whether a locked prediction gets recorded as correct or wrong in the
+    # permanent record — confirmed wrong for any short-code league match
+    # where this fallback fires.
+    correct = any(w in winner_lo for w in words) if words else _team_name_matches(locked_lo, winner_lo)
 
     # Fetch market odds at outcome time for fixing detection
     market_prob = None
@@ -4157,9 +4024,9 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
             # Convert back price → implied prob if needed
             if t1_prob > 2:  t1_prob = round(1 / t1_prob, 4)
             if t2_prob > 2:  t2_prob = round(1 / t2_prob, 4)
-            # Match to locked team
-            locked_words = [w for w in locked_lo.split() if len(w) >= 3]
-            is_t1 = any(w in t1_name for w in locked_words)
+            # Match to locked team — alias-aware (word overlap failed for short
+            # codes, silently logging the OPPONENT's market price as ours)
+            is_t1 = _team_name_matches(locked_lo, t1_name) or _team_name_matches(t1_name, locked_lo)
             market_prob = t1_prob if is_t1 else t2_prob
             market_divergence = round(abs(locked_prob - market_prob), 3)
     except Exception:
@@ -4392,7 +4259,92 @@ def _retroactive_outcome_log():
         pass
 
 
-_retroactive_outcome_log()
+def _backfill_pending_locked_predictions():
+    """
+    At startup, try to fetch Cricbuzz results for locked predictions that don't
+    have a winner yet. Catches matches that completed while the server was down.
+    Runs in a background thread so it doesn't delay startup.
+    """
+    import threading as _thr
+    import time as _time
+
+    def _run():
+        _time.sleep(15)  # Let the server fully start before hitting Cricbuzz
+        try:
+            from data.cricbuzz_scraper import get_live_score
+            from data.cricbuzz_scraper import _slug_cache as _sc
+        except Exception:
+            return
+
+        pending = [
+            mid for mid, lk in _locked_predictions.items()
+            if mid not in _logged_outcomes and lk.get("team")
+        ]
+        app.logger.info(f"[backfill] Checking {len(pending)} pending locked predictions for results")
+
+        resolved = 0
+        for mid in pending:
+            try:
+                # _check()'s own scheduler runs concurrently every ~10s and may have
+                # already resolved this match since `pending` was built — re-check
+                # right before the network call instead of duplicating Cricbuzz hits.
+                if mid in _logged_outcomes:
+                    continue
+                slug = _sc.get(str(mid), "")
+                score = get_live_score(str(mid), slug)
+                if not score:
+                    continue
+                winner = score.get("winner", "")
+                # Slug was missing (server was down when match played): the live-scores URL
+                # 404s with a synthetic slug. Try the stable scorecard URL instead.
+                if not winner and not slug:
+                    try:
+                        from data.cricbuzz_scraper import _fetch_html, BASE as _CB_BASE
+                        import re as _re2
+                        _sc_html = _fetch_html(f"{_CB_BASE}/cricket-scores/{mid}")
+                        _wm2 = _re2.search(r'"winningTeam"\s*:\s*"([^"]+)"', _sc_html or "")
+                        if _wm2:
+                            winner = _wm2.group(1)
+                    except Exception:
+                        pass
+                if not winner:
+                    import re as _re
+                    for field in ("result", "update"):
+                        _m = _re.search(r'^(.+?)\s+won\s+by', score.get(field, ""), _re.I)
+                        if _m:
+                            winner = _m.group(1).strip()
+                            break
+                if not winner:
+                    continue
+
+                lk   = _locked_predictions[mid]
+                conv = _model_convictions.get(mid, {})
+                locked_team = lk.get("team") or conv.get("team", "")
+                locked_prob = lk.get("prob") or conv.get("prob", 0.5)
+                title = score.get("title") or conv.get("title") or f"{conv.get('team_a','')} vs {conv.get('team_b','')}"
+                result_text = score.get("result", "") or score.get("update", "")
+                league = _infer_league(mid, title)
+
+                _log_outcome(
+                    match_id=mid,
+                    title=title,
+                    locked_team=locked_team,
+                    locked_prob=locked_prob,
+                    winner=winner,
+                    result_text=result_text,
+                    league=league,
+                )
+                resolved += 1
+                _time.sleep(1.5)  # Rate-limit Cricbuzz requests
+            except Exception:
+                continue
+
+        app.logger.info(f"[backfill] Resolved {resolved}/{len(pending)} pending predictions")
+
+    _thr.Thread(target=_run, daemon=True).start()
+
+
+_backfill_pending_locked_predictions()
 
 # ── Self-learning: append completed match data to historical dataset ───────
 _HIST_FILE    = Path(__file__).parent.parent / "database" / "historical_matches.json"
@@ -4413,73 +4365,237 @@ def _load_recorded_matches():
             pass
 
 
+_record_failures: set = set()    # match_ids whose record build failed (log once, not every tick)
+_orientation_warned: set = set()  # match_ids already warned for locked-team name mismatch
+
+_INNINGS_RE = re.compile(
+    r"(?:([A-Za-z][A-Za-z .'\-]*?):\s*)?"        # optional team prefix "ESS:"
+    r"(\d{2,3})(?:/(\d{1,2}))?"                  # runs, optional /wickets
+    r"(?:\s*\((\d{1,2}(?:\.\d)?)\s*ov[a-z]*\))?"  # optional "(19.2 ov)"
+)
+
+
+def _parse_innings_text(text: str) -> list:
+    """Parse 'ESS: 233/8 (20 ov) | SUR: 226/9 (20 ov)' into a list of
+    (team_prefix, runs, wickets_or_None, overs) per innings segment.
+    Cricbuzz omits '/10' on all-out totals, so missing wickets -> None
+    (caller decides whether to treat as 10)."""
+    out = []
+    for part in re.split(r"\s*\|\s*", text or ""):
+        mm = _INNINGS_RE.search(part)
+        if mm and mm.group(2):
+            out.append((
+                (mm.group(1) or "").strip(),
+                int(mm.group(2)),
+                int(mm.group(3)) if mm.group(3) is not None else None,
+                float(mm.group(4)) if mm.group(4) else 0.0,
+            ))
+    return out
+
+
+def _build_completed_record(match_id: str, m: dict) -> tuple:
+    """Build the full historical record for a completed match.
+
+    Accepts BOTH dict shapes that reach the recorder — the live-loop match dict
+    (innings/liveScore/batting_team/...) and the background worker's enrichment
+    dict (live_score/team1_score/match_title/...). The bg-worker call site was
+    previously a silent no-op because its keys never matched what the old
+    inline extraction read.
+
+    Returns (record, "") on success or (None, reason) so the caller can log
+    exactly why a match was not recorded instead of dropping it silently.
+    """
+    mid = str(match_id)
+    sc = m.get("scorecard") or {}
+
+    # -- 1. Innings scores + wickets + overs ---------------------------------
+    first_score = second_score = 0
+    fi_wkts = si_wkts = None
+    si_overs = 0.0
+    innings = m.get("innings") or (m.get("scorecard_inline") or {}).get("innings", [])
+    if innings and len(innings) >= 2:
+        try:
+            p1 = str(innings[0].get("score", "")).split("/")
+            p2 = str(innings[1].get("score", "")).split("/")
+            first_score  = int(p1[0]);  fi_wkts = int(p1[1]) if len(p1) > 1 else None
+            second_score = int(p2[0]);  si_wkts = int(p2[1]) if len(p2) > 1 else None
+            si_overs = float(innings[1].get("overs") or 0)
+        except Exception:
+            pass
+    if not first_score or not second_score:
+        text = (m.get("liveScore") or m.get("live_score") or sc.get("live_score") or "")
+        parsed = _parse_innings_text(text)
+        if len(parsed) >= 2:
+            _, first_score, fi_wkts, _fi_ov = parsed[0]
+            _, second_score, si_wkts, si_overs = parsed[1]
+    if not first_score or not second_score:
+        # bg-worker shape: team1_score/team2_score. Only usable when a result
+        # text lets us confirm innings order (team1 is schedule order, not
+        # batting order) — "won by N runs" means the defender batted first.
+        t1, t2 = m.get("team1_score"), m.get("team2_score")
+        result_txt = (m.get("result") or "").lower()
+        if t1 and t2 and "won by" in result_txt:
+            parsed = _parse_innings_text(f"{t1} | {t2}")
+            if len(parsed) == 2:
+                a, b = parsed
+                if "run" in result_txt.split("won by", 1)[1]:
+                    first, second = (a, b) if a[1] > b[1] else (b, a)
+                else:  # won by wickets -> chaser (higher total) batted second
+                    first, second = (a, b) if a[1] < b[1] else (b, a)
+                _, first_score, fi_wkts, _ = first
+                _, second_score, si_wkts, si_overs = second
+    if not first_score or not second_score:
+        return None, "innings scores unavailable"
+
+    # -- 2. Teams (batting order) --------------------------------------------
+    batting_team = m.get("batting_team") or m.get("battingFirst", "")
+    bowling_team = m.get("bowling_team", "")
+    if not batting_team or not bowling_team:
+        # Parse "A vs B" from any title variant, then orient by toss if known
+        title = m.get("title") or m.get("match_title") or m.get("name") or ""
+        parts = re.split(r"\s+vs\.?\s+", re.split(r"\s*[—–,]\s*", title)[0], flags=re.I)
+        if len(parts) == 2:
+            a, b = parts[0].strip(), parts[1].strip()
+            toss_w = m.get("tossWinner") or m.get("toss_winner") or ""
+            toss_c = (m.get("tossChoice") or m.get("toss_choice") or "").lower()
+            if toss_w and toss_c in ("bat", "bowl"):
+                w_is_a = _team_name_matches(toss_w, a)
+                bat_is_a = w_is_a if toss_c == "bat" else not w_is_a
+                batting_team, bowling_team = (a, b) if bat_is_a else (b, a)
+    if not batting_team or not bowling_team:
+        return None, "batting order unknown (no team fields, no toss to orient title)"
+
+    venue_key = m.get("venue_detected") or m.get("venue_key", "")
+    league    = m.get("league_detected") or m.get("league", "")
+    if not venue_key or not league:
+        return None, ("missing venue" if not venue_key else "missing league")
+
+    # -- 3. Match date — actual start date, never the recording date ---------
+    import pytz as _pytz
+    ist = _pytz.timezone('Asia/Kolkata')
+    date_ist = ""
+    _start_ms = m.get("startDate") or m.get("matchStartTimestamp") or 0
+    try:
+        _start_ms = int(_start_ms)
+        if _start_ms > 1_000_000_000_000:   # plausible ms epoch (post-2001)
+            date_ist = datetime.fromtimestamp(_start_ms / 1000, ist).strftime("%Y-%m-%d")
+    except Exception:
+        pass
+    if not date_ist:
+        # startDate/matchStartTimestamp are never actually populated on the
+        # dominant recording path (_bg_check_locked_matches iterates
+        # outcomes.json entries directly, and confirmed none of them carry
+        # those keys) — this branch fired on every single auto-recorded
+        # match. logged_at exists on every entry and is set once, near when
+        # the match was first seen as live/upcoming (utcnow().isoformat() —
+        # see the bootstrap block above), so it's a far better proxy for the
+        # real match date than "now" at recording time.
+        try:
+            _logged = datetime.fromisoformat(str(m.get("logged_at", "")))
+            if _logged.tzinfo is None:
+                _logged = _logged.replace(tzinfo=_pytz.utc)
+            date_ist = _logged.astimezone(ist).strftime("%Y-%m-%d")
+        except Exception:
+            pass
+    if not date_ist:
+        date_ist = datetime.now(ist).strftime("%Y-%m-%d")
+
+    # -- 4. Phase data — death is DERIVABLE once the innings is complete -----
+    pp_runs  = m.get("pp_runs")  or sc.get("pp_runs")  or 0
+    pp_wkts  = m.get("pp_wickets") or sc.get("pp_wickets") or 0
+    mid_runs = m.get("mid_runs") or m.get("middle_runs") or 0
+    mid_wkts = m.get("mid_wickets") or m.get("middle_wickets") or 0
+    death_runs = death_wkts = 0
+    if pp_runs and mid_runs:
+        death_runs = max(0, first_score - pp_runs - mid_runs)
+        if fi_wkts is not None:
+            death_wkts = max(0, fi_wkts - pp_wkts - mid_wkts)
+
+    # -- 5. Result / winner ----------------------------------------------------
+    result_text = (m.get("result") or sc.get("update") or m.get("update_text") or "").strip()
+    winner = (m.get("winner") or "").strip()
+    if not winner and " won" in result_text:
+        winner = result_text.split(" won")[0].strip()
+    margin = ""
+    if "won by" in result_text.lower():
+        margin = result_text.lower().split("won by", 1)[1].strip().rstrip(".").rstrip("\\")
+
+    # -- 6. Model snapshot — what did WE say, and were we right --------------
+    model = {}
+    try:
+        conv = _model_convictions.get(mid, {}) or {}
+        lk   = _locked_predictions.get(mid, {}) or {}
+        p_lo, p_mid, p_hi = (conv.get("projection_low"), conv.get("projected_runs"),
+                             conv.get("projection_high"))
+        locked_team = lk.get("team") or conv.get("team") or ""
+        locked_prob = lk.get("prob") or conv.get("prob")
+        if p_lo and p_hi:
+            model["proj_low"], model["proj_mid"], model["proj_high"] = int(p_lo), int(p_mid or 0), int(p_hi)
+            model["proj_in_range"] = bool(p_lo <= first_score <= p_hi)
+        if locked_team:
+            model["locked_team"] = locked_team
+            model["locked_prob"] = round(float(locked_prob), 3) if locked_prob else None
+            if winner:
+                model["call_correct"] = bool(_team_name_matches(winner, locked_team)
+                                             or _team_name_matches(locked_team, winner))
+    except Exception as _model_snap_e:
+        # This silently failing means a completed match gets recorded with NO
+        # model snapshot at all — no proj-vs-actual, no call_correct — with
+        # zero trace of why. Since this feeds the accuracy tracking that's
+        # been measured throughout this session, a silent gap here would be
+        # invisible in exactly the way that's cost real debugging time before.
+        app.logger.warning(f"[record] model snapshot failed for {mid}: {_model_snap_e}")
+
+    record = {
+        # Core fields — schema shared with SQLite + every downstream consumer
+        "match_id":      mid,
+        "date":          date_ist,
+        "league":        league,
+        "venue_key":     venue_key,
+        "venue_name":    m.get("venue") or m.get("venue_name") or venue_key,
+        "batting_team":  batting_team,
+        "bowling_team":  bowling_team,
+        "first_innings": first_score,
+        "wickets":       fi_wkts if fi_wkts is not None else (sc.get("wickets", 0) or 0),
+        "second_innings": second_score,
+        "is_night_game": _is_night_game(m),
+        "event_name":    m.get("seriesName", league),
+        "pp_runs":       pp_runs,
+        "pp_wickets":    pp_wkts,
+        "middle_runs":   mid_runs,
+        "middle_wickets": mid_wkts,
+        "death_runs":    death_runs,
+        "death_wickets": death_wkts,
+        # Extended fields (JSON only — SQLite insert ignores unknown keys)
+        "second_innings_wickets": si_wkts if si_wkts is not None else 10,  # Cricbuzz omits /10 when all out
+        "second_innings_overs":   si_overs,
+        "winner":        winner,
+        "result_text":   result_text,
+        "margin":        margin,
+        "toss_winner":   m.get("tossWinner") or m.get("toss_winner") or "",
+        "toss_choice":   m.get("tossChoice") or m.get("toss_choice") or "",
+    }
+    if model:
+        record["model"] = model
+    return record, ""
+
+
 def _record_completed_match(match_id: str, m: dict):
     """
-    Append a completed match to historical_matches.json so the H2H model
-    grows automatically. Runs once per match when matchEnded=True and both
-    innings scores are known.
+    Persist a completed match to SQLite + historical_matches.json so H2H,
+    form, team-stats and ML training grow automatically. Runs once per match.
     """
     mid = str(match_id)
     if mid in _recorded_matches:
         return
 
-    # Extract innings scores from scorecard inline or innings array
-    innings = m.get("innings") or m.get("scorecard_inline", {}).get("innings", [])
-    sc = m.get("scorecard", {})
-
-    # Try to get both innings scores
-    first_score = second_score = 0
-    if innings and len(innings) >= 2:
-        try:
-            first_score  = int(str(innings[0].get("score", 0)).split("/")[0])
-            second_score = int(str(innings[1].get("score", 0)).split("/")[0])
-        except Exception:
-            pass
-
-    # Fallback: parse from liveScore string "LSG: 228/5 | MI: 229/4"
-    if not first_score or not second_score:
-        import re as _re
-        ls = m.get("liveScore", "") or sc.get("live_score", "")
-        scores = _re.findall(r'(\d{2,3})/\d', ls)
-        if len(scores) >= 2:
-            first_score, second_score = int(scores[0]), int(scores[1])
-
-    if not first_score or not second_score:
+    record, reason = _build_completed_record(mid, m)
+    if record is None:
+        if mid not in _record_failures:
+            _record_failures.add(mid)
+            app.logger.warning(f"[record] completed match {mid} NOT recorded: {reason}")
         return
-
-    batting_team = m.get("batting_team") or m.get("battingFirst", "")
-    bowling_team = m.get("bowling_team", "")
-    venue_key    = m.get("venue_detected") or m.get("venue_key", "")
-    league       = m.get("league_detected") or m.get("league", "")
-
-    if not batting_team or not bowling_team or not venue_key or not league:
-        return
-
-    # Use IST for date (not UTC) since all cricket matches are in IST
-    import pytz as _pytz
-    ist = _pytz.timezone('Asia/Kolkata')
-    date_ist = datetime.now(ist).strftime("%Y-%m-%d")
-
-    record = {
-        "match_id":      mid,
-        "date":          date_ist,
-        "league":        league,
-        "venue_key":     venue_key,
-        "venue_name":    m.get("venue", venue_key),
-        "batting_team":  batting_team,
-        "bowling_team":  bowling_team,
-        "first_innings": first_score,
-        "wickets":       sc.get("wickets", 0),
-        "second_innings": second_score,
-        "is_night_game": _is_night_game(m),
-        "event_name":    m.get("seriesName", league),
-        "pp_runs":       m.get("pp_runs", 0),
-        "pp_wickets":    m.get("pp_wickets", 0),
-        "middle_runs":   m.get("mid_runs", 0),
-        "middle_wickets": m.get("mid_wickets", 0),
-        "death_runs":    0,
-        "death_wickets": 0,
-    }
+    _record_failures.discard(mid)
 
     try:
         from database.db import insert_historical_match
@@ -4498,16 +4614,93 @@ def _record_completed_match(match_id: str, m: dict):
         data = {"generated": "", "years": 3, "total": 0, "leagues": [], "matches": []}
         if _HIST_FILE.exists():
             data = json.loads(_HIST_FILE.read_text())
-        if not any(str(m.get("match_id")) == mid for m in data.get("matches", [])):
+        if not any(str(x.get("match_id")) == mid for x in data.get("matches", [])):
             data["matches"].append(record)
             data["total"] = len(data["matches"])
             _HIST_FILE.write_text(json.dumps(data))
         _recorded_matches.add(mid)
+        app.logger.info(
+            f"[record] saved {record['league']} {record['batting_team']} {record['first_innings']}"
+            f"/{record['wickets']} vs {record['bowling_team']} {record['second_innings']}"
+            f"/{record['second_innings_wickets']} @ {record['venue_key']} ({record['date']})"
+        )
     except Exception:
         pass
 
 
+
 _load_recorded_matches()
+
+
+def _team_name_matches(name: str, candidate: str) -> bool:
+    """Robust team-name matching: true if `name` and `candidate` plausibly
+    refer to the same team, regardless of which one is a short code (WTB's
+    "STW", KPL's "KBB") and which is a full name (Cricbuzz's own toss/result
+    text, e.g. "Kalyani Bengaluru Blasters").
+
+    A short code and a full name never share a literal substring even when
+    they ARE the same team — "kbb" never appears inside "kalyani bengaluru
+    blasters" — but "kbb" IS that team's initials. A plain word-in-string
+    substring check (the only check most of this codebase used before this
+    function existed) silently fails every time for short-code leagues.
+    Confirmed this exact failure mode independently at 6+ call sites this
+    session: toss-winner batting-team detection, _log_outcome's correct-call
+    calculation, api_switch_lock's is_bat check, and the live-score fallback
+    validator, among others — each previously had its own slightly different,
+    incomplete inline workaround. Use this everywhere instead of inlining
+    another one-off version.
+    """
+    name_lo = (name or "").lower().strip()
+    cand_lo = (candidate or "").lower().strip()
+    if not name_lo or not cand_lo:
+        return False
+
+    def _substr_safe(a: str, b: str) -> bool:
+        # Plain substring is safe once `a` is long enough that accidental
+        # mid-word embedding is implausible (e.g. "mumbai indians" won't
+        # accidentally appear inside an unrelated string). Below that,
+        # require `a` to be a whole word or a genuine PREFIX of some word in
+        # `b` — real abbreviations are prefixes ("ham" -> "Hampshire"), but
+        # a raw `a in b` also matched anywhere else a short code happened to
+        # appear, including as a SUFFIX: "gt" matched inside "washinGTon"
+        # (Washington Freedom), and "ham" matched inside "durHAM" (Durham) —
+        # a real fixture is "Durham vs Hampshire", so this specifically
+        # flipped a Hampshire loss into a recorded correct call.
+        if len(a) >= 4:
+            return a in b
+        return any(w == a or w.startswith(a) for w in re.findall(r'[a-z0-9]+', b))
+
+    if _substr_safe(name_lo, cand_lo) or _substr_safe(cand_lo, name_lo):
+        return True
+    # Same word-boundary requirement as _substr_safe above — a bare `w in
+    # cand_lo` here re-opened the identical hole for any single-word (no
+    # spaces) short code, since .split() on e.g. "ham" just returns ["ham"]
+    # itself. Confirmed real: "ham" (Hampshire's own short code) matched
+    # inside "durham won by 5 wickets" via this exact path, recording a
+    # Hampshire loss to Durham as a correct call.
+    name_words = [w for w in name_lo.split() if len(w) >= 3]
+    if any(_substr_safe(w, cand_lo) for w in name_words):
+        return True
+    cand_words = [w for w in cand_lo.split() if len(w) >= 3]
+    if any(_substr_safe(w, name_lo) for w in cand_words):
+        return True
+
+    def _initials_match(short: str, words: list) -> bool:
+        if not short or len(short) > 6:
+            return False
+        for i in range(len(words)):
+            for j in range(i + 1, min(i + 5, len(words)) + 1):
+                if "".join(w[0] for w in words[i:j] if w) == short:
+                    return True
+        return False
+
+    cand_word_list = [w for w in cand_lo.split() if len(w) >= 2]
+    if _initials_match(name_lo, cand_word_list):
+        return True
+    name_word_list = [w for w in name_lo.split() if len(w) >= 2]
+    if _initials_match(cand_lo, name_word_list):
+        return True
+    return False
 
 
 def _atomic_json_write(path: Path, data) -> None:
@@ -4519,6 +4712,55 @@ def _atomic_json_write(path: Path, data) -> None:
     finally:
         _os.close(tmp_fd)
     _sh.move(tmp_path, str(path))
+
+
+def _extract_winner_and_status(result: str, locked_team: str = "") -> dict:
+    """Extract winner/correct/match_status from Cricbuzz result text.
+
+    Shared by _check() (the slow, rate-limited background worker) and
+    _log_match_to_outcomes() (called on every live match tick, far more
+    often) so winner/correct ALWAYS get computed together with result,
+    regardless of which of the two reaches a given match first.
+
+    Before this existed, _log_match_to_outcomes set result/match_status
+    alone with no winner-extraction logic at all. Because it fires on
+    every tick, it almost always won the race against _check()'s slower
+    cycle — and _check() skips any match where result is already set
+    (`if match.get("result"): continue`), so once that happened, the
+    match was permanently stuck with a result string but no winner,
+    forever, regardless of how many more times either worker ran.
+    Confirmed this was a real, ongoing bug, not hypothetical: 47 locked
+    predictions were stuck exactly this way, spanning a full week.
+    """
+    _rl = result.lower()
+    _winner = ""
+    if " won by" in _rl:
+        _winner = result[:_rl.index(" won by")].strip()
+    elif " won" in _rl:
+        _winner = result[:_rl.index(" won")].strip()
+    elif "tied" in _rl:
+        _winner = "tie"
+    _correct = None
+    if _winner and locked_team and _winner.lower() != "tie":
+        # Alias-aware both ways. The old check was `locked_team in winner` —
+        # substring in the WRONG direction: a lock stored as "Lancashire
+        # Lightning" can never appear inside winner "Lancashire", so every
+        # franchise-nickname lock was scored WRONG even when it won. Those
+        # false losses deflated displayed accuracy AND poisoned the
+        # calibrator's training outcomes.
+        _correct = (_team_name_matches(locked_team, _winner)
+                    or _team_name_matches(_winner, locked_team))
+    _ms = (
+        "abandoned" if any(w in _rl for w in ("abandoned", "no result", "called off"))
+        else "tied" if "tied" in _rl
+        else "completed"
+    )
+    out = {"match_status": _ms}
+    if _winner:
+        out["winner"] = _winner
+    if _correct is not None:
+        out["correct"] = _correct
+    return out
 
 
 def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
@@ -4578,13 +4820,23 @@ def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
     _REAL_RESULT_KW = ("won by", "tied", "no result", "abandoned", "called off")
     if result and any(w in result.lower() for w in _REAL_RESULT_KW):
         entry["result"] = result
-        _rl = result.lower()
-        if any(w in _rl for w in ("abandoned", "no result", "called off")):
-            entry["match_status"] = "abandoned"
-        elif "tied" in _rl:
-            entry["match_status"] = "tied"
-        else:
-            entry["match_status"] = "completed"
+        # winner/correct MUST be computed here too, not just in _check() — this
+        # function runs on every live tick, far more often than _check()'s
+        # slow cycle, so it almost always sets `result` first. _check() skips
+        # any match where result is already set, so if winner/correct aren't
+        # computed HERE, that match is permanently stuck with a result but no
+        # winner. Confirmed this was a real bug, not hypothetical.
+        entry.update(_extract_winner_and_status(result, entry.get("locked_team", "")))
+        # Write the completed record to SQLite immediately, not just the JSON
+        # file. Without this, SQLite only caught up at the next server
+        # restart (via the startup JSON->SQLite migration) since this
+        # function — which handles the vast majority of real completions —
+        # never touched the database directly before.
+        try:
+            from database.db import insert_outcome
+            insert_outcome({**entry, "match_id": mid, "league": league})
+        except Exception as _ie:
+            app.logger.error(f"[outcomes] SQLite sync failed for {mid}: {_ie}")
     if match_data.get("live_score"):
         entry["live_score"] = match_data["live_score"]
 
@@ -4650,6 +4902,128 @@ except Exception:
 _OUTCOMES_FILE = Path(__file__).parent.parent / "database" / "outcomes.json"
 _cal_cache: dict = {"ts": 0.0, "slope": 1.465, "intercept": -0.179}
 _CAL_CACHE_TTL = 3600  # re-read outcomes.json once per hour
+
+
+def _repair_outcome_records_once() -> None:
+    """One-time startup repair of stored outcome records (idempotent).
+
+    Two historical bugs corrupted the stored records:
+      1. `correct` was computed with `locked_team in winner` (wrong-direction
+         substring) and, earlier, word-overlap — franchise-nickname locks were
+         scored ✗ when they won, and 22 genuine losses were scored ✓ on shared
+         generic words ("melbourne", "kings", "women").
+      2. `league` tags were misfiled by routing bugs (KPL/TG20/Blast rows in
+         the MLC bucket, etc.).
+    The calibrator repairs these at READ time, but every other consumer
+    (by-date panel, stats, SQLite-backed views) reads the stored values.
+    Recompute both fields on boot — before workers start writing — and
+    persist only if something actually changed.
+    """
+    try:
+        from learning.outcomes_bridge import _infer_league
+        if not _OUTCOMES_FILE.exists():
+            return
+        rows = json.loads(_OUTCOMES_FILE.read_text())
+        changed_correct = changed_league = 0
+        sql_updates = []
+        for e in rows:
+            winner = (e.get("winner") or "").strip()
+            lt     = (e.get("locked_team") or "").strip()
+            if winner and lt and winner.lower() != "tie" and e.get("correct") is not None:
+                fixed = bool(_team_name_matches(lt, winner) or _team_name_matches(winner, lt))
+                if fixed != bool(e.get("correct")):
+                    e["correct"] = fixed
+                    changed_correct += 1
+                    sql_updates.append((1 if fixed else 0, str(e.get("match_id") or "")))
+            stored_lg = (e.get("league") or "").strip().upper().replace(" ", "_")
+            inferred = _infer_league(
+                e.get("title", ""),
+                extra=f"{e.get('result', '')} {e.get('winner', '')}",
+            )
+            if inferred == "T20_BLAST" and stored_lg in ("WTB", "WBLAST", "T20_BLAST_WOMEN"):
+                inferred = "WTB"   # women's rows are title-identical to men's
+            if inferred != "UNKNOWN" and inferred != stored_lg:
+                e["league"] = inferred
+                changed_league += 1
+        if changed_correct or changed_league:
+            _atomic_json_write(_OUTCOMES_FILE, rows)
+            _sql_ok = True
+            if sql_updates:
+                try:
+                    from database.db import get_conn
+                    conn = get_conn()
+                    conn.executemany("UPDATE outcomes SET correct = ? WHERE match_id = ?", sql_updates)
+                    conn.commit()
+                except Exception as _sql_e:
+                    # Previously silent — JSON could succeed while SQLite silently
+                    # kept the wrong correct-flags, and the log below would still
+                    # claim full success either way. Track and report honestly:
+                    # readers of get_all_outcomes() (calibrator, stats, etc.) go
+                    # through SQLite first, so this half failing is not cosmetic.
+                    _sql_ok = False
+                    app.logger.warning(f"[repair] SQLite correct-flag update failed: {_sql_e}")
+            app.logger.warning(
+                f"[repair] outcome records healed at startup: "
+                f"{changed_correct} correct-flags, {changed_league} league tags"
+                f"{' (JSON only — SQLite update failed, see above)' if not _sql_ok else ''}")
+    except Exception as _e:
+        app.logger.warning(f"[repair] outcome record repair skipped: {_e}")
+
+
+_repair_outcome_records_once()
+
+
+def _retire_stale_calls_once() -> None:
+    """One-time boot pass: retire convictions/locks for matches that have NOT
+    completed, so the fixed pipeline re-issues them fresh.
+
+    Calls made by the pre-fix pipeline are structurally unreliable (dead ML
+    blend, calibration fitted on corrupted correct-flags, women's-venue
+    anchors) — e.g. Nottinghamshire locked at 68%/cal 94% where the fixed
+    engine says ~42-51%. Completed matches keep their records (history is
+    history); active/upcoming ones get recomputed by the normal conviction +
+    lock flow within the first poll cycles after boot.
+
+    Runs once per marker version, and stashes everything it removes.
+    """
+    marker = Path(__file__).parent.parent / "database" / ".calls_refreshed_v1"
+    if marker.exists():
+        return
+    try:
+        # Which matches are already completed? (their calls stay untouched)
+        completed: set = set()
+        try:
+            if _OUTCOMES_FILE.exists():
+                for e in json.loads(_OUTCOMES_FILE.read_text()):
+                    if e.get("match_status") in ("completed", "abandoned", "tied") or e.get("winner"):
+                        completed.add(str(e.get("match_id") or ""))
+        except Exception:
+            pass
+
+        stash = {"retired_at": datetime.utcnow().isoformat(), "locks": {}, "convictions": {}}
+        n_l = n_c = 0
+        for mid in list(_locked_predictions.keys()):
+            if str(mid) not in completed:
+                stash["locks"][mid] = _locked_predictions.pop(mid)
+                n_l += 1
+        for mid in list(_model_convictions.keys()):
+            if str(mid) not in completed:
+                stash["convictions"][mid] = _model_convictions.pop(mid)
+                n_c += 1
+        if n_l or n_c:
+            _atomic_json_write(
+                Path(__file__).parent.parent / "database" / "superseded_calls.json", stash)
+            _save_locked_predictions()
+            _save_convictions()
+            app.logger.warning(
+                f"[repair] retired {n_l} stale locks + {n_c} stale convictions "
+                f"for unfinished matches — fixed pipeline will re-issue them")
+        marker.write_text(datetime.utcnow().isoformat())
+    except Exception as _e:
+        app.logger.warning(f"[repair] stale-call retirement skipped: {_e}")
+
+
+_retire_stale_calls_once()
 
 
 def _get_calibration() -> tuple[float, float]:
@@ -4805,23 +5179,30 @@ def _compute_conviction(m: dict) -> Optional[dict]:
     if match_id in _model_convictions:
         return _model_convictions[match_id]
 
+    # Schedule-API-sourced matches (get_schedule_upcoming / get_upcoming_matches_from_cricbuzz)
+    # have been observed returning matchId values from a different ID namespace than real
+    # live matches (e.g. 1512912) — confirmed via direct Cricbuzz fetch, never resolvable,
+    # never lockable. Once a match has gone live we already have real evidence it exists
+    # (matchStarted=True), so only gate the not-yet-started ones.
+    if m.get("_source") == "cricbuzz_api" and not m.get("matchStarted"):
+        from data.cricbuzz_scraper import is_match_id_resolvable
+        if not is_match_id_resolvable(match_id):
+            return None
+
     try:
         import dataclasses as _dc
         from models.projection_engine import calculate_projection, MatchData
-        from data.cricket_client import LEAGUE_KEYWORDS, VENUE_KEYWORD_MAP, _detect_home_venue
+        from data.cricket_client import LEAGUE_KEYWORDS, VENUE_KEYWORD_MAP, _detect_home_venue, _detect_venue, _detect_league
 
         title  = m.get("title", "")
         slug   = m.get("slug", "")
         series = m.get("seriesName", "")
         place  = (m.get("timeAndPlace") or {}).get("place", "")
 
-        # League
+        # League — longest keyword first (see _detect_league docstring for
+        # why raw dict-order here would misclassify e.g. WTB as T20_BLAST)
         text   = (slug + " " + series + " " + title).lower()
-        league = "UNKNOWN"
-        for lg, kws in LEAGUE_KEYWORDS.items():
-            if any(k in text for k in kws):
-                league = lg
-                break
+        league = _detect_league(text)
         if league == "UNKNOWN":
             league = _infer_league_from_teams(title)
 
@@ -4841,11 +5222,11 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         # Fall back to including slug only when venue fields are empty
         if not venue_search.strip():
             venue_search = slug.lower()
-        venue_key  = "unknown"
-        for frag, key in VENUE_KEYWORD_MAP.items():
-            if frag in venue_search:
-                venue_key = key
-                break
+        # _detect_venue checks longest fragments first — was a raw dict-order
+        # loop here, which silently shadowed longer/more-specific entries
+        # added later in VENUE_KEYWORD_MAP behind shorter generic ones already
+        # in the dict (confirmed real for WT20WC/WTB's Bristol venue).
+        venue_key = _detect_venue(venue_search)
 
         # Sanity check: reject cross-league venue mismatches (e.g. CricAPI returning Karachi for IPL)
         if league == "IPL" and venue_key in _PSL_VENUE_KEYS:
@@ -4856,13 +5237,45 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         # (wankhede_t20m, avg 200) — not the IPL (avg 200 same) or MCA legacy key (avg 176).
         if league == "T20_MUMBAI" and venue_key in ("wankhede", "mca_wankhede", "unknown"):
             venue_key = "wankhede_t20m"
+        # TG20 always plays at Rajiv Gandhi, Uppal — use TG20-specific key (distinct from IPL's rajiv_gandhi)
+        if league == "TG20":
+            from data.venues import TG20_VENUE_KEY as _tg20_vk
+            venue_key = _tg20_vk
 
+        # BUG (confirmed live, Jul 2026): when the schedule-cache dict lacks venue
+        # fields, _detect_home_venue(team_a, team_b, team_a) ALWAYS passes team_a
+        # as the "home" hint and its own docstring admits the assumption behind
+        # that ("toss winner is almost always the home team in IPL/franchise
+        # T20") — false for county cricket, where away fixtures are routine.
+        # Confirmed: a Derbyshire vs Lancashire match played AT Lancashire's Old
+        # Trafford got silently assigned Derbyshire's own ground (county_derby),
+        # producing a 56% Derbyshire call when the correct venue+signals gave
+        # ~25%. Before falling back to that guess, try the authoritative
+        # per-match scorecard API — same source proven reliable throughout this
+        # session — since this function already makes a network call for XI
+        # data anyway, one more targeted lookup here is in scope.
+        _real_venue_name = ""
+        _real_day_night = None
+        if venue_key == "unknown" or not m.get("dateTimeGMT"):
+            try:
+                from data.cricbuzz_scorecard import get_scorecard as _gsc
+                _mh = _gsc(match_id).get("matchHeader", {})
+                _real_venue_name = ((_mh.get("venue") or {}).get("name", "") + " "
+                                    + (_mh.get("venue") or {}).get("city", "")).strip()
+                if "dayNight" in _mh:
+                    _real_day_night = bool(_mh["dayNight"])
+            except Exception:
+                pass
+
+        if venue_key == "unknown" and _real_venue_name:
+            venue_key = _detect_venue(_real_venue_name.lower())
         if venue_key == "unknown":
             venue_key = _detect_home_venue(team_a, team_b, team_a)
 
         # Determine day vs night from actual start time — use shared helper,
-        # never hardcode True/False directly.
-        is_night = _is_night_game(m)
+        # never hardcode True/False directly. Prefer the scorecard API's own
+        # dayNight flag when the schedule dict didn't have a usable timestamp.
+        is_night = _real_day_night if _real_day_night is not None else _is_night_game(m)
 
         # ── Pre-match squad fetch ──────────────────────────────────────────
         # Fetch announced playing XI (or squad) from Cricbuzz before computing
@@ -4904,13 +5317,20 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             if _batting_first_m:
                 _known_batting_first = _batting_first_m
             elif _toss_winner_m and _toss_choice_m:
-                _tw_lo = _toss_winner_m.lower()
-                _t1_words = [w for w in team_a.lower().split() if len(w) >= 3]
-                _tw_is_a = any(w in _tw_lo for w in _t1_words) or _tw_lo in team_a.lower()
-                if "bat" in _toss_choice_m:
-                    _known_batting_first = team_a if _tw_is_a else team_b
-                else:
-                    _known_batting_first = team_b if _tw_is_a else team_a
+                # _team_name_matches handles short codes ("MI") and name variants
+                # that the old ≥3-char word overlap missed — a wrong match here
+                # computed the conviction for the WRONG batting scenario
+                _tw_is_a = (_team_name_matches(_toss_winner_m, team_a)
+                            and not _team_name_matches(_toss_winner_m, team_b))
+                _tw_is_b = (_team_name_matches(_toss_winner_m, team_b)
+                            and not _team_name_matches(_toss_winner_m, team_a))
+                if _tw_is_a or _tw_is_b:
+                    if "bat" in _toss_choice_m:
+                        _known_batting_first = team_a if _tw_is_a else team_b
+                    else:
+                        _known_batting_first = team_b if _tw_is_a else team_a
+                # ambiguous toss winner → leave _known_batting_first empty
+                # (dual-scenario average, same as toss unknown — safe default)
 
         # ── Dead rubber detection ──────────────────────────────────────────
         # Read database/ipl_standings.json to auto-flag eliminated/qualified teams.
@@ -4951,10 +5371,10 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         # This prevents _auto_toss_refresh from looping: dual-scenario always produces
         # toss_pending=True for toss-sensitive matches, causing an infinite wipe cycle.
         if _known_batting_first:
-            # Determine which proj represents the ACTUAL batting order
-            _kbf_lo = _known_batting_first.lower()
-            _a_words = [w for w in team_a.lower().split() if len(w) >= 3]
-            _a_is_batting = any(w in _kbf_lo for w in _a_words)
+            # Determine which proj represents the ACTUAL batting order —
+            # alias-aware so a short-code battingFirst ("MI") still resolves
+            _a_is_batting = (_team_name_matches(_known_batting_first, team_a)
+                             or _team_name_matches(team_a, _known_batting_first))
             if _a_is_batting:
                 # team_a actually bats first — proj_a is correct, skip proj_b
                 a_if_a_bats = proj_a.batting_team_win_prob
@@ -5245,6 +5665,15 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             m.get("tossWinner") or m.get("battingFirst") or
             bool(__import__("re").search(r"\d+/\d+", m.get("liveScore", "") or ""))
         )
+        # Informational only — does NOT feed into prob/calibrated_prob/strength
+        # above. A new, additive signal for how much to trust this league's
+        # data (cricsheet history, XI confirmation rate, track record, market
+        # quality). See models/league_reliability.py.
+        try:
+            from models.league_reliability import compute_league_reliability
+            _reliability = compute_league_reliability(league)
+        except Exception:
+            _reliability = None
         conv = {
             "team":                  fav_team,
             "prob":                  round(fav_prob, 3),
@@ -5271,6 +5700,8 @@ def _compute_conviction(m: dict) -> Optional[dict]:
             "team_a":                team_a,
             "team_b":                team_b,
             "league":                league,
+            "reliability_score":     _reliability["reliability_score"] if _reliability else None,
+            "reliability_reasons":   _reliability["reasons"] if _reliability else [],
             "venue_key":             venue_key,
             "is_night_game":         is_night,        # preserved for toss-override re-projection
             "xi_adj_a":              round(xi_adj_a, 4),
@@ -5295,6 +5726,10 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         except Exception:
             pass
         return None
+
+
+# Run AFTER _compute_conviction and _model_convictions are both defined
+_retroactive_outcome_log()
 
 
 def _compute_edge_analysis(batting_team: str, bowling_team: str, venue_key: str, league: str, model_pick: str, model_prob: float) -> dict:
@@ -5359,8 +5794,7 @@ def _compute_edge_analysis(batting_team: str, bowling_team: str, venue_key: str,
         counter_reasons = []
         counter_score   = 0   # how many signals disagree with model
 
-        model_backs_bowling_team = (model_pick.lower() == bowl_lo or
-                                    any(w in model_pick.lower() for w in bowl_lo.split() if len(w) > 3))
+        model_backs_bowling_team = _team_name_matches(model_pick.lower(), bowl_lo)
 
         # Signal 1: H2H at venue — batting team wins ≥ 75% when they bat
         if h2h_total >= 2 and h2h_pct >= 75:
@@ -5496,58 +5930,6 @@ def _infer_league_from_teams(title: str) -> str:
     return "UNKNOWN"
 
 
-# ── Tradeable match filter ─────────────────────────────────────────────────
-# RapidAPI returns every T20 globally. Only show major franchise leagues and
-# Full ICC Member internationals — drop women's and associate-nation tours.
-
-_MAJOR_SERIES_KW = (
-    "indian premier league", "ipl",
-    "pakistan super league", "psl",
-    "big bash", "bbl",
-    "caribbean premier", "cpl",
-    "international league t20", "ilt20",
-    "sa20",
-    "t20 blast", "vitality t20",
-    "major league cricket", "mlc",
-    "super smash",
-    "t20 world cup", "icc men",
-    "asia cup",
-)
-
-_FULL_ICC_MEMBERS = {
-    "afghanistan", "australia", "bangladesh", "england", "india",
-    "ireland", "new zealand", "pakistan", "south africa",
-    "sri lanka", "west indies", "zimbabwe",
-}
-
-
-def _is_tradeable_match(m: dict) -> bool:
-    series = (m.get("seriesName") or "").lower()
-    title  = (m.get("title")      or "").lower()
-
-    # Include BOTH men's and women's cricket
-    # Filter out unrelated formats (keep T20 only)
-    if "t20" not in series and "t20" not in title:
-        # Special case: some leagues don't have 't20' in series name
-        # but are still T20 (e.g., Maharaja Trophy)
-        if not any(kw in series for kw in ["maharaja", "ksca"]):
-            return False
-
-    # Keep any known major franchise league or ICC event
-    if any(kw in series for kw in _MAJOR_SERIES_KW):
-        return True
-
-    # Keep T20I/bilateral series where at least one team is a Full ICC Member
-    parts = title.split(" vs ")
-    if len(parts) == 2:
-        t1 = parts[0].strip().lower()
-        t2 = parts[1].split(",")[0].strip().lower()
-        if any(m in t1 or m in t2 for m in _FULL_ICC_MEMBERS):
-            return True
-
-    return False
-
-
 # Cricbuzz slug abbreviations → full T20 Blast team names
 _BLAST_ABBR: dict[str, str] = {
     # T20 Blast
@@ -5598,11 +5980,11 @@ _BLAST_ABBR: dict[str, str] = {
     "kbb":    "Kalyani Bengaluru Blasters",
     # Telangana T20 (TG20)
     "angk":   "Anurag Nalgonda Knights",
-    "rrr":    "Ranga Reddy Risers",
+    "rrr":    "Pranava Ranga Reddy Risers",
     "wgw":    "Warangal Warriors",
     "mdf":    "Medak Falcons",
     "pmsk":   "Palamuru Strikers",
-    "hydc":   "Hyderabad E Champions",
+    "hydc":   "Hyderabad e-Champions",
     "aka":    "Anvita Khammam Aces",
     "kndm":   "Karimnagar Diamonds",
 }
@@ -5633,8 +6015,8 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
         is_domestic_t20 = "mppl" in sl or "maharaja" in sl or "ksca" in sl or "tg20" in sl or "syed-mushtaq" in sl or "madhya-pradesh" in sl
         if not (is_blast or is_t20mum or is_domestic_t20):
             continue
-        # For T20 Blast/Mumbai, only include women; for domestic, include all
-        if (is_blast or is_t20mum) and "women" not in sl:
+        # For T20 Mumbai, only include women (men's come via /api/home); T20 Blast: include all
+        if is_t20mum and "women" not in sl:
             continue
         tm = _re2.match(r'^([a-z]+)-vs-([a-z]+)-', sl)
         if not tm:
@@ -5788,8 +6170,16 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             if toss_choice.lower() == "bat":
                 batting_first = toss_winner
             else:
-                tw_lo = toss_winner.lower()
-                batting_first = t2 if any(w in t1.lower() for w in tw_lo.split() if len(w) > 3) else t1
+                # BUG FIX: old check was `any(w in t1.lower() for w in
+                # tw_lo.split() if len(w) > 3)` — checking if a LONG word
+                # from the full toss-winner name (e.g. "somerset", 8 chars)
+                # is CONTAINED WITHIN a short 3-char code (e.g. "stw"). That
+                # can never be true regardless of which team actually won,
+                # so this always fell through to the else branch (`t1`),
+                # silently wrong half the time (whenever the toss winner
+                # genuinely was t1 and chose to bowl). _team_name_matches
+                # checks both directions plus abbreviation initials.
+                batting_first = t2 if _team_name_matches(t1, toss_winner) else t1
 
         _is_t20mum = "t20-mumbai" in slug.lower() or "mumbai-t20" in slug.lower()
         _is_domestic_t20 = "mppl" in slug.lower() or "maharaja" in slug.lower() or "ksca" in slug.lower() or "tg20" in slug.lower() or "syed-mushtaq" in slug.lower() or "madhya-pradesh" in slug.lower()
@@ -5871,6 +6261,21 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
             "venueCity":       "Mumbai" if _is_t20mum else _venue_info[2],
         }
 
+        # Full-name title for leagues whose team1/team2 are short codes (WTB's
+        # "STW", KPL's "KBB") rather than readable names — those codes aren't
+        # even globally unique (confirmed "WSW" = Warwickshire in WTB League
+        # One but Worcestershire in League Two), so a static lookup table
+        # would be wrong for one of them. Fetch the real per-match name from
+        # Cricbuzz instead (cached 6h — team names never change mid-match).
+        if len(t1) <= 5 and len(t2) <= 5:
+            try:
+                from data.cricbuzz_scraper import get_full_match_title
+                _ft = get_full_match_title(mid, slug)
+                if _ft:
+                    m["full_title"] = _ft
+            except Exception:
+                pass
+
         # Full live scorecard — batter/bowler/phase stats from miniscore
         if score:
             _b1 = score.get("batter1", {})
@@ -5904,6 +6309,16 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
                 "pp_runs":    score.get("pp_runs", 0),
                 "pp_wickets": score.get("pp_wickets", 0),
             }
+            # ALSO set at top level — same fix as the get_home_matches path above.
+            # _attach_projection's MatchData construction reads m.get("pp_runs"/
+            # "pp_wickets") directly, not m["scorecard"][...]. This is the actual
+            # path KPL/MPPL/TG20 matches go through (get_home_matches filters them
+            # out as non-major-series), so without this the corrected PP wicket
+            # count never reached the projection here either.
+            m["pp_runs"]     = score.get("pp_runs", 0)
+            m["pp_wickets"]  = score.get("pp_wickets", 0)
+            m["mid_runs"]    = score.get("mid_runs", 0)
+            m["mid_wickets"] = score.get("mid_wickets", 0)
             # Parse current score/wickets/overs from liveScore string for projection
             _sm = _re2.search(r'(\d+)/(\d+)\s*\((\d+\.?\d*)\s*ov', live_score)
             if _sm:
@@ -6252,6 +6667,18 @@ def _fetch_all_matches() -> list:
                                 "pp_runs":    score.get("pp_runs", 0),
                                 "pp_wickets": score.get("pp_wickets", 0),
                             }
+                            # ALSO set at top level — _attach_projection's MatchData
+                            # construction reads m.get("pp_runs"/"pp_wickets") directly,
+                            # not m["scorecard"][...]. Without this, the corrected PP
+                            # wicket count (see cricbuzz_scraper.get_miniscore) never
+                            # reached the projection in this code path, silently
+                            # defaulting to 0 and skipping the entire powerplay-pace
+                            # signal — confirmed this was inflating win probability for
+                            # a KPL match that was actually 8 wickets down.
+                            m["pp_runs"]    = score.get("pp_runs", 0)
+                            m["pp_wickets"] = score.get("pp_wickets", 0)
+                            m["mid_runs"]    = score.get("mid_runs", 0)
+                            m["mid_wickets"] = score.get("mid_wickets", 0)
                             # Parse score/wickets/overs from liveScore
                             sm = _re.search(r'(\d+)/(\d+)\s*\((\d+\.?\d*)\s*ov', ls)
                             if sm:
@@ -6349,6 +6776,7 @@ def _fetch_all_matches() -> list:
                                 "dateTimeGMT": api_m.get("start_timestamp", ""),
                                 "venue": api_m.get("venue", ""),
                                 "city": api_m.get("city", ""),
+                                "_source": "cricbuzz_api",
                             }
                             pre_proj.append(m)
                             existing_ids.add(mid)
@@ -6569,23 +6997,35 @@ def _attach_live_score(m: dict) -> dict:
 
         # ── Primary: fast miniscore JSON API ──────────────────────────────
         d = get_miniscore(match_id)
+        _used_fallback = False
 
         # If miniscore returned nothing (pre-match / wrong ID), fall back to OBO scraper
         if not d.get("liveScore") and not d.get("update"):
             slug = get_slug(match_id) or m.get("slug", "")
             d = get_live_score(match_id, slug)
+            _used_fallback = True
 
-        # Validate scraped data belongs to this match — Cricbuzz IDs differ from our API IDs,
-        # so when no slug is found the fallback URL can land on a completely different match.
-        # If the returned liveScore doesn't mention either team, discard everything.
+        # Validate scraped data belongs to this match — ONLY for the slug-based
+        # fallback path, where a missing/stale slug can land on a completely
+        # different match's page. The primary miniscore API is queried by our
+        # own match_id directly, so it can't be "the wrong match" by
+        # construction — applying this check there was discarding genuine
+        # live data whenever a team's Cricbuzz abbreviation (e.g. "SMY" for
+        # Shivamogga Yodhas) doesn't textually contain a word from the full
+        # team name, which is most non-trivial abbreviations. Confirmed this
+        # was silently suppressing live updates for an entire KPL match.
         title = m.get("title", "") or m.get("name", "")
         scraped_live = d.get("liveScore", "")
-        if scraped_live and title:
+        if _used_fallback and scraped_live and title:
             parts = title.lower().split(" vs ")
-            a_words = [w for w in parts[0].split() if len(w) > 3]
-            b_words = [w for w in (parts[1] if len(parts) > 1 else "").split() if len(w) > 3]
+            _va = parts[0]
+            _vb = parts[1] if len(parts) > 1 else ""
             live_lo = scraped_live.lower()
-            if not any(w in live_lo for w in a_words + b_words):
+            # BUG FIX: old word-filter check failed for short codes (e.g.
+            # WTB's 3-char team names get filtered to an empty word list),
+            # making this validator discard genuinely-correct live data for
+            # every short-code league match using the fallback path.
+            if not (_team_name_matches(_va, live_lo) or _team_name_matches(_vb, live_lo)):
                 d = {}   # wrong match page — discard all scraped fields
 
         m["liveScore"]        = d.get("liveScore", "")
@@ -6711,11 +7151,14 @@ def _attach_live_score(m: dict) -> dict:
     return m
 
 
+_real_venue_cache: dict = {}  # match_id -> (venue_name_and_city, dayNight|None) — see _attach_projection
+
+
 def _attach_projection(m: dict) -> dict:
     """Run the projection engine on a raw Cricbuzz match dict and attach results."""
     try:
         from models.projection_engine import calculate_projection, MatchData
-        from data.cricket_client import LEAGUE_KEYWORDS, VENUE_KEYWORD_MAP, _detect_home_venue
+        from data.cricket_client import LEAGUE_KEYWORDS, VENUE_KEYWORD_MAP, _detect_home_venue, _detect_venue, _detect_league
 
         slug   = m.get("slug") or ""
         series = m.get("seriesName") or ""
@@ -6723,14 +7166,11 @@ def _attach_projection(m: dict) -> dict:
         place  = (m.get("timeAndPlace") or {}).get("place") or ""
 
         # Detect league — for CricAPI matches seriesName is a UUID, so also search
-        # the match title and team names for league keywords.
+        # the match title and team names for league keywords. Longest keyword
+        # first (see _detect_league docstring for why raw dict-order here
+        # would misclassify e.g. WTB as T20_BLAST).
         text = (slug + " " + series + " " + title).lower()
-        league = "UNKNOWN"
-
-        for lg, kws in LEAGUE_KEYWORDS.items():
-            if any(k in text for k in kws):
-                league = lg
-                break
+        league = _detect_league(text)
 
         # If still unknown, infer from team names (covers CricAPI where title is
         # "Gujarat Titans vs Royal Challengers Bangalore, 26th Match" with no
@@ -6765,19 +7205,48 @@ def _attach_projection(m: dict) -> dict:
         # "surrey-vs-kent-spitfires") can match venue keywords and produce
         # completely wrong ground assignments.
         venue_only_str  = (place + " " + cricapi_venue).lower().strip()
+        _cached_day_night = None  # populated below only when the real-venue cache fires
+
+        # CONFIRMED BUG (Jul 2026): when venue_only_str is empty, everything
+        # below falls back to guessing from the slug/title, and the
+        # _BLAST_HOME_VENUES guess a few lines down HARD-ASSUMES team1 (the
+        # first-listed team) is the home side — wrong for any away county
+        # fixture. Real case: "Derbyshire Falcons vs Lancashire Lightning"
+        # actually played AT Lancashire's Old Trafford got silently assigned
+        # Derbyshire's own ground (a 31-point win-prob swing, the largest
+        # single-cause error found in this whole codebase). Before falling
+        # into that guess, try the authoritative per-match scorecard API —
+        # cached per match_id so the live poll loop (every ~30s) doesn't
+        # refetch it every cycle.
+        if not venue_only_str:
+            _mid_for_venue = str(m.get("id") or m.get("matchId") or "")
+            if _mid_for_venue:
+                if _mid_for_venue not in _real_venue_cache:
+                    try:
+                        from data.cricbuzz_scorecard import get_scorecard as _gsc
+                        _mh = _gsc(_mid_for_venue).get("matchHeader", {})
+                        _v = _mh.get("venue") or {}
+                        _real_venue_cache[_mid_for_venue] = (
+                            (_v.get("name", "") + " " + _v.get("city", "")).strip(),
+                            _mh.get("dayNight"),
+                        )
+                    except Exception:
+                        _real_venue_cache[_mid_for_venue] = ("", None)
+                _cached_venue_name, _cached_day_night = _real_venue_cache[_mid_for_venue]
+                if _cached_venue_name:
+                    venue_only_str = _cached_venue_name.lower()
+
         search_str_no_title = venue_only_str or slug.lower()  # slug fallback if no venue data
         search_str_full     = (search_str_no_title + " " + title).lower()
-        venue_key = "unknown"
-        for frag, key in VENUE_KEYWORD_MAP.items():
-            if frag in search_str_no_title:
-                venue_key = key
-                break
+        # _detect_venue checks longest fragments first — these were raw
+        # dict-order loops, which silently shadowed longer/more-specific
+        # entries added later in VENUE_KEYWORD_MAP behind shorter generic
+        # ones already in the dict (confirmed real for WT20WC/WTB's Bristol
+        # venue: always resolved to the men's county key instead).
+        venue_key = _detect_venue(search_str_no_title)
         # Second pass: if still unknown and we have explicit venue fields, use full string
         if venue_key == "unknown" and (place or cricapi_venue):
-            for frag, key in VENUE_KEYWORD_MAP.items():
-                if frag in search_str_full:
-                    venue_key = key
-                    break
+            venue_key = _detect_venue(search_str_full)
         # Third pass: T20 Blast home-venue lookup.
         # Also runs when venue was matched from the slug abbreviation only (no explicit
         # venue field) — in that case team2 might actually be the home side
@@ -6834,6 +7303,10 @@ def _attach_projection(m: dict) -> dict:
         # T20 Mumbai: use MCA scoring baseline (176), not IPL (200)
         if league == "T20_MUMBAI" and venue_key == "wankhede":
             venue_key = "mca_wankhede"
+        # TG20 always plays at Rajiv Gandhi, Uppal — use TG20-specific key
+        if league == "TG20":
+            from data.venues import TG20_VENUE_KEY as _tg20_vk
+            venue_key = _tg20_vk
 
         # Parse team names
         parts = title.split(" vs ") if " vs " in title else [title, ""]
@@ -6858,6 +7331,27 @@ def _attach_projection(m: dict) -> dict:
             """True if any significant word (≥3 chars) of `name` appears in `candidate`."""
             return any(w in candidate for w in name.lower().split() if len(w) >= 3)
 
+        def _initials(name: str) -> str:
+            """First letter of every word ≥2 chars (RCB, KKR, CSK, MI, GT …)."""
+            return "".join(w[0].lower() for w in name.split() if len(w) >= 2)
+
+        def _team_matches_abbr(short_code: str, full_text: str) -> bool:
+            """For leagues where team1/team2 are themselves short codes (e.g. WTB's
+            "STW", KPL's "KBB") — _team_matches alone fails against a toss/live-score
+            string that uses the FULL team name, since a 3-letter code like "kbb"
+            never appears as a literal substring of "kalyani bengaluru blasters".
+            Confirmed with real data: title="GBM vs KBB", tossWinner="Kalyani
+            Bengaluru Blasters" — "kbb" matches its initials, not a substring.
+            Checks initials of every word run in full_text against short_code.
+            """
+            sc = short_code.lower().strip()
+            words = [w for w in full_text.split() if len(w) >= 2]
+            for i in range(len(words)):
+                for j in range(i + 1, min(i + 5, len(words)) + 1):
+                    if "".join(w[0].lower() for w in words[i:j]) == sc:
+                        return True
+            return False
+
         # Detect API bug: CricAPI sometimes sets battingFirst = tossWinner even when
         # the toss winner chose to BOWL. Validate and discard if contradicted by tossChoice.
         _bf_is_toss_winner = (
@@ -6880,7 +7374,15 @@ def _attach_projection(m: dict) -> dict:
             # Use toss winner + choice to derive batting team
             # e.g. "Gujarat Titans won toss, elected to bowl" → PBKS bats
             tw = toss_winner_raw.lower()
-            toss_winner_is_a = _team_matches(team_a, tw)
+            # For leagues where team1/team2 ARE short codes (WTB's "STW", KPL's
+            # "KBB"), _team_matches alone fails — confirmed with real data:
+            # team_a="KBB", tossWinner="Kalyani Bengaluru Blasters" never
+            # contains "kbb" as a literal substring, so toss_winner_is_a came
+            # back False even when team_a genuinely was the toss winner. That
+            # silently inverted batting/bowling for the whole match — exactly
+            # the "opposite team wins" pattern reported for WTB. _team_matches_abbr
+            # checks initials of the full toss-winner text against the short code.
+            toss_winner_is_a = _team_matches(team_a, tw) or _team_matches_abbr(team_a, tw)
             chose_bat = "bat" in toss_choice_raw
             if toss_winner_is_a:
                 batting_team, bowling_team = (team_a, team_b) if chose_bat else (team_b, team_a)
@@ -6895,10 +7397,6 @@ def _attach_projection(m: dict) -> dict:
             # Extract token before ":" (e.g. "pbks" from "PBKS: 0/0 (0.0 ov)")
             _tok_m = _re_ls.match(r'^([a-z]+)', ls)
             live_tok = _tok_m.group(1) if _tok_m else ""
-
-            def _initials(name: str) -> str:
-                """First letter of every word ≥2 chars (RCB, KKR, CSK, MI, GT …)."""
-                return "".join(w[0].lower() for w in name.split() if len(w) >= 2)
 
             ini_a, ini_b = _initials(team_a), _initials(team_b)
 
@@ -6962,7 +7460,7 @@ def _attach_projection(m: dict) -> dict:
                 chase_target = m["first_innings_score"] + 1
             if chase_target and live_score_str:
                 import re as _re2
-                _cs = _re2.search(r'(\d+)/(\d+)\s*\((\d+\.?\d*)\)', live_score_str)
+                _cs = _re2.search(r'(\d+)/(\d+)\s*\((\d+\.?\d*)', live_score_str)
                 if _cs:
                     chase_score = int(_cs.group(1))
                     _ov = float(_cs.group(3))
@@ -6996,12 +7494,19 @@ def _attach_projection(m: dict) -> dict:
                 is_night = _hour_gmt_live >= 12
             except Exception:
                 pass
+        # "hour >= 12 UTC" is a crude proxy that gets UK afternoon starts wrong
+        # (e.g. 17:30 UTC = 18:30 BST, an evening-but-daylight county start —
+        # confirmed wrongly classified as "night" here while Cricbuzz's own
+        # dayNight flag said False). Prefer the real flag when the venue-cache
+        # lookup above already fetched it for this match.
+        if _cached_day_night is not None:
+            is_night = _cached_day_night
 
         # Parse live in-play state
         import re as _re
         current_score, current_wickets, current_over = 0, 0, 0.0
         if live_score_str:
-            _m = _re.search(r'(\d+)/(\d+)\s*\((\d+\.?\d*)\)', live_score_str)
+            _m = _re.search(r'(\d+)/(\d+)\s*\((\d+\.?\d*)', live_score_str)
             if _m:
                 current_score   = int(_m.group(1))
                 current_wickets = int(_m.group(2))
@@ -7056,6 +7561,7 @@ def _attach_projection(m: dict) -> dict:
                     match_id, slug,
                     batting_team, bowling_team,
                     is_live=is_live_match,
+                    league=league,
                 )
                 batting_xi_players = [p.name for p in xi.get("batting_xi", [])]
                 bowling_xi_players = [p.name for p in xi.get("bowling_xi", [])]
@@ -7161,11 +7667,21 @@ def _attach_projection(m: dict) -> dict:
             if "no result" in status_text or "abandoned" in status_text or "tied" in status_text:
                 win_prob = 0.5   # draw/no result
             elif "won" in status_text:
-                bowl_words = [w for w in bowling_team.lower().split() if len(w) >= 3]
-                if any(w in status_text for w in bowl_words):
-                    win_prob = 0.0   # bowling_team won → batting_team lost
-                else:
-                    win_prob = 1.0   # batting_team won
+                # Match the WINNER prefix (text before " won") against both teams,
+                # alias-aware and unique. The old word-overlap check inverted in
+                # same-city derbies (shared "mumbai") and DEFAULTED to "batting
+                # team won" whenever the bowling team's words simply didn't
+                # appear in a differently-formatted status string.
+                _winner_txt = status_text.split(" won")[0].strip()
+                _w_bat  = (_team_name_matches(_winner_txt, batting_team)
+                           or _team_name_matches(batting_team, _winner_txt))
+                _w_bowl = (_team_name_matches(_winner_txt, bowling_team)
+                           or _team_name_matches(bowling_team, _winner_txt))
+                if _w_bat and not _w_bowl:
+                    win_prob = 1.0
+                elif _w_bowl and not _w_bat:
+                    win_prob = 0.0
+                # ambiguous/unmatched → keep the model's live win_prob (no override)
 
         # ── Lock prediction for the whole match ────────────────────────────
         # CRITICAL: locked_team and locked_prob are set ONCE at the first
@@ -7480,8 +7996,9 @@ def _attach_projection(m: dict) -> dict:
         # Fall back to conviction when no lock was set (e.g. dashboard was offline during match)
         _log_lock      = lock or {}
         _conv_fallback = _model_convictions.get(match_id, {})
-        if not _log_lock and _conv_fallback.get("team"):
-            _log_lock = {"team": _conv_fallback["team"], "prob": _conv_fallback["prob"]}
+        # Use .get("team") not `not _log_lock` — toss-only stubs are truthy dicts without "team"
+        if not _log_lock.get("team") and _conv_fallback.get("team"):
+            _log_lock = {**_log_lock, "team": _conv_fallback["team"], "prob": _conv_fallback["prob"]}
         if m.get("matchEnded") and _log_lock:
             _winner = m.get("winner", "")
             _result_txt = (m.get("result", "") or m.get("update", "")
@@ -7559,9 +8076,30 @@ def _attach_projection(m: dict) -> dict:
 
         # current_prob = live probability for the locked team (updates each tick)
         # used for monitoring trend and comeback analysis, NOT for changing the call
-        # BUG 1: locked_team is None when conviction is suppressed (toss_pending, no lock yet).
-        # Guard .lower() calls and default sensibly so the rest of the block still runs.
-        locked_is_bat   = bool(locked_team) and locked_team.lower() == batting_team.lower()
+        #
+        # OPPOSITE-VALUES FIX (Jul 2026) — two stacked orientation bugs lived here:
+        # 1. locked_team was compared with EXACT string equality, but the lock
+        #    stores full names while live scorecards give short codes ("ESS",
+        #    "KBB") or variants (Bengaluru/Bangalore) — any form mismatch made
+        #    locked_is_bat False and served 1−win_prob: the opposite number.
+        # 2. During a chase, win_prob is re-framed as the DEFENDER's probability
+        #    (see "win_prob = 1.0 - chaser_win" above) while batting_team holds
+        #    the CHASER — comparing the lock against the current batter granted
+        #    the defender's probability to the chaser and vice versa, inverting
+        #    every 2nd-innings display. The two bugs sometimes cancelled, which
+        #    is why the dashboard only "sometimes" showed opposite values.
+        def _locked_matches(t: str) -> bool:
+            return (bool(locked_team) and bool(t)
+                    and (_team_name_matches(locked_team, t) or _team_name_matches(t, locked_team)))
+
+        _is_chase = runs_needed > 0 and balls_left > 0
+        locked_is_current_bat = _locked_matches(batting_team)
+        # Whose probability does win_prob express right now?
+        #   chase → the defender (= local bowling_team after the innings swap)
+        #   otherwise → the current batting team
+        locked_in_frame = _locked_matches(bowling_team) if _is_chase else locked_is_current_bat
+        _locked_known_side = locked_is_current_bat or _locked_matches(bowling_team)
+
         # Pre-toss: raw calculate_projection() uses unverified batting_team=team_a and has
         # no XI calibration, so its win_prob can differ from the conviction's calibrated_prob.
         # Use the conviction's calibrated_prob directly so the bar and comeback panel agree
@@ -7570,10 +8108,26 @@ def _attach_projection(m: dict) -> dict:
             _conv_pre = _model_convictions.get(match_id, {})
             _cal_pre  = _conv_pre.get("calibrated_prob")
             current_prob = _cal_pre if _cal_pre is not None else (
-                win_prob if locked_is_bat else (1.0 - win_prob)
+                win_prob if locked_in_frame else (1.0 - win_prob)
             )
+        elif locked_team and _locked_known_side:
+            current_prob = win_prob if locked_in_frame else (1.0 - win_prob)
+        elif locked_team:
+            # Locked team matches NEITHER side's name — flipping would be a coin
+            # toss. Hold the locked probability rather than risk showing the
+            # opposite value; log once so the name mismatch gets fixed.
+            current_prob = locked_prob or 0.5
+            if match_id not in _orientation_warned:
+                _orientation_warned.add(match_id)
+                app.logger.warning(
+                    f"[orientation] match {match_id}: locked team {locked_team!r} matches "
+                    f"neither {batting_team!r} nor {bowling_team!r} — live prob frozen at lock"
+                )
         else:
-            current_prob = win_prob if locked_is_bat else (1.0 - win_prob)
+            # No lock exists at all yet (genuinely pre-toss, nothing locked to
+            # track). With no locked team there's nothing to flip the frame
+            # for — show the batting team's own win probability as-is.
+            current_prob = win_prob if not _is_chase else (1.0 - win_prob)
         prob_delta      = round(current_prob - (locked_prob or 0.5), 3)  # +ve = improving
 
         # ── Comeback analysis ──────────────────────────────────────────────
@@ -7591,7 +8145,11 @@ def _attach_projection(m: dict) -> dict:
                 wkts_left = max(0, 10 - sc_wkts)
                 overs_left = max(0.0, 20.0 - float(sc_over))
 
-                if locked_is_bat and runs_needed > 0:
+                # Branch conditions rewritten with the corrected orientation flags:
+                # during a chase, batting_team = CHASER, so "locked team defends"
+                # is locked_in_frame (matches bowling_team), NOT locked_is_bat —
+                # the old flag put defenders in the chaser branch and vice versa.
+                if _is_chase and locked_in_frame:
                     # Locked team batted first and is now DEFENDING a total.
                     # "behind" here means chaser is ahead — locked team needs wickets.
                     # sc_wkts = chaser's wickets lost (correct for defender assessment).
@@ -7605,7 +8163,7 @@ def _attach_projection(m: dict) -> dict:
                     else:
                         recovery_label = "Difficult — chaser's tail can still score"
                         recovery_action = "Reduce stake / partial hedge"
-                elif not locked_is_bat:
+                elif _is_chase and locked_is_current_bat:
                     # Locked team is chasing but behind on RRR
                     if wkts_left >= 7 and overs_left >= 5:
                         recovery_label = "Comeback very possible — wickets & overs left"
@@ -7616,6 +8174,11 @@ def _attach_projection(m: dict) -> dict:
                     else:
                         recovery_label = "Very hard — running out of resources"
                         recovery_action = "Consider partial hedge to lock profit/loss"
+                elif not locked_is_current_bat:
+                    # 1st innings, locked team fielding: model sees the batting
+                    # side piling on — the locked team's eventual chase gets harder
+                    recovery_label = "Opponent setting a big total — chase will be steep"
+                    recovery_action = "Hold — reassess at innings break"
                 else:
                     # Batting 1st, behind model projection (low score)
                     wkts_left_bat = max(0, 10 - sc_wkts)
@@ -7638,6 +8201,29 @@ def _attach_projection(m: dict) -> dict:
                 }
             elif prob_delta > 0.08:
                 comeback_note = f"{locked_team} ahead of original call — +{round(prob_delta*100)}% swing"
+
+        # ── In-play safety: never recommend adding on a collapsing locked team ──
+        # First wiring of models/in_play_safety (was dead code since creation).
+        # Only meaningful when the LOCKED team is the one batting right now —
+        # a collapse means their rising odds are deterioration, not value.
+        in_play_safety = None
+        if (not m.get("matchEnded") and locked_team and locked_is_current_bat
+                and float(sc_over or 0) >= 2.0):
+            try:
+                from models.in_play_safety import assess_batting_safety
+                _sc_runs = (m.get("scorecard") or {}).get("score") or 0
+                _saf = assess_batting_safety(int(_sc_runs), int(sc_wkts or 0), float(sc_over))
+                if _saf["recommendation"] in ("AVOID", "CAUTION"):
+                    in_play_safety = {
+                        "level":  _saf["recommendation"],
+                        "team":   locked_team,
+                        "reason": _saf["reason"],
+                    }
+            except Exception as _saf_e:
+                # This check exists specifically to warn against backing a
+                # collapsing team — a silent failure here means the warning
+                # just never appears, with no sign the protection is gone.
+                app.logger.warning(f"[in_play_safety] check failed for {match_id}: {_saf_e}")
 
         # ── Fix-risk assessment (MUST run before projection dict is built) ──
         # assess_fix_risk is pattern-based/CPU-only — no HTTP calls.
@@ -7680,6 +8266,8 @@ def _attach_projection(m: dict) -> dict:
             # ── Comeback analysis (populated when locked team is behind) ──
             "comeback_note":    comeback_note,
             "comeback":         comeback_detail,
+            # ── In-play safety (locked team collapsing while batting) ─────
+            "in_play_safety":   in_play_safety,
             # ── Other fields ──────────────────────────────────────────────
             "venue_name":       proj.venue,
             "adjustments":      proj.adjustments,
@@ -7687,7 +8275,9 @@ def _attach_projection(m: dict) -> dict:
             "chase_rrr":        rrr,
             "runs_needed":      runs_needed,
             "balls_left":       balls_left,
-            "chasing_team":     bowling_team if runs_needed else "",
+            # After the is_2nd swap, batting_team IS the chaser (bowling_team is
+            # the defender) — this previously labelled the defender as the chaser
+            "chasing_team":     batting_team if runs_needed else "",
             "new_ball":         m.get("new_ball", False),
             "total_balls":      m.get("total_balls", 0),
             "toss_known":       toss_known,
@@ -7795,8 +8385,11 @@ def _attach_projection(m: dict) -> dict:
             _e_back = _ta.get("back") or exchange.get("team1_back") or 0
             _e_lay  = _ta.get("lay")  or exchange.get("team1_lay")  or 0
             _t1_name = (_ta.get("name") or exchange.get("team1_name") or "").lower()
-            _lock_words = [w for w in _snap_lock.get("team", "").lower().split() if len(w) >= 3]
-            if _lock_words and not any(w in _t1_name for w in _lock_words):
+            _lock_name = (_snap_lock.get("team", "") or "").lower()
+            # alias-aware: word overlap failed for short codes, snapshotting
+            # the opponent's entry odds against our lock
+            if _lock_name and not (_team_name_matches(_lock_name, _t1_name)
+                                   or _team_name_matches(_t1_name, _lock_name)):
                 _e_back = _tb.get("back") or exchange.get("team2_back") or 0
                 _e_lay  = _tb.get("lay")  or exchange.get("team2_lay")  or 0
             if _e_back:
@@ -7993,26 +8586,38 @@ def _fetch_betfair_line(title: str) -> Optional[float]:
 
 def _build_stats() -> dict:
     try:
-        all_trades = get_all_completed_trades()
+        all_trades   = get_all_completed_trades()
         today_trades = get_trades(days=1)
-        total = len(all_trades)
-        wins = sum(1 for t in all_trades if t.get("outcome") == "WIN")
+        total     = len(all_trades)
+        wins      = sum(1 for t in all_trades if t.get("outcome") == "WIN")
         total_pnl = sum(t.get("actual_pnl", 0) or 0 for t in all_trades)
         today_wins = sum(1 for t in today_trades if t.get("outcome") == "WIN")
-        today_pnl = sum(t.get("actual_pnl", 0) or 0 for t in today_trades)
-        sharpe = _sharpe(all_trades)
+        today_pnl  = sum(t.get("actual_pnl", 0) or 0 for t in today_trades)
+        sharpe     = _sharpe(all_trades)
+
+        from learning.performance_metrics import extended_performance_report
+        ext = extended_performance_report(all_trades)
+
         return {
-            "total_trades": total,
-            "win_rate": round(wins / total * 100, 1) if total else 0,
-            "total_pnl": round(total_pnl, 0),
-            "sharpe": round(sharpe, 2),
-            "today_signals": len(today_trades),
-            "today_wins": today_wins,
-            "today_pnl": round(today_pnl, 0),
+            "total_trades":      total,
+            "win_rate":          round(wins / total * 100, 1) if total else 0,
+            "total_pnl":         round(total_pnl, 0),
+            "sharpe":            round(sharpe, 2),
+            "today_signals":     len(today_trades),
+            "today_wins":        today_wins,
+            "today_pnl":         round(today_pnl, 0),
+            # Extended metrics (Item 19)
+            "max_drawdown_abs":  ext["max_drawdown_abs"],
+            "max_drawdown_pct":  ext["max_drawdown_pct"],
+            "information_ratio": ext["information_ratio"],
+            "brier_score":       ext["brier_score"],
+            "mean_calib_error":  ext["mean_calib_error"],
         }
     except Exception:
         return {"total_trades": 0, "win_rate": 0, "total_pnl": 0,
-                "sharpe": 0, "today_signals": 0, "today_wins": 0, "today_pnl": 0}
+                "sharpe": 0, "today_signals": 0, "today_wins": 0, "today_pnl": 0,
+                "max_drawdown_abs": 0, "max_drawdown_pct": 0,
+                "information_ratio": None, "brier_score": None, "mean_calib_error": None}
 
 
 def _recent_trades() -> list:
@@ -8124,6 +8729,33 @@ def _bg_check_locked_matches():
             # Limit to prevent overwhelming the API
             checks_this_cycle = 0
             max_checks_per_cycle = 50  # Max 50 API calls per check cycle
+            _cycle_deadline = time.time() + 60  # hard wall-clock cap — each call
+            # below is capped at TIMEOUT=8s, but 50 sequential slow/timing-out
+            # calls could otherwise stretch one cycle to ~400s and stall live
+            # monitoring indefinitely whenever Cricbuzz is slow.
+
+            # BUG FIX: outcomes.json has heavy duplication by match_id (confirmed
+            # 20,529 raw entries for only 2,179 unique matches — ~9.4x average
+            # duplication). Iterating the raw list meant the 50-checks-per-cycle
+            # budget was almost entirely consumed re-checking the SAME handful of
+            # matches that happen to repeat early in the file, every single
+            # cycle, forever — never advancing to genuinely new matches further
+            # down the list. Confirmed via direct instrumentation: one full
+            # cycle checked exactly 50 (the cap) while skipping 2,167 duplicate
+            # already-resolved entries, and found zero updates. Deduplicate by
+            # match_id first — keep whichever duplicate has the most populated
+            # fields, so a richer (e.g. has toss/XI) entry isn't discarded in
+            # favor of a sparser one purely due to list position.
+            _dedup: dict = {}
+            for _o in all_outcomes:
+                _omid = str(_o.get("match_id", "")) if isinstance(_o, dict) else ""
+                if not _omid:
+                    continue
+                _existing = _dedup.get(_omid)
+                if _existing is None or sum(1 for v in _o.values() if v not in (None, "", [])) >= \
+                        sum(1 for v in _existing.values() if v not in (None, "", [])):
+                    _dedup[_omid] = _o
+            all_outcomes = list(_dedup.values())
 
             for match in all_outcomes:
                 try:
@@ -8155,6 +8787,8 @@ def _bg_check_locked_matches():
                     checks_this_cycle += 1
                     if checks_this_cycle > max_checks_per_cycle:
                         break  # Stop checking if we've hit the limit
+                    if time.time() > _cycle_deadline:
+                        break  # Stop checking if this cycle has run too long
 
                     miniscore = get_miniscore(mid)
                     if not miniscore:
@@ -8323,42 +8957,29 @@ def _bg_check_locked_matches():
                     # CRITICAL FIX: Log result IMMEDIATELY if match is completed
                     # Don't wait for other data (toss, XI, etc.)
                     if match_completed and result:
-                        # Extract winner — use lowercase index so original team name case is preserved
-                        _winner = ""
-                        _rl = result.lower()
-                        if " won by" in _rl:
-                            _winner = result[:_rl.index(" won by")].strip()
-                        elif " won" in _rl:
-                            _winner = result[:_rl.index(" won")].strip()
-                        elif "tied" in _rl:
-                            _winner = "tie"
-                        # Calculate correct: did locked_team win?
                         _locked = match_data.get("locked_team") or match.get("locked_team", "")
-                        _correct = None
-                        if _winner and _locked and _winner.lower() != "tie":
-                            _correct = _locked.lower() in _winner.lower()
-                        _ms = (
-                            "abandoned" if any(w in _rl for w in ("abandoned", "no result", "called off"))
-                            else "tied" if "tied" in _rl
-                            else "completed"
-                        )
+                        # BUG FIX: _winner/_correct/_ms were leftover references to
+                        # the OLD inline winner-extraction logic's local variables,
+                        # removed when that logic was replaced with a call to the
+                        # shared _extract_winner_and_status() helper — this block
+                        # never got updated to match, throwing NameError on every
+                        # single completed match that also had a league-specific
+                        # outcomes file, silently aborting BEFORE updated=True
+                        # could be set for it.
+                        _wstatus = _extract_winner_and_status(result, _locked)
                         match["result"] = result
-                        match["match_status"] = _ms
-                        if _winner:
-                            match["winner"] = _winner
-                        if _correct is not None:
-                            match["correct"] = _correct
+                        match.update(_wstatus)
                         updated = True
                         # Also write back to league-specific outcomes file if applicable
                         _mid_str = str(mid)
                         if _mid_str in _league_files:
                             _lg_path, _lg_data = _league_files[_mid_str]
                             if _mid_str in _lg_data:
-                                _lg_updates = {"result": result, "match_status": _ms}
-                                if _winner:
-                                    _lg_updates["winner"] = _winner
-                                if _correct is not None:
-                                    _lg_updates["correct"] = _correct
+                                _lg_updates = {"result": result, "match_status": _wstatus.get("match_status", "completed")}
+                                if _wstatus.get("winner"):
+                                    _lg_updates["winner"] = _wstatus["winner"]
+                                if _wstatus.get("correct") is not None:
+                                    _lg_updates["correct"] = _wstatus["correct"]
                                 _lg_data[_mid_str].update(_lg_updates)
                                 try:
                                     _atomic_json_write(_lg_path, _lg_data)
@@ -8428,7 +9049,10 @@ def _bg_check_locked_matches():
 
                     # Record completed match if applicable
                     if match_completed and result:
-                        _record_completed_match(str(mid), match_data)
+                        # Merge the tracked match dict (liveScore/toss/result/startDate)
+                        # with the fresh enrichment — match_data alone lacks the keys
+                        # the record builder needs (this call was a silent no-op before)
+                        _record_completed_match(str(mid), {**match, **match_data})
 
                     # Immediately capture full scorecard the first time a match completes.
                     # Cricbuzz scorecards disappear within days — capturing now guarantees
@@ -8469,11 +9093,17 @@ def _bg_check_locked_matches():
                     app.logger.error(f"[BG] Failed to save outcomes.json: {e}")
 
         except Exception as e:
-            app.logger.error(f"[BG] Critical background worker error: {e}")
             import traceback
+            app.logger.error(f"[BG] Critical background worker error: {e}")
             app.logger.error(traceback.format_exc())
 
     def _run_scheduler():
+        # Let Flask bind the port before the first (heaviest) cycle runs — without
+        # this, a burst of newly-completed matches at boot each trigger a full
+        # calibration recompute (see insert_outcome), holding the GIL long enough
+        # that start.sh's 10s health check times out and kills a dashboard that
+        # was actually fine, just still starting.
+        time.sleep(5)
         while True:
             try:
                 _check()
@@ -8498,6 +9128,7 @@ def _bg_auto_calculate_convictions():
             f.write("[STARTED] Auto-conviction background worker started\n")
             f.flush()
 
+        _time.sleep(5)  # let Flask bind the port before the first cycle runs
         while True:
             try:
                 from data.cricbuzz_scraper import get_home_matches
@@ -8752,6 +9383,7 @@ def _bg_update_player_ratings():
                 import data.players as _dp
                 _dp._DYN_LOADED = False
                 _dp._DYN_PLAYERS = {}
+                _dp._DYN_NAME_INDEX = {}
                 app.logger.warning("[BG-ratings] Player ratings updated and cache cleared ✓")
             except Exception as _e:
                 import traceback as _tb3
@@ -8784,12 +9416,49 @@ def _bg_warm_match_cache():
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+def _verify_ml_blend_healthy() -> bool:
+    """Startup health check for the ML winner-model blend.
+
+    The blend (40-60% weight in every projection) failed silently for an
+    unknown stretch of time — scikit-learn wasn't installed, then the saved
+    model pickle was version-incompatible with the sklearn that was installed.
+    Both failures were swallowed by a bare `except Exception: return None`
+    inside ml_winner_predict(), so every prediction quietly ran 100%
+    rule-based with no error anywhere. This check makes that failure mode
+    loud instead of silent: run once at startup, log clearly either way.
+    """
+    try:
+        from learning.ml_winner import ml_winner_predict
+        test_pred = ml_winner_predict(
+            league="IPL", venue_key="wankhede", projected_score=180,
+            pp_runs=50, pp_wickets=1, is_night_game=True,
+            first_innings_wickets=3, death_run_rate=10.0,
+        )
+    except Exception as e:
+        test_pred = None
+        app.logger.error(f"[HEALTH] ML blend check raised an exception: {e}")
+
+    if test_pred is None:
+        app.logger.error(
+            "[HEALTH] ML winner model is NOT loading — every projection is "
+            "silently running rules-only with zero ML signal. Check that "
+            "scikit-learn is installed and database/ml_winner.pkl matches "
+            "the installed sklearn version (retrain via "
+            "learning.ml_winner.train_winner_model() if not)."
+        )
+        return False
+
+    app.logger.warning(f"[HEALTH] ML blend OK — test prediction returned {test_pred}")
+    return True
+
+
 if __name__ == "__main__":
     import os as _os
     port = int(_os.environ.get("PORT", 5050))   # Railway/Render/Heroku inject PORT
     print(f"\n  Dolly of All Trades Dashboard")
     print(f"  Open: http://localhost:{port}\n")
     dev = _os.environ.get("FLASK_ENV", "development") != "production"
+    _verify_ml_blend_healthy()  # Loud check — see docstring for why this exists
     # Start background workers
     _bg_check_locked_matches()  # Logs match results + XI data
     _bg_auto_calculate_convictions()  # Auto-calculates conviction for live matches

@@ -28,16 +28,20 @@ def _load():
         except Exception:
             hist_matches = []
 
+    seen_match_ids: set = set()
     for m in hist_matches:
         first  = m.get("first_innings") or 0
         second = m.get("second_innings") or 0
-        if not first or not second:
+        # ≥50 both innings — rain-stub second innings must not count as a result
+        if first < 50 or second < 50:
             continue
         date   = m.get("date", "")
         league = m["league"]
         bat    = m["batting_team"]
         bowl   = m["bowling_team"]
         bat_won = first > second
+        if m.get("match_id"):
+            seen_match_ids.add(str(m["match_id"]))
         store[(bat, league)].append((date, bat_won))
         store[(bowl, league)].append((date, not bat_won))
 
@@ -56,6 +60,12 @@ def _load():
         winner = o.get("winner", "")
         title  = o.get("title", "")
         if not winner or not title or not logged:
+            continue
+        # DEDUP FIX (Jul 2026): the same match is often present in BOTH
+        # historical_matches and outcomes (dashboard writes both on completion).
+        # Counting it twice double-weighted the most recent games in the
+        # exponential form window. Skip outcomes already covered above.
+        if str(o.get("match_id") or "") in seen_match_ids:
             continue
         parts = title.split(" vs ")
         if len(parts) != 2:
@@ -105,6 +115,15 @@ def get_form_adj(batting_team: str, bowling_team: str, league: str,
     if not _FORM:
         return 0.0, ""
 
+    # Recency guards (Jul 2026): "last 7 games" must actually be recent.
+    # Without these, a team idle since last season contributed 12-month-old
+    # form at full weight, and the exponential positional weighting made a
+    # 2024 match look like "the most recent game".
+    from datetime import datetime as _dt, timedelta as _td
+    _today = _dt.now()
+    _max_age_cut   = (_today - _td(days=400)).strftime("%Y-%m-%d")  # drop older than ~13 months
+    _stale_team_cut = (_today - _td(days=180)).strftime("%Y-%m-%d")  # newest game must be within 6 months
+
     def _weighted_form(team: str) -> tuple[Optional[float], list]:
         """Returns (weighted_win_rate, records_used) — same records used for both."""
         records = _FORM.get((team, league), [])
@@ -115,7 +134,13 @@ def get_form_adj(batting_team: str, bowling_team: str, league: str,
                 if lg == league and (tl in t.lower() or t.lower() in tl):
                     records = recs
                     break
+        # Age filter: drop matches older than the cutoff entirely
+        records = [(d, w) for d, w in records if d >= _max_age_cut]
         if len(records) < min_games:
+            return None, []
+        # Stale-team guard: if this team hasn't played in 6+ months, its "form"
+        # is unknown, not whatever last season ended on — return no signal.
+        if records[0][0] < _stale_team_cut:
             return None, []
         recent = records[:n]
         # Exponential weights: most recent = 2^(n-1), second = 2^(n-2), ..., oldest = 1

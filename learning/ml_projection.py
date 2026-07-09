@@ -134,7 +134,7 @@ def _load_historical_records() -> list:
                 continue
             # Use venue average as baseline projection (what we'd know pre-match)
             venue_key = m.get("venue_key", "")
-            venue = get_venue(venue_key) if venue_key else None
+            venue = get_venue(venue_key, m.get("league", "")) if venue_key else None
             venue_avg = int(venue.effective_avg()) if venue else 170
 
             pp_runs = m.get("pp_runs", 0) or 0

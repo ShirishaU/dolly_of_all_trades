@@ -1,0 +1,37 @@
+competition,date,team1,team1_score,team2,team2_score,result,margin,source
+T20_BLAST,2026-06-26,Somerset,194/7,Gloucestershire,176/7,Somerset won,18 runs,ESPNcricinfo
+T20_BLAST,2026-06-26,Middlesex,153/7,Glamorgan,159/4,Glamorgan won,6 wkts (15b rem),ESPNcricinfo
+T20_BLAST,2026-06-26,Northamptonshire,238/6,Essex,108,Northamptonshire won,130 runs,ESPNcricinfo
+T20_BLAST,2026-06-26,Leicestershire,156/7,Lancashire,160/5,Lancashire won,5 wkts (7b rem),ESPNcricinfo
+T20_BLAST,2026-06-26,Warwickshire,224,Worcestershire,165/7,Warwickshire won,59 runs,ESPNcricinfo
+T20_BLAST,2026-06-26,Yorkshire,150,Hampshire,155/8,Hampshire won,2 wkts (1b rem),ESPNcricinfo
+T20_BLAST,2026-06-26,Kent,184/7,Nottinghamshire,187/6,Nottinghamshire won,4 wkts (8b rem),ESPNcricinfo
+T20_BLAST,2026-06-26,Sussex,171,Surrey,175/3,Surrey won,7 wkts (27b rem),ESPNcricinfo
+T20_BLAST,2026-06-28,Worcestershire,180/5,Somerset,144/9,Worcestershire won,36 runs,ESPNcricinfo
+T20_BLAST,2026-06-28,Middlesex,118,Durham,218/6,Durham won,100 runs,ESPNcricinfo
+T20_BLAST,2026-06-28,Derbyshire,215/9,Yorkshire,215/8,Tied,-,ESPNcricinfo
+T20_BLAST,2026-06-28,Nottinghamshire,209/4,Leicestershire,135,Nottinghamshire won,74 runs,ESPNcricinfo
+T20_BLAST,2026-06-28,Hampshire,176/6,Kent,177/3,Kent won,7 wkts (8b rem),ESPNcricinfo
+T20_BLAST,2026-07-01,Derbyshire,201,Lancashire,205,Lancashire won,4 runs,ESPNcricinfo/CricketWorld
+T20_BLAST,2026-07-01,Warwickshire,198/3,Sussex,122,Warwickshire won,76 runs,ESPNcricinfo/CricketWorld
+T20_BLAST,2026-07-01,Essex,233/8,Surrey,240/4,Surrey won,7 runs,ESPNcricinfo/CricketWorld
+T20_BLAST,2026-07-01,Gloucestershire,184/2,Northamptonshire,187/2,Northamptonshire won,8 wkts,ESPNcricinfo
+T20_BLAST,2026-07-03,Worcestershire,142/7,Kent,59,Worcestershire won,83 runs,ESPNcricinfo/CricketWorld
+T20_BLAST,2026-07-03,Glamorgan,187/3,Warwickshire,184/4,Glamorgan won,7 wkts,ESPNcricinfo/CricketWorld
+T20_BLAST,2026-07-03,Nottinghamshire,181/6,Lancashire,180/7,Nottinghamshire won,1 run,ESPNcricinfo/CricketWorld
+T20_BLAST,2026-07-03,Yorkshire,208/5,Durham,205/9,Yorkshire won,not stated - chase completed,ESPNcricinfo
+T20_BLAST,2026-07-03,Sussex,UNKNOWN,Essex,UNKNOWN,NOT FOUND - needs manual check,-,-
+WTB,2026-06-26,Somerset Women,155/7,Durham Women,158/4,Durham won,6 wkts (5b rem),ESPNcricinfo
+WTB,2026-06-26,Warwickshire Women,172/5,Surrey Women,130,Warwickshire won,42 runs,ESPNcricinfo
+WTB,2026-06-26,Hampshire Women,174/5,Yorkshire Women,132/7,Hampshire won,42 runs,ESPNcricinfo
+WTB,2026-06-28,Essex Women,136/9,The Blaze Women,137/1,Blaze won,9 wkts (25b rem),ESPNcricinfo
+WTB,2026-06-28,Lancashire Women,159/8,Warwickshire Women,160/9,Warwickshire won,1 run,ESPNcricinfo
+WTB,2026-06-28,Somerset Women,148/6,Surrey Women,152/8,Surrey won,2 wkts (4b rem),ESPNcricinfo
+WTB,2026-06-28,Durham Women,128/7,Hampshire Women,131/2,Hampshire won,8 wkts (19b rem),ESPNcricinfo
+WTB,2026-07-01,Yorkshire Women,160/7,Lancashire Women,163/4,Lancashire won,6 wkts (17b rem),ESPNcricinfo
+WTB,2026-07-01,Essex Women,116/8,Warwickshire Women,119/5,Warwickshire won,5 wkts (24b rem),ESPNcricinfo
+WTB,2026-07-03,Yorkshire Women,210/4,Somerset Women,199/5,Yorkshire won,11 runs,ESPNcricinfo
+WTB,2026-07-03,Surrey Women,155/9,The Blaze Women,121,Surrey won,34 runs,ESPNcricinfo
+WTB,2026-07-03,Lancashire Women,79,Durham Women,80/3,Durham won,7 wkts (39b rem),ESPNcricinfo
+NOTE,2026-06-21,-,-,-,-,"NO WTB (League 1) matches found on this date - gap in schedule Jun9-Jun26",-,ESPNcricinfo
+NOTE,-,-,-,-,-,"Vitality Blast Women's League 2 (separate 2nd-tier comp, new for 2026) not checked at all - may contain the '4 WTB Jun21' matches referenced",-,-

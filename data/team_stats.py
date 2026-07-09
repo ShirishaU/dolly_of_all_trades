@@ -28,7 +28,8 @@ from pathlib import Path
 #   2. Copy team averages and win rates here with the new n_bat/n_chs counts.
 #   3. Bump _CURRENT_SEASON_LABEL to the new season string.
 # ---------------------------------------------------------------------------
-_CURRENT_SEASON_LABEL = "2026"
+from datetime import datetime as _dt_label
+_CURRENT_SEASON_LABEL = str(_dt_label.now().year)  # was hardcoded "2026"
 
 # IPL 2026 — verified from cricsheet ball-by-ball data (74 matches, full season May 2026)
 # Actual results, no blending — full season sample is reliable.
@@ -307,6 +308,7 @@ LEAGUE_BATTING_AVG: dict[str, float] = {
     "BBL":         165.1,
     "ILT20":       160.9,
     "THE_HUNDRED": 144.1,
+    "WTB":         150.0,  # Women's Blast 2026 (n=26 first innings) — default 170 badly over-anchored women's teams
     # T20 Mumbai: derived from 2025+2026 confirmed first-innings scores (n=12 bat-first innings).
     # Scores: 189,165,174,182,170,136,176,145,115,207,165,188 → mean ~168.
     # Conservative vs IPL (MCA squad quality below IPL, mix of Wankhede/DY Patil in 2025).
@@ -376,9 +378,13 @@ def _compute_season_stats(league: str, year: int) -> dict:
     for m in subset:
         bat  = m.get("batting_team", "").lower().strip()
         bowl = m.get("bowling_team", "").lower().strip()
-        f1   = m.get("first_innings", 0)
-        f2   = m.get("second_innings", 0)
-        if not bat or not bowl or not f1:
+        f1   = m.get("first_innings", 0) or 0
+        f2   = m.get("second_innings", 0) or 0
+        # Both innings must be substantive — a missing/rain-stub second innings
+        # (f2=0 or a 20-run washout) is NOT a bat-first win; previously such rows
+        # were counted as wins and skewed bat_w/chs_w. Same ≥50 completed-match
+        # filter learning/ml_winner.py trains on.
+        if not bat or not bowl or f1 < 50 or f2 < 50:
             continue
         bat_won = f1 > f2
 
@@ -425,14 +431,20 @@ def _fuzzy_lookup(table: dict, name: str) -> dict | None:
 
 
 def _resolve_stats(team_name: str, league: str = "IPL",
-                   year: int = 2026) -> tuple[dict | None, bool]:
+                   year: int | None = None) -> tuple[dict | None, bool]:
     """
     Return (stats_dict, is_current_season).
     Priority:
       1. Dynamic stats computed from cricsheet DB for this league+season (most accurate)
       2. Manual CURRENT_SEASON_STATS (fallback for leagues/teams not in DB yet)
       3. Multi-year TEAM_STATS (historical prior)
+
+    year defaults to the CURRENT calendar year — was hardcoded 2026, which would
+    have silently frozen "current season" stats forever on 2027-01-01.
     """
+    if year is None:
+        from datetime import datetime as _dt
+        year = _dt.now().year
     # 1. Auto-computed from actual match results in the database
     db_stats = _compute_season_stats(league, year)
     db_entry = _fuzzy_lookup(db_stats, team_name)

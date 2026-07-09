@@ -74,7 +74,8 @@ class PlayerAutoDiscovery:
         player_names: list,
         team: str,
         league: str,
-        team_country: str
+        team_country: str,
+        profile_urls: Optional[Dict[str, str]] = None,
     ) -> Dict:
         """
         Auto-discover and add missing players.
@@ -84,6 +85,12 @@ class PlayerAutoDiscovery:
             team: Team name (e.g., "New Zealand Women")
             league: League code (e.g., "T20WC")
             team_country: Country code (e.g., "NZ", "WI")
+            profile_urls: optional {player_name: "/profiles/123/slug"} —
+                when a name has a known Cricbuzz profile URL (the caller
+                scraped it from the same page that revealed the name), a
+                real career-stats fetch is attempted before falling back
+                to placeholder defaults. Names not in this dict always get
+                placeholder stats, same as before this parameter existed.
 
         Returns:
             {
@@ -128,7 +135,8 @@ class PlayerAutoDiscovery:
                         player_name,
                         team,
                         team_country,
-                        league
+                        league,
+                        (profile_urls or {}).get(player_name),
                     )
 
                     if not player_data:
@@ -196,21 +204,22 @@ class PlayerAutoDiscovery:
         player_name: str,
         team: str,
         team_country: str,
-        league: str
+        league: str,
+        profile_url: Optional[str] = None,
     ) -> Optional[Dict]:
         """
         Fetch player stats from online sources.
 
-        Tries: Cricbuzz API, ESPN Cricket, ESPN data
+        Tries: Cricbuzz (real, if profile_url known), ESPN, placeholder.
         """
 
         # Try Cricbuzz first (most reliable for international cricket)
-        stats = self._fetch_from_cricbuzz(player_name, team_country)
+        stats = self._fetch_from_cricbuzz(player_name, team_country, league, profile_url)
         if stats:
             return stats
 
         # Fallback: ESPN Cricket
-        stats = self._fetch_from_espn(player_name, team_country)
+        stats = self._fetch_from_espn(player_name, team_country, league)
         if stats:
             return stats
 
@@ -219,53 +228,88 @@ class PlayerAutoDiscovery:
     def _fetch_from_cricbuzz(
         self,
         player_name: str,
-        team_country: str
+        team_country: str,
+        league: str,
+        profile_url: Optional[str] = None,
     ) -> Optional[Dict]:
-        """Fetch from Cricbuzz player search"""
-
+        """Fetch real stats from a known Cricbuzz profile page, when one is
+        known for this player (see auto_discover_and_add's profile_urls
+        param). Cricbuzz's player-search endpoints are blocked for
+        non-browser requests (confirmed: 403/404 on every variant tried),
+        so there is no way to look a player up by name alone — only by a
+        profile URL the caller already has in hand."""
         try:
-            # Placeholder for real Cricbuzz API integration
-            # For now, try fallback
-            return self._create_default_player_stats(player_name)
+            from data.cricbuzz_player_search import fetch_cricbuzz_player_stats, fetch_cricbuzz_player_style
+            stats = fetch_cricbuzz_player_stats(player_name, league, profile_url)
 
+            # Also fetch batting/bowling style (used by Player Interaction Engine).
+            # Non-blocking: any error here is logged and ignored — stats fetch is
+            # the primary objective and must not be affected.
+            if profile_url:
+                try:
+                    style = fetch_cricbuzz_player_style(player_name, profile_url)
+                    if style:
+                        from models.player_interaction import save_style, _canonical_player_name
+                        save_style(
+                            _canonical_player_name(player_name),
+                            player_name,
+                            style.get("bat_style"),
+                            style.get("bowl_style"),
+                        )
+                        logger.debug(
+                            f"Style saved for {player_name}: "
+                            f"bat={style.get('bat_style')} bowl={style.get('bowl_style')}"
+                        )
+                except Exception as style_err:
+                    logger.debug(f"Style fetch skipped for {player_name}: {style_err}")
+
+            if stats:
+                return stats
         except Exception as e:
             logger.debug(f"Cricbuzz fetch failed for {player_name}: {e}")
-            return None
+
+        # Real lookup genuinely failed (no profile_url available, player
+        # not found, network error, no T20 stats published yet) — fall
+        # back to a conservative placeholder rather than leaving the
+        # player permanently undiscoverable.
+        return self._create_default_player_stats(player_name, league)
 
     def _fetch_from_espn(
         self,
         player_name: str,
-        team_country: str
+        team_country: str,
+        league: str,
     ) -> Optional[Dict]:
-        """Fetch from ESPN Cricket data"""
+        """ESPN Cricket integration not built — always falls through to the
+        placeholder. Kept as a named stage (rather than removed) so a real
+        ESPN fetch can be dropped in here later the same way Cricbuzz's was."""
+        return None
 
-        try:
-            # Placeholder for real ESPN API integration
-            # For now, try fallback
-            return self._create_default_player_stats(player_name)
-
-        except Exception as e:
-            logger.debug(f"ESPN fetch failed for {player_name}: {e}")
-            return None
-
-    def _create_default_player_stats(self, player_name: str) -> Dict:
+    def _create_default_player_stats(self, player_name: str, league: str) -> Dict:
         """
         Create default T20 stats using UNIVERSAL DEFAULTS (not name-based hashing).
 
         FIX #1: Previously used name hashing, which caused spelling variations
         (Sarah vs Sara) to get different stats. Now uses universal defaults.
+
+        Used only when the real Cricbuzz lookup in _fetch_from_cricbuzz fails —
+        this used to be the ONLY path (both "fetch" stages were unimplemented
+        stubs that always returned this), and was itself broken by a bug
+        (referenced self.league, which is never set as an instance attribute,
+        causing a silently-swallowed AttributeError on every single call).
         """
         from models.accuracy_improvements import UniversalPlaceholderStats
 
         # Get universal placeholder stats (same for all missing players)
         stats = UniversalPlaceholderStats.get_placeholder_stats(
             player_name,
-            self.league or "T20WC"
+            league or "T20WC"
         )
 
         return {
             "team": "Unknown",
-            "league": "T20WC",
+            "league": league or "T20WC",
+            "source": "placeholder",
             **stats  # Include universal defaults
         }
 
@@ -500,17 +544,22 @@ def auto_add_missing_players(
     player_names: list,
     team: str,
     league: str,
-    team_country: str = ""
+    team_country: str = "",
+    profile_urls: Optional[Dict[str, str]] = None,
 ) -> Dict:
     """
     Public API for auto-adding missing players.
 
-    Called from dashboard when XI matching fails.
+    Called from dashboard when XI matching fails. profile_urls (optional,
+    {name: "/profiles/123/slug"}) lets a real Cricbuzz stats fetch happen
+    instead of a placeholder, for any name the caller already has a known
+    profile link for — see data/xi_scraper.py's call site.
     """
     discovery = get_auto_discovery()
     return discovery.auto_discover_and_add(
         player_names,
         team,
         league,
-        team_country
+        team_country,
+        profile_urls,
     )

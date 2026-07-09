@@ -325,7 +325,15 @@ def _derive_rating(name: str, is_women: bool) -> dict | None:
         for lg, bs in all_bat.items():
             if bs["innings"] < 4:
                 continue
-            baseline_sr = _BASELINES.get(lg, {}).get("sr", 138)
+            # Use franchise reference baseline for T20I leagues so international
+            # players are judged against franchise standards, not the lower T20I
+            # average (~103 men, ~88 women) which inflates their tier.
+            if lg == "T20I_M":
+                baseline_sr = _FRANCHISE_BASELINE_M
+            elif lg in ("T20I_W", "WT20WC"):
+                baseline_sr = _FRANCHISE_BASELINE_W
+            else:
+                baseline_sr = _BASELINES.get(lg, {}).get("sr", 138)
             delta_lg = bs["sr"] - baseline_sr
             w = bs["w_inn"]
             weighted_delta  += delta_lg * w
@@ -351,12 +359,22 @@ def _derive_rating(name: str, is_women: bool) -> dict | None:
             tier     = "T2"
             bat_adj  = max(0, min(int(delta * 0.22), 8))
             bat_prob = 0.03
+        elif delta >= -15 and (bat_avg or 0) >= 5:
+            tier     = "T3"
+            bat_adj  = max(-10, int(delta * 0.22))  # negative: below-average batter
+            bat_prob = 0.0
         else:
             tier     = "BOWLER"
             bat_adj  = 0
+            bat_prob = 0.0
 
-        absence_bat_adj  = -max(abs(bat_adj) + 3, 5)
-        absence_prob_adj = -(bat_prob + 0.02) if bat_prob > 0 else -0.04
+        # T3 absence is neutral — losing a below-average batter doesn't hurt the team
+        if tier == "T3":
+            absence_bat_adj  = 0
+            absence_prob_adj = 0.0
+        else:
+            absence_bat_adj  = -max(abs(bat_adj) + 3, 5)
+            absence_prob_adj = -(bat_prob + 0.02) if bat_prob > 0 else -0.04
 
     # ── Bowling adj ─────────────────────────────────────────────────────────
     bowl_adj       = 0
@@ -435,7 +453,7 @@ def main():
     print(f"Unique bowlers:       {len(BowlLog):,}")
 
     # ── Compute baselines ──────────────────────────────────────────────────
-    global _BASELINES
+    global _BASELINES, _FRANCHISE_BASELINE_M, _FRANCHISE_BASELINE_W
     all_leagues = set(ZIP_LEAGUE.values()) | {"WT20WC", "T20I_W", "T20I_M"}
     _BASELINES = {}
     print("\nLeague baselines (SR / economy):")
@@ -443,6 +461,17 @@ def main():
         bl = _compute_baselines(lg)
         _BASELINES[lg] = bl
         print(f"  {lg:15s}  SR {bl['sr']:.1f}  eco {bl['eco']:.2f}")
+
+    # Franchise reference baselines — average across men's/women's franchise leagues
+    # Used to normalise T20I deltas so international players aren't over-promoted.
+    _FRANCHISE_REF_M = {"IPL", "T20_BLAST", "BBL", "PSL", "MLC", "SA20", "ILT20", "THE_HUNDRED", "CPL"}
+    _FRANCHISE_REF_W = {"WBLAST", "WT20WC"}
+    m_srs = [_BASELINES[lg]["sr"] for lg in _FRANCHISE_REF_M if lg in _BASELINES]
+    w_srs = [_BASELINES[lg]["sr"] for lg in _FRANCHISE_REF_W if lg in _BASELINES]
+    _FRANCHISE_BASELINE_M = sum(m_srs) / len(m_srs) if m_srs else 142.0
+    _FRANCHISE_BASELINE_W = sum(w_srs) / len(w_srs) if w_srs else 110.0
+    print(f"\n  Franchise ref baseline (men):   SR {_FRANCHISE_BASELINE_M:.1f}")
+    print(f"  Franchise ref baseline (women): SR {_FRANCHISE_BASELINE_W:.1f}")
 
     # ── Derive ratings ─────────────────────────────────────────────────────
     print("\nDeriving player ratings…")
@@ -464,7 +493,7 @@ def main():
     tier_counts: dict[str, int] = defaultdict(int)
     for r in ratings.values():
         tier_counts[r["tier"]] += 1
-    for t in ["T1_EXPLOSIVE", "T1_POWER", "T2", "BOWLER"]:
+    for t in ["T1_EXPLOSIVE", "T1_POWER", "T2", "T3", "BOWLER"]:
         print(f"  {t:15s}: {tier_counts[t]}")
 
     # Save
@@ -480,6 +509,13 @@ def main():
 
 # Module-level placeholder so _derive_rating can reference it before main() sets it
 _BASELINES: dict[str, dict] = _FALLBACK_BASELINES.copy()
+
+# Franchise reference baselines — used to normalise T20I_M/T20I_W deltas so that
+# international players are measured against franchise standards, not the much lower
+# T20I baselines (T20I_M ~103 SR vs franchise ~140+).  Set in main() from computed
+# baselines; fallback values used when building offline without cricsheet ZIPs.
+_FRANCHISE_BASELINE_M: float = 142.0
+_FRANCHISE_BASELINE_W: float = 110.0
 
 if __name__ == "__main__":
     main()

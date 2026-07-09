@@ -8,6 +8,8 @@ import time
 from typing import Optional
 from dataclasses import dataclass
 
+from config import LEAGUE_REGISTRY
+
 try:
     import requests
 except ImportError:
@@ -144,8 +146,9 @@ VENUE_CITY_MAP: dict[str, str] = {
     "central_broward":      "Fort Lauderdale,US",
 }
 
-# Leagues where weather meaningfully affects projection
-WEATHER_SENSITIVE_LEAGUES = {"T20_BLAST", "THE_HUNDRED", "SA20", "BBL"}
+# Leagues where weather meaningfully affects projection — derived from
+# config.LEAGUE_REGISTRY (was a separately hand-maintained set here).
+WEATHER_SENSITIVE_LEAGUES = {lg for lg, cfg in LEAGUE_REGISTRY.items() if cfg["weather_sensitive"]}
 
 
 def fetch_weather(venue_key: str) -> Optional[WeatherReading]:

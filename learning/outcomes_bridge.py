@@ -23,75 +23,22 @@ from typing import Optional
 _ROOT = Path(__file__).parent.parent
 
 # ── League detection ───────────────────────────────────────────────────────────
-
-_IPL_TEAMS = {
-    "mumbai indians", "mi vs", "vs mi", "chennai super kings", "csk", "rcb",
-    "royal challengers", "gujarat titans", "gt vs", "vs gt", "lucknow super giants",
-    "lsg", "delhi capitals", "dc vs", "rajasthan royals", "rr vs", "kolkata knight",
-    "kkr", "sunrisers hyderabad", "srh", "punjab kings", "pbks", "ipl",
-    "qualifier", "eliminator", "final"
-}
-_PSL_TEAMS = {
-    "peshawar zalmi", "lahore qalandars", "karachi kings", "quetta gladiators",
-    "islamabad united", "multan sultans", "psl", "hyderabad kingsmen"
-}
-_BLAST_TEAMS = {
-    "hampshire", "essex", "yorkshire", "lancashire", "kent", "sussex", "surrey",
-    "nottinghamshire", "derbyshire", "durham", "gloucestershire", "somerset",
-    "warwickshire", "worcestershire", "leicestershire", "northamptonshire",
-    "middlesex", "glamorgan", "t20 blast", "vitality blast"
-}
-_BBL_TEAMS = {
-    "sydney sixers", "sydney thunder", "melbourne stars", "melbourne renegades",
-    "perth scorchers", "brisbane heat", "adelaide strikers", "hobart hurricanes", "bbl"
-}
-_SA20_TEAMS = {
-    "joburg super kings", "cape town", "durban", "paarl royals", "mi cape town",
-    "pretoria capitals", "sunrisers eastern cape", "sa20"
-}
-_ILT20_TEAMS = {
-    "gulf giants", "desert vipers", "abu dhabi knight riders", "mi emirates",
-    "dubai capitals", "sharjah warriors", "ilt20"
-}
-_CPL_TEAMS = {
-    "trinbago knight riders", "barbados royals", "st kitts", "guyana amazon",
-    "jamaica tallawahs", "st lucia kings", "cpl", "caribbean"
-}
-_HUNDRED_TEAMS = {
-    "london spirit", "oval invincibles", "trent rockets", "manchester originals",
-    "northern superchargers", "welsh fire", "birmingham phoenix", "southern brave",
-    "the hundred"
-}
-_MLC_TEAMS = {
-    "texas super kings", "mi new york", "seattle orcas", "washington freedom",
-    "san francisco unicorns", "los angeles knight riders", "mlc", "major league"
-}
-_TNPL_TEAMS = {
-    "chepauk super gillies", "dindigul dragons", "lyca kovai kings",
-    "nellai royal kings", "ruby trichy warriors", "siechem madurai panthers",
-    "naga tigers", "tnpl", "tamil nadu premier"
-}
-
-_LEAGUE_MAP = [
-    ("IPL",         _IPL_TEAMS),
-    ("PSL",         _PSL_TEAMS),
-    ("T20_BLAST",   _BLAST_TEAMS),
-    ("BBL",         _BBL_TEAMS),
-    ("SA20",        _SA20_TEAMS),
-    ("ILT20",       _ILT20_TEAMS),
-    ("CPL",         _CPL_TEAMS),
-    ("THE_HUNDRED", _HUNDRED_TEAMS),
-    ("MLC",         _MLC_TEAMS),
-    ("TNPL",        _TNPL_TEAMS),
-]
+# Keyword sets + matching algorithm live in data/league_keywords.py, shared
+# with dashboard/app.py's _infer_league() — previously two independently
+# maintained copies that had already drifted (this file's TG20 set was
+# missing 3 of 8 real teams that dashboard/app.py had; dashboard/app.py's IPL
+# set was missing several this file had). See that module's docstring.
+from data.league_keywords import infer_league_from_title as _infer_league_kw
 
 
-def _infer_league(title: str) -> str:
-    t = title.lower()
-    for league, keywords in _LEAGUE_MAP:
-        if any(kw in t for kw in keywords):
-            return league
-    return "UNKNOWN"
+def _infer_league(title: str, extra: str = "") -> str:
+    """Infer league from title, optionally supplemented by result/winner text.
+
+    `extra` matters for legacy outcome rows that lost their title but kept a
+    result like "The Blaze Women won by 9 wkts" — those rows all landed in the
+    UNKNOWN calibration bucket (17.5pp overconfident largely because of them).
+    """
+    return _infer_league_kw(title, extra)
 
 
 def _parse_opponent(title: str, locked_team: str) -> str:

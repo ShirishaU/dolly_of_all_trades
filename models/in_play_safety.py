@@ -9,6 +9,34 @@ Rule: Never recommend backing a team that is:
 Purpose: Higher odds ≠ value if team is actually losing
 """
 
+def assess_batting_safety(runs: int, wickets: int, overs: float) -> dict:
+    """Structured entry point (Jul 2026 — first actual wiring of this module).
+
+    Same rules as is_team_collapsing() but takes explicit numbers instead of
+    parsing the legacy 'banw' score string. Returns
+    {recommendation: OK|CAUTION|AVOID, reason, run_rate}.
+    """
+    try:
+        overs = float(overs or 0)
+        if overs <= 0.5 or runs is None:
+            return {"recommendation": "OK", "reason": "", "run_rate": 0.0}
+        run_rate = runs / overs
+        recommendation, reason = "OK", ""
+        if overs >= 6 and run_rate < 4.0:
+            recommendation = "CAUTION"
+            reason = f"Slow scoring: {run_rate:.1f} RPO after {overs:.1f} overs"
+        if overs <= 10 and wickets >= 3:
+            recommendation = "AVOID"
+            reason = f"Early collapse: {wickets} down inside {overs:.1f} overs"
+        if wickets >= 3 and run_rate < 5.0:
+            recommendation = "AVOID"
+            reason = f"Collapsing: {runs}/{wickets} at {run_rate:.1f} RPO"
+        return {"recommendation": recommendation, "reason": reason,
+                "run_rate": round(run_rate, 2)}
+    except Exception:
+        return {"recommendation": "OK", "reason": "", "run_rate": 0.0}
+
+
 def is_team_collapsing(match_data: dict) -> dict:
     """
     Analyze if batting team is collapsing.

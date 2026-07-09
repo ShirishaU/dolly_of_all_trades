@@ -36,15 +36,21 @@ import time
 from datetime import datetime
 from typing import Dict, Optional
 
-from data.cricket_client import get_live_matches, to_match_data, LiveMatchInfo, POLL_INTERVAL
+from data.cricket_client import get_live_matches, get_match_score, to_match_data, LiveMatchInfo, POLL_INTERVAL, toss_confirmed
 from models.projection_engine import calculate_projection
 from learning.hedging_engine import HedgingEngine
 from learning.trade_logger import init_db, log_trade
 from dashboard.state import get_hedge_line, push_hedge_book
+from config import LEAGUE_REGISTRY
 
 BANKROLL = 100_000   # match live_trader.py
 
-TRADEABLE = {"IPL", "PSL", "T20_BLAST", "THE_HUNDRED", "CPL", "ILT20", "SA20", "BBL"}
+# Derived from LEAGUE_REGISTRY (matches live_trader.py's TRADEABLE_LEAGUES) —
+# was a hand-maintained literal set kept separately in sync with the
+# registry, which is exactly the kind of duplicate-copy drift this codebase
+# has hit before: flip a league to tradeable in the registry and live_trader
+# picks it up immediately while this set silently keeps ignoring it.
+TRADEABLE = {lg for lg, cfg in LEAGUE_REGISTRY.items() if cfg["tradeable"]}
 
 # One HedgingEngine per active 1st-innings, keyed by match_id
 _engines: Dict[str, HedgingEngine] = {}
@@ -124,8 +130,27 @@ def process_hedge_for_match(
     if info.current_over >= 20.0 or info.innings_complete:
         if match_id in _engines:
             engine = _engines.pop(match_id)
-            _last_state.pop(match_id, None)
-            settlement = engine.final_settlement(info.current_score)
+            last = _last_state.pop(match_id, None)
+            # current_score/current_wickets/current_over always reflect
+            # whichever innings is CURRENTLY live, not specifically "the 1st
+            # innings' final score" — there's no separate field for that
+            # (confirmed: LiveMatchInfo has no si_score/first_innings_score
+            # equivalent). When the innings ends at over 20 this happens to
+            # be safe (the API is still reporting the just-finished innings
+            # at that exact boundary), but when it ends via all-out earlier,
+            # the SAME poll that flips innings_complete=True could already
+            # be showing 2nd-innings data if Cricbuzz updates both fields
+            # together. Detect that via the over count: a genuine 1st-innings
+            # reading can't have a LOWER over count than the last confirmed
+            # 1st-innings poll (overs only increase within one innings) — if
+            # it did drop, the API has already moved on, so fall back to the
+            # last known-good pre-completion reading instead of settling
+            # against a wrong (2nd-innings) score.
+            if last and info.current_over < last.get("over", 0):
+                settle_score = last["score"]
+            else:
+                settle_score = info.current_score
+            settlement = engine.final_settlement(settle_score)
             _log_settlement(info, engine, settlement)
         return None
 
@@ -178,6 +203,7 @@ def process_hedge_for_match(
         engine.record_bet(**rec["bet_to_place"])
 
         log_trade(
+            match_id=match_id,
             league=info.league,
             venue=info.venue_key,
             batting_team=info.batting_team,
@@ -278,25 +304,102 @@ def run():
 
     while True:
         try:
-            matches    = get_live_matches()
+            # get_live_matches() returns List[dict] — raw Cricbuzz listing
+            # stubs, per its own type signature and its other real callers
+            # (live_trader.py:484 does m.get("matchId"), never m.match_id).
+            # This loop used to iterate that raw list and access .match_id/
+            # .league/.current_over directly, which is dataclass-style
+            # attribute access on a plain dict — guaranteed AttributeError
+            # on the very first live match, every poll, confirmed by direct
+            # reproduction. That means this standalone loop (the mode this
+            # file's own module docstring documents as "python3
+            # live_hedger.py") could never have run past its first live
+            # match; start.sh never actually invokes it, so nothing in the
+            # real deployment exercised this path or caught it. Mirrors
+            # live_trader.py's own pattern: pull raw stubs for their IDs
+            # only, then resolve each to a real LiveMatchInfo via
+            # get_match_score(), same as live_trader.py:518 does.
+            raw_matches = get_live_matches()
+            match_ids = {str(m.get("matchId") or m.get("id") or "") for m in raw_matches} - {""}
+            live_ids   = set(match_ids)
             active_ids = set()
 
-            for info in matches:
+            for mid in match_ids:
+                info = get_match_score(mid)
+                if info is None:
+                    continue
                 if info.league not in TRADEABLE:
                     continue
-                if info.current_over <= 0 or info.innings_complete:
+                # current_over>0 only — innings_complete is deliberately NOT
+                # skipped here: process_hedge_for_match's own first check
+                # needs to see it to settle any open book. Skipping it at
+                # this layer (as this loop used to) meant a match that ends
+                # via all-out before over 20 never got a settlement call at
+                # all, and its hedge book (real bets a human placed on this
+                # system's recommendations) silently leaked with no final
+                # P&L ever computed or logged.
+                if info.current_over <= 0:
+                    continue
+                # Toss must be positively confirmed before any hedge
+                # recommendation is generated — same gate live_trader.py
+                # applies on its own (correctly gated) call into this same
+                # function. This standalone loop is documented as a
+                # first-class usage mode in this file's own module
+                # docstring ("Standalone (own poll loop): python3
+                # live_hedger.py"), so it needs the identical protection,
+                # not just the integrated-via-live_trader.py path.
+                if not toss_confirmed(info):
                     continue
                 active_ids.add(info.match_id)
 
-                match = to_match_data(info)
-                proj  = calculate_projection(match)
-                process_hedge_for_match(info, proj)
+                # Per-match, not per-cycle: one match's malformed data
+                # shouldn't suppress hedge coverage for every OTHER
+                # concurrently-live match this cycle — this used to be one
+                # try/except around the whole for-loop, so a single bad
+                # match's exception aborted evaluation (and even the stale-
+                # engine cleanup below) for every match, every cycle, for as
+                # long as the bad data persisted.
+                try:
+                    match = to_match_data(info)
+                    proj  = calculate_projection(match)
+                    process_hedge_for_match(info, proj)
+                except Exception as e:
+                    print(f"  [HEDGE ERROR] {info.match_id}: {e}")
 
-            # Clean up stale engines
-            for mid in [m for m in list(_engines) if m not in active_ids]:
+            # Clean up engines for matches that vanished from the live list
+            # entirely (API outage/data gap) rather than properly
+            # transitioning through innings_complete — the common case
+            # (all-out, full 20 overs) is now settled above, in-loop, with
+            # accurate live data; this is only the rarer "match disappeared
+            # without a clean transition" case. Best-effort settle using the
+            # last state we actually observed rather than silently dropping
+            # the book with no P&L record at all.
+            #
+            # Checked against live_ids (every match_id get_live_matches()
+            # returned this poll), NOT active_ids (only those that also
+            # passed this poll's current_over>0/toss_confirmed gates).
+            # Confirmed reproducible with active_ids here: a single
+            # transient scraper parse failure (current_over resets to 0 for
+            # one poll — an ordinary hiccup, not an innings end) made a
+            # still-live match miss active_ids for that cycle, which this
+            # loop then misread as "left the live list entirely" — force-
+            # settling a real staked position at a stale intermediate score
+            # and popping its engine, so the next poll silently opened a
+            # brand-new EMPTY engine for what was actually the same still-
+            # ongoing innings. live_ids only excludes a match once the live
+            # API itself stops reporting it, which is what "vanished" is
+            # actually supposed to mean here.
+            for mid in [m for m in list(_engines) if m not in live_ids]:
                 engine = _engines.pop(mid)
-                _last_state.pop(mid, None)
-                print(f"\n  [HEDGE] {mid} left live list — {len(engine.book.bets)} bets placed.")
+                last = _last_state.pop(mid, None)
+                if last:
+                    settlement = engine.final_settlement(last["score"])
+                    print(f"\n  [HEDGE] {mid} left live list — best-effort settlement "
+                          f"from last known state (over {last['over']}): "
+                          f"P&L ₹{settlement['net_pnl']:,.0f}")
+                else:
+                    print(f"\n  [HEDGE] {mid} left live list — {len(engine.book.bets)} bets "
+                          f"placed, no prior state to estimate a settlement from.")
 
         except KeyboardInterrupt:
             print("\n  Stopped.")

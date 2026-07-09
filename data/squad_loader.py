@@ -89,11 +89,29 @@ def _load_kpl():
         logger.warning(f"KPL squad load failed: {e}")
 
 
+def _load_tg20():
+    path = _DB / "tg20_squads.json"
+    if not path.exists():
+        return
+    try:
+        raw = json.loads(path.read_text())
+        result: dict[str, list[str]] = {}
+        for team_name, team_data in raw.items():
+            if team_name.startswith("_"):
+                continue
+            players = [p["name"] for p in team_data.get("players", []) if p.get("name")]
+            result[_norm(team_name)] = players
+        _SQUADS["TG20"] = result
+    except Exception as e:
+        logger.warning(f"TG20 squad load failed: {e}")
+
+
 def _ensure_loaded():
     if not _SQUADS:
         _load_t20_blast()
         _load_ipl()
         _load_kpl()
+        _load_tg20()
 
 
 def _fuzzy_find(team: str, league_squads: dict[str, list[str]]) -> Optional[list[str]]:

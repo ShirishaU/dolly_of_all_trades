@@ -204,6 +204,8 @@
   .tag-bbl     { background: rgba(56,189,248,.1);  color: #38bdf8; border: 1px solid rgba(56,189,248,.25); }
   .tag-default { background: rgba(93,122,150,.1);  color: var(--muted); border: 1px solid var(--border); }
   .tag-women   { background: rgba(236,72,153,.1);  color: #f472b6; border: 1px solid rgba(236,72,153,.25); }
+  .tag-tg20    { background: rgba(251,191,36,.1);  color: #fbbf24; border: 1px solid rgba(251,191,36,.25); }
+  .tag-mppl    { background: rgba(139,92,246,.1);  color: #a78bfa; border: 1px solid rgba(139,92,246,.25); }
 
   /* Keep existing score elements for live updates */
   .score-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
@@ -943,6 +945,10 @@
   }
   .pred-league-ipl   { background: rgba(79,142,247,.12); color: #7aadff; border: 1px solid rgba(79,142,247,.25); }
   .pred-league-blast { background: rgba(244,63,94,.1);   color: #f87191; border: 1px solid rgba(244,63,94,.25); }
+  .pred-league-other { background: rgba(93,122,150,.1);  color: var(--muted); border: 1px solid var(--border); }
+  .pred-league-tg20  { background: rgba(251,191,36,.1);  color: #fbbf24; border: 1px solid rgba(251,191,36,.25); }
+  .pred-league-mppl  { background: rgba(139,92,246,.1);  color: #a78bfa; border: 1px solid rgba(139,92,246,.25); }
+  .pred-league-women { background: rgba(236,72,153,.1);  color: #f472b6; border: 1px solid rgba(236,72,153,.25); }
   .pred-team { font-size: 10px; font-weight: 700; color: var(--accent); text-align: right; max-width: 100px; line-height: 1.3; }
   .pred-prob { font-family: var(--num-font); font-size: 11px; color: var(--muted); text-align: right; white-space: nowrap; }
 
@@ -1195,6 +1201,16 @@
     <div class="stat-value blue" id="stat-high-conf">—</div>
     <div class="stat-sub">≥65% accuracy</div>
   </div>
+  <div class="stat-cell" title="Brier score of settled calls — mean squared error of stated probabilities. 0.25 = coin-flip guessing; lower is better.">
+    <div class="stat-label">Calibration</div>
+    <div class="stat-value blue" id="stat-brier">—</div>
+    <div class="stat-sub">Brier · lower = better</div>
+  </div>
+  <div class="stat-cell" title="Largest peak-to-trough decline of cumulative P&L across settled trades.">
+    <div class="stat-label">Max Drawdown</div>
+    <div class="stat-value yellow" id="stat-dd">—</div>
+    <div class="stat-sub" id="stat-dd-sub">of peak P&amp;L</div>
+  </div>
 </div>
 
 <!-- MAIN LAYOUT -->
@@ -1309,6 +1325,21 @@
           <div class="empty-icon">📡</div>
           <div class="empty-title">No signals yet</div>
           <div class="empty-sub">Signals appear when edge exceeds the league threshold.<br/>Waiting for live matches...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Hedge Books -->
+    <div id="hedge-books-section">
+      <div class="section-header">
+        <span class="section-title">Live Hedge Books</span>
+        <span class="count-badge" id="hedge-count">0</span>
+      </div>
+      <div id="hedge-container">
+        <div class="empty-state">
+          <div class="empty-icon">🛡</div>
+          <div class="empty-title">No active hedge sessions</div>
+          <div class="empty-sub">Sessions appear once a 1st-innings is live and live_hedger.py is running.</div>
         </div>
       </div>
     </div>
@@ -1691,562 +1722,6 @@ function _stakeFor(edgeFrac, odds) {
 }
 function _fmt(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
 
-// ── Open modal ────────────────────────────────────────────────────────────
-function openModal(matchData) {
-  let proj = matchData.projection;
-  if (!proj && matchData.projection_mid) {
-    proj = {
-      low: matchData.projection_low, mid: matchData.projection_mid,
-      high: matchData.projection_high, confidence: matchData.confidence,
-      win_prob: matchData.batting_win_prob,
-      venue_name: (matchData.venue_key||'').replace(/_/g,' '), adjustments:[],
-    };
-  }
-  const title  = matchData.title || matchData.name || '—';
-  const series = matchData.seriesName || matchData.series || matchData.league_detected || matchData.league || '';
-  document.getElementById('modal-title').textContent  = title;
-  document.getElementById('modal-series').textContent = series;
-
-  const noProj = document.getElementById('modal-no-proj');
-  if (!proj || !proj.mid) {
-    noProj.style.display = 'block';
-    ['modal-win-block','modal-proj-block','modal-bankroll-row',
-     'modal-bet-tabs','modal-adj-section'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.style.display = 'none';
-    });
-    document.getElementById('match-modal').classList.add('open');
-    document.body.style.overflow = 'hidden';
-    return;
-  }
-  noProj.style.display = 'none';
-
-  // ── Store globals ──────────────────────────────────────────────────────
-  _modalProj   = proj;
-  _modalLeague = matchData.league_detected || matchData.league || 'IPL';
-
-  // ── Plain-English Overview ─────────────────────────────────────────────
-  const overviewEl = document.getElementById('modal-overview');
-  const overviewTx = document.getElementById('modal-overview-text');
-  overviewEl.style.display = 'block';
-  (() => {
-    const conv       = matchData.conviction || {};
-    const strength   = conv.strength || '';
-    const favTeam    = conv.team || '';
-    const favProb    = conv.prob ? Math.round(conv.prob * 100) : null;
-    const fairOdds   = favProb ? (100 / favProb).toFixed(2) : null;
-    const ex         = matchData.exchange_odds || {};
-    const exOdds     = ex.team1_back || null;
-    const projMid    = proj.mid || null;
-    const conf       = proj.confidence ? Math.round(proj.confidence * 100) : null;
-    const tossKnown  = proj.toss_known;
-    const lockedTeam = proj.locked_team || '';
-    const lockedProb = proj.locked_prob ? Math.round(proj.locked_prob * 100) : null;
-    const isLive     = matchData.matchStarted && !matchData.matchEnded;
-    const isEnded    = matchData.matchEnded;
-    const tossMtrs   = !!conv.toss_matters;
-
-    const lines = [];
-
-    // 1 — Who to back
-    if (isEnded) {
-      lines.push(`Match has ended. Results are shown for tracking purposes.`);
-    } else if (lockedTeam && lockedProb) {
-      const oddsLine = fairOdds ? ` — fair odds <strong>${fairOdds}</strong>` : '';
-      const edgeLine = exOdds && exOdds > parseFloat(fairOdds||0)
-        ? ` (exchange showing ${exOdds}, that's a <strong style="color:var(--green)">+${Math.round((exOdds - parseFloat(fairOdds))/exOdds*100)}% edge</strong>)`
-        : '';
-      lines.push(`🔒 <strong>${lockedTeam}</strong> is the model's call at <strong>${lockedProb}%</strong>${oddsLine}${edgeLine}.`);
-      if (!tossKnown && favTeam) {
-        lines.push(`Toss pending — model prefers <strong>${favTeam}</strong> regardless of who wins toss (toss-neutral pick).`);
-      }
-    } else if (favTeam && favProb) {
-      const strengthMap = { STRONG: '🟢 Strong', MODERATE: '🟡 Moderate', SLIGHT: '⚪ Slight' };
-      lines.push(`${strengthMap[strength]||'⚪'} pre-match edge on <strong>${favTeam}</strong> (${favProb}% · fair odds ${fairOdds}).`);
-      if (!tossKnown) {
-        if (tossMtrs) {
-          lines.push(`⚠️ Toss-sensitive — <strong>${favTeam}</strong> wins in both scenarios but margin varies. Wait for toss for best-scenario probability.`);
-        } else {
-          lines.push(`Toss not yet decided — this pick holds in both toss outcomes.`);
-        }
-      }
-    }
-
-    // 2 — Projection
-    if (projMid && !isEnded) {
-      const confTxt = conf ? ` (${conf}% confidence)` : '';
-      lines.push(`📊 Model projects <strong>${projMid} runs</strong>${confTxt} — range ${proj.low}–${proj.high}.`);
-    }
-
-    // 3 — What to do
-    if (!isEnded) {
-      if (strength === 'STRONG' && favTeam && !tossMtrs) {
-        lines.push(`💡 Strong conviction — consider backing <strong>${favTeam}</strong> before toss for best price.`);
-      } else if (strength === 'MODERATE' && favTeam) {
-        if (tossMtrs) {
-          lines.push(`💡 Toss-dependent edge — consider waiting for toss result before backing <strong>${favTeam}</strong> to get the correct scenario probability.`);
-        } else {
-          lines.push(`💡 Moderate edge — worth backing <strong>${favTeam}</strong> if exchange odds are above <strong>${fairOdds}</strong>.`);
-        }
-      } else if (strength === 'SLIGHT' || !strength) {
-        lines.push(`💡 Slight or no edge — use the Match Winner tab below to check if exchange odds offer value.`);
-      }
-    }
-
-    overviewTx.innerHTML = lines.join('<br>');
-  })();
-  // Parse title supporting multiple formats: "Team1 vs Team2", "Team1 - Team2", "Team1 v Team2"
-  let parts = [];
-  if (title.includes(' vs ')) {
-    parts = title.split(' vs ');
-  } else if (title.includes(' v ')) {
-    parts = title.split(' v ');
-  } else if (title.includes(' - ')) {
-    parts = title.split(' - ');
-  } else {
-    parts = [title, ''];
-  }
-  _team1       = parts[0]?.trim() || 'Team 1';
-  _team2       = parts[1]?.trim() || 'Team 2';
-  _winProb1    = proj.win_prob ?? 0.5;
-
-  // ── Win probability bar ───────────────────────────────────────────────
-  const winBlk     = document.getElementById('modal-win-block');
-  const ptBlock    = document.getElementById('pre-toss-block');
-  const fill1El    = document.getElementById('wp-fill1');
-  const fill2El    = document.getElementById('wp-fill2');
-  winBlk.style.display = 'block';
-  document.getElementById('wp-name1').textContent = _team1;
-  document.getElementById('wp-name2').textContent = _team2;
-
-  // p1/p2 used later by the winner tab — define at this scope
-  let p1 = Math.round(_winProb1 * 100);
-  let p2 = 100 - p1;
-
-  const pt = proj.pre_toss;
-  if (!proj.toss_known && pt) {
-    // Batting-first win prob for each scenario
-    const aWin       = Math.round(pt.if_a_bats_win * 100);          // team_a wins when batting first
-    const bWin       = Math.round((1 - pt.if_b_bats_win) * 100);    // team_b wins when batting first
-    const aChaserWin = 100 - aWin;   // chaser win prob in scenario A
-    const bChaserWin = 100 - bWin;   // chaser win prob in scenario B
-    const avgChasePct = Math.round((aChaserWin + bChaserWin) / 2);
-
-    // Overall win probability: team_a's chance averaged across both toss outcomes
-    // = P(team_a wins | bats first)*0.5 + P(team_a wins | fields first)*0.5
-    const p1a_bats   = pt.if_a_bats_win;           // team_a wins if team_a bats
-    const p1a_fields = pt.if_b_bats_win;            // team_a wins if team_b bats
-    _winProb1 = (p1a_bats + p1a_fields) / 2;
-    p1 = Math.round(_winProb1 * 100);
-    p2 = 100 - p1;
-    fill2El.style.flex = 'none';
-    fill1El.style.width = p1 + '%';
-    fill2El.style.width = p2 + '%';
-    document.getElementById('wp-pct1').textContent = p1 + '%';
-    document.getElementById('wp-pct2').textContent = p2 + '%';
-
-    // Update fair odds after pre-toss scenario averaging
-    const fair1_pretoss = (1 / _winProb1).toFixed(2);
-    const fair2_pretoss = (1 / (1-_winProb1)).toFixed(2);
-    document.getElementById('wt-fair1').textContent = fair1_pretoss;
-    document.getElementById('wt-fair2').textContent = fair2_pretoss;
-
-    // Toss recommendation note
-    const tossNote = avgChasePct >= 58
-      ? `Chase-friendly venue — toss winner should field (chaser wins ~${avgChasePct}% here)`
-      : avgChasePct <= 42
-      ? `Bat-first venue — toss winner should bat (batting first wins ~${100-avgChasePct}% here)`
-      : `Balanced venue — toss less decisive, team strength dominates`;
-    document.getElementById('wp-note').textContent = tossNote;
-
-    // Scenario cards: show batting team win% + chaser advantage clearly
-    document.getElementById('pt-th-a').textContent  = `If ${pt.team_a} bats first`;
-    document.getElementById('pt-th-b').textContent  = `If ${pt.team_b} bats first`;
-    document.getElementById('pt-win-a').textContent = aWin + '%';
-    document.getElementById('pt-win-b').textContent = bWin + '%';
-    document.getElementById('pt-proj-a').textContent =
-      `Proj: ${pt.proj_if_a_bats} · Chaser wins ${aChaserWin}%`;
-    document.getElementById('pt-proj-b').textContent =
-      `Proj: ${pt.proj_if_b_bats} · Chaser wins ${bChaserWin}%`;
-    ptBlock.style.display = 'block';
-  } else {
-    // Toss known / live — show LOCKED team prominently
-    fill2El.style.flex = '';
-    ptBlock.style.display = 'none';
-
-    // locked_team & locked_prob are frozen at call time; current_prob moves live
-    const lockedTeam  = proj.locked_team  || '';
-    const lockedProb  = proj.locked_prob  ?? _winProb1;       // frozen
-    const currentProb = proj.current_prob ?? _winProb1;       // live
-    const probDelta   = proj.prob_delta   ?? 0;
-
-    // Which "side" is the locked team? p1 = team1's (batting team's) perspective
-    const isLockedTeam1 = lockedTeam && _team1.toLowerCase().split(' ').some(
-      w => w.length > 3 && lockedTeam.toLowerCase().includes(w)
-    );
-    const lockedCurPct  = Math.round(currentProb * 100);
-    const lockedLockPct = Math.round(lockedProb  * 100);
-    const opponentTeam  = isLockedTeam1 ? _team2 : _team1;
-    const opponentPct   = 100 - lockedCurPct;
-    const deltaStr      = probDelta > 0.04 ? ' ▲' : probDelta < -0.04 ? ' ▼' : '';
-    const behind        = lockedCurPct < 50;
-
-    if (lockedTeam) {
-      // Rewrite team labels: locked team on left always
-      document.getElementById('wp-name1').textContent = lockedTeam + ' 🔒';
-      document.getElementById('wp-name2').textContent = opponentTeam;
-      document.getElementById('wp-pct1').textContent  = lockedCurPct  + '%' + deltaStr;
-      document.getElementById('wp-pct2').textContent  = opponentPct   + '%';
-      document.getElementById('wp-fill1').style.width = lockedCurPct  + '%';
-      document.getElementById('wp-fill2').style.width = opponentPct   + '%';
-      // Colour: green when our team leads, red when behind
-      document.getElementById('wp-pct1').style.color  = behind ? 'var(--red)' : 'var(--green)';
-      document.getElementById('wp-pct2').style.color  = behind ? 'var(--green)' : 'var(--muted)';
-    } else {
-      // No lock yet — plain display
-      const p1 = Math.round(_winProb1 * 100);
-      document.getElementById('wp-pct1').textContent  = p1 + '%';
-      document.getElementById('wp-pct2').textContent  = (100-p1) + '%';
-      document.getElementById('wp-fill1').style.width = p1 + '%';
-      document.getElementById('wp-fill2').style.width = (100-p1) + '%';
-    }
-
-    // Note line
-    const tossTxt   = matchData.scorecard?.toss_winner ? matchData.scorecard.toss_winner + ' won toss' : '';
-    const adjNote   = (proj.adjustments || []).find(a => a.toLowerCase().includes('dew') || a.toLowerCase().includes('chas')) || '';
-    const modelNote = adjNote || (behind
-      ? `${lockedTeam || _team1} behind — model currently ${lockedCurPct}%, called at ${lockedLockPct}%`
-      : `${lockedTeam || _team1} favoured${tossTxt ? ' · ' + tossTxt : ''}`);
-    document.getElementById('wp-note').textContent = modelNote;
-
-    // ── Switch Call strip ─────────────────────────────────────────────────
-    // Inject below the win-prob block if not already there
-    let switchEl = document.getElementById('modal-switch-call');
-    if (!switchEl) {
-      switchEl = document.createElement('div');
-      switchEl.id = 'modal-switch-call';
-      switchEl.style.cssText = 'margin-top:10px';
-      const winBlk = document.getElementById('modal-win-block');
-      winBlk && winBlk.parentNode.insertBefore(switchEl, winBlk.nextSibling);
-    }
-
-    // Model's currently favoured team
-    const modelFavTeam = currentProb >= 0.5 ? (lockedTeam || _team1) : opponentTeam;
-    const switchTarget  = (lockedTeam && lockedTeam !== modelFavTeam) ? modelFavTeam
-                        : (lockedTeam ? opponentTeam : _team2);
-
-    // Comeback detail
-    const cb = proj.comeback || {};
-
-    let switchHtml = `
-      <div style="display:flex;flex-direction:column;gap:6px">`;
-
-    // If behind — show comeback action first
-    if (behind && lockedTeam) {
-      const action = cb.action || 'Monitor position';
-      switchHtml += `
-        <div style="padding:8px 12px;background:#1a0e0e;border:1px solid var(--red);border-radius:7px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-            <span style="color:var(--red);font-weight:700;font-size:12px">📉 ${lockedTeam} BEHIND</span>
-            <span style="color:var(--muted);font-size:10px">${cb.wkts_left != null ? cb.wkts_left + ' wkts left' : ''}</span>
-          </div>
-          <div style="color:var(--yellow);font-size:11px">→ ${action}</div>
-        </div>`;
-    }
-
-    // Switch button — always show during live match
-    if (!matchData.matchEnded) {
-      const matchId = matchData.id || matchData.matchId || '';
-      switchHtml += `
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 12px;background:var(--surface);border:1px solid var(--border);border-radius:7px">
-          <span style="font-size:11px;color:var(--muted)">
-            Supporting <b style="color:var(--text)">${lockedTeam || modelFavTeam}</b>
-          </span>
-          <button onclick="modalSwitchCall('${matchId}','${switchTarget}')"
-            style="padding:4px 14px;background:transparent;border:1px solid var(--accent);border-radius:6px;
-                   color:var(--accent);font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap">
-            Switch to ${switchTarget} →
-          </button>
-        </div>`;
-    }
-    switchHtml += `</div>`;
-    switchEl.innerHTML = switchHtml;
-  }
-
-  // ── Set Playing XI panel ──────────────────────────────────────────────
-  {
-    const matchId = matchData.id || matchData.matchId || '';
-    let xiEl = document.getElementById('modal-set-xi');
-    if (!xiEl) {
-      xiEl = document.createElement('div');
-      xiEl.id = 'modal-set-xi';
-      xiEl.style.cssText = 'margin-top:10px';
-      const swEl = document.getElementById('modal-switch-call');
-      swEl && swEl.parentNode.insertBefore(xiEl, swEl.nextSibling);
-    }
-    const xiSrc = proj.xi_source || '';
-    const xiTag = xiSrc === 'manual_override'
-      ? `<span style="color:var(--green);font-size:10px;font-weight:700">✓ XI set manually</span>`
-      : `<span style="color:var(--yellow);font-size:10px">XI: ${xiSrc || 'squad fallback'}</span>`;
-    xiEl.innerHTML = `
-      <div style="border:1px solid var(--border);border-radius:7px;overflow:hidden">
-        <div style="display:flex;align-items:center;justify-content:space-between;
-                    padding:7px 12px;background:var(--surface);cursor:pointer"
-             onclick="document.getElementById('xi-form-${matchId}').style.display=
-                      document.getElementById('xi-form-${matchId}').style.display==='none'?'block':'none'">
-          <span style="font-size:11px;font-weight:700;color:var(--text)">🏏 Playing XI</span>
-          <div style="display:flex;align-items:center;gap:8px">
-            ${xiTag}
-            <span style="color:var(--muted);font-size:11px">▾</span>
-          </div>
-        </div>
-        <div id="xi-form-${matchId}" style="display:none;padding:10px 12px;background:#0d1117">
-          <div style="font-size:10px;color:var(--muted);margin-bottom:8px">
-            Paste comma-separated names from the toss announcement. Brackets like (w) and (c) are stripped automatically.
-          </div>
-          <label style="font-size:10px;color:var(--accent);font-weight:700">${_team1} XI</label>
-          <textarea id="xi-a-${matchId}" rows="2"
-            style="width:100%;margin:4px 0 8px;padding:6px;background:#161b22;border:1px solid var(--border);
-                   border-radius:5px;color:var(--text);font-size:11px;resize:vertical"
-            placeholder="Name 1, Name 2(w), Name 3(c), ..."></textarea>
-          <label style="font-size:10px;color:var(--accent);font-weight:700">${_team2} XI</label>
-          <textarea id="xi-b-${matchId}" rows="2"
-            style="width:100%;margin:4px 0 8px;padding:6px;background:#161b22;border:1px solid var(--border);
-                   border-radius:5px;color:var(--text);font-size:11px;resize:vertical"
-            placeholder="Name 1, Name 2(w), Name 3(c), ..."></textarea>
-          <button onclick="submitXI('${matchId}','${_team1}','${_team2}')"
-            style="width:100%;padding:7px;background:var(--accent);border:none;border-radius:6px;
-                   color:#000;font-size:12px;font-weight:700;cursor:pointer">
-            Set XI &amp; Re-run Model
-          </button>
-          <div id="xi-result-${matchId}" style="margin-top:6px;font-size:10px;color:var(--muted)"></div>
-        </div>
-      </div>`;
-  }
-
-  // ── Projection block ──────────────────────────────────────────────────
-  document.getElementById('modal-proj-block').style.display = 'block';
-  const projTitleEl  = document.getElementById('modal-proj-title');
-  const _liveScore   = matchData.liveScore || matchData.live_score || '';
-  const _is2ndInns   = _liveScore.includes('|') || (proj && proj.runs_needed > 0);
-  const confEl       = document.getElementById('modal-conf');
-
-  if (matchData.matchEnded) {
-    const winner = matchData.status && matchData.status.toLowerCase().includes('won')
-      ? matchData.status : '';
-    projTitleEl.firstChild.textContent = winner ? 'Result · ' : 'Match Complete · ';
-    // Show actual innings scores, not stale model estimates
-    const innings = _liveScore.split(' | ');
-    if (innings.length >= 2) {
-      const s1 = innings[0].replace(/^[^:]+:\s*/, '').replace(/\s*\(.*\)/, '').trim();
-      const s2 = innings[1].replace(/^[^:]+:\s*/, '').replace(/\s*\(.*\)/, '').trim();
-      document.getElementById('modal-low').textContent  = s1;
-      document.getElementById('modal-mid').textContent  = s2;
-      document.getElementById('modal-high').textContent = winner ? 'Final' : '—';
-    } else {
-      document.getElementById('modal-low').textContent  = proj.low;
-      document.getElementById('modal-mid').textContent  = proj.mid;
-      document.getElementById('modal-high').textContent = proj.high;
-    }
-    confEl.textContent = 'Completed';
-    confEl.style.color = 'var(--muted)';
-  } else {
-    if (_is2ndInns) {
-      projTitleEl.firstChild.textContent = proj && proj.runs_needed > 0
-        ? 'Chase Projection ' : '2nd Innings Projection ';
-    } else {
-      projTitleEl.firstChild.textContent = '1st Innings Projection ';
-    }
-    document.getElementById('modal-low').textContent  = proj.low;
-    document.getElementById('modal-mid').textContent  = proj.mid;
-    document.getElementById('modal-high').textContent = proj.high;
-    const confPct = Math.round((proj.confidence||0)*100);
-    confEl.textContent = confPct + '%';
-    confEl.style.color = confPct>=70?'var(--green)':confPct>=55?'var(--accent)':'var(--yellow)';
-  }
-  document.getElementById('modal-league-tag').textContent = _modalLeague;
-  const venueName = (proj.venue_name||'').replace(/_/g,' ');
-  document.getElementById('modal-venue-inline').textContent = venueName && venueName!=='unknown' ? '· ' + venueName : '';
-
-  // ── Bankroll row ──────────────────────────────────────────────────────
-  document.getElementById('modal-bankroll-row').style.display = 'flex';
-
-  // ── Bet tabs ──────────────────────────────────────────────────────────
-  document.getElementById('modal-bet-tabs').style.display = 'block';
-  switchTab('total');   // always open on Innings Total
-
-  // ── Winner tab: populate team names & probabilities ───────────────────
-  // Recalculate fair odds from CURRENT _winProb1 (may have been updated by pre-toss averaging)
-  const fair1 = (1 / _winProb1).toFixed(2);
-  const fair2 = (1 / (1-_winProb1)).toFixed(2);
-  // Also recalculate p1/p2 to ensure they match fair odds
-  const p1_final = Math.round(_winProb1 * 100);
-  const p2_final = 100 - p1_final;
-  document.getElementById('wt-name1').textContent = _team1;
-  document.getElementById('wt-name2').textContent = _team2;
-  document.getElementById('wt-prob1').textContent = p1_final + '%';
-  document.getElementById('wt-prob2').textContent = p2_final + '%';
-  document.getElementById('wt-fair1').textContent = fair1;
-  document.getElementById('wt-fair2').textContent = fair2;
-  document.getElementById('wt-odds1').value = '';
-  document.getElementById('wt-odds2').value = '';
-  document.getElementById('wt-sig1').textContent = '—';
-  document.getElementById('wt-sig2').textContent = '—';
-  document.getElementById('winner-dir').textContent  = 'Enter exchange odds above';
-  document.getElementById('winner-dir').className    = 'sb-dir pass';
-  document.getElementById('winner-banner').className = 'signal-banner pass';
-  document.getElementById('winner-detail').textContent = '';
-  document.getElementById('winner-stake').textContent  = '';
-  document.getElementById('winner-stake-lbl').textContent = '';
-
-  // ── Innings total tab: zones + reset ─────────────────────────────────
-  const thresh = EDGE_THRESHOLDS[_modalLeague] || 0.10;
-  const overLine  = Math.floor(proj.mid / (1 + thresh));
-  const underLine = Math.ceil(proj.mid  / (1 - thresh));
-  document.getElementById('bz-over-thresh').textContent  = '≤ ' + overLine;
-  document.getElementById('bz-dead-range').textContent   = (overLine+1) + ' – ' + (underLine-1);
-  document.getElementById('bz-under-thresh').textContent = '≥ ' + underLine;
-
-  const autoLine = matchData.betfair_line || null;
-  document.getElementById('modal-line-input').value = autoLine || '';
-  if (autoLine) {
-    setTimeout(calcSignal, 50);
-  }
-  document.getElementById('modal-signal-banner').className = 'signal-banner pass';
-  document.getElementById('sb-dir').className   = 'sb-dir pass';
-  const autoSrc = (matchData.exchange_odds?.source || 'Exchange').toUpperCase();
-  document.getElementById('sb-dir').textContent = autoLine
-    ? `${autoSrc} line loaded: ${autoLine} — calculating…`
-    : 'Enter the exchange line above';
-  document.getElementById('sb-detail').textContent = '';
-  document.getElementById('sb-stake').textContent  = '';
-  document.getElementById('sb-stake-lbl').textContent = '';
-
-  // ── Exchange odds ─────────────────────────────────────────────────────
-  const exo       = matchData.exchange_odds || {};
-  const lbBlock   = document.getElementById('modal-lb-block');
-  const lbContent = document.getElementById('modal-lb-content');
-  const lbSrc     = document.getElementById('modal-lb-source');
-  const ta = exo.team_a || {}, tb = exo.team_b || {};
-  const hasOdds   = !!(ta.back || tb.back || exo.innings_line);
-
-  lbBlock.style.display = 'block';
-
-  if (hasOdds) {
-    const src      = (exo.source || 'exchange').toUpperCase();
-    const srcColor = src.includes('BETFAIR') ? '#58a6ff' : '#3fb950';
-    lbSrc.textContent   = src;
-    lbSrc.style.background = src.includes('BETFAIR') ? 'rgba(88,166,255,.15)' : 'rgba(63,185,80,.15)';
-    lbSrc.style.color      = srcColor;
-    const itLine   = exo.innings_line ? Number(exo.innings_line).toFixed(1) : null;
-    const yesPrice = exo.yes_price  ? Number(exo.yes_price).toFixed(2)  : null;
-    const noPrice  = exo.no_price   ? Number(exo.no_price).toFixed(2)   : null;
-    const taName   = ta.name || _team1;
-    const tbName   = tb.name || _team2;
-    const taBack   = ta.back ? Number(ta.back).toFixed(2) : '—';
-    const taLay    = ta.lay  ? Number(ta.lay).toFixed(2)  : '—';
-    const tbBack   = tb.back ? Number(tb.back).toFixed(2) : '—';
-    const tbLay    = tb.lay  ? Number(tb.lay).toFixed(2)  : '—';
-    lbContent.innerHTML = `
-      <div style="display:grid;grid-template-columns:1fr auto auto 1fr;gap:6px 10px;align-items:center;margin-top:8px">
-        <div style="font-size:13px;font-weight:700;color:var(--text)">${taName}</div>
-        <div style="text-align:center;min-width:54px">
-          <div style="font-size:9px;color:var(--muted);letter-spacing:.5px;margin-bottom:2px">BACK</div>
-          <div style="font-size:20px;font-weight:800;color:#3fb950;line-height:1">${taBack}</div>
-          <div style="font-size:9px;color:var(--muted);margin-top:2px">lay ${taLay}</div>
-        </div>
-        <div style="text-align:center;min-width:54px">
-          <div style="font-size:9px;color:var(--muted);letter-spacing:.5px;margin-bottom:2px">BACK</div>
-          <div style="font-size:20px;font-weight:800;color:#3fb950;line-height:1">${tbBack}</div>
-          <div style="font-size:9px;color:var(--muted);margin-top:2px">lay ${tbLay}</div>
-        </div>
-        <div style="font-size:13px;font-weight:700;color:var(--text);text-align:right">${tbName}</div>
-      </div>
-      ${itLine ? `
-      <div style="margin-top:10px;padding:8px 12px;background:rgba(88,166,255,.07);border-radius:6px;border:1px solid rgba(88,166,255,.2);display:flex;gap:16px;align-items:center;flex-wrap:wrap">
-        <span style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px">Innings Total Line</span>
-        <span style="font-size:18px;font-weight:800;color:var(--accent)">${itLine}</span>
-        ${yesPrice ? `<span style="font-size:11px;color:var(--muted)">YES <b style="color:#3fb950;font-size:13px">${yesPrice}</b></span>` : ''}
-        ${noPrice  ? `<span style="font-size:11px;color:var(--muted)">NO <b style="color:#f85149;font-size:13px">${noPrice}</b></span>` : ''}
-      </div>` : ''}`;
-    // Pre-fill Match Winner tab
-    if (ta.back) document.getElementById('wt-odds1').value = ta.back;
-    if (tb.back) document.getElementById('wt-odds2').value = tb.back;
-    if (ta.back || tb.back) setTimeout(calcWinner, 80);
-    // Pre-fill innings total line
-    if (itLine) { document.getElementById('modal-line-input').value = itLine; setTimeout(calcSignal, 80); }
-
-  } else {
-    lbSrc.textContent = 'NO MARKET';
-    lbSrc.style.background = 'rgba(110,118,129,.15)';
-    lbSrc.style.color = 'var(--muted)';
-    lbContent.innerHTML = `
-      <div style="margin-top:8px;padding:10px 12px;background:rgba(110,118,129,.07);border-radius:6px;border:1px solid rgba(110,118,129,.2);display:flex;align-items:center;gap:10px">
-        <span style="font-size:16px">🔍</span>
-        <div>
-          <div style="font-size:12px;font-weight:600;color:var(--muted)">No market available</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:2px">Odds will appear once the market opens</div>
-        </div>
-      </div>`;
-  }
-
-  // ── Live scorecard block (shown when match is in progress) ────────────
-  const sc = matchData.scorecard || {};
-  _renderLiveScorecard(sc, matchData);
-
-  // ── Model analysis panel ───────────────────────────────────────────────
-  try { _renderAnalysisPanel(proj, matchData); } catch(e) { console.error('Analysis panel error:', e); }
-
-  // ── Fix error band to use real proj half-width from context ───────────
-  const hw = proj.context?.proj_half_width;
-  if (hw) document.getElementById('modal-error-band').textContent = '±' + hw;
-
-  // ── Hedge tab: reset ──────────────────────────────────────────────────
-  ['hg-orig-odds','hg-orig-stake','hg-curr-odds'].forEach(id => {
-    document.getElementById(id).value = '';
-  });
-  document.getElementById('hr-stake').textContent  = '—';
-  document.getElementById('hr-locked').textContent = '—';
-  document.getElementById('hr-if-win').textContent = '—';
-  document.getElementById('hr-if-lose').textContent = '—';
-
-  // ── Projection breakdown ──────────────────────────────────────────────
-  const adjSec = document.getElementById('modal-adj-section');
-  const adjs   = proj.adjustments || [];
-  if (adjs.length) {
-    adjSec.style.display = 'block';
-    document.getElementById('modal-adj-list').innerHTML = adjs.map(txt => {
-      const numMatch = txt.match(/([+-]\d+)/);
-      const pctMatch = txt.match(/([+-]\d+(?:\.\d+)?%)/);
-      let badge='', cls='adj-neu';
-      if (numMatch) { const n=parseInt(numMatch[1]); badge=numMatch[1]+' runs'; cls=n>0?'adj-pos':n<0?'adj-neg':'adj-neu'; }
-      else if (pctMatch) { badge=pctMatch[1]; cls=pctMatch[1].startsWith('+')?'adj-pos':'adj-neg'; }
-      const icon = /venue|avg/.test(txt.toLowerCase())      ? '🏟'
-                 : /era/.test(txt.toLowerCase())             ? '📈'
-                 : /weather|cloud/.test(txt.toLowerCase())   ? '🌤'
-                 : /dew/.test(txt.toLowerCase())             ? '💧'
-                 : /absent/.test(txt.toLowerCase())          ? '❌'
-                 : /pitch/.test(txt.toLowerCase())           ? '🌱'
-                 : /format/.test(txt.toLowerCase())          ? '📐'
-                 : /bss/.test(txt.toLowerCase())             ? '💪'
-                 : /live/.test(txt.toLowerCase())            ? '🔴'
-                 : /dead rubber/.test(txt.toLowerCase())     ? '😴'
-                 : /playoff/.test(txt.toLowerCase())         ? '🏆' : '•';
-      return `<div class="adj-row"><span class="adj-icon">${icon}</span><span style="flex:1">${txt}</span>${badge?`<span class="adj-num ${cls}">${badge}</span>`:''}</div>`;
-    }).join('');
-  } else { adjSec.style.display = 'none'; }
-
-  document.getElementById('match-modal').classList.add('open');
-  document.body.style.overflow = 'hidden';
-}
-
-// ── Tab switching ─────────────────────────────────────────────────────────
-function switchTab(tab) {
-  ['total','winner','hedge'].forEach(t => {
-    document.getElementById('tab-'+t).style.display    = t===tab ? 'flex' : 'none';
-    document.getElementById('btab-'+t).classList.toggle('active', t===tab);
-  });
-}
 
 // ── Innings total signal ──────────────────────────────────────────────────
 function calcSignal() {
@@ -2716,15 +2191,25 @@ const fmtPnl = n => {
   const sign = n >= 0 ? '+' : '';
   return `${sign}₹${Math.abs(n).toLocaleString('en-IN')}`;
 };
+// Leagues that are women's cricket by definition, regardless of whether the
+// match title/series text happens to literally say "women" — WTB titles are
+// abbreviation-only (e.g. "KNW vs NTW") and never contain the word, so the
+// title/series text check below silently missed every WTB match.
+const WOMEN_ONLY_LEAGUES = new Set(['WTB', 'WT20WC']);
+const LEAGUE_FULL_NAMES = {WTB: "Women's T20 Blast", WT20WC: "Women's T20 World Cup"};
 const leagueTag = (l, m) => {
   const map = {IPL:'tag-ipl', PSL:'tag-psl', T20_BLAST:'tag-blast',
     THE_HUNDRED:'tag-blast', CPL:'tag-cpl', ILT20:'tag-ilt20',
-    SA20:'tag-sa20', BBL:'tag-bbl'};
-  const isWomen = (m && m.is_women) ||
+    SA20:'tag-sa20', BBL:'tag-bbl', TG20:'tag-tg20', MPPL:'tag-mppl',
+    WTB:'tag-women', WT20WC:'tag-women'};
+  const isWomen = (m && m.is_women) || WOMEN_ONLY_LEAGUES.has(l) ||
     (m && (m.seriesName||m.series||'').toLowerCase().includes('women')) ||
     (m && (m.title||'').toLowerCase().includes('women'));
-  const wTag = isWomen ? `<span class="league-tag tag-women">♀ Women</span>` : '';
-  return `<span class="league-tag ${map[l]||'tag-default'}">${l||'?'}</span>${wTag}`;
+  // Skip the separate "♀ Women" pill when the league badge itself already
+  // spells out "Women's ..." (WTB/WT20WC) — showing both is redundant.
+  const wTag = (isWomen && !WOMEN_ONLY_LEAGUES.has(l)) ? `<span class="league-tag tag-women">♀ Women</span>` : '';
+  const label = LEAGUE_FULL_NAMES[l] || l || '?';
+  return `<span class="league-tag ${map[l]||'tag-default'}">${label}</span>${wTag}`;
 };
 const dirTag = d => {
   const map = {YES:'dir-yes', NO:'dir-no', BACK:'dir-back', LAY:'dir-lay'};
@@ -2747,11 +2232,19 @@ function formatDateTimeIST(dt) {
   }
   if (isNaN(d.getTime())) return null;
 
-  // Convert to IST (UTC+5:30)
-  const istTime = new Date(d.getTime() + (5.5 * 60 * 60 * 1000));
-  const dateStr = istTime.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'2-digit'});
-  const timeStr = istTime.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit', hour12:true});
-  return {dateStr, timeStr, istTime};
+  // Render directly in Asia/Kolkata via Intl — do NOT manually add 5.5h and
+  // then call toLocaleDateString/TimeString with no timeZone option. That
+  // renders in the BROWSER's own local timezone, which double-converts for
+  // any viewer not already in UTC+0 (e.g. an IST browser would see times
+  // shifted forward another 5.5h on top of the manual shift, sometimes
+  // rolling into the next calendar day). This mirrors the already-correct
+  // pattern used for the upcoming/completed match date label elsewhere in
+  // this file — passing timeZone explicitly is correct regardless of what
+  // timezone the viewer's own browser happens to be set to.
+  const tzOpts = { timeZone: 'Asia/Kolkata' };
+  const dateStr = d.toLocaleDateString('en-US', {...tzOpts, month:'short', day:'numeric', year:'2-digit'});
+  const timeStr = d.toLocaleTimeString('en-US', {...tzOpts, hour:'2-digit', minute:'2-digit', hour12:true});
+  return {dateStr, timeStr, istTime: d};
 }
 
 function renderMatches(matches) {
@@ -2864,6 +2357,7 @@ function renderMatches(matches) {
     <div class="match-card ${hasSig ? 'has-signal' : ''}" onclick="window.location.href='/match?title='+encodeURIComponent(_liveMatchStore[${i}].title||'')" style="margin-bottom:14px;cursor:pointer">
       <div class="match-header">
         <div class="match-title">${m.title || batTeam + ' vs ' + bowlTeam}</div>
+        ${m.full_title && m.full_title.toLowerCase() !== (m.title||'').toLowerCase() ? `<div style="font-size:10px;color:var(--muted);margin-top:1px">${m.full_title.replace(/"/g, '&quot;').replace(/</g, '&lt;')}</div>` : ''}
         ${leagueTag(league, m)}
       </div>
       ${(() => {
@@ -3117,7 +2611,17 @@ function _buildMatchRow(m, i) {
     status = `🪙 ${m.tossWinner} ${ch}`;
   }
   // For live matches show live score inline; for completed show result
-  if (m.liveScore && cls === 'live') status = m.liveScore;
+  if (m.liveScore && cls === 'live') {
+    status = m.liveScore;
+    // Chase context: who needs what at what rate — the single most useful
+    // number in a 2nd innings, previously only visible on the match page
+    const _pj = m.projection || {};
+    if ((_pj.runs_needed || 0) > 0 && (_pj.balls_left || 0) > 0) {
+      const _rrr = _pj.chase_rrr ? ` · RRR ${(+_pj.chase_rrr).toFixed(1)}` : '';
+      const _who = _pj.chasing_team ? `${_pj.chasing_team} ` : '';
+      status += `<div style="font-size:10px;color:var(--yellow);font-weight:600;margin-top:2px">🎯 ${_who}need ${_pj.runs_needed} off ${_pj.balls_left}${_rrr}</div>`;
+    }
+  }
   if (cls === 'completed') {
     const sc2 = m.scorecard || {};
     const resText = sc2.update || m.update_text || '';
@@ -3127,14 +2631,35 @@ function _buildMatchRow(m, i) {
       : inns.length === 1
       ? `<div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:2px">${inns[0].trim()}</div>`
       : '';
-    status = scoresHtml + (resText ? `<div style="font-size:11px;color:var(--yellow);font-weight:600">🏆 ${resText}</div>` : '');
+    // Model call badge: who we picked, at what prob, and whether the pick won
+    let callHtml = '';
+    const mc = m.model_call;
+    if (mc && mc.team) {
+      const ok    = mc.correct === true;
+      const bad   = mc.correct === false;
+      const col   = ok ? 'var(--green)' : bad ? 'var(--red)' : 'var(--muted)';
+      const icon  = ok ? '✓' : bad ? '✗' : '•';
+      const probStr = mc.prob ? ` ${Math.round(mc.prob * 100)}%` : '';
+      callHtml = `<div style="font-size:10px;margin-top:2px;display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:4px;background:${col}15;border:1px solid ${col}30;color:${col};font-weight:700">${icon} model: ${mc.team}${probStr}</div>`;
+    }
+    // Projection accuracy line (band vs actual first innings)
+    let projLine = '';
+    const pj = m.projection;
+    if (pj && pj.low && pj.high) {
+      const inR = pj.in_range;
+      const pcol = inR ? 'var(--green)' : 'var(--red)';
+      projLine = `<div style="font-size:10px;color:var(--muted);margin-top:2px">proj ${pj.low}–${pj.high} → actual <span style="color:${pcol};font-weight:700">${pj.actual} ${inR ? '✓' : '✗'}</span></div>`;
+    }
+    status = scoresHtml
+      + (resText ? `<div style="font-size:11px;color:var(--yellow);font-weight:600">🏆 ${resText}</div>` : '')
+      + callHtml + projLine;
   }
 
   const type   = (m.matchType || m.type || 'league').toLowerCase();
   const proj   = m.projection;
   const league = m.league_detected || '';
   const venue  = (m.venue_detected || '').replace(/_/g, ' ');
-  const isWomen = m.is_women ||
+  const isWomen = m.is_women || WOMEN_ONLY_LEAGUES.has(league) ||
     title.toLowerCase().includes('women') ||
     series.toLowerCase().includes('women');
 
@@ -3230,6 +2755,7 @@ function _buildMatchRow(m, i) {
   return `<div class="am-row${proj ? ' has-proj' : ''}${isNewBall ? ' ball-update' : ''}" data-midx="${i}" data-cls="${cls}">
     <div>
       <div class="am-title" title="${safeTitle}">${title}</div>
+      ${m.full_title && m.full_title.toLowerCase() !== title.toLowerCase() ? `<div style="font-size:10px;color:var(--muted);margin-top:1px">${m.full_title.replace(/"/g, '&quot;').replace(/</g, '&lt;')}</div>` : ''}
       <div class="am-series">${safeSeries}</div>
       ${dateHtml}
       ${cvHtml}
@@ -3238,8 +2764,8 @@ function _buildMatchRow(m, i) {
     ${projHtml}
     <div class="am-status">${status}</div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">
-      <div class="am-type type-${type}">${league && league !== 'UNKNOWN' ? league.replace('_', ' ') : type.toUpperCase()}</div>
-      ${isWomen ? '<span class="league-tag tag-women" style="font-size:9px;padding:1px 6px">♀ Women</span>' : ''}
+      <div class="am-type type-${type}">${league && league !== 'UNKNOWN' ? (LEAGUE_FULL_NAMES[league] || league.replace('_', ' ')) : type.toUpperCase()}</div>
+      ${(isWomen && !WOMEN_ONLY_LEAGUES.has(league)) ? '<span class="league-tag tag-women" style="font-size:9px;padding:1px 6px">♀ Women</span>' : ''}
     </div>
   </div>`;
 }
@@ -3259,17 +2785,27 @@ document.addEventListener('click', function(e) {
 // Known league codes — matches with these are shown under the "League" filter tab
 const _LEAGUE_CODES = new Set([
   'IPL','PSL','BBL','CPL','ILT20','SA20','MLC','T20_BLAST','THE_HUNDRED',
-  'T20_MUMBAI','T20WC','SUPER_SMASH','T20I',
+  'T20_MUMBAI','T20WC','SUPER_SMASH','TG20','MPPL','KPL','TNPL',
 ]);
 
 function _matchCategory(m) {
   const ld = (m.league_detected || m.league || '').toUpperCase();
-  if (_LEAGUE_CODES.has(ld)) return 'league';
-  const isWomen = m.is_women || (m.seriesName || m.series || '').toLowerCase().includes('women')
+  // Check women's leagues BEFORE the generic league-code check — WTB/WT20WC
+  // are women's-only by definition, but their titles are abbreviation-only
+  // (e.g. "KNW vs NTW") and never contain the literal word "women", so the
+  // text-based isWomen check below was silently missing every WTB match,
+  // sending them to "domestic" instead of the "women" filter tab.
+  const isWomen = m.is_women || WOMEN_ONLY_LEAGUES.has(ld)
+                 || (m.seriesName || m.series || '').toLowerCase().includes('women')
                  || (m.title || '').toLowerCase().includes('women');
   if (isWomen) return 'women';
+  if (_LEAGUE_CODES.has(ld)) return 'league';
   const mt = (m.matchType || m.type || '').toLowerCase();
-  if (mt === 't20i' || mt === 'international') return 'international';
+  // ld === 'T20I': config.py's LEAGUE_REGISTRY has a real "T20I" entry and
+  // the server-side league detector can return it — but matchType is always
+  // hardcoded to "T20" server-side, so the mt-based check below never fires
+  // for these, sending bilateral T20I series to "domestic" instead.
+  if (mt === 't20i' || mt === 'international' || ld === 'T20I') return 'international';
   return 'domestic';
 }
 
@@ -3408,6 +2944,34 @@ function updateStats(s) {
   // Today wins
   const winsEl = document.getElementById('stat-today-wins');
   if (winsEl) winsEl.textContent = todayWins;
+
+  // Calibration (Brier) — 0.25 = random guessing, lower is better
+  const brierEl = document.getElementById('stat-brier');
+  if (brierEl) {
+    const b = s.brier_score;
+    if (b != null) {
+      brierEl.textContent = b.toFixed(3);
+      brierEl.className = 'stat-value ' + (b < 0.20 ? 'green' : b < 0.24 ? 'yellow' : 'red');
+    } else {
+      brierEl.textContent = '—';
+      brierEl.className = 'stat-value blue';
+    }
+  }
+
+  // Max drawdown
+  const ddEl = document.getElementById('stat-dd');
+  if (ddEl) {
+    const ddPct = s.max_drawdown_pct;
+    const ddAbs = s.max_drawdown_abs;
+    if (ddPct != null && ddAbs) {
+      ddEl.textContent = (ddPct * 100).toFixed(0) + '%';
+      ddEl.className = 'stat-value ' + (ddPct < 0.15 ? 'green' : ddPct < 0.30 ? 'yellow' : 'red');
+      const ddSub = document.getElementById('stat-dd-sub');
+      if (ddSub) ddSub.textContent = '₹' + Math.round(ddAbs).toLocaleString() + ' peak→trough';
+    } else {
+      ddEl.textContent = '—';
+    }
+  }
 
   // Live count (count live_matches from state)
   const liveEl = document.getElementById('stat-live-count');
@@ -3790,14 +3354,6 @@ function loadLast7DaysCompleted() {
   });
 }
 
-// Reset date picker when live data refreshes (only if not in history mode)
-function _maybeResetHistDate() {
-  if (_histDateActive) return;   // stay in history mode
-  const picker = document.getElementById('hist-date-picker');
-  if (picker && !picker.value) return;
-  // live data refreshed — completed group already re-rendered by renderAllMatches
-}
-
 // ── SSE connection ────────────────────────────────────────────────────────
 function connect() {
   const evtSource = new EventSource('/stream');
@@ -3946,9 +3502,9 @@ function renderPredHistory(data) {
     const isOpen = i === 0;  // auto-open most recent date
 
     const rows = (d.predictions || []).map(p => {
-      const leagueTag = p.league === 'IPL'
-        ? '<span class="pred-league-tag pred-league-ipl">IPL</span>'
-        : '<span class="pred-league-tag pred-league-blast">Blast</span>';
+      const _predTagClass = {IPL:'pred-league-ipl',T20_BLAST:'pred-league-blast',THE_HUNDRED:'pred-league-blast',TG20:'pred-league-tg20',MPPL:'pred-league-mppl',WTB:'pred-league-women',WT20WC:'pred-league-women'};
+      const _predLabel = LEAGUE_FULL_NAMES[p.league] || p.league || '?';
+      const leagueTag = `<span class="pred-league-tag ${_predTagClass[p.league]||'pred-league-other'}">${_predLabel}</span>`;
 
       if (p.pending) {
         const prob = p.locked_prob ? Math.round(p.locked_prob * 100) + '%' : '—';

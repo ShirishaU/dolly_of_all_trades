@@ -515,8 +515,46 @@ def get_xi_from_commentary(match_id: str) -> dict | None:
     if not items1 and not items2:
         return None
 
-    def _extract_teams_and_players(items: list) -> tuple[str, set, str, set]:
-        """Return (batting_team, batting_players, bowling_team_guess, bowling_players)."""
+    def _add_player_name(players: set, name: str) -> None:
+        """Add a player name, merging variants of a name already seen.
+        Cricbuzz commentary inconsistently refers to the same player as e.g.
+        'Redmayne' in one entry and 'Georgia Redmayne' in another, or
+        'Niamh Holland' vs 'Niamh Fiona Holland' (middle name dropped), or
+        'Davidson Richards' vs 'Alice Davidson-Richards' (hyphen + first
+        name dropped) — without this, every variant ends up in the XI as a
+        separate player. Hyphens are normalised to spaces before comparing
+        so a hyphenated surname still matches its de-hyphenated form.
+        """
+        if not name:
+            return
+        norm   = name.replace("-", " ")
+        tokens = norm.split()
+        for existing in players:
+            if existing == name:
+                return
+            e_norm   = existing.replace("-", " ")
+            e_tokens = e_norm.split()
+            same_player = (
+                e_norm.endswith(" " + norm) or norm.endswith(" " + e_norm)
+                # Same first+last token with a *different* token count only —
+                # i.e. a middle name/word was dropped (Niamh Holland vs Niamh
+                # Fiona Holland). Requiring unequal counts stops this from also
+                # matching two different real people who share a first AND last
+                # name but differ in the middle (e.g. different middle initials),
+                # since same-length names hitting this clause would mean two
+                # distinct middle tokens that were never actually compared.
+                or (len(tokens) != len(e_tokens)
+                    and tokens[0] == e_tokens[0] and tokens[-1] == e_tokens[-1])
+            )
+            if same_player:
+                if len(name) > len(existing):
+                    players.discard(existing)
+                    players.add(name)
+                return
+        players.add(name)
+
+    def _extract_teams_and_players(items: list) -> tuple[str, set, set]:
+        """Return (batting_team, batting_players, bowling_players)."""
         bat_team_name = ""
         bat_players:  set = set()
         bowl_players: set = set()
@@ -531,9 +569,9 @@ def get_xi_from_commentary(match_id: str) -> dict | None:
             batter = bat_d.get("playerName", "")
             bowler = bowl_d.get("playerName", "")
             if batter:
-                bat_players.add(batter)
+                _add_player_name(bat_players, batter)
             if bowler:
-                bowl_players.add(bowler)
+                _add_player_name(bowl_players, bowler)
 
             sep = item.get("overSeparator") or {}
             bat_team_obj = sep.get("batTeamObj") or {}
@@ -543,10 +581,10 @@ def get_xi_from_commentary(match_id: str) -> dict | None:
             for field in ("batStrikerObj", "batNonStrikerObj"):
                 obj = sep.get(field) or {}
                 if obj.get("playerName"):
-                    bat_players.add(obj["playerName"])
+                    _add_player_name(bat_players, obj["playerName"])
             bowl_obj = sep.get("bowlerObj") or {}
             if bowl_obj.get("playerName"):
-                bowl_players.add(bowl_obj["playerName"])
+                _add_player_name(bowl_players, bowl_obj["playerName"])
 
         return bat_team_name, bat_players, bowl_players
 

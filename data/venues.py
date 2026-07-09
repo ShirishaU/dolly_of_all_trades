@@ -2,6 +2,17 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 
+# Maps the legacy categorical dew_factor to a 0.0–1.0 continuous score.
+# Used by effective_dew_score() so new venues can use a numeric dew_score directly
+# without breaking the many existing venues that still use the string label.
+_DEW_FACTOR_TO_SCORE: dict[str, float] = {
+    "HIGH":   0.9,   # ≈ 3% chase boost at BASE_DEW_BOOST=0.033
+    "MEDIUM": 0.5,   # ≈ 1.5% chase boost
+    "LOW":    0.0,   # kept at 0.0 to preserve existing behavior; set explicit dew_score for in-between
+    "NONE":   0.0,
+}
+
+
 @dataclass
 class Venue:
     venue_id: str
@@ -13,17 +24,31 @@ class Venue:
     avg_low: int
     avg_high: int
     pitch_type: str              # Flat | Spin | Swing | Bounce | Variable
-    dew_factor: str              # HIGH | MEDIUM | LOW | NONE
+    dew_factor: str              # HIGH | MEDIUM | LOW | NONE (legacy; prefer dew_score)
     swing_risk: str              # HIGH | MEDIUM | LOW | NONE
     altitude_m: int = 0
     ground_size: str = "STANDARD"  # LARGE | STANDARD | SMALL
     notes: str = ""
     chase_win_pct: float = 0.50    # historical % of chasing teams winning at this venue
+    dew_score: float = -1.0        # 0.0–1.0 continuous; -1.0 = derive from dew_factor string
     # auto-updated by drift tracker
     adjusted_avg: Optional[int] = None
 
     def effective_avg(self) -> int:
         return self.adjusted_avg if self.adjusted_avg is not None else self.avg_first_innings
+
+    def effective_dew_score(self) -> float:
+        """Returns 0.0–1.0 dew intensity. Uses dew_score if set explicitly (≥ 0),
+        otherwise falls back to the categorical dew_factor label."""
+        if self.dew_score >= 0.0:
+            return self.dew_score
+        return _DEW_FACTOR_TO_SCORE.get(self.dew_factor, 0.0)
+
+    def score_half_range(self) -> int:
+        """Half-width of the venue's documented normal scoring range.
+        Used to contextualise whether a projected base is inside or outside
+        the venue's typical distribution."""
+        return (self.avg_high - self.avg_low) // 2
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -406,6 +431,13 @@ BLAST_VENUES = {
         chase_win_pct=0.50,  # Cricsheet 2022-25 n=20: avg 186.6, 50% chase — neutral
         notes="Cricsheet 2022-25 n=20: avg 186.6, neutral (50% chase). High-scoring flat Derby track.",
     ),
+    "queens_park_chesterfield": Venue(
+        "queens_park_chesterfield", "Queen's Park, Chesterfield", "Chesterfield", "England", "T20_BLAST",
+        avg_first_innings=215, avg_low=180, avg_high=250,
+        pitch_type="Flat", dew_factor="LOW", swing_risk="LOW",
+        chase_win_pct=0.50,  # n=1 tie (215/9 vs 215/8) — genuinely neutral single sample
+        notes="Derbyshire out-ground. n=1 (215, Jul 2026 — tied match, ESPNcricinfo-sourced). Wide band, small sample.",
+    ),
     "merchant_northwood": Venue(
         "merchant_northwood", "Merchant Taylors' School Ground", "Northwood", "England", "T20_BLAST",
         avg_first_innings=184, avg_low=169, avg_high=199,
@@ -420,19 +452,19 @@ BLAST_VENUES = {
         chase_win_pct=0.33,  # n=6 ONLY — effectively uncalibrated, directionally bat-first but small sample
         notes="Gloucestershire festival ground. n=6 — SMALL SAMPLE, chase_win_pct unreliable. Directionally bat-first but treat with caution.",
     ),
-    "kibworth": Venue(
-        "kibworth", "Kibworth Cricket Club New Ground", "Kibworth", "England", "T20_BLAST",
-        avg_first_innings=172, avg_low=155, avg_high=189,
-        pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
-        chase_win_pct=0.55,
-        notes="Leicestershire home for women's T20 Blast. Variable pitch with moderate swing risk. Estimated avg 172 based on county ground benchmarks. Chase-slightly friendly (55%).",
-    ),
-    "radlett": Venue(
-        "radlett", "Radlett Cricket Club", "Radlett", "England", "T20_BLAST",
-        avg_first_innings=168, avg_low=152, avg_high=184,
+    # MISTAG FIX (Jul 2026): this entry's own notes say "women's T20 Blast" but
+    # it was registered under BLAST_VENUES (men's dict, league=T20_BLAST) —
+    # moved to WTB_VENUES below where a WTB league-priority lookup can find it.
+    # Left as a comment marker so a future venue audit doesn't reintroduce it here.
+    # MISTAG FIX (Jul 2026): same class of bug as kibworth above — notes say
+    # "women's T20 cricket" but was registered in the men's dict. Moved to
+    # WTB_VENUES.
+    "old_deer_park": Venue(
+        "old_deer_park", "Old Deer Park, Richmond", "Richmond", "England", "T20_BLAST",
+        avg_first_innings=153, avg_low=120, avg_high=190,
         pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
         chase_win_pct=0.50,
-        notes="Hertfordshire venue used for women's T20 cricket. Smaller ground, variable pitch. Estimated avg 168 based on county women's ground benchmarks. Neutral chase win rate (50%).",
+        notes="Middlesex out-ground (alternative to Lord's/Radlett). n=1 (153, Jul 2026 backfill) — wide band until more data.",
     ),
 }
 
@@ -668,6 +700,41 @@ BBL_VENUES = {
         chase_win_pct=0.50,  # T20+IT20 n=58: exactly 50% chase — neutral
         notes="T20+IT20 n=58: avg 148, neutral (50% chase). Lowest-scoring BBL venue.",
     ),
+    # ── BBL outstation grounds (Jul 2026) — were missing entirely, so their
+    # matches silently projected on the 175 global default (way too high for
+    # these grounds). Seeded from the few recorded matches + ground character;
+    # wide ranges until more data accumulates.
+    "kardinia_park": Venue(
+        "kardinia_park", "GMHBA Stadium (Kardinia Park)", "Geelong", "Australia", "BBL",
+        avg_first_innings=150, avg_low=120, avg_high=180,
+        pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
+        ground_size="LARGE",
+        chase_win_pct=0.55,  # n=3 (145, 212, 74): tiny sample, drop-in pitch varies wildly
+        notes="Renegades outstation. Drop-in pitch, AFL ground. n=3 scores 74-212 — very high variance.",
+    ),
+    "carrara_oval": Venue(
+        "carrara_oval", "Heritage Bank Stadium (Carrara)", "Gold Coast", "Australia", "BBL",
+        avg_first_innings=170, avg_low=145, avg_high=195,
+        pitch_type="Flat", dew_factor="MEDIUM", swing_risk="LOW",
+        ground_size="LARGE",
+        chase_win_pct=0.40,  # n=2 (214, 152): both defended
+        notes="Heat outstation on Gold Coast. n=2 avg 183 but small sample — seeded 170.",
+    ),
+    "coffs_harbour": Venue(
+        "coffs_harbour", "C.ex Coffs International Stadium", "Coffs Harbour", "Australia", "BBL",
+        avg_first_innings=140, avg_low=115, avg_high=165,
+        pitch_type="Variable", dew_factor="MEDIUM", swing_risk="MEDIUM",
+        chase_win_pct=0.50,  # n=2 (114, 141): low-scoring regional ground
+        notes="Sixers outstation, regional NSW. n=2 avg 128 — low-scoring, seeded 140.",
+    ),
+    "launceston": Venue(
+        "launceston", "UTAS Stadium", "Launceston", "Australia", "BBL",
+        avg_first_innings=155, avg_low=130, avg_high=180,
+        pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
+        ground_size="LARGE",
+        chase_win_pct=0.55,  # n=1: Hurricanes outstation, similar character to Bellerive
+        notes="Hurricanes outstation. n=1 (135). Seeded near Bellerive's 158 minus regional discount.",
+    ),
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -704,6 +771,17 @@ MLC_VENUES = {
         pitch_type="Flat", dew_factor="LOW", swing_risk="NONE",
         chase_win_pct=0.33,  # T20+IT20 n=9: bat-first dominant (only 33% chase wins) — small sample
         notes="T20+IT20 n=9 (small sample): avg 194, bat-first dominant (33% chase). Highest-scoring MLC venue.",
+    ),
+    # New MLC 2026 venue (LAKR home ground) — was entirely missing, so its
+    # matches had no venue_key at all and were silently dropped by the
+    # recorder. Seeded from the 5 matches recovered in the Jul 2026 backfill
+    # (exact scorecard data, not an estimate): first-innings 108,132,165,173,175.
+    "knight_riders_cricket_field": Venue(
+        "knight_riders_cricket_field", "Knight Riders Cricket Field", "Pomona CA", "USA", "MLC",
+        avg_first_innings=141, avg_low=105, avg_high=178,
+        pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
+        chase_win_pct=0.60,  # n=5: 3/5 chases won — small sample, wide band
+        notes="MLC 2026 — LAKR home ground. n=5 (Jul 2026 backfill): avg 141, scores 108-175. New venue, wide band.",
     ),
 }
 
@@ -833,33 +911,105 @@ WTB_VENUES = {
     ),
     "trent_bridge": Venue(
         "trent_bridge", "Trent Bridge, Nottingham", "Nottingham", "England", "WTB",
-        avg_first_innings=132, avg_low=16, avg_high=179,
-        pitch_type="Responsive", dew_factor="LOW", swing_risk="HIGH",
+        # avg_low was 16 — the 16-all-out anomaly leaked into the "typical range";
+        # a venue's normal band must not include a collapse outlier
+        avg_first_innings=132, avg_low=100, avg_high=179,
+        pitch_type="Swing", dew_factor="LOW", swing_risk="HIGH",
         chase_win_pct=0.57,  # WTB n=7: 57% chase — chase-friendly (note: one match had scoring anomaly)
         notes="WTB n=7 (Jun-Jul 2026): avg 132, chase-friendly (57%). One match had anomaly (16 all-out). Traditional swing venue.",
     ),
     "riverside_ground": Venue(
         "riverside_ground", "Riverside Ground, Chester-le-Street", "Durham", "England", "WTB",
         avg_first_innings=146, avg_low=101, avg_high=188,
-        pitch_type="Responsive", dew_factor="MEDIUM", swing_risk="MEDIUM",
+        pitch_type="Swing", dew_factor="MEDIUM", swing_risk="MEDIUM",
         chase_win_pct=0.50,  # WTB n=8: 50% chase — near neutral
         notes="WTB n=8 (Jun-Jul 2026): avg 146, near-neutral (50%). Northern ground.",
     ),
     "headingley": Venue(
         "headingley", "Headingley, Leeds", "Leeds", "England", "WTB",
         avg_first_innings=145, avg_low=133, avg_high=155,
-        pitch_type="Responsive", dew_factor="MEDIUM", swing_risk="MEDIUM",
+        pitch_type="Swing", dew_factor="MEDIUM", swing_risk="MEDIUM",
         chase_win_pct=0.45,  # WTB n=3: 45% chase — slight bat-first edge (small sample)
         notes="WTB n=3 (Jun-Jul 2026): avg 145, consistent scoring. Yorkshire home ground. Small sample.",
     ),
     "old_trafford": Venue(
         "old_trafford", "Old Trafford, Manchester", "Manchester", "England", "WTB",
-        avg_first_innings=124, avg_low=47, avg_high=169,
-        pitch_type="Responsive", dew_factor="MEDIUM", swing_risk="HIGH",
+        avg_first_innings=124, avg_low=95, avg_high=169,
+        pitch_type="Swing", dew_factor="MEDIUM", swing_risk="HIGH",
         chase_win_pct=0.62,  # WTB n=8: 62% chase — strongly chase-friendly
         notes="WTB n=8 (Jun-Jul 2026): avg 124, strongly chase-friendly (62%). Swing-prone, lower-scoring.",
     ),
+    # Grounds with only 1 recorded WTB match — seeded near the WTB league
+    # average (150) with wide bands; previously fell back to MEN'S venue
+    # objects (Grace Road 172, County Derby 187) inflating women's projections.
+    "grace_road": Venue(
+        "grace_road", "Grace Road, Leicester", "Leicester", "England", "WTB",
+        avg_first_innings=150, avg_low=118, avg_high=180,
+        pitch_type="Variable", dew_factor="MEDIUM", swing_risk="MEDIUM",
+        chase_win_pct=0.50,  # n=1 — league-neutral until more data
+        notes="WTB n=1 (150). Seeded at league avg — update via drift calibration as data accrues.",
+    ),
+    "county_derby": Venue(
+        "county_derby", "County Ground, Derby", "Derby", "England", "WTB",
+        avg_first_innings=142, avg_low=105, avg_high=175,
+        pitch_type="Variable", dew_factor="MEDIUM", swing_risk="MEDIUM",
+        chase_win_pct=0.50,  # n=1 (104 all out) — shrunk hard toward league avg 150
+        notes="WTB n=1 (104). Shrunk toward league avg 150 → 142. Wide band until more data.",
+    ),
+    # Moved here from BLAST_VENUES (Jul 2026 mistag fix) — Leicestershire
+    # Women's home ground; was previously unreachable by any WTB league-
+    # priority lookup because it was registered under the men's dict.
+    "kibworth": Venue(
+        "kibworth", "Kibworth Cricket Club New Ground", "Kibworth", "England", "WTB",
+        avg_first_innings=169, avg_low=150, avg_high=190,
+        pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
+        chase_win_pct=0.55,
+        notes="Leicestershire Women home ground. n=1 (161, Jul 2026 backfill) — previous avg=172 was an "
+              "unmeasured estimate; shrunk slightly toward the one real data point. Wide band, small sample.",
+    ),
+    # New WTB out-grounds recovered in the Jul 2026 backfill — all n=1, wide
+    # bands, seeded directly from the one real match at each (not a guess).
+    "horsham": Venue(
+        "horsham", "Horsham Cricket and Sports Club", "West Sussex", "England", "WTB",
+        avg_first_innings=90, avg_low=65, avg_high=130,
+        pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
+        chase_win_pct=1.00,  # n=1 chase win — meaningless at this sample size, will correct with data
+        notes="Sussex Women out-ground. n=1 (89, Jul 2026 backfill) — very low-scoring single sample, wide band until more data.",
+    ),
+    "st_godwalds_park": Venue(
+        "st_godwalds_park", "St Godwalds Park, Bromsgrove", "Bromsgrove", "England", "WTB",
+        avg_first_innings=112, avg_low=85, avg_high=145,
+        pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
+        chase_win_pct=0.50,
+        notes="Worcestershire Women home ground. n=1 (110, Jul 2026 backfill) — wide band until more data.",
+    ),
+    "denton_road": Venue(
+        "denton_road", "Denton Road, Horton", "Horton", "England", "WTB",
+        avg_first_innings=78, avg_low=60, avg_high=105,
+        pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
+        chase_win_pct=0.50,
+        notes="Northamptonshire/Derbyshire Women fixture ground. n=1 (77, Jul 2026 backfill) — low-scoring "
+              "single sample, wide band until more data.",
+    ),
+    # Moved here from BLAST_VENUES (Jul 2026 mistag fix, see radlett comment there).
+    "radlett": Venue(
+        "radlett", "Radlett Cricket Club", "Radlett", "England", "WTB",
+        avg_first_innings=168, avg_low=152, avg_high=184,
+        pitch_type="Variable", dew_factor="LOW", swing_risk="MEDIUM",
+        chase_win_pct=0.50,
+        notes="Hertfordshire venue used for women's T20 cricket. Estimated avg 168 based on county women's ground benchmarks — no real match data yet.",
+    ),
 }
+
+# Alias keys matching the venue_keys the scrapers actually emit — the primary
+# keys above never matched incoming data ("kia_oval" arrived, "kennington_oval"
+# was stored), so WTB lookups silently fell through to men's venue objects
+# (e.g. Taunton men's 190 vs women's 147 — a 40+ run inflation).
+WTB_VENUES["kia_oval"]   = WTB_VENUES["kennington_oval"]
+WTB_VENUES["taunton"]    = WTB_VENUES["the_cooper_associates_county_ground"]
+WTB_VENUES["chelmsford"] = WTB_VENUES["county_ground_chelmsford"]
+WTB_VENUES["rose_bowl"]  = WTB_VENUES["the_rose_bowl"]
+WTB_VENUES["riverside"]  = WTB_VENUES["riverside_ground"]
 
 # ─────────────────────────────────────────────────────────────────────────────
 # WT20WC — Women's T20 World Cup 2026 (England) — International venues
@@ -869,7 +1019,7 @@ WT20WC_VENUES = {
     "lords": Venue(
         "lords", "Lord's Cricket Ground", "London", "England", "WT20WC",
         avg_first_innings=152, avg_low=135, avg_high=169,
-        pitch_type="Seaming", dew_factor="MEDIUM", swing_risk="MEDIUM",
+        pitch_type="Swing", dew_factor="MEDIUM", swing_risk="MEDIUM",
         chase_win_pct=0.46,  # 1st innings advantage 0.54
         notes="WT20WC 2026 Final (5 Jul). Double-header group stage (28 Jun). Iconic venue, slope affects movement.",
     ),
@@ -890,7 +1040,7 @@ WT20WC_VENUES = {
     "old_trafford": Venue(
         "old_trafford", "Emirates Old Trafford", "Manchester", "England", "WT20WC",
         avg_first_innings=147, avg_low=135, avg_high=159,
-        pitch_type="Seaming", dew_factor="LOW", swing_risk="HIGH",
+        pitch_type="Swing", dew_factor="LOW", swing_risk="HIGH",
         chase_win_pct=0.43,  # 1st innings advantage 0.57
         notes="WT20WC 2026 Group stage (AUS vs SA, IND vs SA). High rain risk, seam paradise.",
     ),
@@ -911,7 +1061,7 @@ WT20WC_VENUES = {
     "rose_bowl_southampton": Venue(
         "rose_bowl_southampton", "The Ageas Bowl", "Southampton", "England", "WT20WC",
         avg_first_innings=155, avg_low=147, avg_high=163,
-        pitch_type="Neutral", dew_factor="HIGH", swing_risk="LOW",
+        pitch_type="Flat", dew_factor="HIGH", swing_risk="LOW",
         chase_win_pct=0.51,  # Dew flattens 1st innings advantage (0.49)
         notes="WT20WC 2026 Group-stage host. Highest dew risk (0.45). South Coast location. On-site hotel.",
     ),
@@ -1000,6 +1150,33 @@ KPL_VENUES = {
 T20WC_VENUES = {}
 
 # ─────────────────────────────────────────────────────────────────────────────
+# TG20 — Telangana T20 League 2026 (single venue: Rajiv Gandhi, Uppal, Hyderabad)
+# Calibrated from 8 completed matches (21-25 Jun 2026).
+# Scores range 130-258 (avg ~190); 7/8 won batting second — strong chase bias.
+# Separate key from IPL's "rajiv_gandhi" to preserve IPL venue stats.
+# ─────────────────────────────────────────────────────────────────────────────
+# TG20 plays its entire season at this one venue. Several call sites outside
+# get_venue() need this exact key string (to store/display/compare directly,
+# not just to fetch a Venue object) — they import this constant instead of
+# each hardcoding the literal string, so there's one place to change it.
+TG20_VENUE_KEY = "rajiv_gandhi_uppal_tg20"
+
+TG20_VENUES = {
+    "rajiv_gandhi_uppal_tg20": Venue(
+        "rajiv_gandhi_uppal_tg20", "Rajiv Gandhi International Cricket Stadium, Uppal", "Hyderabad", "India", "TG20",
+        avg_first_innings=190, avg_low=130, avg_high=258,
+        pitch_type="Flat", dew_factor="HIGH", swing_risk="LOW",
+        chase_win_pct=0.65,  # observed 87.5% (7/8) shrunk toward 50% prior — n=8 only
+        notes="TG20 2026 sole venue. n=8 clean matches (excluding DLS-affected M7). "
+              "Observed chase wins: 7/8 (87.5%) — very high but n=8 thin; model uses 0.65 (shrunk toward prior). "
+              "Score range 130-258 (avg ~190); volatile — use wide projection bands. "
+              "Night fixtures under lights with Hyderabad dew probable contributor to chase dominance. "
+              "Monsoon-window tournament (21 Jun - 11 Jul) — rain interruptions possible. "
+              "Surface expected to slow/turn in back half of season as pitch wears. Recalibrate at n≥15.",
+    ),
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Master lookup — normalised venue name → Venue object
 # ─────────────────────────────────────────────────────────────────────────────
 VENUE_DATABASE: dict[str, Venue] = {
@@ -1017,6 +1194,7 @@ VENUE_DATABASE: dict[str, Venue] = {
     **THE_HUNDRED_VENUES,
     **MPPL_VENUES,
     **KPL_VENUES,
+    **TG20_VENUES,
     **T20WC_VENUES,
     **WTB_VENUES,
     **WT20WC_VENUES,
@@ -1065,13 +1243,31 @@ VENUE_DATABASE: dict[str, Venue] = {
 }
 
 
+# Per-league venue maps for league-priority resolution in get_venue().
+# Order/merging of VENUE_DATABASE is unchanged — this only adds a more
+# specific lookup path when the caller knows the league.
+_LEAGUE_VENUE_MAPS: dict[str, dict] = {
+    "IPL": IPL_VENUES, "PSL": PSL_VENUES, "T20_BLAST": BLAST_VENUES,
+    "CPL": CPL_VENUES, "ILT20": ILT20_VENUES, "SA20": SA20_VENUES,
+    "BBL": BBL_VENUES, "MLC": MLC_VENUES, "LPL": LPL_VENUES,
+    "T20_MUMBAI": T20_MUMBAI_VENUES, "THE_HUNDRED": THE_HUNDRED_VENUES,
+    "MPPL": MPPL_VENUES, "KPL": KPL_VENUES, "TG20": TG20_VENUES,
+    "WTB": WTB_VENUES, "WT20WC": WT20WC_VENUES,
+}
+
+
 def get_venue(venue_key: str, league: str = "") -> Venue | None:
     """Case-insensitive lookup with partial-match fallback.
 
-    Pass `league` when known so that shared physical grounds (e.g. Wankhede)
-    return the correct league-registered Venue object instead of the IPL default.
+    Pass `league` when known so that shared physical grounds (e.g. Wankhede,
+    Trent Bridge) return the correct league-registered Venue object instead of
+    whichever league's entry happened to win the VENUE_DATABASE merge.
     """
     key = venue_key.lower().replace(" ", "_").replace("-", "_")
+
+    # ── TG20: all matches at Rajiv Gandhi, Uppal, Hyderabad ──
+    if league == "TG20":
+        return TG20_VENUES[TG20_VENUE_KEY]
 
     # ── T20_MUMBAI: all matches at Wankhede → return T20_MUMBAI-registered object ──
     if league == "T20_MUMBAI":
@@ -1085,6 +1281,21 @@ def get_venue(venue_key: str, league: str = "") -> Venue | None:
             return WT20WC_VENUES.get("the_oval")
         if key in WT20WC_VENUES:
             return WT20WC_VENUES[key]
+
+    # ── League-priority lookup (Jul 2026 fix) ────────────────────────────────
+    # The merged VENUE_DATABASE lets later league sections overwrite earlier
+    # ones for shared physical grounds: WTB_VENUES (merged last) clobbered the
+    # men's entries for edgbaston, old_trafford, lords, headingley and
+    # trent_bridge — men's Blast projections at those grounds silently anchored
+    # on women's averages (e.g. Trent Bridge 132 vs the real ~175). When the
+    # caller knows the league, resolve inside that league's own venue map first.
+    _lg_map = _LEAGUE_VENUE_MAPS.get(league)
+    if _lg_map:
+        if key in _lg_map:
+            return _lg_map[key]
+        for k, v in _lg_map.items():
+            if key in k or k in key:
+                return v
 
     if key in VENUE_DATABASE:
         return VENUE_DATABASE[key]

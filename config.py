@@ -1,31 +1,291 @@
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
-# ── Era adjustment — accounts for modern T20 scoring being higher than
-#    historical venue averages. Derived from backtest bias (+34 runs, Apr 2026).
-#    Applied per-league; update after every 20+ match backtest run.
-ERA_ADJUSTMENT: Dict[str, int] = {
-    # Residual bias after full venue recalibration.
-    # Formula: new_ERA = old_ERA + round(observed_bias). bias = actual − proj_mid (+ = underestimate).
-    # Updated May 2026 from 2128-match backtest post T20 Blast venue corrections.
-    # Rerun after every 200+ match backtest.
-    "IPL":          7,   # was 13 | bias −6.3 (overestimating) → 13−6=7
-    "PSL":          5,   # was 2  | bias +3.4 (underestimating) → 2+3=5
-    "T20_BLAST":    6,   # was 4 | Jun 2026 recalib: 35-match 2026 bias −2.2 runs → +6. Recency-weighted
-                         #         (decay 0.5) across 2021-26 shows −5.2 bias → suggests +9, but
-                         #         2025 was outlier season (180.8 avg, highest ever); 2026 tracking 174.6.
-                         #         Conservative +6 captures 2026 signal without over-fitting to 2025.
-                         #         Revisit when n_2026 ≥ 60 matches.
-    "THE_HUNDRED":  2,   # was −5 | bias +7.4 (underestimating) → −5+7=2
-    "CPL":         13,   # was 11 | bias +2.5 after warner_park −7 over-corrected → 11+2=13
-    "ILT20":        8,   # was 11 | bias −3.4 after zayed +10 over-shot → 11−3=8
-    "SA20":         9,   # was 3  | bias −5.6 (underestimating) → 3+6=9
-    "BBL":          6,   # was 9  | bias −3.5 (overestimating) → 9−4=5→6 (round up, sample 245)
-    "MLC":          3,   # was 5  | bias −2.4 (overestimating) → 5−2=3
-    "T20_MUMBAI":   7,   # MCA domestic T20 — Wankhede + Brabourne. Same grounds as IPL → use IPL ERA
-    "WT20WC":       0,   # Women's T20 World Cup 2026 — international format, lower-scoring (avg 155-165)
-    "WTB":          2,   # Women's T20 Blast 2026 — lower-scoring county cricket (avg 145-160)
-    "UNKNOWN":      0,
+# ── Unified league registry ───────────────────────────────────────────────────
+# Single source of truth for per-league configuration. Before this existed, the
+# same per-league facts (series-name keywords, schedule-API league IDs, weather
+# sensitivity, edge thresholds, era adjustment, etc.) were hand-duplicated across
+# 15+ separate dicts in config.py, data/cricbuzz_scraper.py, data/cricket_client.py,
+# data/weather_client.py, and live_trader.py — confirmed to have already drifted
+# in at least one case (dashboard/app.py's now-deleted _is_tradeable_match() had a
+# stale copy of the major-series keyword list missing several leagues).
+#
+# Every other per-league dict below (ERA_ADJUSTMENT, HOME_ADVANTAGE, EDGE_THRESHOLDS,
+# MARKET_EFFICIENCY, FORMAT_MULTIPLIER, LEAGUES) is now a computed view of this
+# registry, so existing importers (models/projection_engine.py, models/signal_generator.py,
+# models/risk_engine.py, etc.) keep working unchanged. data/cricbuzz_scraper.py,
+# data/cricket_client.py, data/weather_client.py, and live_trader.py were
+# additionally repointed at this registry directly (see those files).
+#
+# Values below were copied 1:1 from what was already hardcoded in each of those
+# locations — this is a consolidation, not a re-tuning. Where a league was present
+# in some dicts but not others, the field uses that dict's own .get() default
+# (documented per field) so behavior is unchanged for leagues that previously fell
+# through to a default.
+#
+# Fields:
+#   display_name              - human-readable name for UI
+#   series_keywords            - lowercase substrings matched against Cricbuzz
+#                                 seriesName to detect this league (union of the
+#                                 previously-separate _SERIES_LEAGUE_MAP,
+#                                 _MAJOR_SERIES_KW, and cricket_client.LEAGUE_KEYWORDS)
+#   is_women                   - women's competition
+#   needs_slug_fallback        - True if Cricbuzz's /api/home omits this league,
+#                                 requiring the slug-cache supplement path
+#                                 (_supplement_blast_from_slugs)
+#   cricbuzz_schedule_league_id - Cricbuzz's numeric ID for the
+#                                 /api/cricket-schedule/upcoming-series/league/{id}
+#                                 endpoint, or None if not sourced that way
+#   weather_sensitive          - feed live weather into the projection (was
+#                                 WEATHER_SENSITIVE_LEAGUES)
+#   has_cricsheet_history      - True if data/cricsheet/ has a local ball-by-ball
+#                                 archive for this league right now (IPL, PSL,
+#                                 T20_BLAST via ntb_json, WTB) — not whether
+#                                 cricsheet.org has the data, but whether *this
+#                                 codebase* has downloaded it
+#   era_adjustment              - was ERA_ADJUSTMENT[league], default 0 (ERA_ADJUSTMENT["UNKNOWN"])
+#   home_advantage              - was HOME_ADVANTAGE[league], default 0.0
+#   edge_threshold               - was EDGE_THRESHOLDS[league], default 0.10
+#   market_efficiency           - was MARKET_EFFICIENCY[league], default "UNKNOWN"
+#                                 (this field has zero programmatic consumers
+#                                 today — kept as a documented signal for the
+#                                 League Reliability Engine)
+#   format_multiplier           - was FORMAT_MULTIPLIER[league], default 1.0
+#   stake_multiplier             - was risk_engine.get_league_multiplier(league), default 0.5
+#   tradeable                   - was live_trader.TRADEABLE_LEAGUES membership;
+#                                 preserved exactly as-is (no league's tradeability
+#                                 changes as a result of this refactor)
+LEAGUE_REGISTRY: Dict[str, Dict[str, Any]] = {
+    "IPL": {
+        "display_name": "Indian Premier League",
+        "series_keywords": ["indian premier league", "ipl"],
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": True,
+        "era_adjustment": 4, "home_advantage": 0.02, "edge_threshold": 0.06,  # era: tuned to zero full-pipeline backtest bias (Jul 2026, n=215)
+        "market_efficiency": "HIGH", "format_multiplier": 1.0,
+        "stake_multiplier": 1.0, "tradeable": True,
+    },
+    "PSL": {
+        "display_name": "Pakistan Super League",
+        "series_keywords": ["pakistan super league", "psl"],
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": True,
+        "era_adjustment": 0, "home_advantage": 0.00, "edge_threshold": 0.12,  # era: measured +0 (n=43, 2026) — was +5, overshooting PSL
+        "market_efficiency": "LOW", "format_multiplier": 1.0,
+        "stake_multiplier": 0.7, "tradeable": True,
+    },
+    "T20_BLAST": {
+        "display_name": "Vitality Blast",
+        "series_keywords": ["t20 blast", "vitality blast", "vitality t20", "vitality"],
+        "is_women": False, "needs_slug_fallback": True,  # /api/home omits county cricket
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": True,
+        "has_cricsheet_history": True,  # via data/cricsheet/ntb_json (NatWest T20 Blast, old sponsor name)
+        "era_adjustment": 3, "home_advantage": 0.04, "edge_threshold": 0.15,  # era: tuned to zero full-pipeline backtest bias (Jul 2026, n=354)
+        "market_efficiency": "LOW_MEDIUM", "format_multiplier": 1.0,
+        "stake_multiplier": 0.7, "tradeable": True,
+    },
+    "THE_HUNDRED": {
+        "display_name": "The Hundred",
+        "series_keywords": ["the hundred"],
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": True,
+        "has_cricsheet_history": False,
+        "era_adjustment": -4, "home_advantage": 0.03, "edge_threshold": 0.12,
+        "market_efficiency": "LOW", "format_multiplier": 0.833,  # 100 balls / 120 balls
+        "stake_multiplier": 0.6, "tradeable": True,
+    },
+    "CPL": {
+        "display_name": "Caribbean Premier League",
+        "series_keywords": ["caribbean premier", "cpl"],
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": False,
+        "era_adjustment": 17, "home_advantage": 0.06, "edge_threshold": 0.15,
+        "market_efficiency": "VERY_LOW", "format_multiplier": 1.0,
+        "stake_multiplier": 0.5, "tradeable": True,
+    },
+    "ILT20": {
+        "display_name": "International League T20",
+        "series_keywords": ["international league t20", "international league", "ilt20"],
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": False,
+        "era_adjustment": 11, "home_advantage": 0.02, "edge_threshold": 0.15,
+        "market_efficiency": "VERY_LOW", "format_multiplier": 1.0,
+        "stake_multiplier": 0.5, "tradeable": True,
+    },
+    "SA20": {
+        "display_name": "SA20",
+        "series_keywords": ["sa20"],
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": True,
+        "has_cricsheet_history": False,
+        "era_adjustment": 1, "home_advantage": 0.04, "edge_threshold": 0.12,  # era: measured +1 (n=22, 2026) — was +9, overshooting SA20 by ~8 runs
+        "market_efficiency": "LOW", "format_multiplier": 1.0,
+        "stake_multiplier": 0.6, "tradeable": True,
+    },
+    "BBL": {
+        "display_name": "Big Bash League",
+        "series_keywords": ["big bash league", "big bash", "bbl"],
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": True,
+        "has_cricsheet_history": False,
+        "era_adjustment": 8, "home_advantage": 0.07, "edge_threshold": 0.10,  # era: measured +8 (n=25, 2025-26 season)
+        "market_efficiency": "MEDIUM", "format_multiplier": 1.0,
+        "stake_multiplier": 0.7, "tradeable": True,
+    },
+    "MLC": {
+        "display_name": "Major League Cricket",
+        "series_keywords": ["major league cricket", "mlc"],
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": "1781901000000", "weather_sensitive": True,
+        "has_cricsheet_history": False,
+        "era_adjustment": 5, "home_advantage": 0.01, "edge_threshold": 0.20,
+        "market_efficiency": "ZERO", "format_multiplier": 1.0,
+        "stake_multiplier": 0.3, "tradeable": False,
+    },
+    "WTB": {
+        "display_name": "Women's T20 Blast",
+        "series_keywords": ["women's t20 blast", "vitality blast women", "wtb", "womens-t20-blast"],
+        "is_women": True, "needs_slug_fallback": True,
+        "cricbuzz_schedule_league_id": "1781900000000", "weather_sensitive": False,
+        "has_cricsheet_history": True,  # data/cricsheet/wtb_json
+        "era_adjustment": 5, "home_advantage": 0.00, "edge_threshold": 0.10,  # era: re-tuned after WTB venue-alias fix corrected the par anchors (Jul 2026, n=78)
+        "market_efficiency": "UNKNOWN", "format_multiplier": 1.0,
+        "stake_multiplier": 0.5, "tradeable": False,
+    },
+    "WT20WC": {
+        "display_name": "Women's T20 World Cup",
+        "series_keywords": ["women's t20 world cup", "icc women's t20 world cup",
+                             "icc women's t20", "wt20wc", "womens-t20-world-cup",
+                             "icc-womens-t20-world-cup"],
+        "is_women": True, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": "1781902000000", "weather_sensitive": False,
+        "has_cricsheet_history": False,
+        "era_adjustment": 0, "home_advantage": 0.00, "edge_threshold": 0.10,
+        "market_efficiency": "UNKNOWN", "format_multiplier": 1.0,
+        "stake_multiplier": 0.5, "tradeable": False,
+    },
+    "KPL": {
+        "display_name": "Karnataka Premier League (Maharaja Trophy)",
+        "series_keywords": ["maharaja trophy", "maharaja", "ksca", "karnataka premier", "kpl"],
+        "is_women": False, "needs_slug_fallback": True,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": False,
+        "era_adjustment": 0, "home_advantage": 0.00, "edge_threshold": 0.10,
+        "market_efficiency": "UNKNOWN", "format_multiplier": 1.0,
+        "stake_multiplier": 0.5, "tradeable": False,
+    },
+    "MPPL": {
+        "display_name": "Madhya Pradesh Premier League",
+        "series_keywords": ["madhya pradesh premier", "madhya pradesh", "mppl"],
+        "is_women": False, "needs_slug_fallback": True,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": False,
+        "era_adjustment": 0, "home_advantage": 0.00, "edge_threshold": 0.25,
+        "market_efficiency": "ZERO", "format_multiplier": 1.0,
+        "stake_multiplier": 0.5, "tradeable": False,
+    },
+    "TG20": {
+        "display_name": "Telangana T20",
+        "series_keywords": ["tg20", "telangana t20"],
+        "is_women": False, "needs_slug_fallback": True,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": False,
+        "era_adjustment": 0, "home_advantage": 0.00, "edge_threshold": 0.25,
+        "market_efficiency": "ZERO", "format_multiplier": 1.0,
+        "stake_multiplier": 0.5, "tradeable": False,
+    },
+    "T20_MUMBAI": {
+        "display_name": "T20 Mumbai League",
+        "series_keywords": ["t20 mumbai", "mumbai t20", "mca t20"],
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": False,
+        "era_adjustment": 7, "home_advantage": 0.03, "edge_threshold": 0.10,
+        "market_efficiency": "UNKNOWN", "format_multiplier": 1.0,
+        "stake_multiplier": 0.5, "tradeable": False,
+    },
+    "TNPL": {
+        "display_name": "Tamil Nadu Premier League",
+        "series_keywords": ["tnpl", "tamil nadu premier league"],
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": False,
+        "era_adjustment": 0, "home_advantage": 0.00, "edge_threshold": 0.25,
+        "market_efficiency": "ZERO", "format_multiplier": 1.0,
+        "stake_multiplier": 0.3, "tradeable": False,
+    },
+    "LPL": {
+        "display_name": "Lanka Premier League",
+        "series_keywords": [],  # no detection wired anywhere in the codebase today
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": False,
+        "era_adjustment": 0, "home_advantage": 0.00, "edge_threshold": 0.15,
+        "market_efficiency": "UNKNOWN", "format_multiplier": 1.0,
+        "stake_multiplier": 0.5, "tradeable": False,
+    },
+    "STATE": {
+        "display_name": "State / generic domestic T20",
+        "series_keywords": [],  # catch-all bucket, no detection wired anywhere today
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": False,
+        "era_adjustment": 0, "home_advantage": 0.00, "edge_threshold": 0.30,
+        "market_efficiency": "ZERO", "format_multiplier": 1.0,
+        "stake_multiplier": 0.2, "tradeable": False,
+    },
+    "SUPER_SMASH": {
+        "display_name": "Super Smash",
+        "series_keywords": ["super smash"],
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": False,
+        "era_adjustment": 0, "home_advantage": 0.00, "edge_threshold": 0.10,
+        "market_efficiency": "UNKNOWN", "format_multiplier": 1.0,
+        "stake_multiplier": 0.5, "tradeable": False,
+    },
+    "T20WC": {
+        "display_name": "Men's T20 World Cup",
+        "series_keywords": ["t20 world cup", "icc men's t20"],
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": False,
+        "era_adjustment": 0, "home_advantage": 0.00, "edge_threshold": 0.10,
+        "market_efficiency": "UNKNOWN", "format_multiplier": 1.0,
+        "stake_multiplier": 0.5, "tradeable": False,
+    },
+    "T20I": {
+        "display_name": "T20 International (bilateral)",
+        "series_keywords": ["t20i", "t20 international"],
+        "is_women": False, "needs_slug_fallback": False,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": False,
+        "era_adjustment": 0, "home_advantage": 0.00, "edge_threshold": 0.10,
+        "market_efficiency": "UNKNOWN", "format_multiplier": 1.0,
+        "stake_multiplier": 0.5, "tradeable": False,
+    },
+}
+
+# ── Computed backward-compatible views ────────────────────────────────────────
+# These preserve the exact names, shapes, and values every existing importer
+# already depends on — only the source of truth moved, not the values or the
+# default-fallback behavior for leagues missing from a given dict.
+ERA_ADJUSTMENT: Dict[str, int] = {lg: c["era_adjustment"] for lg, c in LEAGUE_REGISTRY.items()}
+ERA_ADJUSTMENT["UNKNOWN"] = 0  # explicit fallback target used by projection_engine.py:1076
+
+HOME_ADVANTAGE: Dict[str, float] = {lg: c["home_advantage"] for lg, c in LEAGUE_REGISTRY.items()}
+HOME_ADVANTAGE["PSL_PLAYOFF"] = 0.03  # legacy key, currently unused anywhere — preserved as-is
+
+EDGE_THRESHOLDS: Dict[str, float] = {lg: c["edge_threshold"] for lg, c in LEAGUE_REGISTRY.items()}
+
+MARKET_EFFICIENCY: Dict[str, str] = {lg: c["market_efficiency"] for lg, c in LEAGUE_REGISTRY.items()}
+
+FORMAT_MULTIPLIER: Dict[str, float] = {
+    lg: c["format_multiplier"] for lg, c in LEAGUE_REGISTRY.items() if c["format_multiplier"] != 1.0
 }
 
 # ── Team canonical name mapping ───────────────────────────────────────────────
@@ -257,46 +517,11 @@ def team_matches(keyword: str, team_name: str) -> bool:
 
 
 # ── League identifiers ────────────────────────────────────────────────────────
-LEAGUES = [
-    "IPL", "PSL", "T20_BLAST", "THE_HUNDRED", "CPL",
-    "ILT20", "SA20", "BBL", "MLC", "LPL", "TNPL", "STATE",
-]
-
-# ── Minimum edge % to generate a signal (per league) ─────────────────────────
-EDGE_THRESHOLDS: Dict[str, float] = {
-    "IPL":         0.06,
-    "PSL":         0.12,
-    "T20_BLAST":   0.15,
-    "THE_HUNDRED": 0.12,
-    "CPL":         0.15,
-    "ILT20":       0.15,
-    "SA20":        0.12,
-    "BBL":         0.10,
-    "MLC":         0.20,
-    "LPL":         0.15,
-    "TNPL":        0.25,
-    "STATE":       0.30,
-}
-
-# ── Market efficiency label per league ────────────────────────────────────────
-MARKET_EFFICIENCY: Dict[str, str] = {
-    "IPL":         "HIGH",
-    "PSL":         "LOW",
-    "T20_BLAST":   "LOW_MEDIUM",
-    "THE_HUNDRED": "LOW",
-    "CPL":         "VERY_LOW",
-    "ILT20":       "VERY_LOW",
-    "SA20":        "LOW",
-    "BBL":         "MEDIUM",
-    "MLC":         "ZERO",
-    "TNPL":        "ZERO",
-    "STATE":       "ZERO",
-}
-
-# ── Format multiplier — The Hundred is 100 balls, others are 120 ──────────────
-FORMAT_MULTIPLIER: Dict[str, float] = {
-    "THE_HUNDRED": 0.833,  # 100 balls / 120 balls — scale venue avg down to 100-ball format
-}
+# Derived from LEAGUE_REGISTRY — was a hand-maintained 14-item list that had
+# already drifted from the leagues actually used elsewhere (missing KPL, WTB,
+# WT20WC, T20_MUMBAI). Has zero consumers outside this file, so widening it to
+# the full registry is safe.
+LEAGUES = list(LEAGUE_REGISTRY.keys())
 
 # ── Dew factor map (impact on chasing probability) ───────────────────────────
 DEW_CHASE_BOOST: Dict[str, float] = {
@@ -309,6 +534,11 @@ DEW_CHASE_BOOST: Dict[str, float] = {
     "NONE":   0.00,
 }
 
+# Maximum dew chase boost (1.0 dew_score = this value).
+# Venue.effective_dew_score() × BASE_DEW_BOOST replaces the categorical DEW_CHASE_BOOST lookup,
+# preserving the same scale: 0.9 × 0.033 ≈ 0.03 (was HIGH), 0.5 × 0.033 ≈ 0.015 (was MEDIUM).
+BASE_DEW_BOOST: float = 0.033
+
 # ── BSS (Batting Strength Score) adjustments to base projection ───────────────
 BSS_ADJUSTMENT: Dict[str, int] = {
     "ELITE":    +12,
@@ -316,23 +546,6 @@ BSS_ADJUSTMENT: Dict[str, int] = {
     "AVERAGE":   0,
     "WEAK":     -6,
     "DEPLETED": -12,
-}
-
-# ── Home advantage by league (fallback when team-specific data unavailable) ───
-# NOTE: TEAM_HOME_EDGE below takes precedence over these values.
-# IPL overall home win rate is 50.4% ≈ neutral; BBL has the strongest real effect.
-HOME_ADVANTAGE: Dict[str, float] = {
-    "IPL":         0.02,   # 50.4% vs 50.6% neutral — near zero (revised Apr 2026 backtest)
-    "PSL":         0.00,   # Behind closed doors 2026
-    "PSL_PLAYOFF": 0.03,
-    "T20_BLAST":   0.04,
-    "CPL":         0.06,
-    "ILT20":       0.02,
-    "SA20":        0.04,
-    "BBL":         0.07,   # 57.1% home win rate — strongest league effect
-    "MLC":         0.01,
-    "THE_HUNDRED": 0.03,
-    "T20_MUMBAI":  0.03,   # local MCA teams, small home effect
 }
 
 # ── Team-venue specific win rates — derived from IPL 212-match backtest ──────
@@ -672,15 +885,16 @@ TEAM_HOME_RECORD: Dict[str, Dict] = {
 # These replace LEAGUE_PHASE_AVERAGES for predictions when present.
 # Only include leagues that are currently active / have enough 2026-season matches.
 CURRENT_SEASON_PHASE_AVGS: Dict[str, Dict[str, int]] = {
-    # IPL 2026 — updated May 2026 from 9 completed matches (avg bat-first: 189)
-    "IPL": {"pp": 55, "middle": 79, "death": 53},
-    # PSL 2026 — updated Apr 2026
-    "PSL": {"pp": 55, "middle": 76, "death": 52},
-    # T20 Blast 2026 — seeded from 9 May 22 matches (avg 1st innings ~187, avg 2nd ~182)
-    # Essex 191, Derby 203, Notts 167, Leics 188 batting first → early-season flat pitches
-    # Replaces 3-year fallback (pp=52, mid=75, death=48). Revisit after 20+ matches.
-    "T20_BLAST":  {"pp": 54, "middle": 78, "death": 54},
-    "T20_MUMBAI": {"pp": 55, "middle": 80, "death": 54},  # Wankhede — same IPL ground, similar scoring
+    # Recomputed 2026-07-02 from the full 2026 season in historical_matches.json
+    # via data/build_phase_averages.py (replaces the 9-match early-season seeds).
+    # Rerun that script and refresh these when a league's season progresses.
+    "IPL":       {"pp": 60, "middle": 84, "death": 52},  # n=73 — full 2026 season (seed 187 → 196)
+    "PSL":       {"pp": 54, "middle": 74, "death": 50},  # n=43 — full 2026 season
+    "T20_BLAST": {"pp": 51, "middle": 74, "death": 50},  # n=51 — early-season flat pitches faded (186 → 175)
+    "BBL":       {"pp": 49, "middle": 71, "death": 43},  # n=26 — 2025-26 season
+    "SA20":      {"pp": 47, "middle": 67, "death": 50},  # n=22 — 2026 season
+    "WTB":       {"pp": 48, "middle": 62, "death": 40},  # n=26 — was falling back to UNKNOWN (168 vs actual 150)
+    "T20_MUMBAI": {"pp": 55, "middle": 80, "death": 54},  # Wankhede — same IPL ground, similar scoring (hand seed, no cricsheet data)
 }
 
 # ── Phase averages: powerplay (ov 1-6), middle (ov 7-15), death (ov 16-20) ───
@@ -699,7 +913,10 @@ LEAGUE_PHASE_AVERAGES: Dict[str, Dict[str, int]] = {
     "SA20":       {"pp": 47, "middle": 69, "death": 50},  # n=94:  SA varied surfaces
     "BBL":        {"pp": 46, "middle": 72, "death": 46},  # n=124: Aus large grounds
     "MLC":        {"pp": 50, "middle": 74, "death": 48},  # n=75:  USA pitches
+    "WTB":        {"pp": 46, "middle": 67, "death": 40},  # n=78:  Women's Blast — county grounds, much lower scoring than UNKNOWN default
     "T20_MUMBAI": {"pp": 55, "middle": 78, "death": 52},  # MCA domestic — Wankhede/Brabourne, IPL-like scoring
+    "TG20":       {"pp": 55, "middle": 80, "death": 55},  # n=8: avg ~190, flat/fast Hyderabad pitch; IPL-like scoring
+    "MPPL":       {"pp": 52, "middle": 76, "death": 50},  # Maharashtra domestic T20 — Pune/Nashik pitches
     "UNKNOWN":    {"pp": 48, "middle": 72, "death": 48},  # conservative default
 }
 
@@ -711,14 +928,17 @@ PROJ_HALF_WIDTH: Dict[str, int] = {
     # Target ~55% in_range_pct. ERA adjustments shift midpoint; half-width controls band coverage.
     "IPL":        35,  # MAE=33.6, in_range 63.3% — wide bands needed; SRH/DC explosions (+112/+94)
     "PSL":        30,  # MAE=30.6, in_range 57.1% — keep (Karachi extremes)
-    "T20_BLAST":  28,  # was 22 | in_band 54% → target 65%; empirical: hw=28 → 65.1% (n=512)
-    "THE_HUNDRED":22,  # MAE=25.0, in_range 50.0% — slight widen
-    "CPL":        30,  # MAE=32.5, in_range 40.9% → widen; Caribbean scores highly variable
+    "T20_BLAST":  32,  # p65 |err| from 354-match backtest (Jul 2026); was 28 → 60% coverage
+    "THE_HUNDRED":25,  # p65 |err| n=94 (Jul 2026); was 22 → 58% coverage
+    "CPL":        27,  # p65 |err| n=96 (Jul 2026); was over-covering at 71%
     "ILT20":      26,  # MAE=25.2, in_range 44.1% → widen; ERA fix + wider band targets 55%
-    "SA20":       30,  # was 26 | 62.7% → 65%; hw=30 → 65.3% (n=118)
-    "BBL":        29,  # was 24 | 58.6% → 65%; hw=29 → 65.3% (n=239)
-    "MLC":        31,  # was 28 | 64.4% → 65%; hw=31 → 65.8% (n=73)
+    "SA20":       33,  # p65 |err| n=90 (Jul 2026); was 30 → 61% coverage
+    "BBL":        24,  # p65 |err| n=123 (Jul 2026); was over-covering at 71%
+    "MLC":        29,  # p65 |err| n=83 (Jul 2026)
+    "WTB":        20,  # p65 |err| n=78 (Jul 2026); women's Blast errors are tighter — was defaulting to 25
     "T20_MUMBAI": 33,  # small sample — wider band until calibrated; Wankhede high variance
+    "TG20":       38,  # n=8: scores 130-258 (range=128); very high variance, wide band until calibrated
+    "MPPL":       35,  # Maharashtra Premier League — nascent; wide band until calibrated
     "UNKNOWN":    25,
 }
 

@@ -46,5 +46,70 @@
     "sr": 136,
     "source": "default",
     "note": "Auto-generated default stats. Update when real data available."
+  },
+  "Sophie Morris": {
+    "team": "Unknown",
+    "league": "T20WC",
+    "source": "universal_default",
+    "bat_innings": 8,
+    "runs": 250,
+    "balls": 280,
+    "outs": 6,
+    "avg": 41.7,
+    "sr": 89.3,
+    "note": "Auto-generated universal placeholder for T20WC",
+    "created_at": "2026-07-01T13:17:40.836302"
+  },
+  "Bertie Foreman": {
+    "team": "Unknown",
+    "league": "T20WC",
+    "source": "universal_default",
+    "bat_innings": 8,
+    "runs": 250,
+    "balls": 280,
+    "outs": 6,
+    "avg": 41.7,
+    "sr": 89.3,
+    "note": "Auto-generated universal placeholder for T20WC",
+    "created_at": "2026-07-03T17:29:20.760989"
+  },
+  "Poppy Walker": {
+    "team": "Unknown",
+    "league": "T20WC",
+    "source": "universal_default",
+    "bat_innings": 8,
+    "runs": 250,
+    "balls": 280,
+    "outs": 6,
+    "avg": 41.7,
+    "sr": 89.3,
+    "note": "Auto-generated universal placeholder for T20WC",
+    "created_at": "2026-07-05T10:29:30.132712"
+  },
+  "Ben McKinney": {
+    "team": "Unknown",
+    "league": "T20WC",
+    "source": "universal_default",
+    "bat_innings": 8,
+    "runs": 250,
+    "balls": 280,
+    "outs": 6,
+    "avg": 41.7,
+    "sr": 89.3,
+    "note": "Auto-generated universal placeholder for T20WC",
+    "created_at": "2026-07-05T14:04:33.387955"
+  },
+  "Farhan Ahmed": {
+    "team": "Unknown",
+    "league": "T20WC",
+    "source": "universal_default",
+    "bat_innings": 8,
+    "runs": 250,
+    "balls": 280,
+    "outs": 6,
+    "avg": 41.7,
+    "sr": 89.3,
+    "note": "Auto-generated universal placeholder for T20WC",
+    "created_at": "2026-07-05T14:04:33.394786"
   }
 }

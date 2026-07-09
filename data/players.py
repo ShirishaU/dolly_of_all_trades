@@ -1,5 +1,8 @@
+import re
 from dataclasses import dataclass, field
 from typing import List
+
+from config import team_matches as _team_matches_canonical
 
 
 @dataclass
@@ -8,7 +11,7 @@ class Player:
     name: str
     country: str
     role: str                   # OPENER | TOP_ORDER | MIDDLE_ORDER | FINISHER | ALL_ROUNDER | BOWLER | WK_BATTER
-    tier: str                   # T1_EXPLOSIVE | T1_POWER | T2 | BOWLER | KEEPER
+    tier: str                   # T1_EXPLOSIVE | T1_POWER | T2 | T3 | BOWLER | KEEPER
     t20_sr: float               # career T20 strike rate
     batting_adj: int            # runs to add/subtract when this batter is ACTIVELY BATTING well
     batting_sr_trigger: float   # SR threshold that activates the batting_adj
@@ -8304,9 +8307,10 @@ from pathlib import Path as _Path
 _DYN_PATH = _Path(__file__).parent.parent / "database" / "dynamic_player_ratings.json"
 _DYN_PLAYERS: dict = {}
 _DYN_LOADED = False
+_DYN_NAME_INDEX: dict = {}  # (surname_lower, first_initial) → list of (raw_name, r)
 
 def _load_dynamic_ratings() -> None:
-    global _DYN_PLAYERS, _DYN_LOADED
+    global _DYN_PLAYERS, _DYN_LOADED, _DYN_NAME_INDEX
     if _DYN_LOADED:
         return
     _DYN_LOADED = True
@@ -8315,6 +8319,15 @@ def _load_dynamic_ratings() -> None:
         _DYN_PLAYERS = data.get("players", {})
     except Exception:
         _DYN_PLAYERS = {}
+    # Build (surname, first_initial) → [(raw_name, r)] index so get_player()
+    # can match "David Warner" → cricsheet "DA Warner" even with common surnames.
+    _DYN_NAME_INDEX = {}
+    for raw_name, r in _DYN_PLAYERS.items():
+        parts = raw_name.strip().split()
+        if len(parts) >= 2:
+            surname = parts[-1].lower()
+            first_initial = parts[0][0].lower()
+            _DYN_NAME_INDEX.setdefault((surname, first_initial), []).append((raw_name, r))
 
 def _make_dynamic_player(name: str, r: dict) -> "Player":
     """Wrap a dynamic-ratings dict into a Player dataclass."""
@@ -8325,6 +8338,7 @@ def _make_dynamic_player(name: str, r: dict) -> "Player":
         "T1_EXPLOSIVE": "OPENER",
         "T1_POWER":     "TOP_ORDER",
         "T2":           "MIDDLE_ORDER",
+        "T3":           "MIDDLE_ORDER",
         "BOWLER":       "BOWLER",
     }
     return Player(
@@ -8352,14 +8366,163 @@ def _make_dynamic_player(name: str, r: dict) -> "Player":
     )
 
 
-def get_player(name: str) -> "Player | None":
+def _team_matches_player(player: "Player", team: str) -> bool:
+    """Does `team` plausibly refer to one of this player's current teams?
+
+    Layers two checks since neither alone covers Player.teams' mix of full
+    names, underscore-joined codes ("HYD_PSL"), and bare abbreviations
+    ("WF","SRH"):
+      1. config.team_matches — the codebase's canonical team-name matcher,
+         which resolves known short-form/full-name variants (e.g. "Notts"
+         for "Nottinghamshire" — NOT a substring match, only known via its
+         curated TEAM_CANONICAL_NAMES registry). Reused rather than
+         reimplemented so a future fix to that registry benefits this too.
+      2. Local substring/initials/prefix check — covers short codes that
+         aren't in TEAM_CANONICAL_NAMES at all, like "WF" for "Washington
+         Freedom" or "HYD" as a prefix of "Hyderabad ...".
+    """
+    team_lo = team.lower()
+    team_words = [w for w in team_lo.split() if len(w) >= 2]
+    team_kw = [w for w in team_words if len(w) >= 3]
+    initials = "".join(w[0] for w in team_words)
+    for t in (player.teams or []):
+        t_lo = t.lower()
+        # Both the canonical matcher and the bare-substring fallback below
+        # are only safe once BOTH sides are long enough that a
+        # coincidental match is unlikely — confirmed real with actual
+        # data on both sides independently, not just a theoretical risk:
+        # (a) get_player("Trent Boult", team="MI New York") — the real,
+        # full team name — incorrectly resolved to the IPL entry tagged
+        # "MI", since "mi" in "mi new york" is trivially True as a bare
+        # substring (and config.team_matches("mi", "mi new york") is
+        # ALSO True, via its own get_canonical_team("mi") resolving to an
+        # unrelated team through an unguarded substring match inside ITS
+        # OWN registry lookup); (b) the reverse direction — a short QUERY
+        # string, not just a short player-tag — is equally unsafe:
+        # _team_matches_player(<MLC entry tagged "MINY">, "MI") is True
+        # via "mi" in "miny", even though "MI" alone (2 chars) obviously
+        # can't distinguish "MI New York" from plain "Mumbai Indians".
+        # Gating only `t_lo` and not `team_lo` left this reverse case
+        # open — confirmed via an exhaustive sweep of all 57 real
+        # duplicate-name entries against each other's real team tags (5
+        # more false positives from this exact gap: Quinton de Kock,
+        # Ryan Rickelton, Corbin Bosch, Allah Ghazanfar, plus Matthew
+        # Breetzke/Lungi Ngidi's "SO" vs "South Africa"). Same threshold
+        # dashboard/app.py's _team_name_matches already established for
+        # this exact bug class ("plain substring only safe at len>=4").
+        # Genuine short codes ("WF", "HYD") still resolve correctly below,
+        # via the initials/prefix checks, which are anchored rather than
+        # arbitrary-substring and don't share this exposure.
+        if len(t_lo) >= 4 and len(team_lo) >= 4:
+            if _team_matches_canonical(t_lo, team_lo):
+                return True
+            if t_lo in team_lo or team_lo in t_lo:
+                return True
+        # Confirmed real, separate collision from the len>=4 gate above:
+        # Trent Boult's IPL entry has teams=["MI","New Zealand"] — his
+        # COUNTRY, not a code — and "new" (a team_kw word from "MI New
+        # York") is trivially a substring of "new zealand" too, purely by
+        # coincidence of two unrelated names sharing a common English
+        # word. This check's real intent is short single-token CODES
+        # ("hyd_psl" containing a match keyword), not spelled-out
+        # multi-word names/countries, which have many words and a much
+        # higher chance of an accidental overlap — " " not in t_lo tells
+        # those two cases apart (codes are one token; full names have
+        # spaces) without needing a hardcoded stopword list.
+        if " " not in t_lo and any(kw in t_lo for kw in team_kw):
+            return True
+        # Split underscore/digit-joined codes ("HYD_PSL", "MLC2026") into
+        # parts and check each as a short code independently, so a
+        # league/year suffix doesn't prevent the real team part from
+        # matching.
+        for part in re.split(r"[_\d]+", t_lo):
+            if not part or len(part) > 6:
+                continue
+            # len(initials)>=2 (so len(part)>=2 too, since they must be
+            # equal to match): a single-word team name's "initials" is
+            # just its own first letter — e.g. initials("WT20WC2026") =
+            # "w" — which coincidentally equals the trailing "w" fragment
+            # every "..._W" women's-county tag splits into (SUR_W, LAN_W,
+            # HAM_W, ...). Confirmed the single biggest bucket in the
+            # duplicate-name sweep (30+ real WBLAST/WT20WC pairs, e.g.
+            # Grace Harris's WBLAST entry tagged "SUR_W" incorrectly
+            # matching a query of "WT20WC2026") — a 1-character initials
+            # string carries essentially no distinguishing power (1-in-26
+            # coincidence odds), unlike a genuine multi-word initials
+            # match like "wf" for "Washington Freedom".
+            if len(initials) >= 2 and part == initials:
+                return True
+            # Same collision class as the len>=4 gate above, one level
+            # down: when `part` IS the match's first word verbatim (e.g.
+            # part="mi" against team_words[0]="mi", from team="MI New
+            # York"), startswith() degenerates to a trivial always-true
+            # match with no real discriminating power — confirmed this is
+            # exactly how "MI" vs "MI New York" slipped past the len>=4
+            # guard above (that guard only covers the whole-string
+            # substring/canonical checks, not this split-and-prefix one).
+            # len>=3 (not 4) here: this check is already anchored to a
+            # specific word and a specific end (prefix-only), not an
+            # arbitrary-position substring, so it needs one less
+            # character of specificity to be trustworthy — and len>=3
+            # is required to preserve the real "HYD" (3 chars) prefix of
+            # "hyderabad" case this branch exists for.
+            if len(part) >= 3 and team_words and team_words[0].startswith(part) and part != team_words[0]:
+                return True
+    return False
+
+
+def get_player(name: str, team: str = None) -> "Player | None":
+    """`team` (optional): the current match's batting/bowling team name,
+    used to disambiguate when the SAME player name has multiple
+    hand-coded entries tuned for different leagues/franchises — confirmed
+    57 such duplicates today (e.g. "Glenn Maxwell" is tuned differently
+    for a PSL franchise vs. an MLC one: different over_trigger,
+    absence_prob_adj, flags). Without `team`, a bare name lookup silently
+    picked whichever entry happened to be dict-iteration-first, feeding
+    the wrong league's tuning into live per-over signal decisions with no
+    error or indication anything was off. Backward compatible: omitting
+    `team` reproduces the exact old first-match behavior.
+    """
     key = name.lower().replace(" ", "_").replace("-", "_").replace("'", "")
-    # 1. hand-coded database (always wins)
+    name_lower = name.lower()
+
+    # 1. hand-coded database (always wins) — gather EVERY matching entry
+    # (by exact key, then by full name) rather than returning on the first
+    # hit, so a team hint has real alternatives to disambiguate between.
+    candidates = []
     if key in PLAYER_DATABASE:
-        return PLAYER_DATABASE[key]
+        candidates.append(PLAYER_DATABASE[key])
     for k, v in PLAYER_DATABASE.items():
-        if v.name.lower() == name.lower():
-            return v
+        if k != key and v.name.lower() == name_lower:
+            candidates.append(v)
+    if candidates:
+        if team:
+            matches = [c for c in candidates if _team_matches_player(c, team)]
+            if len(matches) > 1:
+                # _team_matches_player's initials-equality check uses bare
+                # 2-letter codes (needed for real cases like "WF" ->
+                # "Washington Freedom"), which are provably ambiguous in
+                # the abstract — e.g. "DC" is legitimately both "Delhi
+                # Capitals" and "Dubai Capitals", and digit-suffix
+                # stripping ("SA20" -> "sa") can coincidentally equal an
+                # unrelated country's initials. Verified zero current
+                # PLAYER_DATABASE entries actually trigger a wrong
+                # disambiguation from this (every existing collision has
+                # only one same-named candidate carrying the colliding
+                # tag) — tightening the check further would regress the
+                # confirmed-working "WF" case, so this isn't re-patched.
+                # This print is the tripwire for the day that stops being
+                # true: more than one candidate matching means the
+                # ambiguity has become real, and silently returning
+                # matches[0] would be exactly the silent-wrong-tuning bug
+                # this whole team= parameter exists to prevent.
+                print(f"  [get_player] AMBIGUOUS team match for {name!r} vs "
+                      f"team={team!r}: {len(matches)} candidates matched "
+                      f"({[c.player_id for c in matches]}) — returning "
+                      f"{matches[0].player_id}, but verify this is correct.")
+            if matches:
+                return matches[0]
+        return candidates[0]   # no team given, or none matched — old behavior
     # 2. dynamic ratings from cricsheet data
     _load_dynamic_ratings()
     if name in _DYN_PLAYERS:
@@ -8368,16 +8531,24 @@ def get_player(name: str) -> "Player | None":
     for raw_name, r in _DYN_PLAYERS.items():
         if raw_name.lower() == name_lower:
             return _make_dynamic_player(raw_name, r)
-    # 3. Surname fallback: cricsheet uses initials format ("AJ Healy") but XIs use
-    #    full names ("Alyssa Healy"). Match on surname when exactly one player found.
-    surname = name.split()[-1].lower() if " " in name else ""
-    if surname and len(surname) > 3:
-        matches = [
-            (raw_name, r) for raw_name, r in _DYN_PLAYERS.items()
-            if raw_name.split()[-1].lower() == surname
-        ]
-        if len(matches) == 1:
-            return _make_dynamic_player(matches[0][0], matches[0][1])
+    # 3. Surname + first-initial match: "David Warner" → cricsheet "DA Warner".
+    #    More precise than surname-only — handles common surnames (Khan, Smith, Ahmed)
+    #    where multiple players share a surname but differ by first initial.
+    if " " in name:
+        parts = name.strip().split()
+        surname = parts[-1].lower()
+        first_initial = parts[0][0].lower()
+        if len(surname) > 2:
+            candidates = _DYN_NAME_INDEX.get((surname, first_initial), [])
+            if len(candidates) == 1:
+                return _make_dynamic_player(candidates[0][0], candidates[0][1])
+            # 4. Surname-only last resort: when initials differ (nickname vs formal name)
+            all_surname = [
+                (rn, r) for rn, r in _DYN_PLAYERS.items()
+                if rn.split()[-1].lower() == surname
+            ]
+            if len(all_surname) == 1:
+                return _make_dynamic_player(all_surname[0][0], all_surname[0][1])
     return None
 
 
