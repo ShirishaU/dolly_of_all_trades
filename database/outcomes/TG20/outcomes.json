@@ -460,6 +460,46 @@
     "match_id": "162668",
     "title": "",
     "league": "TG20",
-    "logged_at": "2026-07-08T13:47:59.199024+00:00"
+    "logged_at": "2026-07-08T13:47:59.199024+00:00",
+    "tossWinner": "Karimnagar Diamonds",
+    "tossChoice": "bat",
+    "toss_known": true,
+    "team1_xi": [
+      "Akhil Kumar Sankoju",
+      "Chandan Sahani",
+      "HK Simha",
+      "Narayana Teja",
+      "Rahul Radesh",
+      "Rathlavath Dinesh",
+      "Satwik Reddy",
+      "Shubham Sharma",
+      "Tanmay Agarwal"
+    ],
+    "team1_xi_count": 9,
+    "team2_xi": [
+      "Abhirath Reddy",
+      "Ajay Dev Goud",
+      "Akhil Rathod",
+      "Dev Mehta",
+      "Pranav Varma",
+      "Sai Vikas Reddy",
+      "Shanmukha Ashwin",
+      "Yashveer Goud"
+    ],
+    "team2_xi_count": 8,
+    "live_score": "HYDC: 160/2 (15.3 ov)",
+    "locked_team": "Hyderabad e-Champions",
+    "locked_prob": 0.923,
+    "calibrated_prob": null,
+    "result": "Hyderabad E Champions won by 8 wkts",
+    "match_status": "completed",
+    "winner": "Hyderabad E Champions",
+    "correct": true
+  },
+  "162679": {
+    "match_id": "162679",
+    "title": "",
+    "league": "TG20",
+    "logged_at": "2026-07-10T16:04:55.260488+00:00"
   }
 }

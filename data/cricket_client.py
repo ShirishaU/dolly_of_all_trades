@@ -491,26 +491,42 @@ _LIVE_MATCHES_TTL = 8.0   # seconds
 
 
 def get_live_matches() -> List[dict]:
-    """Returns list of live match stubs from the local server.
+    """Returns list of live match stubs.
 
     Short TTL cache — _title_from_live_listing() (used once per live match,
     every poll cycle) calls this again internally to resolve a title, so
     without caching, 5 live matches means 6 calls to this endpoint per
-    30s poll (1 from the outer loop + 5 redundant ones) instead of 1. That
-    matters specifically because this exact endpoint has already shown
-    intermittent timeouts under load — the redundancy was making the thing
-    most likely to break, more likely to break. 8s is comfortably longer
-    than one poll cycle's internal call burst but short enough that the
-    next real 30s poll always gets fresh data, not stale cache.
+    30s poll (1 from the outer loop + 5 redundant ones) instead of 1. 8s is
+    comfortably longer than one poll cycle's internal call burst but short
+    enough that the next real 30s poll always gets fresh data, not stale
+    cache.
+
+    Was: hit the local Node server's /v1/matches/live (SERVER_URL, a
+    separate cricbuzz-live-master process). That process is started by
+    start.sh for local dev but never by entrypoint.sh (what EB actually
+    runs), so on any EB deployment this always returned empty and
+    live_trader.py/live_hedger.py never detected a single live match —
+    same root cause get_match_score() was already fixed for (see its own
+    docstring). Now sources from cricbuzz_scraper.get_home_matches()
+    directly, same pattern, no local server dependency. Filtered to
+    actually-live states — get_home_matches() returns the full home feed
+    (live + upcoming + recently completed); "Preview" (not started) and
+    "Complete" (finished) aren't "live" by this function's own contract,
+    and downstream (live_trader.py's current_over<=0 gate) doesn't reliably
+    exclude a just-finished "Complete" match, which can still carry a
+    nonzero current_over from its last over bowled.
     """
     now = time.time()
     if now - _live_matches_cache["ts"] < _LIVE_MATCHES_TTL:
         return _live_matches_cache["data"]
-    resp = _get("/v1/matches/live")
-    data = resp.get("data", {}).get("matches", []) if resp else []
-    if resp:   # only cache successful responses — don't cache transient failures
-        _live_matches_cache["ts"] = now
-        _live_matches_cache["data"] = data
+    from data.cricbuzz_scraper import get_home_matches
+    try:
+        all_matches = get_home_matches()
+    except Exception:
+        return _live_matches_cache["data"]  # transient failure — return last-known, don't cache it
+    data = [m for m in all_matches if m.get("state") in ("Toss", "In Progress", "Innings Break")]
+    _live_matches_cache["ts"] = now
+    _live_matches_cache["data"] = data
     return data
 
 
@@ -834,8 +850,22 @@ def get_match_score(match_id: str) -> Optional[LiveMatchInfo]:
 
 
 def is_server_running() -> bool:
+    """True if the live-match data source is reachable.
+
+    Was: checked the local Node server's /health endpoint. Since
+    get_live_matches()/get_match_score() no longer depend on that server
+    (see their own docstrings — both route through cricbuzz_scraper.py
+    directly now), this checked a dependency that no longer exists, always
+    returning False on any deployment that never runs the Node server
+    (i.e. every EB deployment, since entrypoint.sh doesn't start it) —
+    which permanently blocked live_trader.py's startup gate and kept
+    dashboard/app.py's local-Node-server fallback path permanently dead.
+    Now checks reachability of the thing actually being used: Cricbuzz
+    itself.
+    """
     try:
-        r = requests.get(f"{SERVER_URL}/health", timeout=2)
+        from data.cricbuzz_scraper import BASE as _cricbuzz_base
+        r = requests.get(_cricbuzz_base, timeout=3)
         return r.status_code == 200
     except Exception:
         return False
