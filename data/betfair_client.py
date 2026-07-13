@@ -42,8 +42,30 @@ _TOKEN_TTL = 3600 * 4  # refresh session every 4 hours
 # In-memory cache for expensive API calls
 _market_cache: dict = {}   # event_id → (ts, markets list)
 _odds_cache:   dict = {}   # market_id → (ts, runners dict)
-_MARKET_TTL = 300          # market catalogue cached 5 min (runners don't change)
+_MARKET_TTL       = 300    # market catalogue cached 5 min once a real match-odds market
+                            # exists (runners/markets don't change after that)
+_MARKET_TTL_EMPTY = 30     # ...but only 30s if none was found yet. Betfair often creates
+                            # session/runs-total markets before the win market — a snapshot
+                            # taken in that gap would otherwise cache "no match odds" for the
+                            # full 5 minutes even after the real market appears seconds later.
 _ODDS_TTL   = 3            # runner prices cached 3s — refreshes every ball in-play
+
+# Market names that are never the match-winner market, shared by _has_match_odds_market()
+# (decides cache TTL) and get_match_odds() (picks the actual market) so the two stay in sync.
+_GENERIC_MARKET_NAMES = {"yes", "no", "tie", "total runs", "the draw", "tie/no result"}
+
+
+def _has_match_odds_market(markets: list) -> bool:
+    """True if `markets` already contains a usable match-winner market — either an
+    explicit MATCH_ODDS type, or a plain 2-runner market that isn't one of the
+    generic non-winner markets (session totals, yes/no, etc.)."""
+    for m in markets:
+        if m.get("description", {}).get("marketType") == "MATCH_ODDS":
+            return True
+        names = [r.get("runnerName", "").lower() for r in m.get("runners", [])]
+        if len(names) == 2 and not any(n in _GENERIC_MARKET_NAMES for n in names):
+            return True
+    return False
 
 
 def _app_key() -> str:
@@ -227,10 +249,19 @@ def _find_cricket_event(match_title: str) -> Optional[str]:
 
 
 def _get_markets(event_id: str) -> list:
-    """Fetch and cache market catalogue for an event."""
+    """Fetch and cache market catalogue for an event.
+
+    Cached for 5 min once a real match-odds market is present; only 30s if
+    not, so a snapshot taken before Betfair creates the win market doesn't
+    block it from being picked up for the rest of the 5-minute window —
+    see _MARKET_TTL_EMPTY.
+    """
     cached = _market_cache.get(event_id)
-    if cached and time.time() - cached[0] < _MARKET_TTL:
-        return cached[1]
+    if cached:
+        ts, markets = cached
+        ttl = _MARKET_TTL if _has_match_odds_market(markets) else _MARKET_TTL_EMPTY
+        if time.time() - ts < ttl:
+            return markets
     # MARKET_NAME is blocked on delayed keys; MARKET_DESCRIPTION (marketType) is allowed.
     result = _rpc("listMarketCatalogue", {
         "filter": {"eventIds": [event_id]},
@@ -300,12 +331,11 @@ def get_match_odds(match_title: str) -> Optional[dict]:
     # Step 2: if MARKET_DESCRIPTION is blocked on the key, gather all 2-runner non-generic
     # candidates and pick the most liquid one (Match Odds always has >> money than toss market)
     if not match_mkt:
-        _generic = {"yes", "no", "tie", "total runs", "the draw", "tie/no result"}
         candidates = []
         for m in markets:
             runners = m.get("runners", [])
             names   = [r.get("runnerName", "").lower() for r in runners]
-            if len(names) == 2 and not any(n in _generic for n in names):
+            if len(names) == 2 and not any(n in _GENERIC_MARKET_NAMES for n in names):
                 candidates.append(m)
 
         if len(candidates) == 1:
