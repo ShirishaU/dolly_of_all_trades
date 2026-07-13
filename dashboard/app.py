@@ -1450,6 +1450,39 @@ def api_exchange_odds():
     return jsonify({"title": title, "league": league, "odds": odds, "quota_remaining": _requests_remaining})
 
 
+@app.route("/api/flip-risk")
+@login_required
+def api_flip_risk():
+    """
+    Full flip-risk assessment for a match, for the match page's explicit
+    Flip Risk panel — shows the complete picture (including why nothing
+    was flagged) rather than only surfacing positive alert hits.
+
+    Reads from _fetch_all_matches_cache (the same SSE-cache-backed source
+    /api/match-data uses, enriched via _attach_projection with the
+    team_a/team_b-shaped exchange_odds assess_flip_risk() expects) — NOT
+    dashboard.state's live_matches, which is a completely different store
+    written only by the standalone live_trader.py process with an
+    incompatible schema (flat batting_team_odds/bowling_team_odds, no
+    team_a/team_b, "league" not "league_detected", and titles decorated
+    with a slug/series suffix that never matches this page's bare title).
+    Confirmed via review this would otherwise make the panel permanently
+    report "not live" or "no risk" regardless of real match state.
+    """
+    title = request.args.get("title", "").strip()
+    if not title:
+        return jsonify({"available": False, "reason": "no_title"})
+    try:
+        from models.entry_alerter import assess_flip_risk
+        m = _find_match_by_title(title, _fetch_all_matches_cache[:])
+        if not m or m.get("matchEnded"):
+            return jsonify({"available": False, "reason": "match_not_live"})
+        return jsonify(assess_flip_risk(m))
+    except Exception as e:
+        app.logger.error(f"[api_flip_risk] failed for title={title!r}: {e}")
+        return jsonify({"available": False, "reason": "error", "detail": str(e)})
+
+
 @app.route("/api/hedge/set-line/<match_id>", methods=["POST"])
 @login_required
 def api_hedge_set_line(match_id):
@@ -3559,6 +3592,24 @@ def api_outcomes_pending_review():
     })
 
 
+def _find_match_by_title(title: str, matches: list) -> Optional[dict]:
+    """Case-insensitive match lookup by title, exact match first then
+    substring-either-way fallback. Shared by every route that needs to find
+    a specific match within a list — do not re-implement this search inline,
+    since a second copy can silently drift (e.g. become stricter/looser) and
+    disagree with this one about which match a given title resolves to."""
+    title_search = (title or "").strip().lower()
+    for m in matches:
+        t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
+        if t == title_search:
+            return m
+    for m in matches:
+        t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
+        if title_search in t or t in title_search:
+            return m
+    return None
+
+
 @app.route("/api/match-data")
 @login_required
 def api_match_data():
@@ -3567,15 +3618,7 @@ def api_match_data():
     title_search = title_param.lower()  # Use lowercase for searching
 
     def _search(matches):
-        for m in matches:
-            t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
-            if t == title_search:
-                return m
-        for m in matches:
-            t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
-            if title_search in t or t in title_search:
-                return m
-        return None
+        return _find_match_by_title(title_param, matches)
 
     def _inject_xi(match_dict):
         """Inject real-time xi_set + xi_stored + conviction + locked_team + toss_winner."""

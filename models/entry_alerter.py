@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional
 
-from config import EDGE_THRESHOLDS
+from config import EDGE_THRESHOLDS, team_matches
 
 
 @dataclass
@@ -61,6 +61,105 @@ def _chaser_win_from_rrr(rrr: float) -> tuple[float, str]:
         if rrr <= threshold:
             return win_prob, label
     return 0.12, "impossible"
+
+
+# ── Flip-risk assessment ────────────────────────────────────────────────────
+
+def assess_flip_risk(match: dict) -> dict:
+    """
+    Full flip-risk picture for a match — computed for both sides whenever a
+    real back price exists, regardless of whether it clears the alert bar.
+
+    generate_alerts() only acts on entries where meets_alert_threshold is
+    True; the match detail page calls this directly to show the complete
+    picture (including why nothing was flagged), which a plain alert feed
+    can't express since it only ever shows positive hits.
+
+    apply_calibration() reads the isotonic curve fit from real historical
+    outcomes (same one models/projection_engine.py already trusts to correct
+    live win probabilities) — the gap between the raw number and what
+    history says actually happens at this confidence level is the flip risk.
+    Deliberately NOT using run_calibration_report()'s bucketed curve here:
+    that's debounced to 60s and reloads/reparses outcomes.json from disk,
+    meant for batch/background paths, not this hot path.
+
+    Returns:
+      {"available": False, "reason": "no_market"} — no real exchange odds
+      {"available": True, "sides": [...]} — one entry per team with a real
+        back price (bat side, bowl side), each with at minimum team/odds/
+        implied_prob/is_heavy_favorite, plus calibrated_prob/flip_risk/
+        is_calibrated/meets_alert_threshold/reason when is_heavy_favorite.
+    """
+    exo = match.get("exchange_odds") or {}
+    if not exo or exo.get("source") == "default":
+        return {"available": False, "reason": "no_market"}
+
+    proj    = match.get("projection") or {}
+    league  = match.get("league_detected", "UNKNOWN")
+    bat     = match.get("batting_team", "")
+    bowl    = match.get("bowling_team", "")
+    model_win_prob = proj.get("win_prob")
+    if model_win_prob is None:
+        model_win_prob = 0.5
+
+    ta = exo.get("team_a") or {}
+    tb = exo.get("team_b") or {}
+    # team_matches() (config.py) resolves both names to a canonical registry
+    # key before comparing, rather than a bare substring/word-overlap check —
+    # the substring version this replaced mismatched real pairs (e.g.
+    # "Islamabad United" vs "United Arab Emirates" both contain "united")
+    # and dropped short exchange codes like KPL's "KBB" entirely.
+    ta_is_bat = team_matches(bat, ta.get("name") or "")
+
+    bat_back  = ta.get("back", 0) if ta_is_bat else tb.get("back", 0)
+    bowl_back = tb.get("back", 0) if ta_is_bat else ta.get("back", 0)
+
+    from learning.confidence_calibrator import apply_calibration
+
+    sides = []
+    for favorite, fav_back, fav_raw_prob in (
+        (bat,  bat_back,  model_win_prob),
+        (bowl, bowl_back, 1.0 - model_win_prob),
+    ):
+        if fav_back <= 1.0:
+            continue  # no real price quoted for this side yet
+        implied = round(1.0 / fav_back, 3)
+        is_heavy_favorite = fav_back < _FLIP_RISK_ODDS_THRESHOLD
+        side = {
+            "team": favorite,
+            "odds": fav_back,
+            "implied_prob": implied,
+            "is_heavy_favorite": is_heavy_favorite,
+        }
+        if is_heavy_favorite:
+            calibrated = apply_calibration(fav_raw_prob, league=league)
+            flip_risk  = round(1.0 - calibrated, 3)
+            # apply_calibration passes a probability through unchanged when
+            # there's not enough history to trust a correction for this
+            # league/confidence band — in that case flip_risk is just
+            # 1-raw_prob (bookmaker overround), not a real historical gap.
+            is_calibrated = abs(calibrated - fav_raw_prob) > 1e-9
+            reason = (
+                f"{favorite} is a heavy favorite at {fav_back:.2f} ({implied:.0%} implied). "
+                + (
+                    f"Historically, {league} favorites at this confidence level have "
+                    f"actually won {round(calibrated*100)}% of the time — a "
+                    f"{round(flip_risk*100)}% chance the match still flips."
+                    if is_calibrated else
+                    f"Not enough {league} calibration history yet to correct this — "
+                    f"showing raw market pricing, treat with caution."
+                )
+            )
+            side.update({
+                "calibrated_prob": round(calibrated, 3),
+                "flip_risk": flip_risk,
+                "is_calibrated": is_calibrated,
+                "meets_alert_threshold": flip_risk >= _FLIP_RISK_MIN_GAP,
+                "reason": reason,
+            })
+        sides.append(side)
+
+    return {"available": True, "sides": sides}
 
 
 # ── Main alert generator ──────────────────────────────────────────────────────
@@ -437,70 +536,28 @@ def generate_alerts(match: dict) -> list[EntryAlert]:
             ))
 
     # ── 7. Flip-risk alert — heavy favorite, still not locked ────────────────
-    # Below-threshold odds imply a heavy favorite, but the raw market/model
-    # number alone doesn't say how reliable that confidence level actually is.
-    # apply_calibration() reads the isotonic curve fit from real historical
-    # outcomes (same one models/projection_engine.py already trusts to correct
-    # live win probabilities) — the gap between the raw number and what
-    # history says actually happens at this confidence level is the flip risk.
-    # Deliberately NOT using run_calibration_report()'s bucketed curve here:
-    # that's debounced to 60s and reloads/reparses outcomes.json from disk,
-    # meant for batch/background paths, not this per-poll per-match hot path.
-    if exo and exo.get("source") != "default":
-        ta = exo.get("team_a") or {}
-        tb = exo.get("team_b") or {}
-        ta_name   = (ta.get("name") or "").lower()
-        bat_words = [w for w in bat.lower().split() if len(w) > 3]
-        ta_is_bat = any(w in ta_name for w in bat_words)
-
-        bat_back  = ta.get("back", 0) if ta_is_bat else tb.get("back", 0)
-        bowl_back = tb.get("back", 0) if ta_is_bat else ta.get("back", 0)
-
-        from learning.confidence_calibrator import apply_calibration
-
-        for favorite, fav_back, fav_raw_prob in (
-            (bat,  bat_back,  model_win_prob),
-            (bowl, bowl_back, 1.0 - model_win_prob),
-        ):
-            if 1.0 < fav_back < _FLIP_RISK_ODDS_THRESHOLD:
-                calibrated = apply_calibration(fav_raw_prob, league=league)
-                flip_risk  = round(1.0 - calibrated, 3)
-                implied    = round(1.0 / fav_back, 3)
-                # apply_calibration passes a probability through unchanged
-                # when there's not enough history to trust a correction for
-                # this league/confidence band (see its own docstring) — in
-                # that case flip_risk is just 1-raw_prob (bookmaker overround),
-                # not a real historical gap. Say so explicitly rather than
-                # presenting a false-precision percentage.
-                is_calibrated = abs(calibrated - fav_raw_prob) > 1e-9
-
-                if flip_risk >= _FLIP_RISK_MIN_GAP:
-                    reason = (
-                        f"{favorite} is a heavy favorite at {fav_back:.2f} ({implied:.0%} implied). "
-                        + (
-                            f"Historically, {league} favorites at this confidence level have "
-                            f"actually won {round(calibrated*100)}% of the time — a "
-                            f"{round(flip_risk*100)}% chance the match still flips."
-                            if is_calibrated else
-                            f"Not enough {league} calibration history yet to correct this — "
-                            f"showing raw market pricing, treat with caution."
-                        )
-                    )
-                    alerts.append(EntryAlert(
-                        match_title=title, league=league,
-                        market="MATCH_WINNER", direction="FLIP_RISK", team=favorite,
-                        entry_price=fav_back,
-                        edge_pct=flip_risk,
-                        confidence=round(calibrated, 3),
-                        reason=reason,
-                        urgency="HIGH",
-                        # Bucket by flip-risk band (5pp steps), not just team name, so a
-                        # fresh browser notification fires whenever the danger level moves
-                        # to a new tier — the frontend's one-notification-per-trigger guard
-                        # would otherwise silence this team for the rest of the session
-                        # after the first alert, even if risk climbs further later.
-                        trigger=f"FLIP_RISK_{favorite[:8].upper().replace(' ','_')}_{round(flip_risk*20)}",
-                    ))
+    # assess_flip_risk() does the full calculation (both sides, even sub-
+    # threshold ones) so the match page can show the complete picture; here
+    # we only act on sides that actually clear the alert bar.
+    assessment = assess_flip_risk(match)
+    if assessment["available"]:
+        for side in assessment["sides"]:
+            if side.get("meets_alert_threshold"):
+                alerts.append(EntryAlert(
+                    match_title=title, league=league,
+                    market="MATCH_WINNER", direction="FLIP_RISK", team=side["team"],
+                    entry_price=side["odds"],
+                    edge_pct=side["flip_risk"],
+                    confidence=side["calibrated_prob"],
+                    reason=side["reason"],
+                    urgency="HIGH",
+                    # Bucket by flip-risk band (5pp steps), not just team name, so a
+                    # fresh browser notification fires whenever the danger level moves
+                    # to a new tier — the frontend's one-notification-per-trigger guard
+                    # would otherwise silence this team for the rest of the session
+                    # after the first alert, even if risk climbs further later.
+                    trigger=f"FLIP_RISK_{side['team'][:8].upper().replace(' ','_')}_{round(side['flip_risk']*20)}",
+                ))
 
     # Deduplicate: keep highest-edge per trigger code
     seen: dict[str, EntryAlert] = {}

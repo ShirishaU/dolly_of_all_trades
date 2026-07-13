@@ -478,7 +478,10 @@
     <div class="card" id="conviction-card" style="display:none">
       <div class="card-title" style="display:flex;align-items:center;justify-content:space-between">
         <span>Model Conviction</span>
-        <span id="conv-strength-badge" style="font-size:9px;font-weight:700;padding:2px 8px;border-radius:4px;letter-spacing:.5px;text-transform:uppercase"></span>
+        <span style="display:flex;gap:6px;align-items:center">
+          <span id="conv-flip-badge" style="font-size:9px;font-weight:700;padding:2px 8px;border-radius:4px;letter-spacing:.5px;text-transform:uppercase"></span>
+          <span id="conv-strength-badge" style="font-size:9px;font-weight:700;padding:2px 8px;border-radius:4px;letter-spacing:.5px;text-transform:uppercase"></span>
+        </span>
       </div>
       <div id="conv-body"></div>
     </div>
@@ -666,6 +669,16 @@
         <button onclick="checkBetfairStatus()" style="padding:4px 12px;font-size:10px;font-weight:700;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;letter-spacing:.3px">🔍 Check Betfair</button>
         <div id="bf-diag-result" style="font-size:11px;color:var(--muted)"></div>
       </div>
+    </div>
+
+    <!-- FLIP RISK: always shows the calibration-based reversal-risk check, including why it didn't fire -->
+    <div class="card" id="flip-risk-card">
+      <div class="card-title">
+        Flip Risk
+        <span id="flip-risk-badge" style="display:none;margin-left:6px;font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;font-family:inherit"></span>
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:8px">Checks whether either team is a heavy favorite (odds below 1.20) and, if so, how often favorites at that confidence level have actually flipped historically.</div>
+      <div id="flip-risk-body" style="font-size:12px;color:var(--muted)">Loading…</div>
     </div>
 
     <!-- MATCH CONTEXT: pre-toss scenarios OR post-toss win prob reasons — always visible -->
@@ -3287,6 +3300,22 @@ function renderConviction(m) {
     // a coin-flip. The original locked call stays visible separately; this
     // only switches which team the actionable "back this team" box names.
     const liveFlipped = otherTeam && _liveProbWorst < 0.35;
+
+    const flipBadge = document.getElementById('conv-flip-badge');
+    if (flipBadge) {
+      if (liveFlipped) {
+        flipBadge.textContent      = 'FLIPPED';
+        flipBadge.style.background = '#f43f5e22';
+        flipBadge.style.color      = '#f43f5e';
+        flipBadge.title = `Originally called ${lockedTeam} at ${lockedProb}% — live situation has reversed hard, ${otherTeam} is the clear favourite now.`;
+      } else {
+        flipBadge.textContent      = 'SAME';
+        flipBadge.style.background = '#3fb95022';
+        flipBadge.style.color      = '#3fb950';
+        flipBadge.title = `Still ${lockedTeam} — no hard reversal detected.`;
+      }
+    }
+
     const fixRisk     = proj.fix_risk || {};
     const fixLevel    = fixRisk.level || null;
     const fixSignals  = fixRisk.signals || [];
@@ -4459,6 +4488,70 @@ async function fetchConvictionSplit(matchId) {
   }
 }
 
+let _flipRiskInFlight = false;
+async function renderFlipRisk(m) {
+  const badge = document.getElementById('flip-risk-badge');
+  const body  = document.getElementById('flip-risk-body');
+  if (!body || !badge || _flipRiskInFlight) return;
+  const title = m.title || _matchTitle || '';
+  if (!title) { body.textContent = 'No match title available.'; badge.style.display = 'none'; return; }
+
+  _flipRiskInFlight = true;
+  try {
+    const r = await _fetchWithTimeout('/api/flip-risk?title=' + encodeURIComponent(title));
+    const d = await r.json();
+
+    if (!d.available) {
+      badge.style.display = 'none';
+      const reasonText = {
+        no_market:      'No exchange market is open for this match yet — flip risk needs real odds to check against.',
+        match_not_live: 'This match isn’t currently live — flip risk is only assessed for in-progress matches with a live market.',
+        no_title:       'Match title unavailable.',
+        error:          'Could not compute flip risk right now.',
+      }[d.reason] || 'Flip risk not available for this match.';
+      body.innerHTML = `<div style="padding:4px 0">${_esc(reasonText)}</div>`;
+      return;
+    }
+
+    const heavy = d.sides.filter(s => s.is_heavy_favorite);
+    if (heavy.length === 0) {
+      badge.style.display = 'none';
+      const rows = d.sides.map(s =>
+        `<div style="margin:2px 0">${_esc(s.team)}: ${s.odds.toFixed(2)} (${Math.round(s.implied_prob * 100)}% implied) — not a heavy favorite</div>`
+      ).join('');
+      body.innerHTML = (rows || '<div>Odds not available for either side yet.</div>')
+        + '<div style="margin-top:6px;color:var(--muted)">Neither side is below 1.20 odds, so there’s no elevated flip risk to flag.</div>';
+      return;
+    }
+
+    body.innerHTML = heavy.map(s => {
+      const flagged = !!s.meets_alert_threshold;
+      const color = flagged ? '#f87171' : '#eab308';
+      return `
+        <div style="border-left:3px solid ${color};padding:6px 10px;margin-bottom:6px;background:rgba(255,255,255,.02)">
+          <div style="font-weight:700;color:${color}">${_esc(s.team)} — ${Math.round(s.flip_risk * 100)}% flip risk${flagged ? ' ⚠️ alert-worthy' : ' (below alert threshold)'}</div>
+          <div style="font-size:11px;margin-top:3px;color:var(--text)">${_esc(s.reason)}</div>
+        </div>`;
+    }).join('');
+
+    badge.style.display = 'inline-block';
+    if (heavy.some(s => s.meets_alert_threshold)) {
+      badge.textContent = 'ELEVATED';
+      badge.style.background = 'rgba(248,113,113,.15)';
+      badge.style.color = '#f87171';
+    } else {
+      badge.textContent = 'CHECKED';
+      badge.style.background = 'rgba(234,179,8,.15)';
+      badge.style.color = '#eab308';
+    }
+  } catch (e) {
+    badge.style.display = 'none';
+    body.textContent = 'Error checking flip risk.';
+  } finally {
+    _flipRiskInFlight = false;
+  }
+}
+
 function renderAll(m) {
   // Pre-render patch: toss_only locks omit locked_team from the match dict but
   // current_prob is still set for the conviction team. Patch once here so ALL
@@ -4471,7 +4564,7 @@ function renderAll(m) {
     renderNav, renderStatus, renderSummary, renderResult, renderMatchAlerts,
     renderConviction, renderWinProb, renderProjection, renderScorecard,
     renderBBB, renderBreakdown, renderModelIntelligence,
-    renderExchangeOdds, renderLBOdds, renderBetting, renderXIPanel
+    renderExchangeOdds, renderLBOdds, renderBetting, renderXIPanel, renderFlipRisk
   ];
   for (const fn of fns) {
     try { fn(m); } catch(e) { console.error('[renderAll] ' + fn.name + ' threw:', e); }
