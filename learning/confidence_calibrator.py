@@ -122,20 +122,22 @@ def _recency_weight(logged_at: str, decay: float = 0.5) -> float:
         return 0.5
 
 
-def _load_outcomes_from_json() -> tuple[list, dict]:
+def _iter_outcome_rows() -> list[tuple]:
     """
-    Returns (all_outcomes_pairs, by_league_dict).
-    Each pair is (locked_prob, 1 if correct else 0, recency_weight).
-    Recent predictions weighted more heavily — last season's results
-    matter more than what happened in 2022 with completely different squads.
+    Shared parsing/repair/league-inference for every outcomes.json row.
+    Returns (locked_prob, outcome, recency_weight, logged_at, league) 5-tuples,
+    one per usable row (rain-affected / missing-prob / unresolvable-correctness
+    rows already dropped).
+
+    _load_outcomes_from_json() (hot-path shape: (p,o,w) triplets + by_league
+    dict) and walk_forward_backtest() (needs chronological order, hence the
+    raw logged_at) both build on this so the read-time repairs and
+    league-inference rules below live in exactly one place.
     """
     path = _ROOT / "database" / "outcomes.json"
     if not path.exists():
-        return [], {}
+        return []
     raw: list = json.loads(path.read_text())
-
-    all_pairs = []
-    by_league: dict = defaultdict(list)
 
     from learning.outcomes_bridge import _infer_league
 
@@ -144,6 +146,7 @@ def _load_outcomes_from_json() -> tuple[list, dict]:
     except Exception:
         _tm = lambda a, b: a.lower() in b.lower()
 
+    rows = []
     for entry in raw:
         prob      = entry.get("locked_prob")
         correct   = entry.get("correct")
@@ -169,9 +172,7 @@ def _load_outcomes_from_json() -> tuple[list, dict]:
         p = float(prob)
         o = 1 if correct else 0
         w = _recency_weight(logged_at)
-        triplet = (p, o, w)
 
-        all_pairs.append(triplet)
         # League: TEXT evidence first (team names in title/result/winner are
         # authoritative), stored tag only as fallback. File-routing bugs put
         # KPL/TG20/MPPL/county rows in the MLC bucket — a corrupted stored tag
@@ -190,8 +191,25 @@ def _load_outcomes_from_json() -> tuple[list, dict]:
             league = _inferred
         else:
             league = _stored_lg or "UNKNOWN"
-        by_league[league].append(triplet)
 
+        rows.append((p, o, w, logged_at, league))
+
+    return rows
+
+
+def _load_outcomes_from_json() -> tuple[list, dict]:
+    """
+    Returns (all_outcomes_pairs, by_league_dict).
+    Each pair is (locked_prob, 1 if correct else 0, recency_weight).
+    Recent predictions weighted more heavily — last season's results
+    matter more than what happened in 2022 with completely different squads.
+    """
+    all_pairs = []
+    by_league: dict = defaultdict(list)
+    for p, o, w, _logged_at, league in _iter_outcome_rows():
+        triplet = (p, o, w)
+        all_pairs.append(triplet)
+        by_league[league].append(triplet)
     return all_pairs, dict(by_league)
 
 
@@ -256,6 +274,87 @@ def _trust_boundary(outcomes: list, min_bucket_n: int) -> float:
         boundary = hi
         i += 1
     return boundary
+
+
+_SHRINKAGE_PRIOR_K = 20.0   # effective prior sample size — same bar _MIN_BUCKET_N uses
+
+
+def _bucket_stats(outcomes: list, n_buckets: int = 10) -> list:
+    """(n, weighted_win_rate) per confidence bucket [0,1/n)...[  (n-1)/n, 1], for
+    every raw_prob beyond _trust_boundary's domain to be shrunk toward
+    instead of passed through unchanged (see apply_calibration_with_interval).
+
+    Mirrors each (p, outcome) into (1-p, 1-outcome) first, matching
+    _fit_isotonic_breakpoints's own rationale: raw data alone has almost no
+    support below 0.5 (only the favoured side ever gets locked), so without
+    mirroring every low-confidence bucket would look thin regardless of how
+    much data exists at the equivalent high-confidence level.
+    """
+    step = 1.0 / n_buckets
+    mirrored = []
+    for t in outcomes:
+        p, o = t[0], t[1]
+        w = t[2] if len(t) > 2 else 1.0
+        mirrored.append((p, o, w))
+        mirrored.append((1 - p, 1 - o, w))
+
+    stats = []
+    for i in range(n_buckets):
+        lo, hi = i * step, i * step + step
+        in_bucket = [t for t in mirrored
+                     if lo <= t[0] < hi or (i == n_buckets - 1 and t[0] == hi)]
+        if not in_bucket:
+            stats.append((0, 0.0))
+            continue
+        w_total = sum(t[2] for t in in_bucket)
+        w_wins  = sum(t[1] * t[2] for t in in_bucket)
+        stats.append((len(in_bucket), round(w_wins / w_total, 4) if w_total else 0.0))
+    return stats
+
+
+def _beta_binomial_shrink(n_league: int, rate_league: float,
+                           n_pool: int, rate_pool: float,
+                           k: float = _SHRINKAGE_PRIOR_K) -> tuple:
+    """
+    Empirical-Bayes (Beta-Binomial) shrinkage of a thin/absent per-league
+    estimate toward a pooled (cross-league) rate for the same confidence
+    bucket — replaces _trust_boundary's hard cliff (19 samples: zero
+    correction: 20 samples: full correction) with a continuous blend that
+    has no discontinuity and degrades gracefully to "trust the pool" as
+    n_league -> 0.
+
+    Treats rate_pool as a Beta(alpha0, beta0) prior with effective sample
+    size k (k=20 matches the same bar _MIN_BUCKET_N already uses elsewhere
+    in this file, so the two mechanisms agree on "how much data counts as
+    real"), updates with this league's own bucket outcomes, and returns
+    (posterior_mean, lower95, upper95).
+
+    The interval uses a normal approximation to the Beta posterior's
+    variance rather than an exact Beta quantile (scipy.stats.beta.ppf) —
+    deliberately avoids adding scipy as a hard dependency purely for a
+    quantile lookup, consistent with _apply_isotonic_breakpoints's own
+    choice to do plain linear interpolation rather than depend on sklearn
+    at apply time. Accurate enough once alpha+beta isn't tiny, which the
+    k=20 floor already guarantees even at n_league=0.
+    """
+    if n_pool == 0 and n_league == 0:
+        return 0.5, 0.0, 1.0   # no information anywhere — maximally uncertain
+    # If the pool itself has no data for this bucket, there's nothing to
+    # shrink toward — fall back to the league's own rate unshrunk (equal to
+    # k=0), rather than dividing by a meaningless empty pool.
+    pool_rate = rate_pool if n_pool > 0 else rate_league
+    alpha0 = k * pool_rate
+    beta0  = k * (1.0 - pool_rate)
+    s_league = n_league * rate_league
+    alpha = alpha0 + s_league
+    beta  = beta0 + (n_league - s_league)
+    total = alpha + beta
+    mean  = alpha / total
+    var   = (alpha * beta) / (total ** 2 * (total + 1))
+    sd    = math.sqrt(max(var, 0.0))
+    lower = max(0.0, mean - 1.96 * sd)
+    upper = min(1.0, mean + 1.96 * sd)
+    return mean, lower, upper
 
 
 def _fit_isotonic_breakpoints(outcomes: list, min_samples: int) -> Optional[list]:
@@ -332,13 +431,24 @@ def _apply_isotonic_breakpoints(raw_prob: float, breakpoints: list) -> float:
     return raw_prob   # unreachable given the bounds checks above
 
 
-def _save_isotonic_to_json(global_bp: Optional[list], league_bp: dict, n: int):
-    """Persist isotonic breakpoints as plain JSON (global + per-league)."""
+def _save_isotonic_to_json(global_bp: Optional[list], league_bp: dict, n: int,
+                            bucket_stats: Optional[dict] = None):
+    """Persist isotonic breakpoints as plain JSON (global + per-league).
+
+    bucket_stats (added alongside the breakpoints, not replacing them) is
+    what apply_calibration_with_interval shrinks toward for any raw_prob
+    that falls outside the breakpoints' own fitted domain — see
+    _beta_binomial_shrink. Optional/backward-compatible: old callers that
+    don't pass it just get {} written, and apply_calibration_with_interval
+    falls back to raw-prob-passthrough for anything beyond the trust
+    boundary in that case, same as the pre-shrinkage behavior.
+    """
     payload = {
-        "fitted_at":  datetime.utcnow().isoformat(),
-        "n_samples":  n,
-        "global":     global_bp or [],
-        "by_league":  league_bp,
+        "fitted_at":     datetime.utcnow().isoformat(),
+        "n_samples":     n,
+        "global":        global_bp or [],
+        "by_league":     league_bp,
+        "bucket_stats":  bucket_stats or {},
     }
     _ISOTONIC_PATH.parent.mkdir(exist_ok=True)
     _ISOTONIC_PATH.write_text(json.dumps(payload, indent=2))
@@ -391,9 +501,81 @@ def _save_correction_to_db(factor: float, brier: float, n: int,
     conn.close()
 
 
+def _apply_calibration_from_fit(raw_prob: float, league: str | None, data: dict) -> tuple:
+    """
+    Core calibration lookup — isotonic breakpoints where the fit is trusted,
+    empirical-Bayes shrinkage otherwise. Factored out of
+    apply_calibration_with_interval so walk_forward_backtest can score a
+    fold against an in-memory, fold-specific fit (built only from strictly
+    earlier folds) instead of the saved JSON — the backtest's whole point is
+    to measure how well THIS lookup logic performs on genuinely future data,
+    so it must run the identical code path production uses, not a
+    reimplementation that could quietly drift from it.
+
+    `data` shape matches what _load_isotonic_from_json()/_save_isotonic_to_json()
+    use: {"global": [[x,y],...], "by_league": {lg: [[x,y],...]},
+          "bucket_stats": {"global": [[n,rate],...], "by_league": {lg: [...]}}}.
+
+    Returns (calibrated_prob, lower95, upper95, n_league) — see
+    apply_calibration_with_interval's docstring for the return contract.
+    """
+    breakpoints = (data.get("by_league", {}).get(league) if league else None) or data.get("global")
+    if breakpoints and breakpoints[0][0] <= raw_prob <= breakpoints[-1][0]:
+        corrected = round(max(0.01, min(0.99, _apply_isotonic_breakpoints(raw_prob, breakpoints))), 4)
+        return corrected, corrected, corrected, -1
+
+    bucket_stats = data.get("bucket_stats") or {}
+    global_buckets = bucket_stats.get("global") or []
+    league_buckets = (bucket_stats.get("by_league") or {}).get(league) or []
+
+    i = min(int(raw_prob * 10), 9)
+    n_pool,   rate_pool   = tuple(global_buckets[i]) if i < len(global_buckets) else (0, raw_prob)
+    n_league, rate_league = tuple(league_buckets[i]) if i < len(league_buckets) else (0, raw_prob)
+
+    if n_pool == 0 and n_league == 0:
+        return raw_prob, raw_prob, raw_prob, 0
+
+    mean, lower, upper = _beta_binomial_shrink(n_league, rate_league, n_pool, rate_pool)
+    return round(mean, 4), round(lower, 4), round(upper, 4), n_league
+
+
+def apply_calibration_with_interval(raw_prob: float, league: str | None = None):
+    """
+    Like apply_calibration, but also returns how much this specific number
+    should be trusted — a 95% interval plus the sample count backing it —
+    instead of silently returning a bare point estimate.
+
+    Returns (calibrated_prob, lower95, upper95, n_league):
+      n_league == -1  → raw_prob fell within the isotonic fit's own trust
+                         boundary (already well-supported; lower/upper both
+                         equal calibrated_prob, no extra shrinkage applied).
+      n_league >= 0   → raw_prob was beyond that boundary. calibrated_prob
+                         is now an empirical-Bayes shrinkage estimate toward
+                         the pooled (cross-league) rate for the same
+                         confidence bucket — see _beta_binomial_shrink —
+                         rather than the previous behavior of returning
+                         raw_prob completely unchanged. n_league is how many
+                         of this league's own outcomes back the estimate;
+                         0 means it's entirely pool-derived.
+
+    A caller that only wants the point estimate should keep using
+    apply_calibration(), which wraps this. Callers deciding whether to act
+    on a thin estimate (e.g. models/entry_alerter.py's flip-risk alert)
+    should gate on lower95, not calibrated_prob — a 35% gap backed by
+    n=200 and the same 35% gap backed by n=2 are not equally trustworthy,
+    even though the point estimate looks identical.
+    """
+    data = _load_isotonic_from_json()
+    if not data:
+        return raw_prob, raw_prob, raw_prob, 0
+    return _apply_calibration_from_fit(raw_prob, league, data)
+
+
 def apply_calibration(raw_prob: float, league: str | None = None) -> float:
     """
-    Apply the learned isotonic calibration curve to a raw probability.
+    Apply the learned calibration curve to a raw probability — point
+    estimate only. See apply_calibration_with_interval for the same
+    correction plus a trust interval and sample count.
 
     Replaces the old single-factor + hand-coded-taper approach: instead of
     one multiplicative correction applied uniformly below a manually chosen
@@ -403,20 +585,12 @@ def apply_calibration(raw_prob: float, league: str | None = None) -> float:
     80-100%, historically overconfident) each get the correction the data
     actually supports, with no manually-set taper boundary.
 
-    Falls back to raw_prob unchanged if isotonic hasn't been fit yet (fresh
-    install / not enough outcomes) — same graceful-degradation behavior the
-    old factor==1.0 case had.
+    Falls back to raw_prob unchanged if nothing has been fit yet (fresh
+    install / not enough outcomes anywhere) — same graceful-degradation
+    behavior the old factor==1.0 case had.
     """
-    data = _load_isotonic_from_json()
-    if not data:
-        return raw_prob
-
-    breakpoints = (data.get("by_league", {}).get(league) if league else None) or data.get("global")
-    if not breakpoints:
-        return raw_prob
-
-    corrected = _apply_isotonic_breakpoints(raw_prob, breakpoints)
-    return round(max(0.01, min(0.99, corrected)), 4)
+    calibrated, _, _, _ = apply_calibration_with_interval(raw_prob, league)
+    return calibrated
 
 
 # ── Main report ────────────────────────────────────────────────────────────────
@@ -475,9 +649,18 @@ def run_calibration_report(save_correction: bool = True) -> dict:
         if bp:
             league_bp[league] = bp
 
+    # Per-bucket (n, rate) for apply_calibration_with_interval's shrinkage —
+    # covers every raw_prob beyond the isotonic fit's own trust boundary,
+    # which the tiny per-bucket counts at the confidence extremes mean is
+    # most raw_probs a flip-risk-style feature actually sees in practice.
+    bucket_stats = {
+        "global":    _bucket_stats(all_outcomes),
+        "by_league": {league: _bucket_stats(pairs) for league, pairs in by_league.items()},
+    }
+
     if save_correction:
         _save_correction_to_db(factor, brier, len(all_outcomes), league_factors=league_factors)
-        _save_isotonic_to_json(global_bp, league_bp, len(all_outcomes))
+        _save_isotonic_to_json(global_bp, league_bp, len(all_outcomes), bucket_stats=bucket_stats)
 
     # Per-league stats
     league_stats = {}
@@ -561,5 +744,210 @@ def _print_report(r: dict):
     print("=" * 65)
 
 
+_BACKTEST_N_FOLDS = 5   # chronological folds. Coarser than per-match walk-forward
+                         # (the textbook definition) on purpose: refitting an
+                         # isotonic curve ~2,300 times for a diagnostic report is
+                         # wasted work when a handful of expanding-window folds
+                         # already answers the real question (does calibrating on
+                         # the past help on genuinely future matches?) without
+                         # shrinking most folds below the isotonic min-sample bar.
+
+
+def walk_forward_backtest(n_folds: int = _BACKTEST_N_FOLDS) -> dict:
+    """
+    Chronological (not in-sample) validation of the calibration pipeline.
+
+    run_calibration_report() fits breakpoints on all_outcomes and immediately
+    scores Brier/log-loss on that SAME all_outcomes — every point the curve is
+    scored against also helped shape the curve, which flatters the result (a
+    curve fit including a match's own outcome will always look closer to that
+    outcome than a curve that never saw it). This answers the question that
+    actually matters for deciding whether to trust the pipeline: does
+    calibrating on past results improve predictions on matches that hadn't
+    happened yet, or not?
+
+    Sorts every outcome by logged_at, splits into n_folds contiguous
+    chronological blocks, and for each fold fits breakpoints + bucket_stats
+    using ONLY strictly-earlier folds (an expanding window), then scores that
+    fold's own raw vs. calibrated predictions against that fit via
+    _apply_calibration_from_fit — the exact same lookup apply_calibration_with_
+    interval() uses in production, just fed an in-memory fold-specific fit
+    instead of the saved JSON, so nothing here can leak future data into a
+    fold's own calibration and the backtest measures the real code path.
+
+    The first fold (and any fold with <_ISOTONIC_MIN_SAMPLES of prior training
+    data) has nothing trustworthy to fit yet and is scored raw-only — that's
+    real cold-start behavior, not a gap in the backtest.
+
+    Read-only: never writes to isotonic_calibration.json or trades.db. Run
+    manually (`python3 -m learning.confidence_calibrator --backtest`) as an
+    ongoing check, not on any hot path.
+    """
+    rows = _iter_outcome_rows()
+    if len(rows) < n_folds * 10:
+        msg = f"Too few outcomes ({len(rows)}) for a {n_folds}-fold walk-forward backtest."
+        print(f"[calibrator] {msg}")
+        return {"error": msg}
+
+    rows.sort(key=lambda r: r[3])  # chronological by logged_at ("" sorts first)
+
+    fold_size = len(rows) // n_folds
+    folds = [rows[i * fold_size:(i + 1) * fold_size] for i in range(n_folds - 1)]
+    folds.append(rows[(n_folds - 1) * fold_size:])  # last fold absorbs the remainder
+
+    fold_reports: list = []
+    pooled_raw_all: list = []       # every fold, incl. unfittable cold-start — FYI only
+    pooled_raw_matched: list = []   # only folds that also got calibrated — fair baseline
+    pooled_cal: list = []
+    league_raw: dict = defaultdict(list)
+    league_cal: dict = defaultdict(list)
+
+    train: list = []                       # (p, o, w) accumulated from earlier folds
+    train_by_league: dict = defaultdict(list)
+
+    for fold_idx, fold in enumerate(folds):
+        test_triplets = [(p, o, w) for p, o, w, _logged_at, _lg in fold]
+        raw_brier, raw_ll = _brier_score(test_triplets), _log_loss(test_triplets)
+        pooled_raw_all.extend(test_triplets)
+
+        if len(train) < _ISOTONIC_MIN_SAMPLES:
+            fold_reports.append({
+                "fold": fold_idx, "n": len(fold), "n_train": len(train),
+                "raw_brier": raw_brier, "raw_log_loss": raw_ll,
+                "calibrated_brier": None, "calibrated_log_loss": None,
+                "improvement_brier": None,
+                "note": "insufficient prior data to fit — scored raw only (real cold start)",
+            })
+        else:
+            global_bp = _fit_isotonic_breakpoints(train, _ISOTONIC_MIN_SAMPLES)
+            league_bp = {}
+            for lg, pairs in train_by_league.items():
+                bp = _fit_isotonic_breakpoints(pairs, _ISOTONIC_MIN_SAMPLES_LEAGUE)
+                if bp:
+                    league_bp[lg] = bp
+            fit_data = {
+                "global":       global_bp or [],
+                "by_league":    league_bp,
+                "bucket_stats": {
+                    "global":    _bucket_stats(train),
+                    "by_league": {lg: _bucket_stats(pairs) for lg, pairs in train_by_league.items()},
+                },
+            }
+
+            calibrated_triplets = []
+            for p, o, w, _logged_at, lg in fold:
+                cal, _lo, _hi, _n = _apply_calibration_from_fit(p, lg, fit_data)
+                calibrated_triplets.append((cal, o, w))
+                league_raw[lg].append((p, o, w))
+                league_cal[lg].append((cal, o, w))
+
+            cal_brier, cal_ll = _brier_score(calibrated_triplets), _log_loss(calibrated_triplets)
+            fold_reports.append({
+                "fold": fold_idx, "n": len(fold), "n_train": len(train),
+                "raw_brier": raw_brier, "raw_log_loss": raw_ll,
+                "calibrated_brier": cal_brier, "calibrated_log_loss": cal_ll,
+                "improvement_brier": round(raw_brier - cal_brier, 4),
+            })
+            pooled_raw_matched.extend(test_triplets)
+            pooled_cal.extend(calibrated_triplets)
+
+        # Expanding window: this fold becomes training data for the next one.
+        train.extend(test_triplets)
+        for p, o, w, _logged_at, lg in fold:
+            train_by_league[lg].append((p, o, w))
+
+    # raw_brier_all/n_total cover every row (incl. the cold-start fold that never
+    # got calibrated) — reference only. The actual before/after comparison below
+    # must use the SAME subset on both sides (pooled_raw_matched vs pooled_cal),
+    # or a fold with an inherently different raw score (e.g. cold-start fold 0,
+    # which happens to have the lowest raw Brier of any fold here) would silently
+    # bias the "raw" baseline it's being compared against.
+    pooled = {
+        "n_total":      len(pooled_raw_all),
+        "raw_brier_all": _brier_score(pooled_raw_all),
+    }
+    if pooled_cal:
+        pooled["n"]                   = len(pooled_cal)
+        pooled["raw_brier"]           = _brier_score(pooled_raw_matched)
+        pooled["raw_log_loss"]        = _log_loss(pooled_raw_matched)
+        pooled["calibrated_brier"]    = _brier_score(pooled_cal)
+        pooled["calibrated_log_loss"] = _log_loss(pooled_cal)
+        pooled["improvement_brier"]   = round(pooled["raw_brier"] - pooled["calibrated_brier"], 4)
+    else:
+        pooled["n"] = 0
+        pooled["raw_brier"] = None
+        pooled["raw_log_loss"] = None
+        pooled["calibrated_brier"] = None
+        pooled["calibrated_log_loss"] = None
+        pooled["improvement_brier"] = None
+
+    league_summary = {}
+    for lg in league_cal:
+        if len(league_cal[lg]) < 5:
+            continue
+        league_summary[lg] = {
+            "n":                    len(league_cal[lg]),
+            "raw_brier":            _brier_score(league_raw[lg]),
+            "calibrated_brier":     _brier_score(league_cal[lg]),
+            "raw_log_loss":         _log_loss(league_raw[lg]),
+            "calibrated_log_loss":  _log_loss(league_cal[lg]),
+        }
+
+    report = {
+        "n_folds":        n_folds,
+        "total_outcomes":  len(rows),
+        "folds":           fold_reports,
+        "pooled":          pooled,
+        "by_league":       league_summary,
+    }
+    _print_backtest_report(report)
+    return report
+
+
+def _print_backtest_report(r: dict):
+    print("\n" + "=" * 65)
+    print(f"  WALK-FORWARD BACKTEST — {datetime.now().strftime('%Y-%m-%d')} "
+          f"({r['n_folds']} chronological folds, {r['total_outcomes']} outcomes)")
+    print("=" * 65)
+    print("\n  PER FOLD (train = strictly earlier folds only):")
+    print("  " + "-" * 60)
+    for f in r["folds"]:
+        if f["calibrated_brier"] is None:
+            print(f"  fold {f['fold']}  n={f['n']:<4} train={f['n_train']:<5} "
+                  f"raw brier {f['raw_brier']:.4f}  ({f['note']})")
+        else:
+            imp = f["improvement_brier"]
+            flag = "✅" if imp > 0 else ("⚠️" if imp < -0.005 else "≈")
+            print(f"  fold {f['fold']}  n={f['n']:<4} train={f['n_train']:<5} "
+                  f"raw brier {f['raw_brier']:.4f} → calibrated {f['calibrated_brier']:.4f}  "
+                  f"({imp:+.4f}) {flag}")
+
+    p = r["pooled"]
+    print(f"\n  POOLED (folds with a fit only — n={p['n']} of {p['n_total']} total, "
+          f"same rows on both sides):")
+    print("  " + "-" * 60)
+    if p["calibrated_brier"] is not None:
+        print(f"  raw brier {p['raw_brier']:.4f} → calibrated {p['calibrated_brier']:.4f}  "
+              f"({p['improvement_brier']:+.4f})")
+        print(f"  raw log-loss {p['raw_log_loss']:.4f} → calibrated {p['calibrated_log_loss']:.4f}")
+    else:
+        print(f"  No fold had enough prior data to fit — raw brier across all "
+              f"{p['n_total']} outcomes: {p['raw_brier_all']:.4f} only.")
+
+    if r["by_league"]:
+        print("\n  BY LEAGUE (out-of-sample, folds with a fit only):")
+        print("  " + "-" * 60)
+        for lg, s in sorted(r["by_league"].items(), key=lambda x: -x[1]["n"]):
+            imp = round(s["raw_brier"] - s["calibrated_brier"], 4)
+            flag = "✅" if imp > 0 else ("⚠️" if imp < -0.005 else "≈")
+            print(f"  {lg:<16} n={s['n']:<5} raw {s['raw_brier']:.4f} → "
+                  f"calibrated {s['calibrated_brier']:.4f}  ({imp:+.4f}) {flag}")
+    print("=" * 65)
+
+
 if __name__ == "__main__":
-    run_calibration_report()
+    import sys
+    if "--backtest" in sys.argv:
+        walk_forward_backtest()
+    else:
+        run_calibration_report()

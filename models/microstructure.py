@@ -44,6 +44,10 @@ class MicrostructureSignal:
     thin_market_warning: bool
     is_live_market:      bool
     notes:               list = field(default_factory=list)
+    flow_delta:          float = 0.0   # signed magnitude behind order_flow (bat_implied
+                                        # change across 2 polls) — 0.0 when NEUTRAL/no
+                                        # history yet; previously only available as a
+                                        # formatted string inside notes
 
     def to_dict(self) -> dict:
         return {
@@ -55,6 +59,7 @@ class MicrostructureSignal:
             "thin_market_warning": self.thin_market_warning,
             "is_live_market":      self.is_live_market,
             "notes":               self.notes,
+            "flow_delta":          round(self.flow_delta, 4),
         }
 
 
@@ -161,6 +166,7 @@ class MicrostructureTracker:
             thin_market_warning = thin,
             is_live_market      = True,
             notes               = notes,
+            flow_delta          = flow_delta,
         )
 
     def clear_match(self, match_id: str) -> None:

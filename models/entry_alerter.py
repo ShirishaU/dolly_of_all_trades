@@ -17,6 +17,29 @@ from datetime import datetime
 from typing import Optional
 
 from config import EDGE_THRESHOLDS, team_matches
+from models.microstructure import MicrostructureTracker
+
+# Module-level singleton so odds history actually persists across polls —
+# models/microstructure.py was written to be used this way (see its own
+# "per-session singleton" docstring) but was previously only ever
+# instantiated inside live_trader.py's standalone loop, unreachable from
+# this alert pipeline. A fresh instance per call would only ever see one
+# snapshot and could never detect a shift.
+_microstructure_tracker = MicrostructureTracker()
+_seen_match_ids: set[str] = set()
+
+
+def prune_stale_momentum_tracking(current_live_ids: set[str]) -> None:
+    """Call once per poll with every currently-live match_id. Releases
+    _microstructure_tracker history for matches no longer live — without
+    this it grows by one entry per unique match ever seen for the life of
+    the process (same leak class already fixed in live_trader.py's
+    standalone loop this session; that fix doesn't cover this pipeline
+    since it's a separate tracker instance)."""
+    global _seen_match_ids
+    for done_id in (_seen_match_ids - current_live_ids):
+        _microstructure_tracker.clear_match(done_id)
+    _seen_match_ids = set(current_live_ids)
 
 
 @dataclass
@@ -75,13 +98,24 @@ def assess_flip_risk(match: dict) -> dict:
     picture (including why nothing was flagged), which a plain alert feed
     can't express since it only ever shows positive hits.
 
-    apply_calibration() reads the isotonic curve fit from real historical
-    outcomes (same one models/projection_engine.py already trusts to correct
-    live win probabilities) — the gap between the raw number and what
-    history says actually happens at this confidence level is the flip risk.
-    Deliberately NOT using run_calibration_report()'s bucketed curve here:
-    that's debounced to 60s and reloads/reparses outcomes.json from disk,
-    meant for batch/background paths, not this hot path.
+    apply_calibration_with_interval() reads the isotonic curve fit from real
+    historical outcomes (same one models/projection_engine.py already trusts
+    to correct live win probabilities) — the gap between the raw number and
+    what history says actually happens at this confidence level is the flip
+    risk. Deliberately NOT using run_calibration_report()'s bucketed curve
+    here: that's debounced to 60s and reloads/reparses outcomes.json from
+    disk, meant for batch/background paths, not this hot path.
+
+    Calibrated on each side's own MARKET-IMPLIED probability, not
+    model_win_prob — this has to work irrespective of which team the model
+    itself currently favours. A heavy favorite is defined by its own price
+    (fav_back < _FLIP_RISK_ODDS_THRESHOLD) independent of what the model
+    thinks; feeding model_win_prob into the calibration lookup would silently
+    score a different confidence bucket than the one just quoted in the
+    reason text ("at 1.15, 87% implied...") whenever the model disagrees with
+    the market — exactly the case this check most needs to get right. Any
+    meaningful model/market split is still surfaced via model_prob, as
+    context rather than as an input to the flip-risk number itself.
 
     Returns:
       {"available": False, "reason": "no_market"} — no real exchange odds
@@ -114,10 +148,10 @@ def assess_flip_risk(match: dict) -> dict:
     bat_back  = ta.get("back", 0) if ta_is_bat else tb.get("back", 0)
     bowl_back = tb.get("back", 0) if ta_is_bat else ta.get("back", 0)
 
-    from learning.confidence_calibrator import apply_calibration
+    from learning.confidence_calibrator import apply_calibration_with_interval
 
     sides = []
-    for favorite, fav_back, fav_raw_prob in (
+    for favorite, fav_back, model_side_prob in (
         (bat,  bat_back,  model_win_prob),
         (bowl, bowl_back, 1.0 - model_win_prob),
     ):
@@ -132,29 +166,75 @@ def assess_flip_risk(match: dict) -> dict:
             "is_heavy_favorite": is_heavy_favorite,
         }
         if is_heavy_favorite:
-            calibrated = apply_calibration(fav_raw_prob, league=league)
-            flip_risk  = round(1.0 - calibrated, 3)
-            # apply_calibration passes a probability through unchanged when
-            # there's not enough history to trust a correction for this
-            # league/confidence band — in that case flip_risk is just
-            # 1-raw_prob (bookmaker overround), not a real historical gap.
-            is_calibrated = abs(calibrated - fav_raw_prob) > 1e-9
-            reason = (
-                f"{favorite} is a heavy favorite at {fav_back:.2f} ({implied:.0%} implied). "
-                + (
+            # implied (market), not model_side_prob — see docstring. This is what
+            # makes the check work irrespective of which team the model backs.
+            calibrated, lower, upper, n_league = apply_calibration_with_interval(implied, league=league)
+            flip_risk       = round(1.0 - calibrated, 3)
+            # calibrated_prob's credible interval [lower, upper] inverts for flip_risk:
+            # the BEST case for the favorite (calibrated == upper) is the LOWEST flip
+            # risk, and vice versa.
+            flip_risk_lower = round(1.0 - upper, 3)
+            flip_risk_upper = round(1.0 - lower, 3)
+            # apply_calibration_with_interval passes a probability through unchanged
+            # only when there's no history anywhere (league AND cross-league pool) for
+            # this confidence band — in that case flip_risk is just 1-implied
+            # (bookmaker overround), not a real historical gap.
+            is_calibrated = abs(calibrated - implied) > 1e-9
+            # n_league >= 0 means apply_calibration_with_interval used the shrinkage
+            # path (this league has too few samples in this bucket to trust alone, so
+            # it's blended toward the cross-league pool rate) rather than the isotonic
+            # fit (n_league == -1, well-supported, interval collapses to a point).
+            is_shrunk = is_calibrated and n_league >= 0
+
+            # Surfaced as context, never as an input to flip_risk itself — worth
+            # knowing when the model itself doesn't share the market's confidence
+            # in this favorite, since that's exactly the situation a market-anchored
+            # check must still catch rather than quietly defer to the model on.
+            model_gap = round(model_side_prob - implied, 3)
+            disagreement = (
+                f" (Our own model only gives {favorite} {round(model_side_prob*100)}% here — "
+                f"a {round(abs(model_gap)*100)}pt gap from the market.)"
+                if abs(model_gap) >= 0.10 else ""
+            )
+
+            if not is_calibrated:
+                reason = (
+                    f"{favorite} is a heavy favorite at {fav_back:.2f} ({implied:.0%} implied). "
+                    f"Not enough {league} calibration history yet to correct this — "
+                    f"showing raw market pricing, treat with caution.{disagreement}"
+                )
+            elif is_shrunk:
+                reason = (
+                    f"{favorite} is a heavy favorite at {fav_back:.2f} ({implied:.0%} implied). "
                     f"Historically, {league} favorites at this confidence level have "
                     f"actually won {round(calibrated*100)}% of the time — a "
-                    f"{round(flip_risk*100)}% chance the match still flips."
-                    if is_calibrated else
-                    f"Not enough {league} calibration history yet to correct this — "
-                    f"showing raw market pricing, treat with caution."
+                    f"{round(flip_risk*100)}% chance the match still flips. Based on only "
+                    f"{n_league} {league} samples in this range (blended with cross-league "
+                    f"data) — true flip risk could reasonably be anywhere from "
+                    f"{round(flip_risk_lower*100)}% to {round(flip_risk_upper*100)}%.{disagreement}"
                 )
-            )
+            else:
+                reason = (
+                    f"{favorite} is a heavy favorite at {fav_back:.2f} ({implied:.0%} implied). "
+                    f"Historically, {league} favorites at this confidence level have "
+                    f"actually won {round(calibrated*100)}% of the time — a "
+                    f"{round(flip_risk*100)}% chance the match still flips.{disagreement}"
+                )
             side.update({
                 "calibrated_prob": round(calibrated, 3),
                 "flip_risk": flip_risk,
+                "flip_risk_lower": flip_risk_lower,
+                "flip_risk_upper": flip_risk_upper,
+                "n_league_samples": n_league,
                 "is_calibrated": is_calibrated,
-                "meets_alert_threshold": flip_risk >= _FLIP_RISK_MIN_GAP,
+                "is_shrunk": is_shrunk,
+                "model_prob": round(model_side_prob, 3),
+                # Gate on the LOWER bound of flip risk, not the point estimate — a
+                # thin-data flip_risk of 35% (n=4, wide interval) must not trigger the
+                # same confident alert as a well-supported flip_risk of 35% (n=200,
+                # narrow interval). Only fire when even the best case for the favorite
+                # still clears the bar.
+                "meets_alert_threshold": flip_risk_lower >= _FLIP_RISK_MIN_GAP,
                 "reason": reason,
             })
         sides.append(side)
@@ -557,6 +637,79 @@ def generate_alerts(match: dict) -> list[EntryAlert]:
                     # would otherwise silence this team for the rest of the session
                     # after the first alert, even if risk climbs further later.
                     trigger=f"FLIP_RISK_{side['team'][:8].upper().replace(' ','_')}_{round(side['flip_risk']*20)}",
+                ))
+
+    # ── 8. Momentum shift — odds moving toward one side, independent of any
+    # locked call or heavy-favorite threshold. Deliberately NOT gated on
+    # whether we have a locked prediction for this match, or on which team
+    # it favours — this fires for either side, purely on which way the
+    # market is currently moving. Reuses assess_flip_risk()'s already-
+    # resolved current odds (assessment["sides"]) instead of re-deriving
+    # which exchange runner is which team a third time in this function.
+    match_id = str(match.get("id") or match.get("matchId") or match.get("match_id") or "")
+    if assessment["available"] and match_id:
+        odds_by_team = {s["team"]: s["odds"] for s in assessment["sides"]}
+        if bat in odds_by_team and bowl in odds_by_team:
+            sig = _microstructure_tracker.update(
+                match_id, odds_by_team[bat], odds_by_team[bowl], exo.get("source", "default"),
+            )
+            if sig.order_flow != "NEUTRAL":
+                # BACK_PRESSURE = market moving toward the batting team (their
+                # implied probability rising, i.e. their price shortening).
+                shifting_to  = bat if sig.order_flow == "BACK_PRESSURE" else bowl
+                shifting_pct = round(abs(sig.flow_delta) * 100)
+                alerts.append(EntryAlert(
+                    match_title=title, league=league,
+                    market="MATCH_WINNER", direction="MOMENTUM", team=shifting_to,
+                    entry_price=odds_by_team[shifting_to],
+                    edge_pct=round(abs(sig.flow_delta), 3),
+                    confidence=round(1.0 / odds_by_team[shifting_to], 3) if odds_by_team[shifting_to] > 1 else 0.0,
+                    reason=(
+                        f"Odds are shifting toward {shifting_to} — implied win probability "
+                        f"moved {shifting_pct}pp over the last 2 polls, now {shifting_to} "
+                        f"at {odds_by_team[shifting_to]:.2f}. Not a forecast of a full "
+                        f"reversal, just the direction the market is currently moving."
+                    ),
+                    urgency="MEDIUM",
+                    trigger=f"MOMENTUM_{shifting_to[:8].upper().replace(' ','_')}_{match_id}",
+                ))
+
+            # ── 9. Bad-market warning — both sides pricing implausibly (huge
+            # overround), e.g. both back prices under ~1.05. Confirmed real:
+            # an MLC match settled with both sides showing sub-1.01 — a
+            # market can't honestly price both outcomes near-certain
+            # simultaneously (implied probabilities would sum to ~200%).
+            # This is what a market looks like in its last moments before
+            # it suspends/settles, or a stale/glitched read — either way,
+            # a human should not treat these specific prices as real entry
+            # signals. sig.thin_market_warning already flags this (any
+            # overround > 10%; this scenario is ~98%) — it just wasn't
+            # surfaced as a visible alert until now.
+            if sig.thin_market_warning:
+                overround_pct = round(sig.effective_spread * 100)
+                # Match-state context is the cheapest available signal for telling
+                # apart the two real causes: near the end of an innings (over 18+)
+                # points at a settlement/suspension transition (expected, harmless);
+                # anywhere earlier points at a genuine stale/glitched read (worth
+                # more suspicion). No historical odds-trajectory data exists to
+                # confirm this from past instances (checked) — logging it plainly
+                # here means each future occurrence is at least self-diagnosing.
+                stage = "late in the innings — likely the market settling/suspending as the match ends" \
+                    if over >= 18.0 else \
+                    f"only over {over:.1f} — too early for settlement, more likely a stale or glitched read"
+                alerts.append(EntryAlert(
+                    match_title=title, league=league,
+                    market="MATCH_WINNER", direction="BAD_MARKET", team="",
+                    entry_price=0.0,
+                    edge_pct=round(sig.effective_spread, 3),
+                    confidence=0.0,
+                    reason=(
+                        f"Odds for this match look unreliable right now — combined implied "
+                        f"probability is {100 + overround_pct}% (normal is ~102-103%). This is "
+                        f"{stage}. Don't treat these prices as real entry signals until this clears."
+                    ),
+                    urgency="MEDIUM",
+                    trigger=f"BAD_MARKET_{match_id}_{round(sig.effective_spread*10)}",
                 ))
 
     # Deduplicate: keep highest-edge per trigger code
