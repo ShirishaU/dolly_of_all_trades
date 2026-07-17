@@ -220,7 +220,7 @@ LEAGUE_REGISTRY: Dict[str, Dict[str, Any]] = {
     },
     "LPL": {
         "display_name": "Lanka Premier League",
-        "series_keywords": [],  # no detection wired anywhere in the codebase today
+        "series_keywords": ["lanka premier league", "lpl"],
         "is_women": False, "needs_slug_fallback": False,
         "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
         "has_cricsheet_history": False,
@@ -455,6 +455,21 @@ TEAM_CANONICAL_NAMES: Dict[str, List[str]] = {
     "jamaica tallawahs": ["jamaica tallawahs"],
     "st kitts and nevis patriots": ["st kitts and nevis patriots"],
     "saint lucia kings": ["saint lucia kings", "saint lucia zouks"],
+    # ── LPL ───────────────────────────────────────────────────────────────────
+    "jaffna kings": ["jaffna kings"],
+    "colombo kaps": [
+        "colombo kaps",
+        "colombo strikers",              # prior-season franchise name (seen live via Cricbuzz)
+    ],
+    "dambulla sixers": ["dambulla sixers"],
+    "galle gallants": [
+        "galle gallants",
+        "galle marvels",                 # prior-season franchise name (seen live via Cricbuzz)
+    ],
+    "kandy royals": [
+        "kandy royals",
+        "kandy falcons",                 # prior-season franchise name (seen live via Cricbuzz)
+    ],
 }
 
 # Build a reverse lookup: any variant → canonical key  (populated once at import time)

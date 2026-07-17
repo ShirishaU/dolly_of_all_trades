@@ -206,6 +206,7 @@
   .tag-women   { background: rgba(236,72,153,.1);  color: #f472b6; border: 1px solid rgba(236,72,153,.25); }
   .tag-tg20    { background: rgba(251,191,36,.1);  color: #fbbf24; border: 1px solid rgba(251,191,36,.25); }
   .tag-mppl    { background: rgba(139,92,246,.1);  color: #a78bfa; border: 1px solid rgba(139,92,246,.25); }
+  .tag-lpl     { background: rgba(132,204,22,.1);  color: #84cc16; border: 1px solid rgba(132,204,22,.25); }
 
   /* Keep existing score elements for live updates */
   .score-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
@@ -2201,7 +2202,7 @@ const leagueTag = (l, m) => {
   const map = {IPL:'tag-ipl', PSL:'tag-psl', T20_BLAST:'tag-blast',
     THE_HUNDRED:'tag-blast', CPL:'tag-cpl', ILT20:'tag-ilt20',
     SA20:'tag-sa20', BBL:'tag-bbl', TG20:'tag-tg20', MPPL:'tag-mppl',
-    WTB:'tag-women', WT20WC:'tag-women'};
+    LPL:'tag-lpl', WTB:'tag-women', WT20WC:'tag-women'};
   const isWomen = (m && m.is_women) || WOMEN_ONLY_LEAGUES.has(l) ||
     (m && (m.seriesName||m.series||'').toLowerCase().includes('women')) ||
     (m && (m.title||'').toLowerCase().includes('women'));
@@ -2785,7 +2786,7 @@ document.addEventListener('click', function(e) {
 // Known league codes — matches with these are shown under the "League" filter tab
 const _LEAGUE_CODES = new Set([
   'IPL','PSL','BBL','CPL','ILT20','SA20','MLC','T20_BLAST','THE_HUNDRED',
-  'T20_MUMBAI','T20WC','SUPER_SMASH','TG20','MPPL','KPL','TNPL',
+  'T20_MUMBAI','T20WC','SUPER_SMASH','TG20','MPPL','KPL','TNPL','LPL',
 ]);
 
 function _matchCategory(m) {

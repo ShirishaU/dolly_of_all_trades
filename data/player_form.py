@@ -103,6 +103,7 @@ def _load_season_stats() -> None:
         "MPPL":        _db / "player_stats_mppl.json",
         "THE_HUNDRED": _db / "player_stats_thehundred.json",
         "TG20":        _db / "player_stats_tg20.json",
+        "LPL":         _db / "player_stats_lpl.json",
     }
     for lg, path in _file_map.items():
         if path.exists():

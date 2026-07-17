@@ -107,6 +107,18 @@ LEAGUE_TEAM_KEYWORDS: dict[str, set[str]] = {
         "sobo", "sobo falcons", "sobo mumbai", "sobo mumbai falcons",
         "t20 mumbai", "triumph knights", "triumphs knights",
     },
+    "LPL": {
+        # Both the 2026 (6th-edition) franchise names and the prior-season
+        # names still seen live via Cricbuzz for 3 of the 5 teams — same
+        # rebrand gap SA20's "cape town blitz" / "mi cape town" alias covers.
+        # Full two-word phrases only (never bare "falcons"/"kings"/"royals"),
+        # so longest-match-wins resolves collisions against T20_BLAST's bare
+        # "falcons" and other leagues' compound "*royals"/"*kings" the same
+        # way TG20/MPPL's franchise names already do.
+        "colombo kaps", "colombo strikers", "dambulla sixers", "galle gallants",
+        "galle marvels", "jaffna kings", "kandy falcons", "kandy royals",
+        "lanka premier league", "lpl",
+    },
 }
 
 # Countries whose women's teams play WT20WC/bilateral internationals — gates
