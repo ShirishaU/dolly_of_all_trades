@@ -840,7 +840,7 @@ def _is_night_game(m: dict) -> bool:
 
 def _infer_league(match_id: str, title: str) -> str:
     """Detect league: IPL | T20_BLAST | T20_MUMBAI | KPL | MLC | PSL | BBL | CPL | ILT20 |
-    SA20 | MPPL | TG20 | THE_HUNDRED | WT20WC | WTB | TNPL | OTHER.
+    SA20 | MPPL | TG20 | THE_HUNDRED | WT20WC | WTB | TNPL | LPL | OTHER.
 
     Priority: conviction record → title keyword heuristic. The keyword
     matching itself lives in data/league_keywords.py, shared with
@@ -851,7 +851,7 @@ def _infer_league(match_id: str, title: str) -> str:
     conv = _model_convictions.get(str(match_id), {})
     league = conv.get("league", "")
     if league in ("IPL", "T20_BLAST", "T20_MUMBAI", "KPL", "MLC", "PSL", "BBL", "CPL",
-                  "ILT20", "SA20", "MPPL", "TG20", "THE_HUNDRED", "WT20WC", "WTB", "TNPL"):
+                  "ILT20", "SA20", "MPPL", "TG20", "THE_HUNDRED", "WT20WC", "WTB", "TNPL", "LPL"):
         return league
 
     from data.league_keywords import infer_league_from_title
@@ -915,7 +915,7 @@ def api_outcomes_by_date():
             # Include all supported T20 leagues
             if league not in ("IPL", "T20_BLAST", "T20_MUMBAI", "MLC", "PSL", "BBL", "CPL",
                               "ILT20", "SA20", "KPL", "MPPL", "TG20", "THE_HUNDRED",
-                              "WT20WC", "WTB", "TNPL"):
+                              "WT20WC", "WTB", "TNPL", "LPL"):
                 continue
 
             # Build title from conviction or outcome record
@@ -6776,7 +6776,18 @@ def _fetch_all_matches() -> list:
                             continue
 
                     pre_proj.append(m)   # ready for projection
-                except Exception:
+                except Exception as _e_phase1:
+                    # Was completely silent — a match throwing anywhere in this
+                    # per-match block (comm-state/live-score parsing above) never
+                    # reaches pre_proj at all, so it never gets a projection and
+                    # the failure leaves literally no trace: no "projection: None",
+                    # just a missing key, indistinguishable from "never polled".
+                    # Confirmed 2026-07-18 chasing a Durham Women vs The Blaze
+                    # Women match that neither of the other two new exception
+                    # logs (inside _attach_projection / _do_proj) ever caught.
+                    import sys as _sys_p1, traceback as _tb_p1
+                    print(f"[PHASE1 ERR] {m.get('title', m.get('matchId','?'))}: {_e_phase1}", file=_sys_p1.stderr)
+                    print(_tb_p1.format_exc(), file=_sys_p1.stderr)
                     continue
 
             # ── Supplement: T20 Blast from slug cache ────────────────────
@@ -6835,8 +6846,16 @@ def _fetch_all_matches() -> list:
                 try:
                     m = _attach_projection(m)
                     m["conviction"] = _compute_conviction(m)
-                except Exception:
-                    pass
+                except Exception as _e_do_proj:
+                    # Was completely silent — this is the actual call site for
+                    # cricbuzz_home-sourced live matches (confirmed 2026-07-18
+                    # while chasing an empty-projection match that _attach_
+                    # projection's OWN exception log never caught, meaning the
+                    # failure was happening here instead, most likely inside
+                    # _compute_conviction after _attach_projection succeeded).
+                    import sys as _sys_dp, traceback as _tb_dp
+                    print(f"[DO-PROJ ERR] {m.get('title','?')}: {_e_do_proj}", file=_sys_dp.stderr)
+                    print(_tb_dp.format_exc(), file=_sys_dp.stderr)
                 return m
 
             from concurrent.futures import ThreadPoolExecutor as _ProjTPE
@@ -7464,7 +7483,17 @@ def _attach_projection(m: dict) -> dict:
         # If scard says it's 2nd innings, or live score shows the BOWLING team batting,
         # swap roles so batting_team = current batting team (the chaser).
         is_2nd = bool(m.get("is_second_innings"))
-        if not is_2nd and live_score_str and batting_first_cric:
+        # Gate on batting_team (always set by one of the branches above), NOT
+        # batting_first_cric — confirmed real bug (LPL, Jaffna Kings vs Galle
+        # Marvels, 2026-07-17): batting_first_cric is legitimately blanked out
+        # a few lines up whenever it contradicts the toss (a different, correct
+        # check), but this block never actually reads batting_first_cric's
+        # value — it only used it as a gate. So a match with a bad
+        # battingFirst field permanently skipped 2nd-innings detection for its
+        # entire second innings: batting_team/bowling_team stayed frozen on
+        # the first-innings assignment, and every live win-probability update
+        # from that point on was computed for the wrong team.
+        if not is_2nd and live_score_str and batting_team:
             # Check if live score team ≠ batting-first team → must be 2nd innings
             import re as _re_is2
             live_lo = live_score_str.lower()
@@ -8084,10 +8113,20 @@ def _attach_projection(m: dict) -> dict:
                     # FIX #3: Extract first innings from live scorecard data
                     first_innings_score=_first_innings_score,
                     first_innings_wickets=m.get("first_innings_wickets", 0),
-                    first_innings_team=bat,
+                    # `bat`/`bowl` were never defined anywhere in this function (only
+                    # batting_team/bowling_team are) — a NameError on every completed
+                    # match, confirmed live 2026-07-17/18 (Galle Marvels vs Jaffna
+                    # Kings, Durham Women vs The Blaze Women, others), silently
+                    # skipping outcome logging for every match that reached this point.
+                    # NOT a plain rename: post-2nd-innings-swap, batting_team is
+                    # whoever is CURRENTLY/LAST batting (the second-innings side), so
+                    # first_innings_team = bowling_team when is_2nd, not batting_team —
+                    # confirmed against the real Galle Marvels (bat 1st) vs Jaffna
+                    # Kings (chased) result before writing this fix.
+                    first_innings_team=(bowling_team if is_2nd else batting_team),
                     second_innings_score=m.get("second_innings_runs", 0),
                     second_innings_wickets=m.get("second_innings_wickets", 0),
-                    second_innings_team=bowl,
+                    second_innings_team=(batting_team if is_2nd else bowling_team),
                     venue_key=venue_key,
                     projected_runs=_conv.get("projected_runs", 0),
                 )
@@ -8102,11 +8141,16 @@ def _attach_projection(m: dict) -> dict:
             match_data = {
                 "match_id": match_id,
                 "league_detected": league,
-                "match_title": f"{bat} vs {bowl}",
+                "match_title": title or f"{batting_team} vs {bowling_team}",
                 "locked_team": locked_team,
                 "locked_prob": locked_prob,
-                "toss_winner": toss_winner,
-                "toss_choice": toss_choice,
+                # toss_winner/toss_choice (bare) are never defined in this function —
+                # only the _raw variants are (confirmed: only other appearance of the
+                # bare name is an unrelated keyword-argument label elsewhere, which
+                # doesn't create a local variable). Same NameError class as the
+                # first_innings_team/second_innings_team fix just above.
+                "toss_winner": toss_winner_raw,
+                "toss_choice": toss_choice_raw,
                 "team1_score": m.get("team1_score"),
                 "team2_score": m.get("team2_score"),
             }
@@ -8461,6 +8505,18 @@ def _attach_projection(m: dict) -> dict:
             "ball_by_ball": m.get("ballByBall", []),
         }
     except Exception as e:
+        # Was completely silent — a match hitting any exception here went blank
+        # with zero trace, which is exactly what made the 2026-07-17 LPL/WTB
+        # empty-projection incidents unnecessarily hard to diagnose live.
+        # Local import (not the module-level one) is required here: this
+        # function has its own local `import sys` deeper in the try block
+        # (KPL/MPPL redetection prints), which makes Python treat `sys` as
+        # function-local everywhere in this function — the module-level name
+        # is shadowed and unbound if the exception fires before that line runs.
+        import sys as _sys_ap
+        import traceback as _tb_ap
+        print(f"[ATTACH-PROJECTION ERR] {m.get('title','?')}: {e}", file=_sys_ap.stderr)
+        print(_tb_ap.format_exc(), file=_sys_ap.stderr)
         m["projection"] = None
         # Don't overwrite league_detected if it was already detected — preserve it
         if m.get("league_detected") in (None, "UNKNOWN"):
@@ -8599,17 +8655,25 @@ def _fetch_exchange_odds(title: str) -> Optional[dict]:
 def _generate_all_alerts(matches: list) -> list:
     """Run entry alerter across live matches only and return flat list sorted by urgency."""
     try:
-        from models.entry_alerter import generate_alerts, alerts_to_dict
+        from models.entry_alerter import generate_alerts, alerts_to_dict, prune_stale_momentum_tracking
+        from learning.odds_snapshot_logger import log_odds_snapshot, prune_stale_snapshot_tracking
         all_alerts = []
+        live_ids = set()
         for m in matches:
             # Only alert on live matches — skip upcoming/pre-match
             if m.get("ms") != "live" and not (m.get("matchStarted") and not m.get("matchEnded")):
                 continue
+            mid = str(m.get("id") or m.get("matchId") or m.get("match_id") or "")
+            if mid:
+                live_ids.add(mid)
+            log_odds_snapshot(m)
             try:
                 alerts = generate_alerts(m)
                 all_alerts.extend(alerts_to_dict(alerts))
             except Exception:
                 continue
+        prune_stale_momentum_tracking(live_ids)
+        prune_stale_snapshot_tracking(live_ids)
         # Sort: HIGH first, then by edge
         urgency_rank = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
         all_alerts.sort(key=lambda a: (urgency_rank.get(a["urgency"], 9), -a["edge_pct"]))

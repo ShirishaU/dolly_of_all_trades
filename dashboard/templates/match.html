@@ -2442,7 +2442,7 @@ function _deriveMatchAlerts(m) {
   const bat    = m.batting_team || '';
   const bowl   = m.bowling_team || '';
   const league = m.league_detected || '';
-  const threshMap = {IPL:0.06,PSL:0.12,T20_BLAST:0.15,THE_HUNDRED:0.12,CPL:0.15,ILT20:0.15,SA20:0.12,BBL:0.10};
+  const threshMap = {IPL:0.06,PSL:0.12,T20_BLAST:0.15,THE_HUNDRED:0.12,CPL:0.15,ILT20:0.15,SA20:0.12,BBL:0.10,LPL:0.15};
   const thresh = threshMap[league] || 0.10;
 
   if (m.matchEnded) return alerts;
@@ -3301,19 +3301,25 @@ function renderConviction(m) {
     // only switches which team the actionable "back this team" box names.
     const liveFlipped = otherTeam && _liveProbWorst < 0.35;
 
+    // Continuous flip-chance % (1 - locked team's current live probability),
+    // shown alongside the existing hard-reversal badge rather than replacing
+    // it — liveFlipped's 35% threshold and everything downstream of it
+    // (reversal banner, displayTeam swap) is unchanged; this just surfaces
+    // the graduated number instead of jumping straight from "SAME" to
+    // "FLIPPED" with nothing in between.
+    const flipChance = otherTeam ? Math.round((1 - _liveProbWorst) * 100) : null;
+
     const flipBadge = document.getElementById('conv-flip-badge');
-    if (flipBadge) {
-      if (liveFlipped) {
-        flipBadge.textContent      = 'FLIPPED';
-        flipBadge.style.background = '#f43f5e22';
-        flipBadge.style.color      = '#f43f5e';
-        flipBadge.title = `Originally called ${lockedTeam} at ${lockedProb}% — live situation has reversed hard, ${otherTeam} is the clear favourite now.`;
-      } else {
-        flipBadge.textContent      = 'SAME';
-        flipBadge.style.background = '#3fb95022';
-        flipBadge.style.color      = '#3fb950';
-        flipBadge.title = `Still ${lockedTeam} — no hard reversal detected.`;
-      }
+    if (flipBadge && flipChance !== null) {
+      const dangerColor = liveFlipped ? '#f43f5e' : (flipChance >= 20 ? '#f59e0b' : '#3fb950');
+      flipBadge.textContent      = `${flipChance}% flip chance${liveFlipped ? ' ⚠️' : ''}`;
+      flipBadge.style.background = dangerColor + '22';
+      flipBadge.style.color      = dangerColor;
+      flipBadge.title = liveFlipped
+        ? `Originally called ${lockedTeam} at ${lockedProb}% — live situation has reversed hard, ${otherTeam} is the clear favourite now.`
+        : `Still ${lockedTeam} — ${flipChance}% chance the call flips based on the current live situation (not a forecast of when — just where things stand right now).`;
+    } else if (flipBadge) {
+      flipBadge.textContent = '';
     }
 
     const fixRisk     = proj.fix_risk || {};
