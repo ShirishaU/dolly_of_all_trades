@@ -475,50 +475,73 @@ def run():
     state_update({"cricket_server": True, "live_trader": True})
 
     while True:
-        poll_count += 1
-        now = datetime.now().strftime("%H:%M:%S")
-        _reset_cb_session_anchors_if_new_day()
+        # Whole-iteration safety net. Without this, ANY uncaught exception
+        # anywhere below (a malformed API response, an unexpected data shape,
+        # anything) kills this while-loop and the process exits — entrypoint.sh
+        # starts this once in the background with no supervisor/restart, so a
+        # single bad poll permanently freezes poll_count/last_updated in
+        # dashboard/state.py forever, with nothing else in the system flagging
+        # it. Confirmed this exact failure mode live in production (2026-07-16):
+        # poll_count stuck for 4+ hours while the Flask app's own match-tracking
+        # kept working fine, making it look like the whole system had silently
+        # died. Same "log and keep running" pattern already used for the
+        # per-match cleanup loop just below — extended here to the rest of the
+        # iteration so nothing in a single poll cycle can take the process down.
+        try:
+            poll_count += 1
+            now = datetime.now().strftime("%H:%M:%S")
+            _reset_cb_session_anchors_if_new_day()
 
-        live = get_live_matches()
-        current_live_ids = {
-            str(m.get("matchId") or m.get("id") or "") for m in live
-        } - {""}
+            live = get_live_matches()
+            current_live_ids = {
+                str(m.get("matchId") or m.get("id") or "") for m in live
+            } - {""}
 
-        # Purge per-match tracker state for matches that dropped off the live
-        # list since the last poll (finished / no longer live). Without this,
-        # _odds_forecaster/_repricer/_microstructure/news_monitor's caches
-        # each grow by match_id forever for the life of this process — none
-        # of their .clear()/.clear_match() methods had a caller anywhere.
-        # seen_match_ids existed for exactly this diff but was never read.
-        for _done_id in (seen_match_ids - current_live_ids):
-            try:
-                _odds_forecaster.clear(_done_id)
-                _repricer.clear_match(_done_id)
-                _microstructure.clear_match(_done_id)
-                clear_match_cache(_done_id)
-            except Exception as _ce:
-                print(f"  [CLEANUP ERR] {_done_id}: {_ce}")
-        seen_match_ids &= current_live_ids
+            # Purge per-match tracker state for matches that dropped off the live
+            # list since the last poll (finished / no longer live). Without this,
+            # _odds_forecaster/_repricer/_microstructure/news_monitor's caches
+            # each grow by match_id forever for the life of this process — none
+            # of their .clear()/.clear_match() methods had a caller anywhere.
+            # seen_match_ids existed for exactly this diff but was never read.
+            for _done_id in (seen_match_ids - current_live_ids):
+                try:
+                    _odds_forecaster.clear(_done_id)
+                    _repricer.clear_match(_done_id)
+                    _microstructure.clear_match(_done_id)
+                    clear_match_cache(_done_id)
+                except Exception as _ce:
+                    print(f"  [CLEANUP ERR] {_done_id}: {_ce}")
+            seen_match_ids &= current_live_ids
 
-        # Keep learning-layer status fresh in the dashboard (every 10 polls ≈ 5 min)
-        if poll_count % 10 == 0:
-            _sync_learning_state()
+            # Keep learning-layer status fresh in the dashboard (every 10 polls ≈ 5 min)
+            if poll_count % 10 == 0:
+                _sync_learning_state()
 
-        if not live:
-            print(f"  [{now}] No live matches — waiting {POLL_INTERVAL}s...")
-            state_update({"poll_count": poll_count, "live_matches": []})
-        else:
-            print(f"\n  [{now}] {len(live)} live match(es) found")
-            state_update({"poll_count": poll_count})
-            for match_stub in live:
-                match_id = str(match_stub.get("matchId") or match_stub.get("id") or "")
-                if not match_id:
-                    continue
+            if not live:
+                print(f"  [{now}] No live matches — waiting {POLL_INTERVAL}s...")
+                state_update({"poll_count": poll_count, "live_matches": []})
+            else:
+                print(f"\n  [{now}] {len(live)} live match(es) found")
+                state_update({"poll_count": poll_count})
+                for match_stub in live:
+                    match_id = str(match_stub.get("matchId") or match_stub.get("id") or "")
+                    if not match_id:
+                        continue
 
-                info = get_match_score(match_id)
-                if info:
-                    process_match(info)
-                    seen_match_ids.add(match_id)
+                    # Per-match isolation — one match with bad/unexpected data
+                    # shouldn't stop every other live match from being processed
+                    # this cycle, and shouldn't take the whole process down.
+                    try:
+                        info = get_match_score(match_id)
+                        if info:
+                            process_match(info)
+                            seen_match_ids.add(match_id)
+                    except Exception as _me:
+                        print(f"  [MATCH ERR] {match_id}: {_me}")
+        except Exception as _e:
+            print(f"  [POLL LOOP ERR] {_e}")
+            import traceback
+            traceback.print_exc()
 
         time.sleep(POLL_INTERVAL)
 
