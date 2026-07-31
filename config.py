@@ -91,10 +91,63 @@ LEAGUE_REGISTRY: Dict[str, Dict[str, Any]] = {
         "series_keywords": ["the hundred"],
         "is_women": False, "needs_slug_fallback": False,
         "cricbuzz_schedule_league_id": None, "weather_sensitive": True,
-        "has_cricsheet_history": False,
+        "has_cricsheet_history": True,  # local hnd_json cricsheet archive (2021-25,
+                                          # 164 matches) ingested into
+                                          # historical_matches.json 2026-07-20
         "era_adjustment": -4, "home_advantage": 0.03, "edge_threshold": 0.12,
         "market_efficiency": "LOW", "format_multiplier": 0.833,  # 100 balls / 120 balls
         "stake_multiplier": 0.6, "tradeable": True,
+        # RESOLVED (2026-07-20): the 34 THE_HUNDRED matches already logged in
+        # player_match_log.json were checked individually against the real
+        # cricsheet archive (matched by date + team pair + actual player
+        # names, since men's/women's Hundred share both team names AND
+        # fixture dates — the naive (date, teams) key alone was ambiguous for
+        # 32 of the 34). All 34 confirmed genuinely men's — no contamination
+        # occurred in practice, though the mechanism to cause it was real.
+    },
+    "THE_HUNDRED_WOMEN": {
+        "display_name": "The Hundred Women's Competition",
+        # Longer than THE_HUNDRED's bare "the hundred" on purpose — see
+        # _detect_league()'s docstring in data/cricket_client.py:
+        # longest-keyword-first means this wins over the shorter men's
+        # keyword for any title containing both, exactly mirroring how WTB's
+        # "women's t20 blast" already takes priority over T20_BLAST's
+        # "t20 blast". Confirmed against the real 2026 Cricbuzz series names:
+        # "The Hundred Men's Competition 2026" / "The Hundred Women's
+        # Competition 2026" (seriesId 11493 / 11504).
+        "series_keywords": ["the hundred women", "hundred women's competition",
+                             "the-hundred-women"],
+        # Confirmed real, 2026-07-25: /api/home's current response (6 matches)
+        # omitted an imminent, real, scheduled match (Sunrisers Leeds Women vs
+        # Southern Brave Women, 5th Match, Headingley) entirely — same gap
+        # T20_BLAST/WTB/KPL/MPPL/TG20 already have this flag for. The slug
+        # cache (/cricket-match/live-scores + /upcoming-cricket-matches) DID
+        # have it (145066, "sulw-vs-souw-5th-match-the-hundred-womens-
+        # competition-2026") — see _supplement_blast_from_slugs in
+        # dashboard/app.py, extended the same day to recognise this slug
+        # pattern.
+        "is_women": True, "needs_slug_fallback": True,
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": True,  # same local hnd_json archive (2021-25,
+                                          # 155 matches, gender field genuinely
+                                          # present per-match) ingested 2026-07-20
+        # era_adjustment derived, not independently measured: computing
+        # mean(first_innings - venue.effective_avg()) directly the way
+        # data/build_phase_averages.py does gave -32 (men's) / -51 (women's)
+        # — both way off THE_HUNDRED's existing, trusted -4, because
+        # THE_HUNDRED_VENUES is copied wholesale from T20_BLAST_VENUES
+        # (120-ball baselines) with no format_multiplier correction, so ANY
+        # raw gap against these venues is inflated by the same format-size
+        # bias for both genders. That bias cancels in the men's/women's
+        # DIFFERENCE though (-51 - -32 = -19), which independently matches
+        # the real phase-average gap below (146 - 127 = 19 runs/innings) —
+        # so -23 = THE_HUNDRED's own -4 + that clean -19 relative offset.
+        # weather_sensitive follows WTB's precedent (off), not THE_HUNDRED's
+        # (on) — same physical grounds, but no verified basis to assume the
+        # men's cloud-cover swing coefficient transfers unchanged.
+        "era_adjustment": -23, "home_advantage": 0.00, "edge_threshold": 0.15,
+        "market_efficiency": "UNKNOWN", "format_multiplier": 0.833,  # 100 balls / 120 balls
+        "stake_multiplier": 0.5, "tradeable": False,
     },
     "CPL": {
         "display_name": "Caribbean Premier League",
@@ -222,11 +275,80 @@ LEAGUE_REGISTRY: Dict[str, Dict[str, Any]] = {
         "display_name": "Lanka Premier League",
         "series_keywords": ["lanka premier league", "lpl"],
         "is_women": False, "needs_slug_fallback": False,
-        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "cricbuzz_schedule_league_id": None,
+        # True 2026-07-19: LPL runs Jul 17-Aug 8, inside Sri Lanka's SW monsoon.
+        # Colombo (SSC/Premadasa) sees rain ~15-18 days/month in July; organizers
+        # built a reserve day (Aug 9) into the final specifically for this.
+        # Confirmed live via VENUE_CITY_MAP entries below — Colombo/Dambulla/
+        # Pallekele all 100% overcast same-day, Hambantota (dry zone, not in
+        # 2026 rotation) 5% cloud — real, meaningfully different signal, not a
+        # copy-paste default.
+        "weather_sensitive": True,
         "has_cricsheet_history": False,
         "era_adjustment": 0, "home_advantage": 0.00, "edge_threshold": 0.15,
         "market_efficiency": "UNKNOWN", "format_multiplier": 1.0,
-        "stake_multiplier": 0.5, "tradeable": False,
+        "stake_multiplier": 0.5,
+        # tradeable: False — deliberately, not a "not done yet". Gates to flip:
+        #   1. player_stats_lpl.json fully populated from real match logs, zero
+        #      placeholder rows remaining (was 46/105 fabricated as of 2026-07-19,
+        #      now honest zeros pending real data — auto_build() fills these in
+        #      as matches get logged, self-tracking via that same file).
+        #   2. Confirmed live odds coverage for LPL specifically, from at least
+        #      one real source (Betfair / Odds API) — not yet checked, same
+        #      category of gap found for T20_BLAST.
+        #   3. Enough real outcomes logged to either fit an LPL-specific
+        #      calibration bucket, or a DELIBERATE decision to run on pooled/
+        #      global calibration instead — not defaulting to pooled because
+        #      nobody decided. No isotonic calibration curve exists for LPL yet.
+        # Revisit only once all three are actually true, not on a vibe check.
+        "tradeable": False,
+    },
+    "DPL": {
+        "display_name": "Delhi Premier League",
+        # Full team-name phrases only, never bare "delhi" — every one of the
+        # 8 teams has "Delhi" in its name, and IPL's Delhi Capitals plays
+        # "Delhi" constantly in results/commentary text. A bare "delhi"
+        # keyword would misfile every IPL Delhi Capitals match into DPL (and
+        # vice versa) via the exact keyword-collision pattern already seen
+        # for LPL/T20_BLAST — same fix, applied up front this time.
+        "series_keywords": [
+            "delhi premier league", "dpl",
+            "central delhi kings", "purani dilli", "south delhi superstarz",
+            "east delhi riders", "west delhi lions", "new delhi tigers",
+            "outer delhi warriors", "north delhi strikers",
+        ],
+        "is_women": False,
+        # All 44 matches (40 league + 2 qualifiers + 1 eliminator + final) at
+        # one venue this season — no separate per-team home venues to detect,
+        # same structural shape as TG20/MPPL. Season 3, 2026-07-31 to
+        # 2026-08-30 (per the official teams/venue guide, compiled 2026-07-31).
+        "needs_slug_fallback": True,  # brand-new domestic league — same gap
+        # /api/home had for LPL/KPL/MPPL/TG20/Hundred Women's at launch; set
+        # True from day one instead of discovering it live like those did.
+        "cricbuzz_schedule_league_id": None, "weather_sensitive": False,
+        "has_cricsheet_history": False,
+        # Arun Jaitley Stadium already exists in data/venues.py as
+        # "feroz_shah_kotla" (aliased "arun_jaitley") from IPL — DPL reuses
+        # that same real venue object directly, so it gets genuine historical
+        # scoring data from day one rather than a fabricated placeholder.
+        # No home_advantage: every team plays every match at the same
+        # ground, so there's no home team to favour.
+        "era_adjustment": 0, "home_advantage": 0.00, "edge_threshold": 0.25,
+        "market_efficiency": "ZERO", "format_multiplier": 1.0,
+        "stake_multiplier": 0.3,
+        # tradeable: False — deliberately, same 3-gate shape as LPL's own
+        # entry above. Gates to flip:
+        #   1. player_stats_dpl.json fully populated from real match logs —
+        #      starts at zero for a league that hasn't played a ball yet;
+        #      these are largely uncapped domestic players with no existing
+        #      stat history in this codebase either.
+        #   2. Confirmed live odds coverage for DPL specifically, from at
+        #      least one real source (Betfair / Odds API) — not checked.
+        #   3. Enough real outcomes logged to fit a DPL-specific calibration
+        #      bucket, or a deliberate decision to run on pooled/global
+        #      calibration instead.
+        # Revisit only once all three are actually true, not on a vibe check.
+        "tradeable": False,
     },
     "STATE": {
         "display_name": "State / generic domestic T20",
@@ -456,19 +578,27 @@ TEAM_CANONICAL_NAMES: Dict[str, List[str]] = {
     "st kitts and nevis patriots": ["st kitts and nevis patriots"],
     "saint lucia kings": ["saint lucia kings", "saint lucia zouks"],
     # ── LPL ───────────────────────────────────────────────────────────────────
-    "jaffna kings": ["jaffna kings"],
+    # Each team also lists Cricbuzz's own short code ("KRL", "CLK", …) —
+    # locked predictions are sometimes stored under the code while result
+    # text carries the full name, and the codes aren't derivable from the
+    # names by initials or prefix, so without these aliases every such
+    # match was scored a miss.
+    "jaffna kings": ["jaffna kings", "jks"],
     "colombo kaps": [
         "colombo kaps",
         "colombo strikers",              # prior-season franchise name (seen live via Cricbuzz)
+        "clk",
     ],
-    "dambulla sixers": ["dambulla sixers"],
+    "dambulla sixers": ["dambulla sixers", "das"],
     "galle gallants": [
         "galle gallants",
         "galle marvels",                 # prior-season franchise name (seen live via Cricbuzz)
+        "gag",
     ],
     "kandy royals": [
         "kandy royals",
         "kandy falcons",                 # prior-season franchise name (seen live via Cricbuzz)
+        "krl",
     ],
 }
 
@@ -498,9 +628,17 @@ def get_canonical_team(name: str) -> Optional[str]:
     if name_lo in TEAM_CANONICAL_NAMES:
         return name_lo
     # 3. Partial match: check if any variant is a substring of name or vice-versa
-    #    (handles "Nottinghamshire Outlaws" → catches "nottinghamshire" variant)
+    #    (handles "Nottinghamshire Outlaws" → catches "nottinghamshire" variant).
+    #    Short strings are exact-lookup only (steps 1-2): a short-code variant
+    #    ("krl", "das") embedded mid-word in an unrelated name is not a match,
+    #    and a short input ("ham" = Hampshire) lands inside whichever unrelated
+    #    variant happens to contain it first ("birmingHAM phoenix").
+    if len(name_lo) < 4:
+        return None
     for canonical, variants in TEAM_CANONICAL_NAMES.items():
         for variant in variants:
+            if len(variant) < 4:
+                continue
             if variant in name_lo or name_lo in variant:
                 return canonical
     return None
@@ -922,7 +1060,12 @@ LEAGUE_PHASE_AVERAGES: Dict[str, Dict[str, int]] = {
     "IPL":        {"pp": 56, "middle": 80, "death": 54},  # n=215: IPL 2024-26
     "PSL":        {"pp": 54, "middle": 75, "death": 51},  # n=106: PSL 2024-26
     "T20_BLAST":  {"pp": 52, "middle": 75, "death": 48},  # n=386: county grounds
-    "THE_HUNDRED":{"pp": 42, "middle": 61, "death": 41},  # n=98:  100-ball scaling
+    "THE_HUNDRED":{"pp": 42, "middle": 62, "death": 42},  # n=159 (2026-07-20, cricsheet 2021-25,
+                                                            # was n=98): 100-ball scaling
+    "THE_HUNDRED_WOMEN": {"pp": 36, "middle": 56, "death": 35},  # n=153 (2026-07-20, cricsheet
+                                                            # 2021-25) — real per-phase averages,
+                                                            # ~19 runs/innings below the men's
+                                                            # competition on the same grounds.
     "CPL":        {"pp": 47, "middle": 70, "death": 54},  # n=96:  Caribbean pitches
     "ILT20":      {"pp": 46, "middle": 68, "death": 47},  # n=102: UAE flat tracks
     "SA20":       {"pp": 47, "middle": 69, "death": 50},  # n=94:  SA varied surfaces

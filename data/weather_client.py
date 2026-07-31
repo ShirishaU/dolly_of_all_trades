@@ -144,6 +144,15 @@ VENUE_CITY_MAP: dict[str, str] = {
     "grand_prairie":        "Grand Prairie,US",
     "church_street_park":   "Morrisville,US",
     "central_broward":      "Fort Lauderdale,US",
+    # LPL — SW monsoon (May-Aug) hits the west coast/Colombo hardest; Hambantota
+    # (south coast, dry zone) is a distinctly different profile — confirmed live,
+    # 2026-07-19: Colombo/Dambulla/Pallekele all 100% overcast same-day, Hambantota
+    # 5% cloud / clear. Kept separate rather than one blanket "Sri Lanka" entry.
+    "premadasa":             "Colombo,LK",
+    "sinhalese_sports_club": "Colombo,LK",
+    "hambantota":            "Hambantota,LK",
+    "dambulla":              "Dambulla,LK",
+    "pallekele":             "Pallekele,LK",
 }
 
 # Leagues where weather meaningfully affects projection — derived from

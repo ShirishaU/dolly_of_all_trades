@@ -668,10 +668,26 @@ def get_playing_xi(
     _xi_cache[cache_key] = result
 
     # ── Auto-save to xi_store when we have a clean scraped result ─────────
-    # scorecard_page only — it has the confirmed playing XI (exactly 11 per team).
-    # squad_page lists the FULL squad (15-22 players) not the XI, so auto-saving
-    # it would store wrong players. Only save scorecard once match is live.
+    # scorecard_page has the confirmed playing XI (exactly 11 per team) —
+    # always safe to save. squad_page lists the FULL squad (15-22 players)
+    # pre-match, not the confirmed XI, so auto-saving a squad_page result in
+    # general risks storing wrong players — EXCEPT once the match is
+    # actually live: by then Cricbuzz's squad page itself typically reflects
+    # the announced lineup rather than the wider squad, so a near-complete
+    # (>=10 a side) squad_page result while live is trustworthy too. Without
+    # this, a match whose XI only ever resolved via squad_page (never
+    # scorecard_page) ran a perfectly good, complete prediction the whole
+    # game, but xi_store — and therefore the dashboard's "Playing XI
+    # entered" readiness check and "no confirmed XI" banner — never found
+    # out, staying stuck on "pending" indefinitely (confirmed real,
+    # 2026-07-29: GAG vs KRL, LPL, locked call KRL 54.9% already live and
+    # tracking correctly at over 4.6, yet still showing "fetch XI to see
+    # call").
     _auto_save_sources = {"scorecard_page"}
+    _squad_live_confident = (
+        is_live and source == "squad_page"
+        and len(raw_bat) >= 10 and len(raw_bowl) >= 10
+    )
 
     def _looks_like_player(name: str) -> bool:
         """Reject JS identifiers, script tags, and other HTML/code artefacts."""
@@ -691,7 +707,7 @@ def get_playing_xi(
     _clean_bat  = [n for n in raw_bat  if _looks_like_player(n)]
     _clean_bowl = [n for n in raw_bowl if _looks_like_player(n)]
 
-    if source in _auto_save_sources and len(_clean_bat) >= 8 and len(_clean_bowl) >= 8:
+    if (source in _auto_save_sources or _squad_live_confident) and len(_clean_bat) >= 8 and len(_clean_bowl) >= 8:
         try:
             from data.xi_store import get_xi as _get_xi_s, set_xi as _set_xi_s
             _existing_s = _get_xi_s(match_id)
@@ -700,7 +716,7 @@ def get_playing_xi(
                 _set_xi_s(match_id,
                           batting_team, _clean_bat[:11],
                           bowling_team, _clean_bowl[:11],
-                          source="scorecard_auto")
+                          source="scorecard_auto" if source == "scorecard_page" else "squad_page_live")
         except Exception:
             pass
 

@@ -844,9 +844,15 @@ def get_home_matches() -> list:
             if not mi:
                 continue
 
-            # T20 format only
+            # T20 format only — "HUN" is Cricbuzz's own format code for The
+            # Hundred (100 balls, not 120): confirmed real, 2026-07-21, both
+            # "The Hundred Men's Competition 2026" and "...Women's..." report
+            # matchFormat="HUN", not "T20"/"T20I". Without this, every single
+            # Hundred match (either competition) was silently excluded from
+            # the primary /api/home discovery path — not a timing/staleness
+            # issue as originally assumed, a hardcoded format-code miss.
             fmt = mi.get("matchFormat", "").upper()
-            if fmt not in ("T20", "T20I"):
+            if fmt not in ("T20", "T20I", "HUN"):
                 continue
 
             series_name = mi.get("seriesName", "")
@@ -1286,9 +1292,9 @@ def get_comm_state(match_id: str) -> dict:
     return result
 
 
-def _fetch_commentary_pages(match_id: str, max_pages: int = 8) -> list:
-    """
-    Fetch commentary commText strings from /api/mcenter/comm/{matchId}.
+def _fetch_commentary_endpoint(match_id: str, path: str) -> list:
+    """Fetch commText strings from one /api/mcenter/{path}/{matchId} endpoint.
+
     matchCommentary can be EITHER:
       - a dict keyed by timestamp: {"1716400001": {"commText": "..."}, ...}
       - a list of objects:         [{"commText": "..."}, ...]
@@ -1298,20 +1304,45 @@ def _fetch_commentary_pages(match_id: str, max_pages: int = 8) -> list:
     list → get_xi_from_commentary and get_toss_from_commentary both return {}.
     """
     try:
-        url = f"{BASE}/api/mcenter/comm/{match_id}"
+        url = f"{BASE}/api/mcenter/{path}/{match_id}"
         req = urllib.request.Request(url, headers=HEADERS)
         with urllib.request.urlopen(req, timeout=TIMEOUT, context=_ssl_ctx) as r:
             data = json.loads(r.read())
         mc = data.get("matchCommentary", {}) or {}
-        # Handle both list and dict formats
-        if isinstance(mc, list):
-            items = mc
-        else:
-            items = mc.values()
+        items = mc if isinstance(mc, list) else mc.values()
         return [v.get("commText", "") for v in items
                 if isinstance(v, dict) and v.get("commText")]
     except Exception:
         return []
+
+
+def _fetch_commentary_pages(match_id: str, max_pages: int = 8) -> list:
+    """
+    Fetch commentary commText strings for a match, combining Cricbuzz's two
+    independent commentary endpoints: /api/mcenter/comm/{id} and
+    /api/mcenter/hcomm/{id}.
+
+    BUG-FIX (Jul 2026): this used to call ONLY /comm/. Confirmed live that
+    which of the two endpoints actually has real content is per-match and
+    unpredictable — a DPL match had 20 real items on /comm/ and a single
+    near-empty item on /hcomm/; a Hundred match the SAME day had the exact
+    opposite (1 degraded "Please Update the app to follow match updates"
+    stub on /comm/, 9 real items — including BOTH teams' full Playing XI
+    announcements — on /hcomm/). Querying only one endpoint means roughly
+    half the time you get the stub and silently miss an XI/toss that Cricbuzz
+    had already published. Fetch both and concatenate (deduped by content) —
+    downstream regex scans (get_xi_from_commentary, get_toss_from_commentary)
+    just search across every text for a pattern, so extra/duplicate lines
+    from the two endpoints overlapping cost nothing.
+    """
+    seen: set = set()
+    combined: list = []
+    for path in ("comm", "hcomm"):
+        for text in _fetch_commentary_endpoint(match_id, path):
+            if text not in seen:
+                seen.add(text)
+                combined.append(text)
+    return combined
 
 
 def get_xi_from_commentary(match_id: str) -> dict:

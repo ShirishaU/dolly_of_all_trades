@@ -55,6 +55,13 @@ _LEAGUE_STATS_FILES: dict[str, Path] = {
     "CPL":        Path(__file__).parent.parent / "database" / "player_stats_cpl.json",
     "MLC":        Path(__file__).parent.parent / "database" / "player_stats_mlc.json",
     "ILT20":      Path(__file__).parent.parent / "database" / "player_stats_ilt20.json",
+    # Added last on purpose: _load_player_stats merges dict values in order, so
+    # LPL's own numbers win the update() on any name collision with an earlier
+    # league (e.g. Ben McDermott / Rassie van der Dussen / Mohammad Nawaz also
+    # appear in BBL/MLC/PSL files above). Without this entry, _fuzzy_match had
+    # no LPL data at all and could silently score an LPL player off a different
+    # league's SR/economy instead.
+    "LPL":        Path(__file__).parent.parent / "database" / "player_stats_lpl.json",
 }
 
 def _load_player_stats():
@@ -151,7 +158,13 @@ def get_playing_xi(match_id: str) -> dict:
             for p in bowl.get("bowlersData", {}).values():
                 if p.get("bowlName"): teams[b_id]["players"].add(p["bowlName"])
 
-    team_list = [{"name": v["name"], "players": list(v["players"])} for v in teams.values()]
+    # Merge spelling variants before reporting — batsmenData uses initials
+    # form ("J Denly") while bowlersData/other innings use full names
+    # ("Joe Denly"), so a raw set-union double-counts players and can claim
+    # 11+ players while really holding 8-9 people.
+    from data.player_name_dedup import dedupe_players
+    team_list = [{"name": v["name"], "players": dedupe_players(sorted(v["players"]))}
+                 for v in teams.values()]
     if len(team_list) < 2:
         return {}
     return {
@@ -174,6 +187,14 @@ def _fuzzy_match(name: str) -> Optional[dict]:
          — query's first name matches key's last word (some keys are "Initials Firstname")
       5. Unique surname match
     Avoids collisions like "Rohit Sharma" → "Kartik Sharma".
+
+    Tiers 1-2 defer to tier 3+ instead of returning immediately when the match
+    they found has no real data (bat_innings == bowl_innings == 0) — confirmed
+    real: "Jimmy Neesham" (nickname, empty placeholder) vs "James Neesham"
+    (formal name real match logs use, real stats) and "MJ Ackerman" vs
+    "Marques Ackerman" both split the same person across two keys. The old
+    code returned the empty exact/substring match and never reached tier 3's
+    surname+initial logic, which finds the real one.
     """
     if not _PLAYER_STATS:
         return None
@@ -187,15 +208,26 @@ def _fuzzy_match(name: str) -> Optional[dict]:
     firstname = parts[0]
     first_ch  = firstname[0]   # first character only — NOT "in" check
 
+    def _has_data(val: dict) -> bool:
+        return bool(val.get("bat_innings") or val.get("bowl_innings"))
+
+    fallback: Optional[dict] = None
+
     # 1. Exact key match
-    if name_lo in _PLAYER_STATS:
-        return _PLAYER_STATS[name_lo]
+    exact = _PLAYER_STATS.get(name_lo)
+    if exact is not None:
+        if _has_data(exact):
+            return exact
+        fallback = exact
 
     # 2. Full name substring match
     for key, val in _PLAYER_STATS.items():
         key_lo = key.lower()
         if name_lo in key_lo or key_lo in name_lo:
-            return val
+            if _has_data(val):
+                return val
+            if fallback is None:
+                fallback = val
 
     # 3. Initial + surname match
     # Key format "XY Surname": key_parts[-1] == surname AND key_parts[0][0] == first_ch
@@ -211,43 +243,63 @@ def _fuzzy_match(name: str) -> Optional[dict]:
         if key_surname == surname and key_first_blk[0] == first_ch:
             initial_surname_matches.append((key, val))
 
-    if len(initial_surname_matches) == 1:
-        return initial_surname_matches[0][1]
-    if len(initial_surname_matches) > 1:
-        # Priority 1: full first name match (e.g. "rohit" == "rohit" in "Rohit Sharma")
-        for key, val in initial_surname_matches:
-            if key.lower().startswith(firstname + " "):
-                return val
-        # Priority 2: initials-format key preferred when query first name doesn't match
-        # any key's full first name — initials keys have short first blocks (1-3 chars)
-        # while full-name keys have long first blocks (4+ chars)
-        initials_keys = [(k, v) for k, v in initial_surname_matches
-                         if len(k.split()[0]) <= 3]
-        fullname_keys = [(k, v) for k, v in initial_surname_matches
-                         if len(k.split()[0]) > 3]
-        # If the query first name doesn't match any full-name key's first name, prefer initials
-        fullname_first_match = [k for k, v in fullname_keys
-                                 if k.lower().split()[0] == firstname]
-        if not fullname_first_match and initials_keys:
-            return initials_keys[0][1]
-        # Otherwise return first full-name match or first overall
-        return (fullname_keys[0][1] if fullname_first_match
-                else initial_surname_matches[0][1])
+    if initial_surname_matches:
+        # Prefer real-data candidates over empty placeholders before applying
+        # the disambiguation rules below. Without this, a query string that
+        # happens to exactly equal an empty candidate's own key trivially
+        # wins Priority 1 (full first-name match) against ITSELF, even when
+        # a different real-data candidate matches just as well — confirmed
+        # real: querying "MJ Ackerman" still self-matched the empty LPL
+        # placeholder here even after tiers 1-2 were fixed to defer, because
+        # "MJ Ackerman" is *also* a trivial tier-3 candidate for its own query.
+        with_data  = [(k, v) for k, v in initial_surname_matches if _has_data(v)]
+        candidates = with_data or initial_surname_matches
+
+        if len(candidates) == 1:
+            tier3 = candidates[0][1]
+        else:
+            # Priority 1: full first name match (e.g. "rohit" == "rohit" in "Rohit Sharma")
+            tier3 = next((val for key, val in candidates
+                          if key.lower().startswith(firstname + " ")), None)
+            if tier3 is None:
+                # Priority 2: initials-format key preferred when query first name doesn't
+                # match any key's full first name — initials keys have short first blocks
+                # (1-3 chars) while full-name keys have long first blocks (4+ chars)
+                initials_keys = [(k, v) for k, v in candidates if len(k.split()[0]) <= 3]
+                fullname_keys = [(k, v) for k, v in candidates if len(k.split()[0]) > 3]
+                fullname_first_match = [k for k, v in fullname_keys
+                                         if k.lower().split()[0] == firstname]
+                if not fullname_first_match and initials_keys:
+                    tier3 = initials_keys[0][1]
+                else:
+                    tier3 = fullname_keys[0][1] if fullname_first_match else candidates[0][1]
+        if _has_data(tier3):
+            return tier3
+        if fallback is None:
+            fallback = tier3
 
     # 4. First-name match: handles "CV Varun" where key's LAST word is the first name
     # e.g. query "Varun Chakaravarthy" → firstname="varun" → matches key "CV Varun"
     firstname_as_last = [(k, v) for k, v in _PLAYER_STATS.items()
                          if k.lower().split()[-1] == firstname]
     if len(firstname_as_last) == 1:
-        return firstname_as_last[0][1]
+        tier4 = firstname_as_last[0][1]
+        if _has_data(tier4):
+            return tier4
+        if fallback is None:
+            fallback = tier4
 
     # 5. Unique surname match
     surname_matches = [(k, v) for k, v in _PLAYER_STATS.items()
                        if k.lower().endswith(surname)]
     if len(surname_matches) == 1:
-        return surname_matches[0][1]
+        tier5 = surname_matches[0][1]
+        if _has_data(tier5):
+            return tier5
+        if fallback is None:
+            fallback = tier5
 
-    return None
+    return fallback
 
 
 def get_team_xi_strength(match_id: str, team_name: str,
@@ -280,12 +332,24 @@ def get_team_xi_strength(match_id: str, team_name: str,
             elif any(w in xi["team_b_name"].lower() for w in team_lo.split() if len(w) > 3):
                 players = xi["team_b"]
 
-    # Pre-match fallback: use registered squad when scorecard not yet available
+    # Pre-match fallback: use registered squad when scorecard not yet available.
+    # Calls squad_loader.get_squad() directly instead of matching inline
+    # against this file's own flattened, all-leagues-merged _SQUADS — that
+    # flattening is exactly the problem: "Sunrisers Leeds" (Hundred) and
+    # "Sunrisers Hyderabad" (IPL) both sit in one merged namespace with no
+    # per-entry league tag, so the old inline loop could silently match the
+    # wrong league's team on a shared word regardless of the `league` this
+    # function already receives as a parameter. squad_loader.get_squad()
+    # already does the right thing — try the caller's own league first,
+    # only fall back to a cross-league search if that comes up empty — so
+    # reuse it rather than reimplementing a second, less-correct version.
+    # Confirmed real: this exact path returned IPL's Sunrisers Hyderabad
+    # squad (25 players) for a Hundred "Sunrisers Leeds" query, 2026-07-21.
     if not players:
-        for squad_key, squad_list in _SQUADS.items():
-            if any(w in squad_key for w in team_lo.split() if len(w) > 3):
-                players = squad_list
-                break
+        from data.squad_loader import get_squad as _get_registered_squad
+        found = _get_registered_squad(team_name, league)
+        if found:
+            players = found
 
     if not players:
         return {"xi_adj": 0.0, "players_found": 0, "notes": [], "source": "none"}

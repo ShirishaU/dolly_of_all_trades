@@ -63,7 +63,18 @@ VENUE_KEYWORD_MAP = {
     "narayan singh":   "raipur",
     "rajiv gandhi":    "rajiv_gandhi",
     "uppal":           "rajiv_gandhi",
-    "national stadium": "national_stadium_karachi",
+    # NOT bare "national stadium" — collides with any "...International
+    # Stadium" ground, since "international" itself contains "national" as a
+    # substring ("inter" + "national"). Confirmed real, 2026-07-25: Rangiri
+    # Dambulla International Stadium (LPL) resolved to Karachi — both
+    # keywords tied at 16 chars, and the bare one, registered earlier in this
+    # dict, won the tie-break in _detect_venue's longest-first sort.
+    # learning/historical_loader.py already uses the space-separated form for
+    # this identical venue; both forms registered here since raw venue
+    # strings from different Cricbuzz endpoints have used both conventions
+    # elsewhere in this file (e.g. "county ground, bristol").
+    "national stadium karachi":  "national_stadium_karachi",
+    "national stadium, karachi": "national_stadium_karachi",
     "gaddafi":         "gaddafi_lahore",
     "rawalpindi":      "rawalpindi",
     "multan":          "multan_stadium",
@@ -103,6 +114,17 @@ VENUE_KEYWORD_MAP = {
     "dubai":           "dubai_international",
     "sharjah":         "sharjah",
     "abu dhabi":       "zayed_abu_dhabi",
+    # LPL — none of these 5 had a keyword entry at all (confirmed 2026-07-18),
+    # so every LPL match fell through to the 2nd-pass title-inclusive fallback
+    # regardless of venue, which is what let the marvel/Marvels collision above
+    # actually trigger. Full names only, never bare city names, since "colombo"
+    # alone would collide with any Colombo-based team/series text.
+    "r premadasa":     "premadasa",
+    "premadasa":       "premadasa",
+    "mahinda rajapaksa": "hambantota",
+    "pallekele":       "pallekele",
+    "rangiri dambulla": "dambulla",
+    "sinhalese sports club": "sinhalese_sports_club",
     "zayed":           "zayed_abu_dhabi",
     "newlands":        "newlands",
     "wanderers":       "wanderers",
@@ -116,7 +138,14 @@ VENUE_KEYWORD_MAP = {
     "perth":           "perth_stadium",
     "adelaide":        "adelaide_oval",
     "manuka":          "manuka_oval",
-    "marvel":          "marvel_stadium",
+    "marvel stadium":  "marvel_stadium",  # NOT bare "marvel" — collides with team
+                                            # names like LPL's "Galle Marvels" once
+                                            # the title gets appended to the search
+                                            # string in _attach_projection's 2nd-pass
+                                            # fallback (confirmed real, 2026-07-18:
+                                            # resolved to an Australian BBL venue for
+                                            # a Sri Lankan match). Same bug class as
+                                            # the "leicester"/"leicestershire" fix above.
     "metricon":        "metricon_stadium",
     "grand prairie":   "grand_prairie",
     "church street":   "church_street_park",

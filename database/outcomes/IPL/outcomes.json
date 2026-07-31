@@ -1671,7 +1671,7 @@
     "locked_team": "Chennai Super Kings",
     "locked_prob": 0.542,
     "winner": "Punjab Kings",
-    "correct": true,
+    "correct": false,
     "rain_affected": false,
     "result": "Punjab Kings won by 18 runs",
     "logged_at": "2026-05-08T17:55:33.075459",
@@ -2355,7 +2355,7 @@
     "locked_team": "Punjab Kings",
     "locked_prob": 0.568,
     "winner": "Chennai Super Kings",
-    "correct": true,
+    "correct": false,
     "rain_affected": false,
     "result": "Chennai Super Kings won by 28 runs",
     "logged_at": "2026-05-08T18:06:01.781673",
@@ -2715,7 +2715,7 @@
     "locked_team": "Chennai Super Kings",
     "locked_prob": 0.522,
     "winner": "Lucknow Super Giants",
-    "correct": true,
+    "correct": false,
     "rain_affected": false,
     "result": "Lucknow Super Giants won by 4 runs (chased)",
     "logged_at": "2026-05-08T18:06:43.623969",
@@ -9228,5 +9228,41 @@
     "second_innings_wickets": null,
     "second_innings_team": null,
     "logged_at": "2026-06-04T10:44:26.099273"
+  },
+  "144662": {
+    "match_id": "144662",
+    "title": "",
+    "league": "IPL",
+    "logged_at": "2026-07-20T12:04:31.634813+00:00",
+    "tossWinner": "MI London",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "locked_team": "MI London",
+    "locked_prob": 0.635,
+    "calibrated_prob": null,
+    "live_score": "MIL: 140/3 (13.5 ov)",
+    "team1_xi": [
+      "Mitchell Marsh",
+      "Ryan Rickelton",
+      "Harry Brook",
+      "Zak Crawley",
+      "Dan Lawrence",
+      "Tom Alsop",
+      "Benny Howell",
+      "Brydon Carse",
+      "Matthew Potts",
+      "Nathan Ellis",
+      "Abrar Ahmed"
+    ],
+    "team1_xi_count": 11,
+    "team2_xi": [
+      "Trent Boult",
+      "Tom Curran",
+      "Richard Gleeson",
+      "Sam Curran",
+      "Nathan Sowter",
+      "Rashid Khan"
+    ],
+    "team2_xi_count": 6
   }
 }

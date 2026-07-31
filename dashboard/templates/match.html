@@ -1498,6 +1498,23 @@ const _IPL_GENERIC = new Set([
   // "Sri Lanka Women won" because "women" is in both)
   'women','men','team','cricket',
 ]);
+// Cricbuzz's own short codes for some leagues aren't derivable from the full
+// name by any consistent rule (not initials, not a prefix/suffix of either
+// word) — confirmed real, 2026-07-29: "KRL" (Kandy Royals) showed as WRONG
+// against the actual winner text "Kandy Royals" because "krl" is neither
+// Kandy Royals' initials ("kr") nor a substring of either word, so the
+// word-based check below correctly finds no match even though they
+// unambiguously refer to the same team. Same story for the other 4 LPL
+// teams. Mirrors the same lookup added server-side in
+// dashboard/app.py's _team_name_matches for the identical reason.
+const _KNOWN_SHORT_CODES = {
+  gag: 'galle gallants', krl: 'kandy royals', clk: 'colombo kaps',
+  das: 'dambulla sixers', jks: 'jaffna kings',
+};
+function _knownCodeMatches(short, full) {
+  const mapped = _KNOWN_SHORT_CODES[(short || '').toLowerCase().trim()];
+  return !!mapped && (full || '').toLowerCase().includes(mapped);
+}
 function _teamWords(name) {
   const words = (name || '').toLowerCase().split(' ')
     .filter(w => w.length >= 4 && !_IPL_GENERIC.has(w));
@@ -3639,8 +3656,9 @@ function renderSummary(m) {
     const resultIsConfirmed = !!winner || isAbandoned || /\bwon\b|\bwin\b|tie|no result/i.test(resultText);
     const winnerSrc = resultIsConfirmed ? (winner || resultText).toLowerCase() : '';
     const _callSigWords = _teamWords(callTeam);
-    const wasCorrect = !isAbandoned && resultIsConfirmed && callTeam && winnerSrc && _callSigWords.length > 0
-      && _callSigWords.some(w => winnerSrc.includes(w));
+    const wasCorrect = !isAbandoned && resultIsConfirmed && callTeam && winnerSrc
+      && (_knownCodeMatches(callTeam, winnerSrc)
+          || (_callSigWords.length > 0 && _callSigWords.some(w => winnerSrc.includes(w))));
     const displayWinner = winner || (resultIsConfirmed ? resultText : '');
     const allResultSrc = (displayWinner + ' ' + (m.update || '') + ' ' + (m.status || '')).toLowerCase();
     const isRainAffected = !isAbandoned && ['rain','dls','d/l','duckworth','due to rain','weather','revised target']

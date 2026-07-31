@@ -817,6 +817,26 @@ LPL_VENUES = {
         chase_win_pct=0.63,  # T20+IT20 n=35: 62.9% chase — chase-dominant
         notes="T20+IT20 n=35: avg 153 (was 191 from 9-match outlier), chase-dominant (63%).",
     ),
+    "sinhalese_sports_club": Venue(
+        "sinhalese_sports_club", "Sinhalese Sports Club Ground", "Colombo", "Sri Lanka", "LPL",
+        avg_first_innings=157, avg_low=142, avg_high=172,
+        pitch_type="Flat", dew_factor="HIGH", swing_risk="NONE",
+        chase_win_pct=0.50,
+        notes="SSC is a first-year venue for LPL — its 2026 debut per the tournament's "
+              "own schedule (city-leg rotation: SSC opening leg, then Dambulla, then "
+              "Pallekele, then back to Colombo/Premadasa for playoffs). No prior LPL "
+              "history exists to go find; this isn't a data-collection gap on an "
+              "established ground. Using the average of the other 4 LPL venues "
+              "(147/157/170/153) as an honest placeholder rather than a fabricated "
+              "per-venue figure — a more defensible stand-in for a genuinely untested "
+              "venue than for one where data merely wasn't collected. Revisit once "
+              "real 2026 matches accumulate here. dew_factor set to HIGH (not copied "
+              "from the LOW majority among hambantota/pallekele/dambulla) because SSC "
+              "shares a city with premadasa, the only other Colombo venue in this table "
+              "and the one with real data — and premadasa is specifically noted as "
+              "HIGH dew. Same city, same coastal/night-dew conditions; no reason to "
+              "expect SSC to behave like the inland/south-coast grounds instead.",
+    ),
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1253,6 +1273,10 @@ _LEAGUE_VENUE_MAPS: dict[str, dict] = {
     "T20_MUMBAI": T20_MUMBAI_VENUES, "THE_HUNDRED": THE_HUNDRED_VENUES,
     "MPPL": MPPL_VENUES, "KPL": KPL_VENUES, "TG20": TG20_VENUES,
     "WTB": WTB_VENUES, "WT20WC": WT20WC_VENUES,
+    # Same 8 physical grounds as THE_HUNDRED (men's) — real-world fact, not
+    # an assumption: both competitions are hosted at identical stadiums.
+    # Reusing the dict rather than duplicating it or leaving it unmapped.
+    "THE_HUNDRED_WOMEN": THE_HUNDRED_VENUES,
 }
 
 

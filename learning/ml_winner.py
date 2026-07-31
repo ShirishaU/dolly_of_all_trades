@@ -34,7 +34,8 @@ _ROOT       = Path(__file__).parent.parent
 _HIST_PATH  = _ROOT / "database" / "historical_matches.json"
 WINNER_MODEL_PATH = _ROOT / "database" / "ml_winner.pkl"
 
-_LEAGUES   = ["IPL", "PSL", "T20_BLAST", "THE_HUNDRED", "CPL", "ILT20", "SA20", "BBL", "MLC", "T20_MUMBAI", "WTB"]
+_LEAGUES   = ["IPL", "PSL", "T20_BLAST", "THE_HUNDRED", "CPL", "ILT20", "SA20", "BBL", "MLC", "T20_MUMBAI", "WTB",
+              "THE_HUNDRED_WOMEN"]
 _DEW_SCORE = {"HIGH": 1, "MEDIUM": 0, "LOW": -1, "NONE": -1}
 RECENCY_DECAY = 0.5   # same as ml_projection
 
@@ -74,12 +75,15 @@ FEATURE_NAMES = [
     "lg_IPL", "lg_PSL", "lg_T20_BLAST", "lg_THE_HUNDRED",
     "lg_CPL", "lg_ILT20", "lg_SA20", "lg_BBL", "lg_MLC", "lg_T20_MUMBAI",
     "lg_WTB",   # Women's Blast — structurally lower scoring
+    "lg_THE_HUNDRED_WOMEN",
 ]
 
 _LEAGUE_BAT_AVG = {  # anchors for bat_scoring5 (from data/team_stats.py)
     "IPL": 189.4, "PSL": 180.6, "T20_BLAST": 172.0, "CPL": 171.1, "MLC": 171.1,
     "SA20": 167.5, "BBL": 165.1, "ILT20": 160.9, "THE_HUNDRED": 144.1,
     "T20_MUMBAI": 168.0, "WTB": 150.0,
+    # measured directly from historical_matches (156 usable matches, 2026-07-24)
+    "THE_HUNDRED_WOMEN": 126.3,
 }
 
 
@@ -246,6 +250,7 @@ def _build_winner_features(record: dict, roll: dict | None = None) -> list:
         1 if league == "MLC"         else 0,
         1 if league == "T20_MUMBAI"  else 0,
         1 if league == "WTB"         else 0,
+        1 if league == "THE_HUNDRED_WOMEN" else 0,
     ]
 
 
@@ -445,7 +450,8 @@ def ml_winner_predict(
 ) -> Optional[float]:
     """
     Predict P(batting-first team wins).
-    Returns None if model not trained yet.
+    Returns None if model not trained yet, or if `league` isn't one this
+    model was actually trained on.
 
     Args:
         league:          e.g. "T20_BLAST"
@@ -455,6 +461,21 @@ def ml_winner_predict(
         pp_wickets:      powerplay wickets lost (0 if pre-match)
         is_night_game:   True for day-night or floodlit games
     """
+    if league not in _LEAGUES:
+        # Confirmed real (2026-07-24): LPL was added to this codebase on
+        # 2026-07-18, twelve days after this model's last training run
+        # (2026-07-06) — it has no lg_LPL one-hot column at all. Without this
+        # gate, _build_winner_features silently zeroes every league flag and
+        # the model still returns a confident-looking prediction, blended in
+        # at 40% weight pre-match — extrapolating blind for a league it has
+        # literally never seen. Re-ran the real pipeline on both of that
+        # day's LPL misses: the rules-only signal correctly favoured the
+        # actual winner both times (53-57%, 62%), and the ML component pulled
+        # the opposite direction both times (46%, 40%), dragging the blend
+        # toward the wrong side. Any league not in _LEAGUES (LPL, KPL, TG20,
+        # MPPL, TNPL, ...) falls back to rules-only via blend_with_rules'
+        # existing `ml_prob is None` path, same as "model not trained yet".
+        return None
     bundle = _load_model_bundle()
     if bundle is None:
         return None

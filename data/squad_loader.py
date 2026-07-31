@@ -12,6 +12,7 @@ Data sources:
   database/ipl_squads.json             — IPL Cricbuzz API format (fallback)
   database/kpl_squads.json             — 7 KPL teams (Karnataka Premier League)
   database/lpl_squads.json             — 5 LPL teams (Lanka Premier League)
+  database/dpl_squads.json             — 8 DPL teams (Delhi Premier League)
 """
 import json
 import logging
@@ -104,6 +105,42 @@ def _load_lpl():
         logger.warning(f"LPL squad load failed: {e}")
 
 
+def _load_dpl():
+    path = _DB / "dpl_squads.json"
+    if not path.exists():
+        return
+    try:
+        raw = json.loads(path.read_text())
+        result: dict[str, list[str]] = {}
+        for team_name, players in raw.items():
+            result[_norm(team_name)] = players
+        _SQUADS["DPL"] = result
+    except Exception as e:
+        logger.warning(f"DPL squad load failed: {e}")
+
+
+def _load_hundred():
+    """Men's Hundred 2026 only — sourced from the 2026 post-auction squad
+    announcements (web research, 2026-07-20), same provenance as LPL's own
+    squad file. No real source found yet for Women's Hundred squads (tried
+    several plausible Cricbuzz endpoints directly, all 404) — until one
+    exists, Women's Hundred XI/strength lookups fall through to whatever
+    real playing XI Cricbuzz publishes match-by-match (that path already
+    takes priority over this squad fallback), not to a fabricated roster.
+    """
+    path = _DB / "hundred_squads.json"
+    if not path.exists():
+        return
+    try:
+        raw = json.loads(path.read_text())
+        result: dict[str, list[str]] = {}
+        for team_name, players in raw.items():
+            result[_norm(team_name)] = players
+        _SQUADS["THE_HUNDRED"] = result
+    except Exception as e:
+        logger.warning(f"Hundred squad load failed: {e}")
+
+
 def _load_tg20():
     path = _DB / "tg20_squads.json"
     if not path.exists():
@@ -128,6 +165,19 @@ def _ensure_loaded():
         _load_kpl()
         _load_tg20()
         _load_lpl()
+        _load_dpl()
+        _load_hundred()
+
+
+def _gender_mismatch(a: str, b: str) -> bool:
+    """True if exactly one of the two (already-_norm'd) strings says "women".
+    A hard disqualifier, not a fuzziness detail — confirmed real: with no
+    Women's Hundred squad data loaded, "sunrisers leeds women" fuzzy-matched
+    onto the stored men's "sunrisers leeds" key via plain substring
+    containment (stored_key in key), silently handing men's players to a
+    women's-match XI-strength lookup. Same risk for any other league that
+    ever has a men's squad loaded but no women's one yet (or vice versa)."""
+    return ("women" in a) != ("women" in b)
 
 
 def _fuzzy_find(team: str, league_squads: dict[str, list[str]]) -> Optional[list[str]]:
@@ -137,6 +187,8 @@ def _fuzzy_find(team: str, league_squads: dict[str, list[str]]) -> Optional[list
         return league_squads[key]
     # Substring match (both directions)
     for stored_key, players in league_squads.items():
+        if _gender_mismatch(key, stored_key):
+            continue
         if key in stored_key or stored_key in key:
             return players
         # Word overlap — whole-word match only (e.g. "Bears" → "warwickshire bears")
@@ -197,9 +249,14 @@ def get_key_players(team: str) -> list[dict]:
 
 def squad_contains(team: str, player_name: str, league: str = "") -> bool:
     """Return True if the player is in the team's registered squad."""
+    from data.player_form import _names_match  # shared fuzzy matcher (surname +
+                                                # initial, nickname/formal drift —
+                                                # e.g. "James Neesham" vs the
+                                                # roster's "Jimmy Neesham") instead
+                                                # of reimplementing a weaker
+                                                # exact/substring-only check here.
     squad = get_squad(team, league)
-    pl = player_name.lower()
-    return any(p.lower() == pl or pl in p.lower() or p.lower() in pl for p in squad)
+    return any(_names_match(player_name, p) for p in squad)
 
 
 def all_leagues() -> list[str]:

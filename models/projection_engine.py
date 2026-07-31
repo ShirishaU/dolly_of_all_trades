@@ -207,6 +207,21 @@ def get_weather_adjustment(match: MatchData) -> tuple[int, str]:
             notes.append(f"Moderate wind ({wind:.0f} km/h): -2 runs")
         return adj, " | ".join(notes) if notes else ""
 
+    if league == "LPL":
+        # No calibrated cloud/wind-to-runs coefficient for Sri Lankan grounds
+        # yet (unlike T20_BLAST's Grace Road-derived scale or SA20/ILT20's
+        # wind thresholds) — deliberately not inventing one by analogy to
+        # unrelated grounds. Returning a non-empty note here (not the bare
+        # `return 0, ""` below) matters: match.weather_cloud_cover was already
+        # set to the live reading by the caller before this runs, and the
+        # caller only appends that "[LIVE WEATHER]" note to the UI when this
+        # function's own note is non-empty too — without an explicit branch,
+        # LPL fell through to `return 0, ""` silently, so the dashboard showed
+        # a live cloud/wind reading implying it affected the projection when
+        # it never did (confirmed real, 2026-07-19). Dew factor for chase
+        # conditions is handled separately, per-venue, in Step 6 below.
+        return 0, "Live weather observed — no calibrated LPL run adjustment yet (dew factor handled separately by venue)"
+
     return 0, ""
 
 
@@ -531,8 +546,19 @@ def calculate_live_projection(match: MatchData) -> LiveAdjustment:
             middle_rr_so_far = runs_in_middle_so_far / overs_into_middle
             mid_rr_avg = mid_avg / 9.0
             remaining_middle = 15.0 - current_over
-            # Heavier regression to mean in middle overs
-            projected_mid_rr = middle_rr_so_far * 0.5 + mid_rr_avg * 0.5
+            # Heavier regression to mean in middle overs — graded by how many
+            # overs we've actually seen, not a flat 50/50. Confirmed real bug
+            # (2026-07-18): right at the PP/middle boundary (e.g. over 6.1),
+            # overs_into_middle is a near-zero denominator, so middle_rr_so_far
+            # can be wildly unstable (20 runs / 0.1 overs = 200 rpo) — a flat
+            # 50% weight on that still produced a projected total over 1000 for
+            # a 20-over innings. sample_weight ramps 0→1 over the first 3 overs
+            # of the middle phase (mirrors the powerplay branch's own
+            # current_over/6.0 ramp above); at weight=0 this collapses to pure
+            # mid_rr_avg, at weight=1 it's identical to the original 50/50.
+            sample_weight = min(1.0, overs_into_middle / 3.0)
+            projected_mid_rr = (middle_rr_so_far * sample_weight * 0.5
+                                 + mid_rr_avg * (1 - sample_weight * 0.5))
             projected_remaining_mid = projected_mid_rr * remaining_middle
         else:
             projected_remaining_mid = mid_avg

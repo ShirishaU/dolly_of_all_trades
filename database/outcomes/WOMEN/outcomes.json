@@ -17,7 +17,7 @@
     "market_prob": null,
     "market_divergence": null,
     "winner": "Scotland Women",
-    "correct": true,
+    "correct": false,
     "rain_affected": false,
     "result": "Scotland Women won by 1 runs (chased)",
     "first_innings_score": null,

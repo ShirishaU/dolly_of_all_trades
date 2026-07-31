@@ -537,10 +537,29 @@ def logout():
 
 # ── REST endpoints (polled by JS as fallback) ──────────────────────────────
 
+# Short display forms for the header's tradeable-league banner — falls back
+# to the registry's own display_name for anything not listed here, so a
+# newly-tradeable league still shows up (just less tersely) instead of
+# silently vanishing the way this banner did for THE_HUNDRED before this
+# fix (hardcoded HTML text, never updated after THE_HUNDRED became
+# tradeable — confirmed real, 2026-07-26).
+_LEAGUE_SHORT_LABEL = {
+    "IPL": "IPL", "PSL": "PSL", "T20_BLAST": "T20 Blast", "THE_HUNDRED": "The Hundred",
+    "CPL": "CPL", "ILT20": "ILT20", "SA20": "SA20", "BBL": "BBL",
+}
+
+
 @app.route("/")
 @login_required
 def index():
-    return no_cache(make_response(render_template("index.html")))
+    from config import LEAGUE_REGISTRY
+    tradeable_leagues = [
+        _LEAGUE_SHORT_LABEL.get(lg, cfg["display_name"])
+        for lg, cfg in LEAGUE_REGISTRY.items() if cfg.get("tradeable")
+    ]
+    all_leagues = [cfg["display_name"] for cfg in LEAGUE_REGISTRY.values()]
+    return no_cache(make_response(render_template(
+        "index.html", tradeable_leagues=tradeable_leagues, all_leagues=all_leagues)))
 
 
 @app.route("/api/league-check/<match_id>")
@@ -1407,6 +1426,7 @@ def api_backfill_result():
         title=title,
         locked_team=locked_team,
         locked_prob=locked_prob,
+        calibrated_prob=lock.get("calibrated_prob") or conv.get("calibrated_prob"),
         winner=winner,
         result_text=result_text,
         first_innings_score=fi_score,
@@ -1425,15 +1445,8 @@ def api_backfill_result():
         "title":        title,
         "locked_team":  locked_team,
         "winner":       winner,
-        "correct":      (lambda _lo, _w: any(w in _w for w in _lo) if _lo else
-                         locked_team.lower() == winner.lower())(
-                            [w for w in locked_team.lower().split()
-                             if len(w) >= 4 and w not in {
-                                 'super','kings','royal','giants','giant','knight','knights',
-                                 'rider','riders','challengers','capitals','strikers',
-                                 'hurricanes','heat','stars','sixers','scorchers',
-                                 'thunder','renegades','braves'}],
-                            winner.lower()),
+        "correct":      (_team_name_matches(locked_team, winner)
+                         or _team_name_matches(winner, locked_team)),
     })
 
 
@@ -2288,12 +2301,18 @@ def api_toss_override(match_id):
     bat_win  = proj.batting_team_win_prob
     bowl_win = 1.0 - bat_win
 
-    # Calibrate
-    _slope, _intercept = _get_calibration()
+    # NOTE: proj.batting_team_win_prob already went through
+    # learning.confidence_calibrator.apply_calibration() *inside*
+    # calculate_projection (see that function's "Self-learning calibration
+    # correction" step) — unconditionally, for every call, pre-match or
+    # live. Calling apply_calibration() again here would run the same
+    # isotonic curve over its own output a second time, which isn't a
+    # no-op (the curve isn't idempotent under repeated application). This
+    # only clamps for display safety; it does not recalibrate.
     def _cal(raw):
         if raw >= 0.50:
-            return round(max(0.51, min(0.94, _slope * raw + _intercept)), 3)
-        cal_b = max(0.51, min(0.94, _slope * (1.0 - raw) + _intercept))
+            return round(max(0.51, min(0.94, raw)), 3)
+        cal_b = max(0.51, min(0.94, 1.0 - raw))
         return round(1.0 - cal_b, 3)
 
     fav_team = bat_team if bat_win >= bowl_win else bowl_team
@@ -2359,6 +2378,7 @@ def api_toss_override(match_id):
     _locked_predictions[match_id] = {
         "team":               fav_team,
         "prob":               _override_prob,
+        "calibrated_prob":    cal_fav,
         "locked_at_over":     0.0,
         "locked_at_innings":  1,
         "toss_known":         True,
@@ -3332,22 +3352,46 @@ def api_match_recover(match_id: str):
     except Exception as _te:
         recovered["toss_error"] = str(_te)
 
-    # ── 2. XI via commentary pagination ─────────────────────────────────────
+    # ── 2. XI via commentary ─────────────────────────────────────────────────
+    # Two DIFFERENT functions share this exact name across the codebase:
+    #   - cricbuzz_scraper.get_xi_from_commentary: regex-matches the literal
+    #     "(Playing XI): Name1, Name2, ..." announcement Cricbuzz posts right
+    #     after toss — available before a single ball is bowled.
+    #   - scorecard_logger.get_xi_from_commentary: aggregates names from
+    #     ball-by-ball batsmanDetails/bowlerDetails — only has data once play
+    #     has actually started, useless in the toss-to-first-ball window.
+    # This endpoint used to call ONLY the second one, so "Recover from
+    # commentary" could never find an XI that Cricbuzz had already announced
+    # pre-match — confirmed real: DPL 1st match, toss done, full XI posted,
+    # recover still reported "Already up to date" with nothing found. Try
+    # the announcement first (it's the full, official 11 whenever it
+    # exists); fall back to the ball-by-ball aggregation for the rare case
+    # Cricbuzz didn't post a parseable announcement but play has started.
     xi_result = None
     try:
-        from data.scorecard_logger import get_xi_from_commentary as _comm_xi_r
-        xi_result = _comm_xi_r(mid)
-        # Commentary only reveals a team's name once that team has batted —
-        # mid-1st-innings or at an innings break, the side yet to bat (or
-        # still only bowling) comes back with team_a/team_b == "". Backfill
-        # from matchHeader, which has both team names regardless of innings.
-        if xi_result and team1_short and team2_short:
-            if not xi_result.get("team_a"):
-                xi_result["team_a"] = team2_short if xi_result.get("team_b") == team1_short else team1_short
-            if not xi_result.get("team_b"):
-                xi_result["team_b"] = team2_short if xi_result.get("team_a") == team1_short else team1_short
+        from data.cricbuzz_scraper import get_xi_from_commentary as _comm_xi_announce
+        _announced = _comm_xi_announce(mid)
+        if _announced and _announced.get("xi_a") and _announced.get("xi_b"):
+            xi_result = _announced
     except Exception as _xie:
         recovered["xi_error"] = str(_xie)
+
+    if not xi_result:
+        try:
+            from data.scorecard_logger import get_xi_from_commentary as _comm_xi_r
+            xi_result = _comm_xi_r(mid)
+        except Exception as _xie:
+            recovered.setdefault("xi_error", str(_xie))
+
+    # Commentary only reveals a team's name once that team has batted —
+    # mid-1st-innings or at an innings break, the side yet to bat (or
+    # still only bowling) comes back with team_a/team_b == "". Backfill
+    # from matchHeader, which has both team names regardless of innings.
+    if xi_result and team1_short and team2_short:
+        if not xi_result.get("team_a"):
+            xi_result["team_a"] = team2_short if xi_result.get("team_b") == team1_short else team1_short
+        if not xi_result.get("team_b"):
+            xi_result["team_b"] = team2_short if xi_result.get("team_a") == team1_short else team1_short
 
     # ── 3. Persist to outcomes.json ─────────────────────────────────────────
     try:
@@ -3599,14 +3643,48 @@ def _find_match_by_title(title: str, matches: list) -> Optional[dict]:
     since a second copy can silently drift (e.g. become stricter/looser) and
     disagree with this one about which match a given title resolves to."""
     title_search = (title or "").strip().lower()
+    if not title_search:
+        return None
+
+    def _title_of(m: dict) -> str:
+        return (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
+
     for m in matches:
-        t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
-        if t == title_search:
+        if _title_of(m) == title_search:
             return m
+
+    # Substring fallback — skip any candidate with NO title at all. An empty
+    # string is trivially "in" every non-empty string, so without this guard
+    # the loop returns the FIRST empty-titled record regardless of what was
+    # searched. Confirmed real: 134 outcomes.json records were logged with
+    # title="" (never populated at log time); any lookup that missed the
+    # exact-match check for ANY reason fell through to whichever empty-
+    # titled record sat first in file order — e.g. a June 21 BBL record
+    # (locked_team: "Perth Scorchers XI") hijacking a same-day DPL match
+    # page that should never have surfaced BBL data at all.
     for m in matches:
-        t = (m.get("title") or m.get("matchDesc") or m.get("name") or "").lower()
-        if title_search in t or t in title_search:
+        t = _title_of(m)
+        if t and (title_search in t or t in title_search):
             return m
+
+    # Word-order-swap fallback — "A vs B" and "B vs A" are the same fixture,
+    # but share no substring relationship in either direction, so both
+    # checks above miss it. Confirmed real: this exact DPL match's title is
+    # "Central Delhi Kings vs Purani Dilli 6" pre-live (from the slug-cache
+    # fallback's own parse order) but becomes "Purani Dilli 6 vs Central
+    # Delhi Kings" once Cricbuzz's native live data takes over — a tab
+    # already open on the pre-live title then can't resolve the match at
+    # all via either check above, and previously fell through to the empty-
+    # title bug fixed just above instead of finding the real match.
+    search_words = set(re.findall(r'[a-z0-9]+', title_search)) - {"vs"}
+    if search_words:
+        for m in matches:
+            t = _title_of(m)
+            if not t:
+                continue
+            t_words = set(re.findall(r'[a-z0-9]+', t)) - {"vs"}
+            if t_words and t_words == search_words:
+                return m
     return None
 
 
@@ -4031,29 +4109,17 @@ def _log_outcome(match_id: str, title: str, locked_team: str, locked_prob: float
     _result_lo = (result_text or "").lower()
     if not rain_affected and any(kw in _result_lo for kw in _DLS_KEYWORDS):
         rain_affected = True
-    # Fuzzy match winner against locked_team — strip generic IPL words that appear
-    # in multiple team names (e.g. "super" is in both "Chennai Super Kings" and
-    # "Lucknow Super Giants") to avoid false positives.
-    _IPL_GENERIC = {
-        'super','kings','royal','giants','giant','knight','knights',
-        'rider','riders','challengers','capitals','strikers',
-        # BBL / other leagues
-        'hurricanes','heat','stars','sixers','scorchers',
-        'thunder','renegades','braves',
-    }
     locked_lo = locked_team.lower()
     winner_lo  = winner.lower()
-    words = [w for w in locked_lo.split() if len(w) >= 4 and w not in _IPL_GENERIC]
-    # BUG FIX: the old fallback for empty `words` (short codes like WTB's
-    # "stw", KPL's "kbb" — every word filtered out, since the whole code is
-    # under the length-4 threshold) was a direct string equality check,
-    # which also fails: locked_team is a short code, winner is the FULL
-    # name from the result text, so "kbb" == "kalyani bengaluru blasters
-    # won by 5 wickets" is never true either. This directly determines
-    # whether a locked prediction gets recorded as correct or wrong in the
-    # permanent record — confirmed wrong for any short-code league match
-    # where this fallback fires.
-    correct = any(w in winner_lo for w in words) if words else _team_name_matches(locked_lo, winner_lo)
+    # BUG FIX (Jul 2026): this used to be an inline any-shared-word check
+    # over `words` (locked-team words ≥4 chars minus _IPL_GENERIC). The
+    # generic list never included "women" or city names, so any wrong pick
+    # between two "X Women" teams — or two same-city teams like "Colombo
+    # Strikers" / "Colombo Kaps" — was recorded correct=True in the
+    # permanent record (confirmed: 5 of 11 July Hundred-Women losses stored
+    # as wins). Score with the shared alias-aware matcher, both directions,
+    # exactly like the startup repair pass does.
+    correct = _team_name_matches(locked_lo, winner_lo) or _team_name_matches(winner_lo, locked_lo)
 
     # Fetch market odds at outcome time for fixing detection
     market_prob = None
@@ -4285,6 +4351,7 @@ def _retroactive_outcome_log():
                     title=title,
                     locked_team=locked_team,
                     locked_prob=locked_prob,
+                    calibrated_prob=lock.get("calibrated_prob") or conv.get("calibrated_prob"),
                     winner=winner,
                     result_text=result,
                     rain_affected=_retro_rain,
@@ -4373,6 +4440,7 @@ def _backfill_pending_locked_predictions():
                     title=title,
                     locked_team=locked_team,
                     locked_prob=locked_prob,
+                    calibrated_prob=lk.get("calibrated_prob") or conv.get("calibrated_prob"),
                     winner=winner,
                     result_text=result_text,
                     league=league,
@@ -4698,6 +4766,21 @@ def _team_name_matches(name: str, candidate: str) -> bool:
     if not name_lo or not cand_lo:
         return False
 
+    # Consult the curated alias map FIRST — it is the only source that knows
+    # prior-season franchise renames ("Kandy Falcons" → "Kandy Royals",
+    # "Colombo Strikers" → "Colombo Kaps"), which no string heuristic can
+    # get right: renamed same-team pairs share only a city word, exactly
+    # like distinct same-city teams (DPL's eight Delhi franchises) that must
+    # NOT match. When both names resolve, the map's verdict is final in
+    # both directions.
+    try:
+        from config import get_canonical_team as _gct
+        _name_c, _cand_c = _gct(name_lo), _gct(cand_lo)
+        if _name_c and _cand_c:
+            return _name_c == _cand_c
+    except Exception:
+        pass
+
     def _substr_safe(a: str, b: str) -> bool:
         # Plain substring is safe once `a` is long enough that accidental
         # mid-word embedding is implausible (e.g. "mumbai indians" won't
@@ -4715,17 +4798,47 @@ def _team_name_matches(name: str, candidate: str) -> bool:
 
     if _substr_safe(name_lo, cand_lo) or _substr_safe(cand_lo, name_lo):
         return True
-    # Same word-boundary requirement as _substr_safe above — a bare `w in
-    # cand_lo` here re-opened the identical hole for any single-word (no
-    # spaces) short code, since .split() on e.g. "ham" just returns ["ham"]
-    # itself. Confirmed real: "ham" (Hampshire's own short code) matched
-    # inside "durham won by 5 wickets" via this exact path, recording a
-    # Hampshire loss to Durham as a correct call.
-    name_words = [w for w in name_lo.split() if len(w) >= 3]
-    if any(_substr_safe(w, cand_lo) for w in name_words):
+    # Word-level fallback. This used to accept ANY single shared word ≥3
+    # chars — which scored "Welsh Fire Women" as matching winner "Southern
+    # Brave Women" (shared word: "women") and "Colombo Strikers" as matching
+    # "Colombo Kaps" (shared city). Confirmed real: 5 of 11 July-2026
+    # Hundred-Women losses were stored correct=True through this exact path.
+    # Two teams in the same fixture share their league's suffix and often a
+    # city, so one shared word proves nothing. Require instead that EVERY
+    # distinctive word of one name appears in the other (word-boundary-safe,
+    # via _substr_safe) — "Lancashire" ⊂ "Lancashire Lightning" still
+    # matches, but a partial overlap between two different teams does not.
+    # "women" carries no team identity (every team in a women's league has
+    # it), so it doesn't count as distinctive.
+    _NON_DISTINCTIVE = {"women", "woman", "the", "cricket"}
+    name_words = [w for w in name_lo.split()
+                  if len(w) >= 3 and w not in _NON_DISTINCTIVE]
+    cand_words = [w for w in cand_lo.split()
+                  if len(w) >= 3 and w not in _NON_DISTINCTIVE]
+    if name_words and all(_substr_safe(w, cand_lo) for w in name_words):
         return True
-    cand_words = [w for w in cand_lo.split() if len(w) >= 3]
-    if any(_substr_safe(w, name_lo) for w in cand_words):
+    if cand_words and all(_substr_safe(w, name_lo) for w in cand_words):
+        return True
+
+    # Cricbuzz's own short codes for some leagues aren't derivable from the
+    # full name by any consistent rule (not initials, not a prefix/suffix of
+    # either word) — confirmed real, 2026-07-29: "KRL" (Kandy Royals) was
+    # scored a miss against the actual winner text "Kandy Royals" because
+    # "krl" is neither Kandy Royals' initials ("kr") nor a substring/prefix
+    # of either word, so every check above correctly finds no match, yet
+    # they unambiguously refer to the same team. Same story for the other 4
+    # LPL teams: "GAG" (Galle Gallants, not "gg"), "CLK" (Colombo Kaps),
+    # "DAS" (Dambulla Sixers), "JKS" (Jaffna Kings). Explicit lookup for the
+    # handful of known codes that don't fit any pattern, rather than trying
+    # to reverse-engineer Cricbuzz's own naming scheme.
+    _KNOWN_SHORT_CODES = {
+        "gag": "galle gallants", "krl": "kandy royals", "clk": "colombo kaps",
+        "das": "dambulla sixers", "jks": "jaffna kings",
+    }
+    def _known_code_matches(short: str, full: str) -> bool:
+        mapped = _KNOWN_SHORT_CODES.get(short)
+        return bool(mapped) and mapped in full
+    if _known_code_matches(name_lo, cand_lo) or _known_code_matches(cand_lo, name_lo):
         return True
 
     def _initials_match(short: str, words: list) -> bool:
@@ -4742,6 +4855,24 @@ def _team_name_matches(name: str, candidate: str) -> bool:
         return True
     name_word_list = [w for w in name_lo.split() if len(w) >= 2]
     if _initials_match(cand_lo, name_word_list):
+        return True
+
+    # Women's-team short codes are the men's-style code plus a trailing "W"
+    # ("SOUW" = Southern Brave Women, "MILW" = MI London Women). The bare
+    # code fails every check above — "souw" is neither a substring, prefix,
+    # nor the initials of "southern brave women" — so those locks were
+    # permanently scored as misses even when they won. If one side is a
+    # single short token ending in "w" and the other names a Women team,
+    # retry with the trailing "w" stripped.
+    def _womens_code(short: str, full: str) -> bool:
+        if " " in short or not (4 <= len(short) <= 6) or not short.endswith("w"):
+            return False
+        if "women" not in full:
+            return False
+        base = short[:-1]
+        return (_substr_safe(base, full)
+                or _initials_match(base, [w for w in full.split() if len(w) >= 2]))
+    if _womens_code(name_lo, cand_lo) or _womens_code(cand_lo, name_lo):
         return True
     return False
 
@@ -4849,6 +4980,13 @@ def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
         entry["locked_prob"] = match_data.get("locked_prob")
         entry["calibrated_prob"] = match_data.get("calibrated_prob")
 
+    # This dict never captured venue_key at all — every record logged
+    # through this per-league path stored it missing, regardless of
+    # league, even singleton-venue leagues (DPL/TG20) where it's known
+    # and unambiguous from the moment the conviction is first computed.
+    if match_data.get("venue_key"):
+        entry["venue_key"] = match_data["venue_key"]
+
     # Add XI players if available
     for team_num in [1, 2]:
         xi_key = f"team{team_num}_xi"
@@ -4857,6 +4995,13 @@ def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
             entry[xi_key] = match_data[xi_key]
         if match_data.get(xi_count_key):
             entry[xi_count_key] = match_data[xi_count_key]
+        # team{n}_name anchors which team the XI belongs to — without it,
+        # orientation can only be guessed by player overlap on later fetches
+        name_key = f"team{team_num}_name"
+        if match_data.get(name_key):
+            entry[name_key] = match_data[name_key]
+    if match_data.get("xi_source"):
+        entry["xi_source"] = match_data["xi_source"]
 
     # Add result data if available — only accept real completion text.
     # " won" excluded: Cricbuzz update field also contains "X won the toss and elected to bat".
@@ -4943,8 +5088,6 @@ except Exception:
     pass
 
 _OUTCOMES_FILE = Path(__file__).parent.parent / "database" / "outcomes.json"
-_cal_cache: dict = {"ts": 0.0, "slope": 1.465, "intercept": -0.179}
-_CAL_CACHE_TTL = 3600  # re-read outcomes.json once per hour
 
 
 def _repair_outcome_records_once() -> None:
@@ -4966,10 +5109,40 @@ def _repair_outcome_records_once() -> None:
         from learning.outcomes_bridge import _infer_league
         if not _OUTCOMES_FILE.exists():
             return
+        from data.player_name_dedup import dedupe_players as _dedupe_xi
+
+        def _heal_xi_lists(e: dict) -> bool:
+            """Collapse name-variant duplicates in stored XI lists.
+
+            Live captures stored the same player under two spellings
+            ("J Denly" + "Joe Denly"), inflating XIs to 12-14 entries and
+            corrupting the counts everything else gates on.
+            """
+            _changed = False
+            for _k in ("team1_xi", "team2_xi"):
+                _lst = e.get(_k)
+                if not isinstance(_lst, list) or len(_lst) < 2:
+                    continue
+                _clean = _dedupe_xi(_lst)
+                if len(_clean) != len(_lst):
+                    e[_k] = _clean
+                    e[f"{_k}_count"] = len(_clean)
+                    _changed = True
+            return _changed
+
         rows = json.loads(_OUTCOMES_FILE.read_text())
-        changed_correct = changed_league = 0
+        changed_correct = changed_league = changed_xi = 0
         sql_updates = []
+        xi_sql_updates = []
         for e in rows:
+            if _heal_xi_lists(e):
+                changed_xi += 1
+                if e.get("match_id"):
+                    xi_sql_updates.append((
+                        json.dumps(e.get("team1_xi") or []),
+                        json.dumps(e.get("team2_xi") or []),
+                        str(e["match_id"]),
+                    ))
             winner = (e.get("winner") or "").strip()
             lt     = (e.get("locked_team") or "").strip()
             if winner and lt and winner.lower() != "tie" and e.get("correct") is not None:
@@ -4988,14 +5161,19 @@ def _repair_outcome_records_once() -> None:
             if inferred != "UNKNOWN" and inferred != stored_lg:
                 e["league"] = inferred
                 changed_league += 1
-        if changed_correct or changed_league:
+        if changed_correct or changed_league or changed_xi:
             _atomic_json_write(_OUTCOMES_FILE, rows)
             _sql_ok = True
-            if sql_updates:
+            if sql_updates or xi_sql_updates:
                 try:
                     from database.db import get_conn
                     conn = get_conn()
-                    conn.executemany("UPDATE outcomes SET correct = ? WHERE match_id = ?", sql_updates)
+                    if sql_updates:
+                        conn.executemany("UPDATE outcomes SET correct = ? WHERE match_id = ?", sql_updates)
+                    if xi_sql_updates:
+                        conn.executemany(
+                            "UPDATE outcomes SET team1_xi = ?, team2_xi = ? WHERE match_id = ?",
+                            xi_sql_updates)
                     conn.commit()
                 except Exception as _sql_e:
                     # Previously silent — JSON could succeed while SQLite silently
@@ -5007,8 +5185,48 @@ def _repair_outcome_records_once() -> None:
                     app.logger.warning(f"[repair] SQLite correct-flag update failed: {_sql_e}")
             app.logger.warning(
                 f"[repair] outcome records healed at startup: "
-                f"{changed_correct} correct-flags, {changed_league} league tags"
+                f"{changed_correct} correct-flags, {changed_league} league tags, "
+                f"{changed_xi} XI duplicate-cleanups"
                 f"{' (JSON only — SQLite update failed, see above)' if not _sql_ok else ''}")
+        # The per-league files (database/outcomes/<LEAGUE>/outcomes.json) are
+        # written with the same correct-flags but were never covered by this
+        # repair — anything reading them directly kept the corrupted values
+        # forever. Heal them with the identical recompute.
+        _per_league_fixed = 0
+        _outcomes_dir = _OUTCOMES_FILE.parent / "outcomes"
+        if _outcomes_dir.is_dir():
+            for _lg_file in sorted(_outcomes_dir.glob("*/outcomes.json")):
+                try:
+                    _lg_rows = json.loads(_lg_file.read_text())
+                    _lg_changed = False
+                    # league files are dicts keyed by match_id (the monolith
+                    # is a list) — iterate records either way
+                    _lg_records = (_lg_rows.values() if isinstance(_lg_rows, dict)
+                                   else _lg_rows)
+                    for e in _lg_records:
+                        if not isinstance(e, dict):
+                            continue
+                        if _heal_xi_lists(e):
+                            _lg_changed = True
+                        winner = (e.get("winner") or "").strip()
+                        lt     = (e.get("locked_team") or "").strip()
+                        if not (winner and lt) or winner.lower() == "tie" \
+                                or e.get("correct") is None:
+                            continue
+                        fixed = bool(_team_name_matches(lt, winner)
+                                     or _team_name_matches(winner, lt))
+                        if fixed != bool(e.get("correct")):
+                            e["correct"] = fixed
+                            _lg_changed = True
+                            _per_league_fixed += 1
+                    if _lg_changed:
+                        _atomic_json_write(_lg_file, _lg_rows)
+                except Exception as _lg_e:
+                    app.logger.warning(
+                        f"[repair] per-league repair failed for {_lg_file.parent.name}: {_lg_e}")
+        if _per_league_fixed:
+            app.logger.warning(
+                f"[repair] per-league outcome files healed: {_per_league_fixed} correct-flags")
     except Exception as _e:
         app.logger.warning(f"[repair] outcome record repair skipped: {_e}")
 
@@ -5067,64 +5285,6 @@ def _retire_stale_calls_once() -> None:
 
 
 _retire_stale_calls_once()
-
-
-def _get_calibration() -> tuple[float, float]:
-    """
-    Compute (slope, intercept) of the linear calibration fit from outcomes.json.
-    Cached for 1 hour — recomputes automatically as results are logged.
-    Falls back to hand-fitted constants if fewer than 50 outcomes exist.
-
-    Stability improvements (May 2026):
-    - Only use outcomes with locked_prob >= 0.55 to exclude coin-flip noise
-    - Minimum slope raised to 0.72 (floor of 0.5 was causing over-dampening)
-    - EMA smoothing: new_slope = 0.40 × computed + 0.60 × previous
-      Prevents wild swings (e.g. 1.465 → 0.50 after one bad day)
-    """
-    global _cal_cache
-    if time.time() - _cal_cache["ts"] < _CAL_CACHE_TTL:
-        return _cal_cache["slope"], _cal_cache["intercept"]
-    try:
-        try:
-            from database.db import get_all_outcomes
-            data = get_all_outcomes()
-        except Exception:
-            data = json.loads(_OUTCOMES_FILE.read_text())
-        # Only meaningful predictions — exclude coin-flip noise and rain-affected
-        data = [o for o in data
-                if "locked_prob" in o
-                and o.get("locked_prob", 0) >= 0.55
-                and not o.get("rain_affected")]
-        probs   = [o["locked_prob"] for o in data]
-        actuals = [1.0 if o.get("correct") else 0.0 for o in data]
-        n = len(probs)
-        if n >= 50:
-            x_mean = sum(probs) / n
-            y_mean = sum(actuals) / n
-            cov = sum((x - x_mean) * (y - y_mean) for x, y in zip(probs, actuals))
-            var = sum((x - x_mean) ** 2 for x in probs)
-            if var > 0:
-                new_slope = cov / var
-                new_intercept = y_mean - new_slope * x_mean
-                # Clamp to plausible range — min raised to 0.72 to prevent over-dampening
-                new_slope     = max(0.35, min(3.0, new_slope))
-                new_intercept = max(-0.7, min(0.3, new_intercept))
-                # EMA smoothing: blend 60% new signal with 40% prior
-                # Increased new-signal weight (was 40/60) so calibration tracks
-                # actual performance faster — 0.72 floor was masking real overconfidence.
-                prev_slope     = _cal_cache.get("slope", 1.465)
-                prev_intercept = _cal_cache.get("intercept", -0.179)
-                slope     = round(0.60 * new_slope     + 0.40 * prev_slope,     4)
-                intercept = round(0.60 * new_intercept + 0.40 * prev_intercept, 4)
-                # Re-clamp after blend — floor lowered to 0.35 to allow real dampening
-                slope     = max(0.35, min(3.0, slope))
-                intercept = max(-0.7, min(0.3, intercept))
-                _cal_cache = {"ts": time.time(), "slope": slope, "intercept": intercept}
-                return slope, intercept
-    except Exception:
-        pass
-    _cal_cache["ts"] = time.time()
-    return _cal_cache["slope"], _cal_cache["intercept"]
 
 
 _STANDINGS_DB = Path(__file__).parent.parent / "database" / "ipl_standings.json"
@@ -5505,30 +5665,30 @@ def _compute_conviction(m: dict) -> Optional[dict]:
         else:
             strength = "SLIGHT"
 
-        # Calibrated probability: model is systematically underconfident.
-        # Slope/intercept auto-computed from outcomes.json (refreshed hourly).
-        _slope, _intercept = _get_calibration()
-        cal_prob = round(max(0.50, min(0.94, _slope * fav_prob + _intercept)), 3)
+        # fav_prob is built from proj_a/proj_b's batting_team_win_prob, and
+        # both already went through learning.confidence_calibrator.apply_
+        # calibration() *inside* calculate_projection (its "Self-learning
+        # calibration correction" step runs unconditionally, pre-match or
+        # live). Re-applying it here would run the same isotonic curve over
+        # its own output a second time — not a no-op, since the curve isn't
+        # idempotent under repeated application. This only clamps for
+        # display safety; it does not recalibrate.
+        cal_prob = round(max(0.50, min(0.94, fav_prob)), 3)
         cal_und  = round(1.0 - cal_prob, 3)
 
-        # ── Calibrate EACH toss scenario independently ─────────────────────
+        # ── Per-scenario probabilities ──────────────────────────────────────
         # The pre-match calibrated_prob is the average across both scenarios.
-        # After toss we must use the scenario-specific calibrated probability —
-        # e.g. CSK batting first at Ekana: raw 51.3% (near coin-flip) should
-        # NOT lock at 73% just because the average calibrated probability is 73%.
-        # Apply net XI adjustment to each scenario before calibrating.
+        # After toss we must use the scenario-specific probability — e.g. CSK
+        # batting first at Ekana: raw 51.3% (near coin-flip) should NOT lock
+        # at 73% just because the average is 73%. Apply net XI adjustment to
+        # each scenario (already-calibrated proj_a/proj_b + the XI delta).
         bat_raw_adj = max(0.20, min(0.80, a_if_a_bats + net_xi))
         chs_raw_adj = max(0.20, min(0.80, a_if_b_bats + net_xi))
 
         def _cal_scen(raw_a: float) -> float:
-            """Calibrate team_a's win prob for a given scenario.
-            Calibration is defined for the favoured team (prob ≥ 50%),
-            so we flip, calibrate, and flip back for the underdog side."""
-            if raw_a >= 0.50:
-                return round(max(0.51, min(0.94, _slope * raw_a + _intercept)), 3)
-            else:
-                cal_b = max(0.51, min(0.94, _slope * (1.0 - raw_a) + _intercept))
-                return round(1.0 - cal_b, 3)
+            """Clamp team_a's per-scenario win prob for display. raw_a is
+            already calibrated (see cal_prob above) — this only bounds it."""
+            return round(max(0.06, min(0.94, raw_a)), 3)
 
         bat_cal_a = _cal_scen(bat_raw_adj)   # team_a's calibrated prob if team_a bats first
         chs_cal_a = _cal_scen(chs_raw_adj)   # team_a's calibrated prob if team_b bats first
@@ -6056,7 +6216,26 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
         is_blast   = "blast" in sl or "vitality" in sl
         is_t20mum  = "t20-mumbai" in sl or "mumbai-t20" in sl or "mca-t20" in sl
         is_domestic_t20 = "mppl" in sl or "maharaja" in sl or "ksca" in sl or "tg20" in sl or "syed-mushtaq" in sl or "madhya-pradesh" in sl
-        if not (is_blast or is_t20mum or is_domestic_t20):
+        # Confirmed real (2026-07-25): /api/home omitted an imminent, real
+        # Hundred Women's match entirely (Sunrisers Leeds Women vs Southern
+        # Brave Women, 5th Match) while the slug cache had it all along —
+        # same class of gap as county Blast/KPL/MPPL/TG20 above. Men's
+        # Hundred already comes via /api/home (confirmed present there), so
+        # only pull the women's slugs here, same pattern as T20 Mumbai below.
+        is_hundred_women = "hundred" in sl and "women" in sl
+        # Confirmed real (2026-07-27): /api/home's raw response (6 matches,
+        # none of them LPL) omitted an LPL match Cricbuzz itself considers
+        # "In Progress" (Jaffna Kings vs Colombo Kaps, 15th match) — same gap
+        # as Hundred Women's above, LPL was just never added to this list
+        # either. Slug cache had it (and two more upcoming LPL fixtures) the
+        # whole time.
+        is_lpl = "lanka-premier-league" in sl or "-lpl-" in sl or sl.endswith("-lpl")
+        # DPL (Delhi Premier League) launches 2026-07-31 — added this fallback
+        # proactively from day one instead of discovering the /api/home gap
+        # live the way LPL/Hundred Women's did, since every brand-new
+        # domestic T20 league checked this season has needed it.
+        is_dpl = "delhi-premier-league" in sl or "-dpl-" in sl or sl.endswith("-dpl")
+        if not (is_blast or is_t20mum or is_domestic_t20 or is_hundred_women or is_lpl or is_dpl):
             continue
         # For T20 Mumbai, only include women (men's come via /api/home); T20 Blast: include all
         if is_t20mum and "women" not in sl:
@@ -6157,7 +6336,30 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
         if score:
             ls  = score.get("liveScore", "")
             upd = score.get("update", "")
-            if ls or upd:
+            # BUG FIX (2026-07-31): `upd` is Cricbuzz's free-text miniscore
+            # status (get_miniscore's `ms.get("status") or
+            # msd.get("customStatus")") — populated for SCHEDULED matches
+            # too ("Preview", "Match starts at Jul 31, 15:30 GMT"), not just
+            # live ones. Treating ANY non-empty upd as proof of a live match
+            # was wrong: confirmed real — multiple DPL/LPL/Hundred-Women
+            # fixtures 17+ hours from their scheduled start were shown
+            # red/"LIVE" on the dashboard (ms:"live") purely because
+            # Cricbuzz's own pre-match status text is never empty. `ls` (an
+            # actual score/overs string) is a safe signal on its own —
+            # get_miniscore only sets it once score>0 or overs>0, which
+            # requires real play. For upd ALONE (the rain/delay/toss-done-
+            # but-0-overs edge case ls can't catch), require language that
+            # only appears once a match is genuinely under way, delayed, or
+            # concluded — same keyword-allowlist style already used for
+            # match_ended right below, rather than trusting bare truthiness.
+            _upd_lo = upd.lower()
+            _UPD_STARTED_KW = (
+                "elected to", "opt to", "opted to", "chose to", "in progress",
+                "innings break", "won by", "tied", "no result", "abandoned",
+                "rain", "delay", "stopped play", "suspended", "interrupted",
+            )
+            _upd_indicates_started = bool(upd) and any(w in _upd_lo for w in _UPD_STARTED_KW)
+            if ls or _upd_indicates_started:
                 match_started = True
                 live_score    = ls
                 toss_winner   = score.get("tossWinner", "")
@@ -6226,11 +6428,23 @@ def _supplement_blast_from_slugs(existing_ids: set, slug_cache: dict) -> list:
 
         _is_t20mum = "t20-mumbai" in slug.lower() or "mumbai-t20" in slug.lower()
         _is_domestic_t20 = "mppl" in slug.lower() or "maharaja" in slug.lower() or "ksca" in slug.lower() or "tg20" in slug.lower() or "syed-mushtaq" in slug.lower() or "madhya-pradesh" in slug.lower()
+        _is_hundred_women = "hundred" in slug.lower() and "women" in slug.lower()
+        _is_lpl = "lanka-premier-league" in slug.lower() or "-lpl-" in slug.lower() or slug.lower().endswith("-lpl")
+        _is_dpl = "delhi-premier-league" in slug.lower() or "-dpl-" in slug.lower() or slug.lower().endswith("-dpl")
 
         # Determine league and series name
         if _is_t20mum:
             league_detected = "T20_MUMBAI"
             series_name = "T20 Mumbai 2026"
+        elif _is_hundred_women:
+            league_detected = "THE_HUNDRED_WOMEN"
+            series_name = "The Hundred Women's Competition 2026"
+        elif _is_lpl:
+            league_detected = "LPL"
+            series_name = "Lanka Premier League 2026"
+        elif _is_dpl:
+            league_detected = "DPL"
+            series_name = "Delhi Premier League 2026"
         elif _is_domestic_t20:
             # MPPL or KPL — detect from slug
             if "mppl" in slug.lower() or "madhya-pradesh" in slug.lower():
@@ -7875,6 +8089,12 @@ def _attach_projection(m: dict) -> dict:
                     # team_a loses this scenario → team_b is favoured
                     initial_team = _conv_team_b or _conv_for_lock.get("team", bowling_team)
                     initial_prob = round(1.0 - _team_a_scen_prob, 3)
+                # Snapshot the calibrator's own output BEFORE the guard caps
+                # below rewrite initial_prob — stored on the lock and logged
+                # to outcomes so calibration quality is auditable per match.
+                # (Every completed-match record had calibrated_prob=null
+                # because nothing on the lock ever carried it.)
+                _cal_scen_prob = initial_prob
 
                 # ── Scenario quality flags ─────────────────────────────────
                 # Did the toss put us in the model's preferred scenario?
@@ -8000,6 +8220,8 @@ def _attach_projection(m: dict) -> dict:
                 lock = {
                     "team":              initial_team,
                     "prob":              round(initial_prob, 3),  # frozen forever
+                    "calibrated_prob":   round(_cal_scen_prob, 3),   # calibrator output pre-guard-caps
+                    "raw_scen_prob":     round(_locked_scen_raw, 3), # uncalibrated scenario prob
                     "locked_at_over":    sc_over,
                     "locked_at_innings": 1 if not is_2nd else 2,
                     "toss_known":        True,
@@ -8029,6 +8251,7 @@ def _attach_projection(m: dict) -> dict:
                 lock = {
                     "team":              conviction["team"],
                     "prob":              round(conviction["prob"], 3),
+                    "calibrated_prob":   conviction.get("calibrated_prob"),
                     "locked_at_over":    0.0,
                     "locked_at_innings": 1,
                     "toss_known":        True,
@@ -8099,7 +8322,8 @@ def _attach_projection(m: dict) -> dict:
                     title=m.get("title", m.get("name", "")),
                     locked_team=_log_lock.get("team", locked_team),
                     locked_prob=_log_lock.get("prob", locked_prob),
-                    calibrated_prob=_log_lock.get("calibrated_prob"),
+                    calibrated_prob=(_log_lock.get("calibrated_prob")
+                                     or _conv.get("calibrated_prob")),
                     winner=_winner,
                     result_text=_result_txt,
                     rain_affected=_rain,
@@ -8758,6 +8982,65 @@ def jsonify(data):
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Background worker: periodically check locked matches for completion
+def _merge_xi_capture(match: dict, xi_data: dict, source: str) -> tuple[dict, tuple | None]:
+    """Merge a freshly scraped XI pair into a match record's team1/team2 slots.
+
+    Returns (fields_to_write, xi_store_args_or_None).
+
+    Solves three capture bugs at one choke point:
+      • Spelling variants ("J Denly" vs "Joe Denly") are merged before any
+        count is taken, so a list can't claim 11 players holding 8 people.
+      • Orientation: sources disagree on team order (scorecard paths =
+        batted-first, commentary announcements = whichever posted first).
+        Orient against the stored team names first, then variant-aware
+        player overlap — never assume xi_a is team1.
+      • Best-available: a side is only overwritten by a LONGER list, so a
+        re-fetch can top up a 6-player live snapshot but can never replace
+        a full XI with a shorter or empty one.
+    """
+    from data.player_name_dedup import dedupe_players, same_player
+    xi_a   = dedupe_players(xi_data.get("xi_a") or [])
+    xi_b   = dedupe_players(xi_data.get("xi_b") or [])
+    name_a = xi_data.get("team_a") or ""
+    name_b = xi_data.get("team_b") or ""
+    if not xi_a and not xi_b:
+        return {}, None
+
+    ex1 = match.get("team1_xi") or []
+    ex2 = match.get("team2_xi") or []
+    swapped = None
+    t1n = match.get("team1_name") or ""
+    if t1n and (name_a or name_b):
+        try:
+            if name_b and (_team_name_matches(t1n, name_b) or _team_name_matches(name_b, t1n)):
+                swapped = True
+            elif name_a and (_team_name_matches(t1n, name_a) or _team_name_matches(name_a, t1n)):
+                swapped = False
+        except Exception:
+            pass
+    if swapped is None and (ex1 or ex2):
+        def _ov(xs, ys):
+            return sum(1 for x in xs if any(same_player(x, y) for y in ys))
+        swapped = (_ov(xi_a, ex2) + _ov(xi_b, ex1)) > (_ov(xi_a, ex1) + _ov(xi_b, ex2))
+    if swapped:
+        xi_a, xi_b = xi_b, xi_a
+        name_a, name_b = name_b, name_a
+
+    fields: dict = {}
+    if xi_a and len(xi_a) > len(ex1):
+        fields["team1_xi"], fields["team1_xi_count"] = xi_a, len(xi_a)
+        if name_a:
+            fields["team1_name"] = name_a
+    if xi_b and len(xi_b) > len(ex2):
+        fields["team2_xi"], fields["team2_xi_count"] = xi_b, len(xi_b)
+        if name_b:
+            fields["team2_name"] = name_b
+    if fields:
+        fields["xi_source"] = source
+    store = (name_a, xi_a, name_b, xi_b) if (fields and name_a and name_b and xi_a and xi_b) else None
+    return fields, store
+
+
 def _bg_check_locked_matches():
     """Background worker: check locked predictions and log completed matches."""
     import threading as _thr
@@ -8882,7 +9165,15 @@ def _bg_check_locked_matches():
 
                     # BUG6 FIX: Capture whether XI is already known but do NOT skip the
                     # entire match — toss, live-score, and result detection must keep running.
-                    _xi_already_done = bool(match.get("team1_xi") and match.get("team2_xi"))
+                    # A real playing XI is 11 a side — a partial capture (the live
+                    # snapshot paths below can store as few as 6, players who had
+                    # batted/bowled so far) must NOT count as done, or it freezes
+                    # at 6 forever: this flag blocks every re-fetch. 46 completed
+                    # July-2026 matches were stuck partial exactly this way.
+                    _xi_already_done = bool(
+                        (match.get("team1_xi_count") or 0) >= 11
+                        and (match.get("team2_xi_count") or 0) >= 11
+                    )
 
                     # OPTIMIZATION: Skip very old matches (>30 days old)
                     # These are unlikely to be live/upcoming, reduces API calls
@@ -8953,7 +9244,33 @@ def _bg_check_locked_matches():
                         # Use API toss data (works for MLC), fallback to miniscore
                         "toss_winner": toss_winner_api or miniscore.get("tossWinner", ""),
                         "toss_choice": toss_choice_api or miniscore.get("tossChoice", ""),
-                        "match_title": miniscore.get("matchTitle", ""),
+                        # BUG FIX: get_miniscore's endpoint (/api/mcenter/livescore/)
+                        # never returns a "matchTitle" field — that key is always
+                        # absent, so this was unconditionally "" for every match
+                        # logged through this path, regardless of league (confirmed:
+                        # 134 outcomes.json records across 14 leagues and 2+ months
+                        # have title=""). An outcome record's empty title matters
+                        # beyond cosmetics — _find_match_by_title's substring
+                        # fallback treats "" as trivially contained in any search
+                        # string, so an empty-titled record can hijack an unrelated
+                        # match's lookup entirely. Fall back to the tracked match
+                        # dict's own title, then the live all-matches cache (the
+                        # authoritative, current source _supplement_blast_from_slugs
+                        # and the native API both populate correctly).
+                        "match_title": (
+                            miniscore.get("matchTitle", "") or match.get("title", "")
+                            or next((str(c.get("title") or "") for c in _fetch_all_matches_cache
+                                     if str(c.get("id") or c.get("matchId") or "") == str(mid)), "")
+                        ),
+                        # Was never sourced at all here (every field above has some
+                        # fallback chain; this one had none) — every outcome record
+                        # logged through this path stored venue_key=null regardless
+                        # of league, even for singleton-venue leagues like DPL/TG20
+                        # where the venue is always known and unambiguous. The
+                        # conviction dict already resolved+stored the real venue_key
+                        # when it computed this match's projection — reuse that
+                        # rather than re-deriving it.
+                        "venue_key": match.get("venue_key") or _model_convictions.get(str(mid), {}).get("venue_key", ""),
                     }
 
                     # Capture live score if available
@@ -8963,10 +9280,13 @@ def _bg_check_locked_matches():
 
                     # Only try to fetch XI if we don't already have it (BUG6 FIX)
                     xi_data = None
+                    _xi_src = ""
                     if not _xi_already_done:
                         # Capture XI from commentary (fetches from embedded JSON in page)
                         try:
                             xi_data = get_xi_from_commentary(mid)
+                            if xi_data:
+                                _xi_src = "commentary_xi"
                         except Exception:
                             pass
 
@@ -8979,6 +9299,7 @@ def _bg_check_locked_matches():
                                 # Must check success flag, NOT truthiness of the dict itself.
                                 if result_f1 and result_f1.get("success") and result_f1.get("xi_a"):
                                     xi_data = result_f1
+                                    _xi_src = "scorecard_scrape"
                             except Exception:
                                 pass
 
@@ -8992,6 +9313,7 @@ def _bg_check_locked_matches():
                             if (_pg_xi and len(_pg_xi.get("xi_a", [])) >= 6
                                     and len(_pg_xi.get("xi_b", [])) >= 6):
                                 xi_data = _pg_xi
+                                _xi_src = "commentary_pagination"
                         except Exception:
                             pass
 
@@ -9031,25 +9353,31 @@ def _bg_check_locked_matches():
                                         "team_b": bowl_team,
                                         "xi_b": bowl_players,
                                     }
+                                    # players seen so far, NOT a full XI —
+                                    # the count gate on _xi_already_done
+                                    # keeps later cycles topping this up
+                                    _xi_src = "scorecard_live_snapshot"
                         except Exception:
                             pass
 
                     if xi_data:
-                        if xi_data.get("team_a") and xi_data.get("xi_a"):
-                            match_data["team1_xi"] = xi_data["xi_a"]
-                            match_data["team1_xi_count"] = len(xi_data["xi_a"])
-                        if xi_data.get("team_b") and xi_data.get("xi_b"):
-                            match_data["team2_xi"] = xi_data["xi_b"]
-                            match_data["team2_xi_count"] = len(xi_data["xi_b"])
+                        # Dedupe variants, orient against stored data, and only
+                        # replace a side with a LONGER list — a re-fetch may
+                        # only improve a partial capture, never clobber it.
+                        _xi_fields, _xi_store_args = _merge_xi_capture(
+                            match, xi_data,
+                            xi_data.get("source") or _xi_src or "live_capture")
+                        match_data.update(_xi_fields)
+                        # Apply to the record immediately too, so the completed-
+                        # match top-up below sees this cycle's capture
+                        match.update(_xi_fields)
 
                         # CRITICAL: Also save XI to xi_store so readiness checklist updates
                         # This makes "Playing XI entered" show as ✓ in the checklist
                         try:
                             from data.xi_store import set_xi as _set_xi_bg
-                            if xi_data.get("team_a") and xi_data.get("xi_a") and xi_data.get("team_b") and xi_data.get("xi_b"):
-                                _set_xi_bg(str(mid),
-                                           xi_data["team_a"], xi_data["xi_a"],
-                                           xi_data["team_b"], xi_data["xi_b"])
+                            if _xi_store_args:
+                                _set_xi_bg(str(mid), *_xi_store_args)
                         except Exception:
                             pass  # xi_store save failed, but outcomes.json still has data
 
@@ -9093,36 +9421,102 @@ def _bg_check_locked_matches():
                                 except Exception:
                                     pass
 
-                    # When match completes, use commentary pagination to get complete XI.
-                    # This is more reliable than the live HTML/scorecard methods because
-                    # it extracts XI from ball-by-ball data — every player who batted or
-                    # bowled appears, giving exact 11/11 for both teams.
-                    _xi_missing = not match.get("team1_xi") or not match.get("team2_xi")
+                    # When match completes, top up any incomplete XI using the full
+                    # post-match scorecard — works for every format including The
+                    # Hundred, where commentary-pagination returns nothing at all
+                    # (confirmed real, 2026-07-27: tested directly against multiple
+                    # completed Hundred/Hundred Women's matches with every innings/
+                    # timestamp combination — Cricbuzz simply doesn't serve ball-by-
+                    # ball commentary the same way for 100-ball innings, while the
+                    # exact same commentary call works fine for e.g. LPL). The
+                    # live/early capture above only ever grabs ONE innings' snapshot
+                    # (that innings' batting side's batters + bowling side's
+                    # bowlers), so whichever team bowls first ends up with only
+                    # their bowling contingent — typically ~5-6 players in a
+                    # 100-ball innings, never their own actual batting lineup from
+                    # the second innings. team1 got the full 11 every single time,
+                    # team2 was stuck at exactly 6, on every completed Hundred
+                    # match checked. Checking COUNTS here (not just truthiness) is
+                    # the actual fix for that: a real playing XI is always 11, so a
+                    # partially-filled field is just as incomplete as an empty one,
+                    # and the old `not match.get(...)` check treated the two very
+                    # differently.
+                    _xi_missing = (
+                        (match.get("team1_xi_count") or 0) < 11
+                        or (match.get("team2_xi_count") or 0) < 11
+                    )
                     if match_completed and result and _xi_missing:
                         try:
-                            from data.scorecard_logger import get_xi_from_commentary as _get_comm_xi_pg
-                            _comm_xi = _get_comm_xi_pg(str(mid))
-                            if _comm_xi and _comm_xi.get("xi_a") and _comm_xi.get("xi_b"):
-                                match["team1_xi"]       = _comm_xi["xi_a"]
-                                match["team1_xi_count"] = len(_comm_xi["xi_a"])
-                                match["team2_xi"]       = _comm_xi["xi_b"]
-                                match["team2_xi_count"] = len(_comm_xi["xi_b"])
-                                match["xi_source"]      = "commentary_pagination"
-                                # Also persist to xi_store
-                                try:
-                                    from data.xi_store import set_xi as _set_xi_cp
-                                    _set_xi_cp(str(mid),
-                                               _comm_xi["team_a"], _comm_xi["xi_a"],
-                                               _comm_xi["team_b"], _comm_xi["xi_b"])
-                                except Exception:
-                                    pass
-                                updated = True
-                                app.logger.warning(
-                                    f"[BG] XI captured from commentary pagination for {mid}: "
-                                    f"{len(_comm_xi['xi_a'])} + {len(_comm_xi['xi_b'])} players"
-                                )
-                        except Exception as _xie:
-                            app.logger.warning(f"[BG] Commentary XI failed for {mid}: {_xie}")
+                            from data.cricbuzz_scorecard import get_playing_xi as _get_sc_xi
+                            _sc_xi = _get_sc_xi(str(mid))
+                            if _sc_xi and _sc_xi.get("team_a") and _sc_xi.get("team_b"):
+                                # The old inline version only wrote a side when it
+                                # reached >= 11 names — a completed match where few
+                                # wickets fell and 5 bowlers were used unions out
+                                # at 8-10, so those records stayed frozen on the
+                                # 6-player live snapshot forever (46 completed
+                                # July-2026 matches). _merge_xi_capture keeps the
+                                # best available list per side instead, and
+                                # orients by name/overlap as before.
+                                _sc_fields, _sc_store = _merge_xi_capture(
+                                    match,
+                                    {"xi_a": _sc_xi["team_a"], "team_a": _sc_xi.get("team_a_name", ""),
+                                     "xi_b": _sc_xi["team_b"], "team_b": _sc_xi.get("team_b_name", "")},
+                                    "scorecard_full")
+                                if _sc_fields:
+                                    match.update(_sc_fields)
+                                    match_data.update(_sc_fields)
+                                    try:
+                                        from data.xi_store import set_xi as _set_xi_sc
+                                        if _sc_store:
+                                            _set_xi_sc(str(mid), *_sc_store)
+                                    except Exception:
+                                        pass
+                                    updated = True
+                                    app.logger.warning(
+                                        f"[BG] XI topped up from full scorecard for {mid}: "
+                                        f"{match.get('team1_xi_count')} + {match.get('team2_xi_count')} players"
+                                    )
+                        except Exception as _sce:
+                            app.logger.warning(f"[BG] Scorecard full-XI failed for {mid}: {_sce}")
+
+                        # Commentary pagination as a secondary attempt — doesn't
+                        # work for The Hundred (see above) but does for at least
+                        # some other leagues (confirmed working for LPL), so still
+                        # worth trying if the scorecard-based pass above didn't
+                        # fully resolve both sides.
+                        _xi_missing = (
+                            (match.get("team1_xi_count") or 0) < 11
+                            or (match.get("team2_xi_count") or 0) < 11
+                        )
+                        if _xi_missing:
+                            try:
+                                from data.scorecard_logger import get_xi_from_commentary as _get_comm_xi_pg
+                                _comm_xi = _get_comm_xi_pg(str(mid))
+                                if _comm_xi and _comm_xi.get("xi_a") and _comm_xi.get("xi_b"):
+                                    # This used to assign xi_a → team1 blindly and
+                                    # overwrite BOTH sides — but commentary orders
+                                    # teams by innings while other sources don't,
+                                    # so it could swap the two teams' lineups
+                                    # and replace a full XI with a shorter list.
+                                    _cp_fields, _cp_store = _merge_xi_capture(
+                                        match, _comm_xi, "commentary_pagination")
+                                    if _cp_fields:
+                                        match.update(_cp_fields)
+                                        match_data.update(_cp_fields)
+                                        try:
+                                            from data.xi_store import set_xi as _set_xi_cp
+                                            if _cp_store:
+                                                _set_xi_cp(str(mid), *_cp_store)
+                                        except Exception:
+                                            pass
+                                        updated = True
+                                        app.logger.warning(
+                                            f"[BG] XI topped up from commentary pagination for {mid}: "
+                                            f"{match.get('team1_xi_count')} + {match.get('team2_xi_count')} players"
+                                        )
+                            except Exception as _xie:
+                                app.logger.warning(f"[BG] Commentary XI failed for {mid}: {_xie}")
 
                     # Update match in outcomes.json with enriched data
                     has_new_data = (
@@ -9141,14 +9535,12 @@ def _bg_check_locked_matches():
                         if match_data.get("live_score"):
                             match["live_score"] = match_data["live_score"]
                             updated = True  # BUG1 FIX: live score is new data
-                        if match_data.get("team1_xi"):
-                            match["team1_xi"] = match_data["team1_xi"]
-                            match["team1_xi_count"] = match_data.get("team1_xi_count")
-                            updated = True  # BUG1 FIX: XI is new data
-                        if match_data.get("team2_xi"):
-                            match["team2_xi"] = match_data["team2_xi"]
-                            match["team2_xi_count"] = match_data.get("team2_xi_count")
-                            updated = True  # BUG1 FIX: XI is new data
+                        for _xik in ("team1_xi", "team1_xi_count", "team1_name",
+                                     "team2_xi", "team2_xi_count", "team2_name",
+                                     "xi_source"):
+                            if match_data.get(_xik) is not None and _xik in match_data:
+                                match[_xik] = match_data[_xik]
+                                updated = True  # BUG1 FIX: XI is new data
 
                     # Log comprehensive data to league-specific files
                     # Only pass result when match is actually complete — not toss/schedule text

@@ -527,26 +527,13 @@ def get_xi_from_commentary(match_id: str) -> dict | None:
         """
         if not name:
             return
-        norm   = name.replace("-", " ")
-        tokens = norm.split()
+        # Variant detection lives in data.player_name_dedup (shared with the
+        # scorecard-API extractor) — the local rules here missed initials-form
+        # variants ("J Denly" vs "Joe Denly"), which the scorecard API mixes
+        # into the same union.
+        from data.player_name_dedup import same_player as _same
         for existing in players:
-            if existing == name:
-                return
-            e_norm   = existing.replace("-", " ")
-            e_tokens = e_norm.split()
-            same_player = (
-                e_norm.endswith(" " + norm) or norm.endswith(" " + e_norm)
-                # Same first+last token with a *different* token count only —
-                # i.e. a middle name/word was dropped (Niamh Holland vs Niamh
-                # Fiona Holland). Requiring unequal counts stops this from also
-                # matching two different real people who share a first AND last
-                # name but differ in the middle (e.g. different middle initials),
-                # since same-length names hitting this clause would mean two
-                # distinct middle tokens that were never actually compared.
-                or (len(tokens) != len(e_tokens)
-                    and tokens[0] == e_tokens[0] and tokens[-1] == e_tokens[-1])
-            )
-            if same_player:
+            if _same(existing, name):
                 if len(name) > len(existing):
                     players.discard(existing)
                     players.add(name)
@@ -596,9 +583,13 @@ def get_xi_from_commentary(match_id: str) -> dict | None:
     if not team_a_name and not team_b_name:
         return None
 
-    # Full XI = everyone who batted OR bowled for each side
-    xi_a = sorted(team_a_batters | team_a_bowlers)
-    xi_b = sorted(team_b_batters | team_b_bowlers)
+    # Full XI = everyone who batted OR bowled for each side. The bat and
+    # bowl sets are each internally variant-merged, but the SAME player can
+    # appear under different spellings across the two sets (batted as
+    # "Joe Denly", bowled as "J Denly") — dedupe the union as well.
+    from data.player_name_dedup import dedupe_players
+    xi_a = dedupe_players(sorted(team_a_batters | team_a_bowlers))
+    xi_b = dedupe_players(sorted(team_b_batters | team_b_bowlers))
 
     # Need at least 6 players per side to be useful
     if len(xi_a) < 6 or len(xi_b) < 6:

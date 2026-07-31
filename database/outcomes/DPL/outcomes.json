@@ -1,0 +1,75 @@
+{
+  "168901": {
+    "match_id": "168901",
+    "title": "Purani Dilli 6 vs Central Delhi Kings",
+    "league": "DPL",
+    "logged_at": "2026-07-31T18:00:16.989444",
+    "tossWinner": "Central Delhi Kings",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "locked_team": "Central Delhi Kings",
+    "locked_prob": 0.586,
+    "calibrated_prob": 0.586,
+    "team1_xi": [
+      "Anuj Rawat",
+      "Aryan Gaur",
+      "Lalit Yadav",
+      "Pankaj Jaswal",
+      "Rohan Rana",
+      "Ashwini Chillar",
+      "Dev Lakra",
+      "Samarth Seth",
+      "Digvesh Singh Rathi",
+      "Rajneesh Dadar",
+      "Rohan Rathi"
+    ],
+    "team1_xi_count": 11,
+    "team1_name": "Purani Dilli 6",
+    "team2_xi": [
+      "Yash Dhull",
+      "Yugal Saini",
+      "Aditya Bhandari",
+      "Siddharth Joon",
+      "Divij Mehra",
+      "Keshav Dabas",
+      "Jasvir Sehrawat",
+      "Jonty Sidhu",
+      "Money Grewal",
+      "Kuldip Yadav",
+      "Tejas Baroka"
+    ],
+    "team2_xi_count": 11,
+    "team2_name": "Central Delhi Kings",
+    "xi_source": "commentary_xi",
+    "live_score": "CDK: 14/0 (1.2 ov)",
+    "venue_key": "arun_jaitley"
+  },
+  "168903": {
+    "match_id": "168903",
+    "title": "",
+    "league": "DPL",
+    "logged_at": "2026-07-31T12:37:54.549807+00:00",
+    "venue_key": "arun_jaitley"
+  },
+  "168913": {
+    "match_id": "168913",
+    "title": "",
+    "league": "DPL",
+    "logged_at": "2026-07-31T12:37:59.449111+00:00",
+    "venue_key": "arun_jaitley"
+  },
+  "168921": {
+    "match_id": "168921",
+    "title": "",
+    "league": "DPL",
+    "logged_at": "2026-07-31T12:38:01.174333+00:00",
+    "venue_key": "arun_jaitley"
+  },
+  "168923": {
+    "match_id": "168923",
+    "title": "",
+    "league": "DPL",
+    "logged_at": "2026-07-31T13:49:22.903700+00:00",
+    "venue_key": "arun_jaitley"
+  }
+}

@@ -78,6 +78,7 @@ data/cricsheet/wtb_json/
 # ── Deploy / build artefacts ────────────────────────────────────────────────
 *.zip
 deploy*/
+.elasticbeanstalk/
 
 # ── SQLite WAL / shared-memory (generated at runtime) ───────────────────────
 *.db-shm
@@ -85,6 +86,10 @@ deploy*/
 
 # ── Backup files ─────────────────────────────────────────────────────────────
 *.bak
+*.bak_*
+
+# ── Filesystem artefacts (FUSE orphaned temp files) ─────────────────────────
+.fuse_hidden*
 
 # ── Claude Code memory ────────────────────────────────────────────────────────
 memory/

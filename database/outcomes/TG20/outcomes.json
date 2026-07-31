@@ -30,11 +30,10 @@
       "Nanavath Rakesh",
       "Nitin Sai Yadav",
       "T Arun Kumar",
-      "T Thyagarajan",
-      "Tanay Jaddu",
-      "Tanay Thyagarajan"
+      "Tanay Thyagarajan",
+      "Tanay Jaddu"
     ],
-    "team2_xi_count": 10,
+    "team2_xi_count": 9,
     "result": "Karimnagar Diamonds won by 58 runs",
     "match_status": "completed",
     "winner": "Karimnagar Diamonds",
@@ -56,12 +55,11 @@
       "Kartikeya Kak",
       "Naman Agarwal",
       "Shrunjith Reddy",
-      "T Ravi Teja",
       "Telukupalli Ravi Teja",
       "Varun Yerram",
       "Vikram Naik"
     ],
-    "team1_xi_count": 8,
+    "team1_xi_count": 7,
     "live_score": "ANGK: 181/2 (16.3 ov)",
     "team2_xi": [
       "Aniketh Reddy",
@@ -144,11 +142,10 @@
       "Raghava Pattapu",
       "Sacheit Binjrajka",
       "T Arun Kumar",
-      "T Thyagarajan",
-      "Tanay Jaddu",
-      "Tanay Thyagarajan"
+      "Tanay Thyagarajan",
+      "Tanay Jaddu"
     ],
-    "team1_xi_count": 12,
+    "team1_xi_count": 11,
     "team2_xi": [
       "Chama V Milind",
       "GSK Reddy",
@@ -346,14 +343,13 @@
       "Alankrith Rapole",
       "Aryan Cariappa",
       "Gnana Reddy",
-      "H Yadav",
       "Hitesh Yadav",
       "Nitin Sai Yadav",
       "Raghava Pattapu",
       "S Venkat Karthik",
       "T Arun Kumar"
     ],
-    "team1_xi_count": 11,
+    "team1_xi_count": 10,
     "team2_xi": [
       "Aman Rao Perala",
       "Harshit Choudhary",
@@ -500,6 +496,41 @@
     "match_id": "162679",
     "title": "",
     "league": "TG20",
-    "logged_at": "2026-07-10T16:04:55.260488+00:00"
+    "logged_at": "2026-07-10T16:04:55.260488+00:00",
+    "tossWinner": "Hyderabad E Champions",
+    "tossChoice": "bowl",
+    "toss_known": true,
+    "live_score": "HYDC: 159/4 (17.3 ov)",
+    "locked_team": "Hyderabad e-Champions",
+    "locked_prob": 0.847,
+    "calibrated_prob": null,
+    "team1_xi": [
+      "Chama V Milind",
+      "GSK Reddy",
+      "Harshith Sai Y",
+      "Kodimela Himateja",
+      "Mickil Jaiswal",
+      "Paras Raj",
+      "Prateek Reddy",
+      "Sahendra Mallu",
+      "Ved Reddy",
+      "Vidyananda Reddy"
+    ],
+    "team1_xi_count": 10,
+    "team2_xi": [
+      "Abhirath Reddy",
+      "Ajay Dev Goud",
+      "Akhil Rathod",
+      "Dev Mehta",
+      "Pranav Varma",
+      "Sai Vikas Reddy",
+      "Shanmukha Ashwin",
+      "Yashveer Goud"
+    ],
+    "team2_xi_count": 8,
+    "result": "Hyderabad E Champions won by 6 wkts",
+    "match_status": "completed",
+    "winner": "Hyderabad E Champions",
+    "correct": true
   }
 }

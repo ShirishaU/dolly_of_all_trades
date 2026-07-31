@@ -70,6 +70,16 @@ LEAGUE_TEAM_KEYWORDS: dict[str, set[str]] = {
         "birmingham phoenix", "london spirit", "manchester originals",
         "northern superchargers", "oval invincibles", "southern brave",
         "trent rockets", "welsh fire",
+        # 2026 rebrands, confirmed real via live Cricbuzz data — same city/
+        # ground, new IPL-owner-style brand, exact pattern already handled
+        # for SA20 ("mi cape town"/"cape town blitz") and LPL (old+new names
+        # both kept). Northern Superchargers (Headingley, Leeds) -> Sunrisers
+        # Leeds; Oval Invincibles (The Oval, London) -> MI London; Manchester
+        # Originals -> Manchester Super Giants. Without these, "sunrisers
+        # leeds" matched nothing here and fell through to IPL's real
+        # "sunrisers"/"sunrisers hyderabad" keyword instead (confirmed real,
+        # 2026-07-26: corrupted THE_HUNDRED calibration rows into IPL's).
+        "sunrisers leeds", "mi london", "manchester super giants",
     },
     "MLC": {
         "los angeles knight riders", "major league", "major league cricket",
@@ -119,6 +129,18 @@ LEAGUE_TEAM_KEYWORDS: dict[str, set[str]] = {
         "galle marvels", "jaffna kings", "kandy falcons", "kandy royals",
         "lanka premier league", "lpl",
     },
+    "DPL": {
+        # Full team-name phrases only, never bare "delhi" — IPL's Delhi
+        # Capitals says "Delhi" constantly in results/commentary text, and
+        # every one of these 8 teams has "Delhi" in its own name too. A bare
+        # "delhi" keyword would misfile IPL Delhi Capitals rows into DPL (and
+        # vice versa) via the same collision class already handled for
+        # LPL/T20_BLAST above.
+        "central delhi kings", "purani dilli", "south delhi superstarz",
+        "east delhi riders", "west delhi lions", "new delhi tigers",
+        "outer delhi warriors", "north delhi strikers",
+        "delhi premier league", "dpl",
+    },
 }
 
 # Countries whose women's teams play WT20WC/bilateral internationals — gates
@@ -164,6 +186,16 @@ def infer_league_from_title(title: str, extra: str = "") -> str:
     county keyword table would otherwise misfile every WTB row as men's
     T20_BLAST.
 
+    THE_HUNDRED_WOMEN check runs before the WTB catch-all for the same
+    reason WT20WC's country-name check does: Hundred Women's team names
+    ("Southern Brave Women", "Sunrisers Leeds Women", ...) don't overlap
+    WTB's bare English county names at all, but without this branch every
+    Hundred Women's row silently landed in WTB anyway (confirmed real,
+    2026-07-26 — corrupted WTB's own calibration curve with rows that were
+    never WTB matches). Reuses THE_HUNDRED's own keyword set rather than a
+    separate list, since the exact same team names apply with "Women"
+    appended.
+
     Longest matching keyword wins (not first-match-in-map-order): this is
     what makes e.g. "Medak Falcons" (TG20, 14 chars) correctly beat the
     unrelated 7-char "falcons" (T20_BLAST nickname, e.g. Derbyshire Falcons)
@@ -175,6 +207,8 @@ def infer_league_from_title(title: str, extra: str = "") -> str:
     if "women" in t:
         if any(kw_hit(c, t) for c in WOMEN_INTL_HINTS):
             return "WT20WC"
+        if any(kw_hit(c, t) for c in LEAGUE_TEAM_KEYWORDS["THE_HUNDRED"]):
+            return "THE_HUNDRED_WOMEN"
         return "WTB"
     best_league, best_len = "UNKNOWN", 0
     for league, keywords in LEAGUE_TEAM_KEYWORDS.items():

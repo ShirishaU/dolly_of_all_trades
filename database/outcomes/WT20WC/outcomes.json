@@ -709,7 +709,6 @@
     ],
     "team1_xi_count": 11,
     "team2_xi": [
-      "Ashwin Ram B",
       "Ashwin Ram Burgubavi",
       "Bunny Jagan",
       "Ghazi Abbas",
@@ -718,12 +717,11 @@
       "Naman Agarwal",
       "Nomaan Ahmed",
       "Shrunjith Reddy",
-      "T Ravi Teja",
       "Telukupalli Ravi Teja",
       "Varun Yerram",
       "Vikram Naik"
     ],
-    "team2_xi_count": 13,
+    "team2_xi_count": 11,
     "result": "Hyderabad E Champions won by 46 runs",
     "match_status": "completed",
     "winner": "Hyderabad E Champions",
@@ -746,16 +744,14 @@
       "MD Azheruddin",
       "Mohammed Afreedi",
       "PS Chaitanya Reddy",
-      "Pragnay Reddy",
       "Pratheek Pawar",
-      "Prithvi Reddy",
       "Ravi Kiran",
       "Rishab Baslas",
       "Rohit Rayudu",
       "Shadab Ahmed",
       "Vignesh Reddy"
     ],
-    "team1_xi_count": 12,
+    "team1_xi_count": 10,
     "team2_xi": [
       "Aaron George",
       "Aditya Javvaji",
@@ -766,10 +762,9 @@
       "Gnana Reddy",
       "Nanavath Rakesh",
       "Nitin Sai Yadav",
-      "T Thyagarajan",
       "Tanay Thyagarajan"
     ],
-    "team2_xi_count": 11,
+    "team2_xi_count": 10,
     "result": "Ranga Reddy Risers won by 6 wkts",
     "match_status": "completed",
     "winner": "Ranga Reddy Risers",
@@ -956,6 +951,6 @@
     "result": "Australia Women won by 7 wkts",
     "match_status": "completed",
     "winner": "Australia Women",
-    "correct": true
+    "correct": false
   }
 }

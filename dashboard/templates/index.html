@@ -1168,7 +1168,7 @@
       <a href="/backtest" style="padding:5px 12px;border-radius:5px;font-size:11px;font-weight:700;letter-spacing:.5px;text-decoration:none;border:1px solid var(--border);color:var(--muted);">Backtest</a>
       <a href="/health" style="padding:5px 12px;border-radius:5px;font-size:11px;font-weight:700;letter-spacing:.5px;text-decoration:none;border:1px solid var(--border);color:var(--muted);">⬡ Health</a>
     </nav>
-    <span>IPL · PSL · T20 Blast · CPL · ILT20 · SA20 · BBL</span>
+    <span>{{ tradeable_leagues|join(' · ') }}</span>
     <span id="clock">--:--:--</span>
     <a href="/logout" style="padding:5px 12px;border-radius:5px;font-size:11px;font-weight:700;letter-spacing:.5px;text-decoration:none;border:1px solid rgba(239,68,68,.4);color:#f87171;" title="Sign out">⏻ Logout</a>
   </div>
@@ -1285,6 +1285,16 @@
           <span class="mg-chevron" id="gv-live">▾</span>
         </div>
         <div class="match-group-body" id="gb-live"></div>
+      </div>
+      <!-- Today group (all of today's matches, any status — live, upcoming or already completed today) -->
+      <div class="match-group" id="group-today">
+        <div class="match-group-header" onclick="toggleGroup('today')">
+          <span class="mg-dot upcoming"></span>
+          <span class="mg-title">Today</span>
+          <span class="mg-count upcoming" id="gc-today">0</span>
+          <span class="mg-chevron" id="gv-today">▾</span>
+        </div>
+        <div class="match-group-body" id="gb-today"></div>
       </div>
       <!-- Upcoming group -->
       <div class="match-group" id="group-upcoming">
@@ -1415,7 +1425,7 @@
       <div id="modal-no-proj" style="display:none; text-align:center; padding:20px; color:var(--muted)">
         <div style="font-size:28px; margin-bottom:10px">📡</div>
         <div style="font-size:13px; font-weight:600; color:var(--text); margin-bottom:6px">No projection available</div>
-        <div style="font-size:11px">Match not mapped to a known league/venue. Only IPL, PSL, BBL, T20 Blast, CPL, ILT20, SA20 are supported.</div>
+        <div style="font-size:11px">Match not mapped to a known league/venue. Supported leagues: {{ all_leagues|join(', ') }}.</div>
       </div>
 
       <!-- LIVE SCORECARD (shown when match is in progress) -->
@@ -2817,7 +2827,7 @@ function renderAllMatches(matches) {
 
   document.getElementById('all-match-count').textContent = filtered.length;
 
-  const groups = { live: [], upcoming: [], completed: [] };
+  const groups = { live: [], today: [], upcoming: [], completed: [] };
   _matchStore = {};
   // Upcoming section always shows all matches (not filtered by category)
   // so users see all upcoming T20 matches regardless of category filter
@@ -2825,9 +2835,14 @@ function renderAllMatches(matches) {
   forGroups.forEach((m, i) => {
     _matchStore[i] = m;
     groups[_classifyMatch(m)].push({ m, i });
+    // "Today" is a cross-cutting digest, not a status — a match can be both
+    // e.g. live-and-today, or upcoming-and-today. Deliberately not merged
+    // into the status groups so it stays a single place to see everything
+    // scheduled today regardless of what state it's in.
+    if (_isToday(m)) groups.today.push({ m, i });
   });
 
-  ['live', 'upcoming', 'completed'].forEach(g => {
+  ['live', 'today', 'upcoming', 'completed'].forEach(g => {
     // Don't overwrite completed group when user is browsing a history date
     if (g === 'completed' && _histDateActive) return;
     const body = document.getElementById('gb-' + g);
@@ -2841,6 +2856,19 @@ function renderAllMatches(matches) {
     // Remove 'hidden' class so matches actually display
     body.classList.remove('hidden');
   });
+}
+
+// ── "Today" date filter — same IST-date comparison loadHistoryDate() already
+// uses, just applied per-match instead of against a picked date. dateTimeGMT
+// comes in two shapes depending on source: an epoch-ms string ("175...") or
+// an ISO string ("2026-07-18T23:30:00Z") — handle both.
+function _isToday(m) {
+  const raw = m.dateTimeGMT || m.startDate || m.start_date || m.date;
+  if (!raw) return false;
+  const d = /^\d+$/.test(String(raw)) ? new Date(Number(raw)) : new Date(raw);
+  if (isNaN(d.getTime())) return false;
+  const fmt = x => x.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); // YYYY-MM-DD
+  return fmt(d) === fmt(new Date());
 }
 
 // ── Render signals ────────────────────────────────────────────────────────

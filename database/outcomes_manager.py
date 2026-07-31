@@ -151,11 +151,22 @@ def enrich_outcome_with_prediction(match_id: str, league: str, prediction_data: 
     # Merge prediction data into outcome
     outcome.update(prediction_data)
 
-    # Calculate correctness if we have locked team and winner
+    # Calculate correctness if we have locked team and winner. Exact string
+    # equality is never right here: locked_team may be a short code ("KRL",
+    # "SOUW") while winner is the full name from result text ("Kandy
+    # Royals"), so `==` scored every short-code win as a miss. Use the
+    # alias-aware matcher, both directions.
     if outcome.get("locked_team") and outcome.get("winner"):
-        locked = outcome.get("locked_team", "").strip().lower()
-        actual = outcome.get("winner", "").strip().lower()
-        outcome["correct"] = locked == actual
+        locked = outcome.get("locked_team", "").strip()
+        actual = outcome.get("winner", "").strip()
+        if actual.lower() == "tie":
+            outcome["correct"] = None
+        else:
+            try:
+                from config import team_matches as _tm
+                outcome["correct"] = bool(_tm(locked, actual) or _tm(actual, locked))
+            except Exception:
+                outcome["correct"] = locked.lower() == actual.lower()
 
     # Save back
     log_match_outcome(str(match_id), league, outcome)
