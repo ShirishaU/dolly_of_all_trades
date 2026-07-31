@@ -9037,7 +9037,22 @@ def _merge_xi_capture(match: dict, xi_data: dict, source: str) -> tuple[dict, tu
             fields["team2_name"] = name_b
     if fields:
         fields["xi_source"] = source
-    store = (name_a, xi_a, name_b, xi_b) if (fields and name_a and name_b and xi_a and xi_b) else None
+
+    # xi_store needs BOTH sides at once (it's a paired record, unlike the
+    # per-field `fields` above) — but requiring the FRESH capture to have
+    # both meant a one-sided improvement (team A's XI just posted, team B's
+    # not yet) never reached xi_store at all, even though `fields`/outcomes
+    # already have the better team A list. Fall back to whatever's already
+    # stored for the side that didn't improve, so xi_store stays in sync
+    # with `fields` instead of lagging until both sides land together.
+    store = None
+    if fields:
+        _store_a  = xi_a if (xi_a and len(xi_a) > len(ex1)) else ex1
+        _store_b  = xi_b if (xi_b and len(xi_b) > len(ex2)) else ex2
+        _store_na = name_a or match.get("team1_name") or ""
+        _store_nb = name_b or match.get("team2_name") or ""
+        if _store_a and _store_b and _store_na and _store_nb:
+            store = (_store_na, _store_a, _store_nb, _store_b)
     return fields, store
 
 
