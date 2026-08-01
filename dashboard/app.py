@@ -3817,7 +3817,19 @@ def api_match_data():
                 # KPL match still showing 77% after the batting team was 8 wickets down.
                 mid = result.get("id") or result.get("match_id") or result.get("matchId") or ""
                 has_conviction = bool(result.get("conviction"))
-                is_pre_match = not result.get("liveScore")
+                # BUG FIX: "no liveScore yet" is not the same as "toss hasn't
+                # happened" — a match can be post-toss, with a real
+                # toss-adjusted locked_prob, while liveScore is still empty
+                # because the first ball hasn't been bowled. This branch was
+                # overwriting current_prob with the conviction's PRE-TOSS
+                # average (across both toss scenarios) instead of the more
+                # accurate locked value in exactly that window — confirmed
+                # real: toss known (Birmingham Phoenix batting first),
+                # locked_prob 56.7%, but this showed the pre-toss average
+                # 65.3%, a false 24-point "swing" with zero balls bowled.
+                # A lock only exists once toss is known, so its presence is
+                # the correct signal — not liveScore.
+                is_pre_match = not result.get("locked_team")
 
                 if has_conviction and is_pre_match:
                     conv = result["conviction"]
@@ -3883,7 +3895,11 @@ def api_match_data():
             # is_pre_match here, this tier reproduces the exact "frozen at
             # pre-match value" bug the cache tier's comment says was fixed —
             # it just wasn't fixed here too.
-            is_pre_match = not result.get("liveScore")
+            # BUG FIX: same liveScore-vs-locked_team gap as the cache tier
+            # above — a lock (toss known) is the correct "still pre-match"
+            # signal, not liveScore (which stays empty until the first ball,
+            # even once toss is known and a real locked_prob exists).
+            is_pre_match = not result.get("locked_team")
             if result.get("conviction") and is_pre_match:
                 conv = result["conviction"]
                 cal_prob = conv.get("calibrated_prob", 0.5)
@@ -3946,7 +3962,9 @@ def api_match_data():
                 # Same gate as the other two tiers: only trust the pre-match
                 # conviction's calibrated_prob while genuinely pre-match —
                 # this was the 3rd of 3 tiers still missing it.
-                is_pre_match = not result.get("liveScore")
+                # BUG FIX: same liveScore-vs-locked_team gap as the other two
+                # tiers — locked_team (toss known) is the correct signal.
+                is_pre_match = not result.get("locked_team")
                 if result.get("conviction") and is_pre_match:
                     conv = result["conviction"]
                     cal_prob = conv.get("calibrated_prob", 0.5)
@@ -8520,7 +8538,22 @@ def _attach_projection(m: dict) -> dict:
                 win_prob if locked_in_frame else (1.0 - win_prob)
             )
         elif locked_team and _locked_known_side:
-            current_prob = win_prob if locked_in_frame else (1.0 - win_prob)
+            # Guard: toss known but literally zero balls bowled yet in this
+            # innings (locked_at_over just happened / first ball not yet
+            # delivered). win_prob here is a FRESH re-run of the full
+            # projection engine (team strength, H2H, weather, ML blend,
+            # player form) — not a readout of anything that changed IN THIS
+            # MATCH. With zero live action to justify a swing, unrelated
+            # input drift since lock time (a weather refetch, an H2H/form
+            # record updated by a DIFFERENT match finishing in the
+            # meantime) reads as "the match went against us". Confirmed
+            # real: "CALL REVERSED — MATCH WENT AGAINST US" displayed with
+            # scorecard.over=0, wickets=0, innings=[] — Cricbuzz's own
+            # state was still "Toss", nothing had actually happened.
+            if sc_over == 0.0 and not _is_chase:
+                current_prob = locked_prob or 0.5
+            else:
+                current_prob = win_prob if locked_in_frame else (1.0 - win_prob)
         elif locked_team:
             # Locked team matches NEITHER side's name — flipping would be a coin
             # toss. Hold the locked probability rather than risk showing the
