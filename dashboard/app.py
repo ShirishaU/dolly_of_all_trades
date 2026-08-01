@@ -3755,6 +3755,11 @@ def api_match_data():
                     "team_b_name":   xi_stored.get("team_b_name", ""),
                     "team_b_xi":     xi_stored.get("team_b_xi", []),
                     "team_b_impact": xi_stored.get("team_b_impact") or "",
+                    # xi_store's own record already tracks this (set_xi's
+                    # source= param) — just never made it into the API
+                    # response, so the frontend had no way to tell a
+                    # genuinely manual entry from an auto-capture.
+                    "source":        xi_stored.get("source", ""),
                 }
                 # Include toss winner from xi_store if available
                 if xi_stored.get("toss_winner"):

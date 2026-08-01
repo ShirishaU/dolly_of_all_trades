@@ -1182,8 +1182,17 @@ async function loadMatch() {
       document.getElementById('rb-text').textContent = 'Live · ' + _lastGoodTime.toLocaleTimeString();
       const proj  = m.projection || {};
       const cv    = m.conviction  || {};
-      const xiSet = !!(m.xi_set || m.xi_source === 'manual_override' || m.xi_source === 'manual'
-                       || m.xi_source === 'scorecard_auto');
+      // BUG FIX: this checked xi_set (from xi_store) OR a hardcoded allowlist
+      // of xi_source strings — but the background poller writes several
+      // OTHER source values now (commentary_xi, commentary_pagination,
+      // scorecard_full, scorecard_live_snapshot, scorecard_scrape), none of
+      // which were in this list, and unlike the title-fetch path below this
+      // block never checked m.team1_xi directly. Confirmed real: a completed
+      // DPL match with team1_xi/team2_xi both fully populated (12 + 11
+      // players) still showed "Playing XI entered" as incomplete. Check the
+      // actual data instead of an source-string allowlist that has to be
+      // kept in sync by hand forever.
+      const xiSet = !!(m.xi_set || m.team1_xi || m.team2_xi);
       const pickTeam = proj.locked_team || cv.team || '';
       const pickProb = proj.locked_prob || cv.prob  || null;
       _updateReadiness({
@@ -1223,9 +1232,10 @@ async function loadMatch() {
     // Update readiness checklist
     const proj  = m.projection || {};   // BUG-A FIX: proj was never defined in title-fetch path
     const cv    = m.conviction  || {};
-    // xi_set: true when background worker has set XI in xi_store, outcomes.json, or manually
-    const xiSet = !!(m.xi_set || m.team1_xi || m.xi_source === 'manual_override'
-                     || m.xi_source === 'manual' || m.xi_source === 'scorecard_auto');
+    // xi_set: true when background worker has set XI in xi_store or outcomes.json,
+    // or a user set it manually — check the actual data rather than an
+    // xi_source allowlist (see the other xiSet definition above for why).
+    const xiSet = !!(m.xi_set || m.team1_xi || m.team2_xi);
     const pickTeam = proj.locked_team || cv.team || '';
     const pickProb = proj.locked_prob || cv.calibrated_prob || cv.prob || null;
     _updateReadiness({
@@ -1655,10 +1665,17 @@ function renderWinProb(m) {
     f2.style.flex = 'none';
     const winnerName = m.winner || '';
     const _resultSrc = (winnerName || result).toLowerCase();
-    // Use _teamWords() to strip generic IPL words (super, kings, giants…) before matching
+    // Use _teamWords() to strip generic IPL words (super, kings, giants…) before matching.
+    // BUG FIX: .some(...) accepted ANY single shared word as a match — for a
+    // round-robin league where every team shares a word (DPL: all 8 teams
+    // contain "Delhi"), that reads almost any DPL result as a win for
+    // whichever team is being checked. Confirmed real: t1="East Delhi
+    // Riders" showed WON against actual winner "South Delhi Superstarz"
+    // purely because both contain "delhi". Require every distinctive word
+    // to match, not just one — same fix as _team_name_matches server-side.
     const _t1sig   = _teamWords(t1);   // significant words only
     const _t1abbr  = t1.toLowerCase().split(' ').filter(w=>w.length>=2).map(w=>w[0]).join('');
-    const t1Won = _t1sig.some(w => _resultSrc.includes(w)) || _resultSrc.includes(_t1abbr);
+    const t1Won = (_t1sig.length > 0 && _t1sig.every(w => _resultSrc.includes(w))) || _resultSrc.includes(_t1abbr);
 
     // Show locked call verdict
     const lockedTeam = proj.locked_team || '';
@@ -1666,7 +1683,7 @@ function renderWinProb(m) {
     const _lockedSig = _teamWords(lockedTeam);
     const _winSrc    = (winnerName ? winnerName : result).toLowerCase();
     const lockedWon  = lockedTeam
-      ? _lockedSig.some(w => _winSrc.includes(w))
+      ? (_lockedSig.length > 0 && _lockedSig.every(w => _winSrc.includes(w)))
       : false;
     _renderComebackPanel(null);  // clear comeback
     if (lockedTeam) {
@@ -1707,7 +1724,10 @@ function renderWinProb(m) {
     const calProb   = conv.calibrated_prob || conv.prob;
     const convTeam  = (conv.team || '').toLowerCase();
     const convWords = _teamWords(convTeam);
-    const convIsT1  = convWords.some(w => t1.toLowerCase().includes(w));
+    // BUG FIX: .some() = any shared word matches — wrong for a round-robin
+    // league where every team shares a word (DPL: all contain "Delhi").
+    // Require every distinctive word, same fix as elsewhere in this file.
+    const convIsT1  = convWords.length > 0 && convWords.every(w => t1.toLowerCase().includes(w));
     const avgA      = (pt.if_a_bats_win + pt.if_b_bats_win) / 2;
     const calA      = calProb ? (convIsT1 ? calProb : 1 - calProb) : avgA;
     const pAvg1  = Math.round(calA * 100);
@@ -2634,7 +2654,10 @@ function _deriveIntegrityFlags(m) {
     // Use the shared _teamWords() denylist — see _deriveMatchAlerts above for why
     // a raw split here would mis-flag this team-identity check on generic words.
     const callWords = _teamWords(lockedTeam);
-    const isT1 = callWords.some(w => t1Lo.includes(w));
+    // BUG FIX: .some() = any shared word matches, wrong for round-robin
+    // leagues where every team shares a word (DPL: all contain "Delhi") —
+    // could pick the wrong team's exchange price here.
+    const isT1 = callWords.length > 0 && callWords.every(w => t1Lo.includes(w));
     const mktBack = isT1 ? (exo.team1_back || exo.team_a?.back) : (exo.team2_back || exo.team_b?.back);
     const modelProb = lock.prob || 0.5;
     if (mktBack > 1) {
@@ -2736,7 +2759,9 @@ function renderLBOdds(m) {
     const callTeamEx  = (m.projection?.locked_team || cv.our_call || cv.team || '').toLowerCase();
     const t1Lo        = taName.toLowerCase();
     const callWords   = _teamWords(callTeamEx);
-    const callIsT1    = callWords.some(w => t1Lo.includes(w));
+    // BUG FIX: .some() = any shared word — same DPL "Delhi" collision as
+    // elsewhere in this file. Require every distinctive word.
+    const callIsT1    = callWords.length > 0 && callWords.every(w => t1Lo.includes(w));
 
     const ourPickName  = callIsT1 ? taName : tbName;
     const hedgeName    = callIsT1 ? tbName : taName;
@@ -2887,7 +2912,9 @@ function renderExchangeOdds(m) {
     let batIsTeamA = !!_batLower && (_t1words === _batLower || _t1words.includes(_batLower) || _batLower.includes(_t1words));
     if (!batIsTeamA) {
       const _batWords = _batLower.split(/\s+/).filter(w => w.length > 3);
-      batIsTeamA = _batWords.length > 0 && _batWords.some(w => _t1words.includes(w));
+      // BUG FIX: .some() = any shared word — same DPL "Delhi" collision as
+      // elsewhere in this file. Require every distinctive word.
+      batIsTeamA = _batWords.length > 0 && _batWords.every(w => _t1words.includes(w));
     }
     batWinProb = batIsTeamA ? winProbDisplay : (1 - winProbDisplay);
   }
@@ -3059,7 +3086,9 @@ function renderConviction(m) {
   const _exoT1Lo = (_exo.team1_name || '').toLowerCase();
   const _cvLo2   = (proj.locked_team || cv.team).toLowerCase();
   const _cvWords = _teamWords(_cvLo2);
-  const _cvIsT1  = _cvWords.some(w => _exoT1Lo.includes(w));
+  // BUG FIX: .some() = any shared word — same DPL "Delhi" collision as
+  // elsewhere in this file. Require every distinctive word.
+  const _cvIsT1  = _cvWords.length > 0 && _cvWords.every(w => _exoT1Lo.includes(w));
   const _exBack  = _cvIsT1
     ? (_exo.team1_back || _exoTa.back || 0)
     : (_exo.team2_back || _exoTb.back || 0);
@@ -3542,7 +3571,9 @@ function renderConviction(m) {
     const t1 = (m.team1?.teamName || '').toLowerCase();
     const convLo = cv.team.toLowerCase();
     const convWords = _teamWords(convLo);
-    const convIsT1 = convWords.some(w => t1.includes(w));
+    // BUG FIX: .some() = any shared word — same DPL "Delhi" collision as
+    // elsewhere in this file. Require every distinctive word.
+    const convIsT1 = convWords.length > 0 && convWords.every(w => t1.includes(w));
     const mktOdds = convIsT1
       ? (m.exchange_odds?.team1_back || m.exchange_odds?.team_a?.back || 0)
       : (m.exchange_odds?.team2_back || m.exchange_odds?.team_b?.back || 0);
@@ -3636,7 +3667,10 @@ function renderSummary(m) {
   // Use the back price for the conviction team specifically, not always team1
   const _t1Lo  = (m.team1?.teamName || '').toLowerCase();
   const _cvLo  = callTeam.toLowerCase();
-  const _cvIsT1 = _teamWords(_cvLo).some(w => _t1Lo.includes(w));
+  // BUG FIX: .some() = any shared word — same DPL "Delhi" collision as
+  // elsewhere in this file. Require every distinctive word.
+  const _cvWordsSum = _teamWords(_cvLo);
+  const _cvIsT1 = _cvWordsSum.length > 0 && _cvWordsSum.every(w => _t1Lo.includes(w));
   const exBack = _cvIsT1
     ? (ex.team1_back || ex.team_a?.back || 0)
     : (ex.team2_back || ex.team_b?.back || 0);
@@ -3663,9 +3697,19 @@ function renderSummary(m) {
     const resultIsConfirmed = !!winner || isAbandoned || /\bwon\b|\bwin\b|tie|no result/i.test(resultText);
     const winnerSrc = resultIsConfirmed ? (winner || resultText).toLowerCase() : '';
     const _callSigWords = _teamWords(callTeam);
+    // BUG FIX: this used to accept ANY single shared word as a match
+    // (.some(...)) — for a round-robin league where every team shares a
+    // word (DPL: all 8 teams contain "Delhi"), that means almost any DPL
+    // result reads as "correct" regardless of who actually won. Confirmed
+    // real: locked "East Delhi Riders", actual winner "South Delhi
+    // Superstarz" — shared word "delhi" — displayed "✅ CORRECT — East
+    // Delhi Riders" for a match the model got wrong. Mirrors the identical
+    // fix already made server-side in dashboard/app.py's
+    // _team_name_matches: require EVERY distinctive word to match, not
+    // just one.
     const wasCorrect = !isAbandoned && resultIsConfirmed && callTeam && winnerSrc
       && (_knownCodeMatches(callTeam, winnerSrc)
-          || (_callSigWords.length > 0 && _callSigWords.some(w => winnerSrc.includes(w))));
+          || (_callSigWords.length > 0 && _callSigWords.every(w => winnerSrc.includes(w))));
     const displayWinner = winner || (resultIsConfirmed ? resultText : '');
     const allResultSrc = (displayWinner + ' ' + (m.update || '') + ' ' + (m.status || '')).toLowerCase();
     const isRainAffected = !isAbandoned && ['rain','dls','d/l','duckworth','due to rain','weather','revised target']
@@ -3796,7 +3840,9 @@ function renderSummary(m) {
     const t1 = ((m.team1 && m.team1.teamName) || m.t1 || '').toLowerCase();
     const callLo = callTeam.toLowerCase();
     const callWords = _teamWords(callLo);
-    const isT1 = callWords.some(w => t1.includes(w));
+    // BUG FIX: .some() = any shared word — same DPL "Delhi" collision as
+    // elsewhere in this file. Require every distinctive word.
+    const isT1 = callWords.length > 0 && callWords.every(w => t1.includes(w));
     const mktProb = Math.round((isT1 ? mktProb1 : mktProb2) * 100);
     const modelProb = displayProb;
     // edge = how much the market is underpricing our call (positive = value)
@@ -4372,11 +4418,22 @@ function renderXIPanel(m) {
 
   const srcTag = document.getElementById('xi-src-tag');
   if (srcTag) {
-    const src = (m.projection || {}).xi_source || '';
-    if (m.xi_set || src === 'manual_override') {
+    // BUG FIX: this read (m.projection || {}).xi_source, but xi_source is
+    // set at the top level of the API response (m.xi_source), not nested
+    // under projection — so `src` was always empty here. It also showed
+    // "✓ XI set manually" for ANY stored XI (m.xi_set is true whenever
+    // xi_store has an entry, auto-captured or not), not just genuinely
+    // manual ones. Confirmed real: an auto-captured XI (xi_source
+    // "commentary_xi") displayed as "XI set manually" despite no one
+    // having entered anything by hand.
+    const src = m.xi_source || m.xi_stored?.source || '';
+    const isManual = src === 'manual' || src === 'manual_override';
+    if (isManual) {
       srcTag.innerHTML = '<span style="color:var(--green);font-weight:700">✓ XI set manually</span>';
+    } else if (m.xi_set || src) {
+      srcTag.innerHTML = `<span style="color:var(--yellow);font-size:10px">${src || 'auto'}</span>`;
     } else {
-      srcTag.innerHTML = src ? `<span style="color:var(--yellow);font-size:10px">${src}</span>` : '▾';
+      srcTag.innerHTML = '▾';
     }
   }
   // Pre-fill textareas — ONLY from manually saved XI (xi_stored) or scorecard auto-detect.
