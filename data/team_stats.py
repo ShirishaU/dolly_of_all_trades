@@ -309,6 +309,19 @@ LEAGUE_BATTING_AVG: dict[str, float] = {
     "ILT20":       160.9,
     "THE_HUNDRED": 144.1,
     "WTB":         150.0,  # Women's Blast 2026 (n=26 first innings) — default 170 badly over-anchored women's teams
+    # THE_HUNDRED_WOMEN had this SAME gap as WTB above — every team's batting
+    # strength was compared against the generic 170 default instead of the
+    # real 100-ball women's baseline, so every team looked artificially weak
+    # by 20-30+ runs regardless of actual form. Derived from
+    # LEAGUE_PHASE_AVERAGES (pp 36 + middle 56 + death 35 = 127; real
+    # cricsheet 2021-25 data, n=153) — same phase-sum method that gives
+    # THE_HUNDRED's own 144.1 above (phase sum 146, off by <2).
+    "THE_HUNDRED_WOMEN": 127.0,
+    # MPPL / TG20: same phase-sum derivation, real per-league data already
+    # in LEAGUE_PHASE_AVERAGES — were also missing here and silently
+    # defaulting to 170.
+    "MPPL":        178.0,  # pp 52 + middle 76 + death 50
+    "TG20":        190.0,  # pp 55 + middle 80 + death 55
     # T20 Mumbai: derived from 2025+2026 confirmed first-innings scores (n=12 bat-first innings).
     # Scores: 189,165,174,182,170,136,176,145,115,207,165,188 → mean ~168.
     # Conservative vs IPL (MCA squad quality below IPL, mix of Wankhede/DY Patil in 2025).
@@ -490,7 +503,17 @@ def get_team_score_adj(batting_team: str, league: str) -> tuple[float, str]:
     else:
         return 0.0, ""
 
-    lg_avg = LEAGUE_BATTING_AVG.get(league, 170.0)
+    # BUG FIX: the 170.0 default silently applied a 120-ball-tier baseline to
+    # EVERY league missing from this dict — confirmed real for
+    # THE_HUNDRED_WOMEN (100-ball format, real average ~127): every team
+    # compared against 170 came out 20-43 runs "below average" regardless of
+    # actual form, systematically deflating every projection in that league.
+    # 9 more leagues (KPL, LPL, DPL, WT20WC, T20WC, T20I, TNPL, SUPER_SMASH,
+    # STATE) have the identical gap with no real average on file yet to
+    # replace it with — skip the adjustment entirely rather than guess.
+    if league not in LEAGUE_BATTING_AVG:
+        return 0.0, ""
+    lg_avg = LEAGUE_BATTING_AVG[league]
     raw_diff = eff_avg - lg_avg
     if abs(raw_diff) < 3:
         return 0.0, ""
