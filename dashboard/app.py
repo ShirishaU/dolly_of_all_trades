@@ -3411,26 +3411,34 @@ def api_match_recover(match_id: str):
 
                 if (xi_result and len(xi_result.get("xi_a", [])) >= 6
                         and len(xi_result.get("xi_b", [])) >= 6):
-                    m["team1_xi"]       = xi_result["xi_a"]
-                    m["team1_xi_count"] = len(xi_result["xi_a"])
-                    m["team2_xi"]       = xi_result["xi_b"]
-                    m["team2_xi_count"] = len(xi_result["xi_b"])
-                    m["xi_source"]      = "commentary_pagination"
-                    recovered["xi_a"]   = xi_result["xi_a"]
-                    recovered["xi_b"]   = xi_result["xi_b"]
-                    recovered["team_a"] = xi_result.get("team_a", "")
-                    recovered["team_b"] = xi_result.get("team_b", "")
-                    updated = True
+                    # BUG FIX: this used to assign xi_a/xi_b straight into
+                    # team1_xi/team2_xi with no orientation check (sources
+                    # disagree on team order — see _merge_xi_capture's own
+                    # docstring), no dedup (the exact "J Denly"+"Joe Denly"
+                    # double-count this whole session's XI work was built to
+                    # fix), and no length guard — a later /recover call
+                    # returning a SHORTER list (e.g. ball-by-ball data mid-
+                    # match, only players seen so far) could silently
+                    # overwrite an already-complete, correct 11-player XI.
+                    # Route through the same choke point the background
+                    # poller uses instead of a second, less-safe write path.
+                    _rec_fields, _rec_store = _merge_xi_capture(
+                        m, xi_result, "commentary_pagination")
+                    if _rec_fields:
+                        m.update(_rec_fields)
+                        recovered["xi_a"]   = m.get("team1_xi", [])
+                        recovered["xi_b"]   = m.get("team2_xi", [])
+                        recovered["team_a"] = m.get("team1_name", "")
+                        recovered["team_b"] = m.get("team2_name", "")
+                        updated = True
 
-                    # Also persist to xi_store
-                    try:
-                        from data.xi_store import set_xi as _set_xi_r
-                        _set_xi_r(mid,
-                                  xi_result["team_a"], xi_result["xi_a"],
-                                  xi_result["team_b"], xi_result["xi_b"],
-                                  source="commentary_pagination")
-                    except Exception:
-                        pass
+                        # Also persist to xi_store
+                        try:
+                            from data.xi_store import set_xi as _set_xi_r
+                            if _rec_store:
+                                _set_xi_r(mid, *_rec_store, source="commentary_pagination")
+                        except Exception:
+                            pass
                 break
 
         if updated:
@@ -9392,7 +9400,20 @@ def _bg_check_locked_matches():
                         try:
                             from data.xi_store import set_xi as _set_xi_bg
                             if _xi_store_args:
-                                _set_xi_bg(str(mid), *_xi_store_args)
+                                # BUG FIX: omitting source= here defaulted to
+                                # set_xi's own default, source="manual" — which
+                                # api_xi_auto's overwrite guard (`_existing.get
+                                # ("source","manual")=="manual"`) treats as a
+                                # deliberate, permanent user entry that must
+                                # NEVER be auto-updated again. Every automated
+                                # capture through this poller was silently
+                                # locking itself against its own future
+                                # improvements — confirmed: this is why a
+                                # match's Playing XI panel showed "XI SET
+                                # MANUALLY" earlier despite no one having
+                                # entered anything by hand.
+                                _set_xi_bg(str(mid), *_xi_store_args,
+                                           source=_xi_fields.get("xi_source", "scorecard_auto"))
                         except Exception:
                             pass  # xi_store save failed, but outcomes.json still has data
 
@@ -9484,7 +9505,12 @@ def _bg_check_locked_matches():
                                     try:
                                         from data.xi_store import set_xi as _set_xi_sc
                                         if _sc_store:
-                                            _set_xi_sc(str(mid), *_sc_store)
+                                            # BUG FIX: omitting source= defaulted to
+                                            # "manual", which api_xi_auto's overwrite
+                                            # guard treats as a permanent user entry —
+                                            # locking every auto-captured XI against
+                                            # its own future corrections.
+                                            _set_xi_sc(str(mid), *_sc_store, source="scorecard_auto")
                                     except Exception:
                                         pass
                                     updated = True
@@ -9522,7 +9548,11 @@ def _bg_check_locked_matches():
                                         try:
                                             from data.xi_store import set_xi as _set_xi_cp
                                             if _cp_store:
-                                                _set_xi_cp(str(mid), *_cp_store)
+                                                # BUG FIX: same missing source= as the
+                                                # scorecard-full top-up above — was
+                                                # defaulting to "manual" and locking
+                                                # the entry against future auto-updates.
+                                                _set_xi_cp(str(mid), *_cp_store, source="commentary_pagination")
                                         except Exception:
                                             pass
                                         updated = True
