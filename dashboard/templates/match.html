@@ -1201,8 +1201,15 @@ async function loadMatch() {
       return;
     }
 
-    // Otherwise, fetch by title (original behavior)
-    const r = await _fetchWithTimeout('/api/match-data?title=' + encodeURIComponent(_matchTitle));
+    // Otherwise, fetch by title (original behavior). Append match_id when the
+    // URL carried one — BUG FIX: title alone is not unique (a round-robin
+    // league schedules the same two teams again later, producing a second
+    // fixture with the identical title), so a title-only fetch could resolve
+    // to the wrong match — confirmed real for a completed DPL match once its
+    // own rematch entered the schedule. _urlMatchId was already being parsed
+    // from the URL here but never actually sent to this endpoint.
+    const _midQS = _urlMatchId ? ('&match_id=' + encodeURIComponent(_urlMatchId)) : '';
+    const r = await _fetchWithTimeout('/api/match-data?title=' + encodeURIComponent(_matchTitle) + _midQS);
     if (!r.ok) { showError('Match not found'); return; }
     const m = await r.json();
     // Store matchId so forceRefresh can use it even when re-fetch fails (e.g. rain delay)

@@ -3702,8 +3702,27 @@ def api_match_data():
     from flask import request as req
     title_param = req.args.get("title", "").strip()  # Keep original case
     title_search = title_param.lower()  # Use lowercase for searching
+    # match.html already parsed a match_id URL param into _urlMatchId — it
+    # just never sent it to this endpoint. Accept both spellings.
+    id_param = (req.args.get("match_id") or req.args.get("id") or "").strip()
 
     def _search(matches):
+        # BUG FIX: title alone is not a unique key. A round-robin league
+        # (DPL) schedules the same two teams again later in the season —
+        # the reverse fixture shares the EXACT same title as the original,
+        # so title-only lookup can't distinguish a completed match from its
+        # own not-yet-played rematch. Confirmed real: a fully toss+result
+        # logged DPL match started showing "Awaiting toss" again once its
+        # rematch entered the schedule, because the search landed on the
+        # new fixture instead of the completed one — same title, different
+        # match_id. Prefer an exact id match when the caller supplied one
+        # (new links do via goToMatch()); title-only bookmarks/typed URLs
+        # keep working exactly as before.
+        if id_param:
+            for m in matches:
+                mid = str(m.get("id") or m.get("match_id") or m.get("matchId") or "")
+                if mid == id_param:
+                    return m
         return _find_match_by_title(title_param, matches)
 
     def _inject_xi(match_dict):
@@ -6198,6 +6217,19 @@ _BLAST_ABBR: dict[str, str] = {
     "hydc":   "Hyderabad e-Champions",
     "aka":    "Anvita Khammam Aces",
     "kndm":   "Karimnagar Diamonds",
+    # The Hundred Women's Competition — missing entirely before this fix, so
+    # every Hundred Women's match pulled in via the slug fallback below got a
+    # garbled title made of raw uppercase slug fragments ("LDNW vs SOUW")
+    # instead of real team names — confirmed real, 2026-08-01, verified
+    # against Cricbuzz's own matchHeader shortName field for all 8 teams.
+    "sulw":   "Sunrisers Leeds Women",
+    "msgw":   "Manchester Super Giants Women",
+    "milw":   "MI London Women",
+    "ldnw":   "London Spirit Women",
+    "brmw":   "Birmingham Phoenix Women",
+    "souw":   "Southern Brave Women",
+    "welw":   "Welsh Fire Women",
+    "trew":   "Trent Rockets Women",
 }
 
 

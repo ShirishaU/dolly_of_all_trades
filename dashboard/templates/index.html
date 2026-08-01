@@ -2184,7 +2184,19 @@ function _renderAnalysisPanel(proj, matchData) {
 
 function goToMatch(matchData) {
   const title = matchData.title || matchData.matchDesc || matchData.name || '';
-  window.location.href = '/match?title=' + encodeURIComponent(title);
+  // BUG FIX: title alone is not a unique key — a round-robin league (DPL)
+  // schedules the same two teams again later in the season, producing a
+  // SECOND fixture with the exact identical title. Title-only lookup then
+  // has no way to tell a completed match apart from its own not-yet-played
+  // rematch, and can resolve to the wrong one (confirmed real: a completed,
+  // fully-toss-and-result-logged DPL match started showing "Awaiting toss"
+  // again once its reverse fixture entered the schedule). match.html already
+  // parses a match_id URL param into _urlMatchId — it just never got sent
+  // by any link. Use that existing param name rather than inventing a new one.
+  const id = matchData.id || matchData.matchId || '';
+  let url = '/match?title=' + encodeURIComponent(title);
+  if (id) url += '&match_id=' + encodeURIComponent(id);
+  window.location.href = url;
 }
 
 // ── Clock ─────────────────────────────────────────────────────────────────
@@ -2322,7 +2334,7 @@ function renderMatches(matches) {
         ? `<div style="font-size:15px;font-weight:700;color:var(--text)">${inningsRaw[0].trim()}</div>`
         : `<div style="font-size:13px;color:var(--muted)">Scores not available</div>`;
       return `
-      <div class="match-card" onclick="window.location.href='/match?title='+encodeURIComponent(_liveMatchStore[${i}].title||'')" style="margin-bottom:14px;opacity:0.85;cursor:pointer">
+      <div class="match-card" onclick="goToMatch(_liveMatchStore[${i}])" style="margin-bottom:14px;opacity:0.85;cursor:pointer">
         <div class="match-header">
           <div class="match-title">${m.title || batTeam + ' vs ' + bowlTeam}</div>
           ${leagueTag(league, m)}
@@ -2365,7 +2377,7 @@ function renderMatches(matches) {
     const _fixLevel = _fixRisk.level || null;
     const _fixReason = _fixRisk.reason || '';
     return `
-    <div class="match-card ${hasSig ? 'has-signal' : ''}" onclick="window.location.href='/match?title='+encodeURIComponent(_liveMatchStore[${i}].title||'')" style="margin-bottom:14px;cursor:pointer">
+    <div class="match-card ${hasSig ? 'has-signal' : ''}" onclick="goToMatch(_liveMatchStore[${i}])" style="margin-bottom:14px;cursor:pointer">
       <div class="match-header">
         <div class="match-title">${m.title || batTeam + ' vs ' + bowlTeam}</div>
         ${m.full_title && m.full_title.toLowerCase() !== (m.title||'').toLowerCase() ? `<div style="font-size:10px;color:var(--muted);margin-top:1px">${m.full_title.replace(/"/g, '&quot;').replace(/</g, '&lt;')}</div>` : ''}
