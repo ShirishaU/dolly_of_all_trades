@@ -5030,6 +5030,17 @@ def _log_match_to_outcomes(match_id: str, match_data: dict, result: str = None):
     if match_data.get("xi_source"):
         entry["xi_source"] = match_data["xi_source"]
 
+    # Innings scores — this dict never captured these at all, same class of
+    # gap as venue_key/xi_source above. Without them, _build_completed_record
+    # can never build a historical_matches.json record for any match that
+    # completes only through this path (every slug-fallback league), always
+    # failing "innings scores unavailable" regardless of how long ago the
+    # match finished.
+    for _k in ("first_innings_score", "first_innings_wickets", "first_innings_team",
+               "second_innings_score", "second_innings_wickets", "second_innings_team"):
+        if match_data.get(_k) is not None:
+            entry[_k] = match_data[_k]
+
     # Add result data if available — only accept real completion text.
     # " won" excluded: Cricbuzz update field also contains "X won the toss and elected to bat".
     _REAL_RESULT_KW = ("won by", "tied", "no result", "abandoned", "called off")
@@ -8398,6 +8409,48 @@ def _attach_projection(m: dict) -> dict:
                 if _first_innings_score:
                     import logging as _logging
                     _logging.getLogger(__name__).info(f"[BACKTEST] match={match_id} first_innings={_first_innings_score}")
+            # Innings scores for _build_completed_record (inside
+            # _record_completed_match below): `m` here can be the LEAN
+            # outcomes.json shape — any match served via the tier-3 fallback
+            # in /api/match-data, or reached via this loop long after the
+            # match itself ended — which never carries the "innings" list
+            # _build_completed_record's primary extraction path reads at all.
+            # Confirmed real: DPL's first completed match failed "innings
+            # scores unavailable" on every attempt, hours after full-time,
+            # because every call into this function hit exactly this gap.
+            # Populate m["innings"] directly in the exact 2-element shape
+            # that path expects ({"score": "runs/wkts", "overs": N}) — the
+            # most direct of its three fallback extraction attempts, no
+            # dependency on result-text parsing to infer batting order.
+            if match_id not in _recorded_matches and not (m.get("innings") and len(m["innings"]) >= 2):
+                try:
+                    from data.cricbuzz_scorecard import get_scorecard as _get_sc_attach
+                    _sc_att = _get_sc_attach(str(match_id))
+                    _sc_att_list = _sc_att.get("scoreCard", [])
+                    if len(_sc_att_list) >= 2:
+                        _asd1 = _sc_att_list[0].get("scoreDetails", {}) or {}
+                        _asd2 = _sc_att_list[1].get("scoreDetails", {}) or {}
+                        if _asd1.get("runs") and _asd2.get("runs"):
+                            m["innings"] = [
+                                {"score": f"{_asd1.get('runs')}/{_asd1.get('wickets', 0)}",
+                                 "overs": _asd1.get("overs", 0)},
+                                {"score": f"{_asd2.get('runs')}/{_asd2.get('wickets', 0)}",
+                                 "overs": _asd2.get("overs", 0)},
+                            ]
+                except Exception:
+                    pass
+
+            # Same class of gap as innings above: venue_key is a local
+            # variable this function has already fully resolved by this
+            # point (used just above in the _log_outcome call) but never
+            # writes back onto `m` — so _build_completed_record's own
+            # `m.get("venue_detected") or m.get("venue_key", "")` check
+            # always failed "missing venue" for every match reaching this
+            # call, not just DPL. Confirmed real: 168901 got past the
+            # innings-score fix above only to fail here next.
+            if venue_key and venue_key != "unknown" and not m.get("venue_detected"):
+                m["venue_detected"] = venue_key
+
             # Always attempt to record match data for self-learning (independent of winner)
             _record_completed_match(match_id, m)
 
@@ -9509,6 +9562,53 @@ def _bg_check_locked_matches():
                     # partially-filled field is just as incomplete as an empty one,
                     # and the old `not match.get(...)` check treated the two very
                     # differently.
+                    # ── Innings scores for historical-match recording ────────────
+                    # _record_completed_match (below) needs first/second innings
+                    # runs+wickets+team to build a historical_matches.json record
+                    # — _log_match_to_outcomes (the writer this poller uses for
+                    # every completed match) never captured them at all. Any
+                    # match that completes ONLY through this poller — every
+                    # slug-fallback league: DPL, LPL, Hundred Women's, some
+                    # Hundred men's — could therefore never be recorded, no
+                    # matter how long ago it finished, always failing
+                    # "innings scores unavailable". Confirmed real: DPL's
+                    # first-ever completed match, hours after full-time, still
+                    # had no first_innings_score field at all — not null, the
+                    # key was simply never written. Pull both innings' final
+                    # totals from the same scorecard endpoint the XI top-up
+                    # below already uses.
+                    _innings_missing = not (match.get("first_innings_score")
+                                             and match.get("second_innings_score"))
+                    if match_completed and result and _innings_missing:
+                        try:
+                            from data.cricbuzz_scorecard import get_scorecard as _get_sc_inn
+                            _sc_inn = _get_sc_inn(str(mid))
+                            _sc_list = _sc_inn.get("scoreCard", [])
+                            if len(_sc_list) >= 2:
+                                _sd1 = _sc_list[0].get("scoreDetails", {}) or {}
+                                _sd2 = _sc_list[1].get("scoreDetails", {}) or {}
+                                _t1n = (_sc_list[0].get("batTeamDetails") or {}).get("batTeamName", "")
+                                _t2n = (_sc_list[1].get("batTeamDetails") or {}).get("batTeamName", "")
+                                if _sd1.get("runs") and _sd2.get("runs") and _t1n and _t2n:
+                                    _inn_fields = {
+                                        "first_innings_score":    _sd1.get("runs"),
+                                        "first_innings_wickets":  _sd1.get("wickets"),
+                                        "first_innings_team":     _t1n,
+                                        "second_innings_score":   _sd2.get("runs"),
+                                        "second_innings_wickets": _sd2.get("wickets"),
+                                        "second_innings_team":    _t2n,
+                                    }
+                                    match_data.update(_inn_fields)
+                                    match.update(_inn_fields)
+                                    updated = True
+                                    app.logger.warning(
+                                        f"[BG] Innings scores captured for {mid}: "
+                                        f"{_t1n} {_sd1.get('runs')}/{_sd1.get('wickets')} vs "
+                                        f"{_t2n} {_sd2.get('runs')}/{_sd2.get('wickets')}"
+                                    )
+                        except Exception as _sce2:
+                            app.logger.warning(f"[BG] Innings-score capture failed for {mid}: {_sce2}")
+
                     _xi_missing = (
                         (match.get("team1_xi_count") or 0) < 11
                         or (match.get("team2_xi_count") or 0) < 11
